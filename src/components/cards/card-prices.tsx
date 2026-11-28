@@ -6,12 +6,17 @@ import { ART_EVENT, shownArtVariants, VARIANT_EVENT } from "./card-art-carousel"
 import { ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
 
 import {
+  DEFAULT_PERIOD,
   formatChange,
   formatPrice,
+  PRICE_PERIODS,
   PRICE_SOURCE,
   type CardPrices,
+  type PricePeriod,
 } from "@/lib/cards/price-shape";
 import { cn } from "@/lib/cn";
+
+import { PriceChart } from "./price-chart";
 
 /**
  * MARKET PRICE, on a card's page, kept quiet: the founder (2026-11-25),
@@ -23,8 +28,15 @@ import { cn } from "@/lib/cn";
  * art on show has two priced printings (a foil and a normal sharing a
  * picture). The app's card sheet draws the same (mobile/src/card-prices.tsx).
  */
-export function CardPricesPanel({ prices }: { prices: CardPrices }) {
+export function CardPricesPanel({
+  cardId,
+  prices,
+}: {
+  cardId: string;
+  prices: CardPrices;
+}) {
   const [at, setAt] = useState(0);
+  const [period, setPeriod] = useState<PricePeriod>(DEFAULT_PERIOD);
   const [open, setOpen] = useState(false);
   /* The variants of the art on show; null before the carousel says. */
   const [artVariants, setArtVariants] = useState<string[] | null>(null);
@@ -75,8 +87,12 @@ export function CardPricesPanel({ prices }: { prices: CardPrices }) {
           value: top?.market ?? 0,
           caption: top ? `${top.company} ${top.grade}` : null,
         };
-  const change = formatChange(printing.change7);
-  const up = (printing.change7 ?? 0) > 0;
+  /* The move over the period picked under the chart; a printing with no
+     figure for it (too new) says nothing rather than the week's. */
+  const move = printing.trends?.[period] ?? (period === "7d" ? printing.change7 : null);
+  const change = formatChange(move);
+  const up = (move ?? 0) > 0;
+  const periodLabel = PRICE_PERIODS.find((entry) => entry.key === period)?.label ?? "";
   const range =
     printing.low !== null && printing.high !== null
       ? `${formatPrice(printing.low, printing.currency)} – ${formatPrice(printing.high, printing.currency)}`
@@ -136,7 +152,7 @@ export function CardPricesPanel({ prices }: { prices: CardPrices }) {
                   <TrendingDown className="size-4" aria-hidden="true" />
                 )}
                 {change}
-                <span className="font-semibold text-text-muted">7d</span>
+                <span className="font-semibold text-text-muted">{periodLabel}</span>
               </span>
             )}
           </span>
@@ -172,6 +188,16 @@ export function CardPricesPanel({ prices }: { prices: CardPrices }) {
             </button>
           ))}
         </div>
+      )}
+
+      {printing.market !== null && (
+        <PriceChart
+          cardId={cardId}
+          variant={printing.variant}
+          currency={printing.currency}
+          period={period}
+          onPeriod={setPeriod}
+        />
       )}
 
       {open && (

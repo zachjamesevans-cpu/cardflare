@@ -27,6 +27,7 @@ import {
 export { photoType };
 import type { CardResult } from "@/lib/cards/schema";
 import { cardResultsByIds, searchCards } from "@/lib/cards/search";
+import { recogniseCard, type VisionResult } from "@/lib/cards/scrydex-vision";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { tierAllows } from "@/lib/tiers";
@@ -200,23 +201,35 @@ export async function scanCard(
 
   if (!allowReads(who.playerId, 1)) return { ok: false, reason: "limit" };
 
+  /* Scrydex Vision first: it matches the photo against every card's
+     picture in a second or two, and when it is sure (vision-rules.ts)
+     that is the answer. When it is not, the AI reader reads the card as
+     before, and Scrydex's guesses join the end of the list. */
+  const seen = await recogniseCard(bytes, mediaType);
+  if (seen?.sure) {
+    await countFreeScan(who.playerId, rights);
+    return {
+      ok: true,
+      read: seen.read,
+      matches: seen.matches.slice(0, SCAN_MATCHES),
+      sure: true,
+    };
+  }
+
   const looked = await readCard(bytes, mediaType);
-  if (!looked) return { ok: false, reason: "unavailable" };
+  if (!looked) return withVision(seen, { ok: false, reason: "unavailable" });
   /* A whole page: the client sends it as a page when the player may scan
      pages, and shows the door to Pro when not. Not counted as a free
      scan: no card was read. */
   if (looked.layout === "binder-page") {
     return { ok: false, reason: "is-page", read: looked.read };
   }
-  if (rights.singlesLeft !== null) {
-    const { error } = await getSupabaseAdmin()
-      .from("card_scans")
-      .insert({ player_id: who.playerId });
-    if (error) console.error("Could not count a free scan", error.message);
-  }
+  await countFreeScan(who.playerId, rights);
   const read = looked.read;
-  if (!read.found) return { ok: false, reason: "no-card", read };
-  if (read.game === "other") return { ok: false, reason: "not-carried", read };
+  if (!read.found) return withVision(seen, { ok: false, reason: "no-card", read });
+  if (read.game === "other") {
+    return withVision(seen, { ok: false, reason: "not-carried", read });
+  }
 
   const matches = await findScanned(read);
   /* Sure when the number read names the top card. Anything less gets
@@ -226,10 +239,50 @@ export async function scanCard(
     matches.length > 0 && scanScore(read, matches[0].card.canonicalCardNumber) >= 2;
   if (!certain) {
     const careful = await secondLook(who.playerId, { bytes, mediaType }, read, matches);
-    if (careful) return careful;
+    if (careful) return withVision(seen, careful);
   }
-  if (matches.length === 0) return { ok: false, reason: "not-found", read };
-  return { ok: true, read, matches };
+  if (matches.length === 0)
+    return withVision(seen, { ok: false, reason: "not-found", read });
+  return withVision(seen, { ok: true, read, matches });
+}
+
+/** A free scan used, for an account with a daily allowance. */
+async function countFreeScan(playerId: string, rights: ScanRights): Promise<void> {
+  if (rights.singlesLeft === null) return;
+  const { error } = await getSupabaseAdmin()
+    .from("card_scans")
+    .insert({ player_id: playerId });
+  if (error) console.error("Could not count a free scan", error.message);
+}
+
+/**
+ * Scrydex's unsure guesses beside the reader's answer: after its own
+ * guesses when it found some, in place of "not found" when it found
+ * none. Never marked sure: the player picks.
+ */
+function withVision(seen: VisionResult | null, outcome: ScanOutcome): ScanOutcome {
+  if (!seen || seen.matches.length === 0) return outcome;
+  if (outcome.ok) {
+    const matches = [...outcome.matches];
+    for (const match of seen.matches) {
+      if (!matches.some((each) => each.card.id === match.card.id)) matches.push(match);
+    }
+    return { ...outcome, matches: matches.slice(0, SCAN_MATCHES) };
+  }
+  if (
+    outcome.reason === "no-card" ||
+    outcome.reason === "not-found" ||
+    outcome.reason === "not-carried" ||
+    outcome.reason === "unavailable"
+  ) {
+    return {
+      ok: true,
+      read: outcome.read?.found ? outcome.read : seen.read,
+      matches: seen.matches.slice(0, SCAN_MATCHES),
+      sure: false,
+    };
+  }
+  return outcome;
 }
 
 /**
@@ -254,6 +307,8 @@ async function secondLook(
   ]);
   const outcome = await readCrops([{ slot: 0, ...photo }], {
     games: await listPlayerGames(playerId),
+    /* Scrydex Vision has looked already, and was not sure. */
+    vision: false,
   });
   await recordRun(outcome.run, { playerId, kind: "card" });
   if (!outcome.ok) return null;

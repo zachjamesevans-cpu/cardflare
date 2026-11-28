@@ -4,6 +4,8 @@ import { Animated, Text, View } from "react-native";
 
 import type { CardPrices } from "./api";
 import { loadCardPrices, peekCardPrices, savedCardPrices } from "./price-cache";
+import { PriceChart } from "./price-chart";
+import { DEFAULT_PERIOD, PRICE_PERIODS, type PricePeriod } from "./price-history";
 import { Tap } from "./ui";
 import { colors, spacing } from "./theme";
 
@@ -61,6 +63,7 @@ export function CardPricesPanel({
   const [prices, setPrices] = useState<CardPrices | null>(() => peekCardPrices(cardId));
   const [at, setAt] = useState(0);
   const [open, setOpen] = useState(false);
+  const [period, setPeriod] = useState<PricePeriod>(DEFAULT_PERIOD);
   /* Faded in only when they arrive after the screen did; prices that
      were already here simply appear with it. */
   const fade = useRef(new Animated.Value(prices ? 1 : 0)).current;
@@ -162,6 +165,9 @@ export function CardPricesPanel({
       ) : (
         <Animated.View style={{ opacity: fade, gap: spacing(2) }}>
           <Panel
+            cardId={cardId}
+            period={period}
+            onPeriod={setPeriod}
             prices={prices}
             open={open}
             showing={showing ? showing.split("|") : null}
@@ -179,12 +185,18 @@ export function CardPricesPanel({
 }
 
 function Panel({
+  cardId,
+  period,
+  onPeriod,
   prices,
   open,
   showing,
   at,
   onPick,
 }: {
+  cardId: string;
+  period: PricePeriod;
+  onPeriod: (period: PricePeriod) => void;
   prices: Extract<CardPrices, { state: "ok" }>;
   /** The heading's chevron is open: the conditions, grades and source. */
   open: boolean;
@@ -202,8 +214,12 @@ function Panel({
     printing.market !== null
       ? { value: printing.market, caption: null }
       : { value: top?.market ?? 0, caption: top ? `${top.company} ${top.grade}` : null };
-  const change = formatChange(printing.change7);
-  const up = (printing.change7 ?? 0) > 0;
+  /* The move over the period picked under the chart; a printing with no
+     figure for it (too new) says nothing rather than the week's. */
+  const move = printing.trends?.[period] ?? (period === "7d" ? printing.change7 : null);
+  const change = formatChange(move);
+  const up = (move ?? 0) > 0;
+  const periodLabel = PRICE_PERIODS.find((entry) => entry.key === period)?.label ?? "";
   const range =
     printing.low !== null && printing.high !== null
       ? `${formatPrice(printing.low, printing.currency)} – ${formatPrice(printing.high, printing.currency)}`
@@ -254,7 +270,7 @@ function Panel({
               <Text style={{ color: up ? colors.accent : colors.danger, fontSize: 14, fontWeight: "800" }}>
                 {change}
               </Text>
-              <Text style={{ color: colors.textMuted, fontSize: 14, fontWeight: "600" }}>7d</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 14, fontWeight: "600" }}>{periodLabel}</Text>
             </View>
           ) : null}
         </View>
@@ -262,6 +278,16 @@ function Panel({
           {[printing.market !== null ? "Near mint" : "No ungraded sales", range].filter(Boolean).join(" · ")}
         </Text>
       </View>
+
+      {printing.market !== null ? (
+        <PriceChart
+          cardId={cardId}
+          variant={printing.variant}
+          currency={printing.currency}
+          period={period}
+          onPeriod={onPeriod}
+        />
+      ) : null}
 
       {/* Folded under the heading's chevron: every condition, every
           grade, and where the figures come from. */}

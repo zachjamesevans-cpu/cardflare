@@ -51,6 +51,7 @@ import {
   type ScanMode,
   type ScannerSettings,
 } from "@/lib/cards/scan-settings";
+import { recogniseCard, type VisionResult } from "@/lib/cards/scrydex-vision";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
 /**
@@ -112,6 +113,8 @@ export interface ReadOptions {
   careful?: boolean;
   /** False for the admin's benchmark: every mode pays for its own reads, as it would live. */
   cache?: boolean;
+  /** False when Scrydex Vision has already looked at this picture. */
+  vision?: boolean;
 }
 
 export interface RunSummary {
@@ -126,6 +129,9 @@ export interface RunSummary {
   cached: number;
   /** Slots hybrid mode sent to the second reader. */
   escalated: number[];
+  /** Pictures sent to Scrydex Vision, and how many it was sure of (no AI read). */
+  vision: number;
+  visionSure: number;
   /** Most cards read upside down: the page was photographed turned round. */
   upsideDown: boolean;
   matched: number;
@@ -542,6 +548,8 @@ export const emptyRun = (mode: ScanMode): RunSummary => ({
   cards: 0,
   cached: 0,
   escalated: [],
+  vision: 0,
+  visionSure: 0,
   upsideDown: false,
   matched: 0,
   review: 0,
@@ -583,7 +591,28 @@ export async function readCrops(
   if (!keys[primary]) return finish({ ok: false, reason: "no-key", run });
 
   const bySlot = new Map(crops.map((crop) => [crop.slot, crop]));
-  const toRead = crops.filter((crop) => !crop.looksEmpty);
+  const nonEmpty = crops.filter((crop) => !crop.looksEmpty);
+
+  /* 0: Scrydex Vision, every pocket at once. A pocket it is sure of
+     (vision-rules.ts) is matched there and never sent to an AI reader;
+     the rest are read as before. Not for the admin's benchmark (which
+     compares the AI readers) or a careful second read of one pocket
+     (Scrydex would say what it said the first time). */
+  const byVision = new Map<number, VisionResult>();
+  if (options.vision !== false && !options.careful && options.cache !== false) {
+    const seen = await Promise.all(
+      nonEmpty.map(
+        async (crop) =>
+          [crop.slot, await recogniseCard(crop.bytes, crop.mediaType)] as const,
+      ),
+    );
+    run.vision = seen.filter(([, result]) => result !== null).length;
+    for (const [slot, result] of seen) {
+      if (result?.sure) byVision.set(slot, result);
+    }
+    run.visionSure = byVision.size;
+  }
+  const toRead = nonEmpty.filter((crop) => !byVision.has(crop.slot));
 
   let first = await readWith(primary, toRead, withSettings, run);
   /* The primary down altogether: the other reader, once, when it has a key. */
@@ -592,7 +621,12 @@ export async function readCrops(
     primary = otherOf(primary);
     first = await readWith(primary, toRead, withSettings, run);
   }
-  if (first.failed && first.reads.size === 0 && toRead.length > 0) {
+  if (
+    first.failed &&
+    first.reads.size === 0 &&
+    toRead.length > 0 &&
+    byVision.size === 0
+  ) {
     return finish({ ok: false, reason: first.failed, run });
   }
 
@@ -744,6 +778,23 @@ export async function readCrops(
         glare,
       };
       if (crop.looksEmpty) return empty;
+      const sure = byVision.get(slot);
+      if (sure) {
+        return {
+          slot,
+          state: "found",
+          read: sure.read,
+          matches: sure.matches,
+          sure: true,
+          position,
+          status: "matched",
+          confidence: 0.95,
+          reasons: ["artwork matches"],
+          printingUncertain:
+            !sure.printingSettled && sure.matches[0].card.printings.length > 1,
+          glare,
+        };
+      }
       if (!seen) {
         const v = verdict({ kind: "none", readerSaw: false }, thresholds);
         return { slot, state: "unread", read: null, position, ...v, glare };
@@ -870,6 +921,8 @@ function logRun(outcome: ReadOutcome): void {
     cards: run.cards,
     cached: run.cached,
     escalated: run.escalated.length,
+    vision: run.vision,
+    visionSure: run.visionSure,
     matched: run.matched,
     review: run.review,
     unrecognized: run.unrecognized,

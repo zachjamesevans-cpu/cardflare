@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
+import type { PriceHistory, PricePeriod } from "./price-history";
 import { EXPERIMENT_API_BASE, experimentPath, UI_EXPERIMENT } from "./ui-experiment";
 import type { GiftBar } from "./gift-copy";
 import { clearCache } from "./cache";
@@ -1782,6 +1783,8 @@ export interface PrintingPrices {
   low: number | null;
   high: number | null;
   change7: number | null;
+  /** By period ("7d", "30d", "90d", "180d"); absent from answers cached before it. */
+  trends?: Partial<Record<PricePeriod, number>>;
   conditions: { condition: string; market: number }[];
   graded: { company: string; grade: string; market: number }[];
 }
@@ -1793,6 +1796,13 @@ export type CardPrices =
 
 export const getCardPrices = (cardId: string) =>
   call<{ prices: CardPrices }>("GET", `/api/v1/cards/${encodeURIComponent(cardId)}/prices`);
+
+/** Six months of near-mint prices, for the chart (src/price-chart.tsx). */
+export const getCardPriceHistory = (cardId: string) =>
+  call<{ history: PriceHistory }>(
+    "GET",
+    `/api/v1/cards/${encodeURIComponent(cardId)}/price-history`,
+  );
 
 export const getCardPage = (cardId: string) =>
   call<{ page: CardPage }>("GET", `/api/v1/cards/${encodeURIComponent(cardId)}/page`);
