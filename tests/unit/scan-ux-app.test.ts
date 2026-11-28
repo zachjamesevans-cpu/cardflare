@@ -53,7 +53,7 @@ const between = (text: string, from: string, to: string) => {
 describe("the words", () => {
   it("mirror the website's One scanner block, word for word", () => {
     for (const name of [
-      "FREE_SCANS_PER_DAY",
+      "FREE_SCANS",
       "SCAN_TITLE",
       "SCAN_INTRO_SINGLE",
       "SCAN_INTRO_PAGES",

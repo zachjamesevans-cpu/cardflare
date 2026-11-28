@@ -3084,6 +3084,13 @@ export const getScanRights = () =>
     (result) => result.rights ?? NO_SCAN_RIGHTS,
   );
 
+/** The sample binder page, read (the website's src/lib/cards/scan-demo.ts). */
+export const getScanDemo = () =>
+  call<{ demo: { photo: string; pockets: PocketOutcome[] } }>(
+    "GET",
+    "/api/v1/cards/scan/demo",
+  ).then((result) => result.demo);
+
 /** One pocket of a scanned page: nothing there, a card and its guesses, or unread. */
 export type PocketOutcome =
   | {

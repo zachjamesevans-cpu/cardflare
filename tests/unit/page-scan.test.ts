@@ -86,6 +86,7 @@ function chain(result: () => unknown) {
   for (const name of ["select", "order", "in", "limit", "eq", "is", "update"])
     self[name] = () => self;
   self.maybeSingle = async () => result();
+  self.insert = async () => ({ error: null });
   self.then = (resolve: (value: unknown) => unknown) => resolve(result());
   return self;
 }
@@ -235,58 +236,36 @@ vi.mock("@/lib/cards/search", () => ({
   searchCards: async () => [],
 }));
 
+const recognise = vi.fn();
+vi.mock("@/lib/cards/scrydex-vision", () => ({
+  visionConfigured: () => true,
+  recogniseCard: (bytes: Uint8Array, mediaType: string) => recognise(bytes, mediaType),
+}));
+
 describe("reading a page", () => {
   const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
   const who = { playerId: "page-player", userId: "user-1" };
-  const prompts: string[] = [];
 
   beforeEach(() => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
-    prompts.length = 0;
     binderCards = [{ id: "card-zoro", canonical_card_number: "OP01-025" }];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: unknown, init: RequestInit) => {
-        const body = JSON.parse(String(init.body)) as {
-          messages: { content: { type: string; text?: string }[] }[];
-        };
-        prompts.push(body.messages[0].content[1].text ?? "");
-        return new Response(
-          JSON.stringify({
-            id: "msg",
-            type: "message",
-            role: "assistant",
-            model: "test",
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  layout: "one-card",
-                  found: true,
-                  game: "one-piece",
-                  name: "Roronoa Zoro",
-                  englishName: "Roronoa Zoro",
-                  number: "OP01-025",
-                  setCode: "OP01",
-                }),
-              },
-            ],
-            stop_reason: "end_turn",
-            stop_sequence: null,
-            usage: { input_tokens: 1, output_tokens: 1 },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }),
-    );
+    recognise.mockReset();
+    recognise.mockResolvedValue({
+      matches: [{ card: { id: "card-zoro", printings: [] }, printingId: null }],
+      sure: true,
+      printingSettled: false,
+      read: {
+        found: true,
+        game: "one-piece",
+        name: "Roronoa Zoro",
+        englishName: "Roronoa Zoro",
+        number: "OP01-025",
+        setCode: "",
+      },
+      paid: true,
+    });
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
-  });
-
-  it("reads only the pockets that were sent, as pockets, and leaves the rest empty", async () => {
+  it("names only the pockets that were sent, each by Scrydex, and leaves the rest empty", async () => {
     const scan = await import("@/lib/cards/scan");
     const cells = Array.from({ length: 9 }, (_, slot) => (slot < 2 ? JPEG : null));
     const outcome = await scan.scanPage(who, cells);
@@ -303,8 +282,7 @@ describe("reading a page", () => {
       "empty",
       "empty",
     ]);
-    expect(prompts).toHaveLength(2);
-    expect(prompts[0]).toContain("Read only the card in the middle");
+    expect(recognise).toHaveBeenCalledTimes(2);
   });
 
   it("refuses a page that is not nine pockets", async () => {

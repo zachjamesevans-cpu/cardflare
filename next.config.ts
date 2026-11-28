@@ -75,6 +75,8 @@ const nextConfig: NextConfig = {
    */
   outputFileTracingIncludes: {
     "/api/v1/scans/pages": OPENCV,
+    /* The sample page is cut by OpenCV and read from its own file. */
+    "/api/v1/cards/scan/demo": [...OPENCV, "./public/scan-demo/**"],
     "/profile/binder": OPENCV,
     "/profile/binders/*": OPENCV,
     "/admin/scanner": OPENCV,
