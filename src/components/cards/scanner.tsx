@@ -12,6 +12,7 @@ import {
 } from "@/components/cards/card-viewer";
 import { preparePage, sendPage, sendRefusalLine } from "@/components/cards/page-scan";
 import { readPhoto } from "@/components/cards/scan-card";
+import { SamplePage } from "@/components/cards/sample-page";
 import { ProMark } from "@/components/stores/ultra-mark";
 import { ProWords } from "@/components/stores/pro-words";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -37,7 +38,9 @@ import {
   SENDING_PAGE,
   START_EARLIER,
   START_LATER,
+  SCAN_YOUR_OWN,
   TAKE_PHOTO,
+  TRY_SAMPLE_PAGE,
   firstEmptyPage,
   freeScansLeftLine,
   pageAddedLine,
@@ -94,7 +97,9 @@ type Step =
   | { kind: "reading" }
   | { kind: "found"; item: ViewerItem }
   | { kind: "pro"; why: string }
-  | { kind: "refused"; line: string };
+  | { kind: "refused"; line: string }
+  /* The sample binder page (sample-page.tsx). */
+  | { kind: "sample" };
 
 /** How long "Page 4 added..." stays up. */
 export const TOAST_MS = 4000;
@@ -325,7 +330,16 @@ export function Scanner({
       />
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center gap-5 pt-10 text-center">
-        {step.kind === "pro" ? (
+        {step.kind === "sample" ? (
+          <SamplePage
+            imagesEnabled={imagesEnabled}
+            action={
+              canShoot && rights.singles === "on" && singlesLeft !== 0
+                ? { label: SCAN_YOUR_OWN, onPress: again }
+                : null
+            }
+          />
+        ) : step.kind === "pro" ? (
           <ProScreen why={step.why} onAgain={again} />
         ) : step.kind === "refused" ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4">
@@ -388,6 +402,18 @@ export function Scanner({
                 </>
               )}
             </div>
+
+            {/* The sample page: the scanner at work on a real page, for
+                nothing (scan-demo.ts). */}
+            {rights.demo && !anyPage && !retake && (
+              <button
+                type="button"
+                onClick={() => setStep({ kind: "sample" })}
+                className="cursor-pointer text-sm font-semibold text-accent hover:underline"
+              >
+                {TRY_SAMPLE_PAGE}
+              </button>
+            )}
 
             {/* Where the next page goes, once a page has gone. */}
             {anyPage && !retake && (

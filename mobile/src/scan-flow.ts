@@ -21,6 +21,10 @@ export interface ScanRights {
   singles: "on" | "used-up" | null;
   singlesLeft: number | null;
   pages: "on" | "pro-door" | null;
+  /** A Pro account's scans left in thirty days; absent from older servers. */
+  monthLeft?: number | null;
+  /** "Try a sample page" is on offer. */
+  demo?: boolean;
 }
 
 /** Nothing at all: before the server has said, and when it says no. */

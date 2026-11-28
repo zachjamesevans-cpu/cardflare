@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import {
   SCRYDEX_BASE_URL,
   SCRYDEX_GAMES,
@@ -10,7 +12,7 @@ import { SCAN_GAMES, type ScanGame, type ScanRead } from "@/lib/cards/scan-rules
 import { cardResultsByIds } from "@/lib/cards/search";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
-import { judgeVision, readVisionBody } from "./vision-rules";
+import { judgeVision, readVisionBody, type VisionAnswer } from "./vision-rules";
 
 /**
  * Scrydex Vision: a photo of a card in, the card it shows out, matched
@@ -42,7 +44,7 @@ export function visionConfigured(): boolean {
 }
 
 export interface VisionResult {
-  /** Our cards, best first, each with the printing Scrydex saw. */
+  /** Our cards, best first, each with the printing Scrydex saw. Empty when it saw none. */
   matches: ScanMatch[];
   /** The top card is Scrydex's sure answer. */
   sure: boolean;
@@ -50,25 +52,47 @@ export interface VisionResult {
   printingSettled: boolean;
   /** What the scanner shows as "read": the top card's own name and number. */
   read: ScanRead;
+  /** A new request to Scrydex (5 credits), not an answer kept from before. */
+  paid: boolean;
 }
 
-/** Scrydex's matches for one photo, in our catalogue; null when it could not help. */
-export async function recogniseCard(
+/** Kept with scan_recognitions' key: the picture's hash, and who answered. */
+const CACHE = { provider: "scrydex", model: "vision", prompt_version: 1 } as const;
+
+const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * Scrydex's answer for a picture: from scan_recognitions when the same
+ * picture was sent before (a retry, a pocket read again, the sample
+ * page), otherwise one request, kept a month. "failed" when Scrydex
+ * could not be reached or refused.
+ */
+async function identify(
   bytes: Uint8Array,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
-): Promise<VisionResult | null> {
-  if (!visionConfigured()) return null;
+): Promise<{ answer: VisionAnswer; paid: boolean } | "failed"> {
+  const admin = getSupabaseAdmin();
+  const hash = hashOf(bytes);
+  const { data: kept } = await admin
+    .from("scan_recognitions")
+    .select("read")
+    .eq("hash", hash)
+    .eq("provider", CACHE.provider)
+    .eq("model", CACHE.model)
+    .eq("prompt_version", CACHE.prompt_version)
+    .maybeSingle();
+  const cached = kept ? readVisionBody({ data: kept.read }) : null;
+  if (cached) return { answer: cached, paid: false };
+
   const key = process.env.SCRYDEX_API_KEY!.trim();
   const team = process.env.SCRYDEX_TEAM_ID!.trim();
-
   let body: unknown;
   try {
     const form = new FormData();
-    const extension = mediaType.split("/")[1];
     form.append(
       "image",
       new Blob([new Uint8Array(bytes)], { type: mediaType }),
-      `card.${extension}`,
+      `card.${mediaType.split("/")[1]}`,
     );
     /* No "games": Scrydex looks in every game by default, and a list of
        several (comma-separated, as its docs show) matched nothing at all
@@ -78,28 +102,63 @@ export async function recogniseCard(
       headers: { "x-api-key": key, "x-team-id": team, accept: "application/json" },
       body: form,
       cache: "no-store",
-      /* A person is holding a card up to a camera: past this, the AI reader. */
-      signal: AbortSignal.timeout(8_000),
+      /* A person is holding a card up to a camera. */
+      signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
       console.error("Scrydex Vision failed", response.status);
-      return null;
+      return "failed";
     }
     body = await response.json();
   } catch (error) {
-    console.error(
-      "Scrydex Vision failed",
-      error instanceof Error ? error.name : "Error",
-    );
-    return null;
+    console.error("Scrydex Vision failed", error instanceof Error ? error.name : "Error");
+    return "failed";
   }
-
   const answer = readVisionBody(body);
-  if (!answer) return null;
+  if (!answer) return "failed";
+
+  /* Only what judging needs is kept: the analysis and the ranked ids. */
+  const { error } = await admin.from("scan_recognitions").upsert({
+    hash,
+    ...CACHE,
+    read: {
+      analysis: { game: answer.game, type: answer.graded ? "graded" : "raw" },
+      matches: answer.matches.map((match) => ({
+        score: match.score,
+        variant: match.variant,
+        card: { id: match.externalId },
+      })),
+    },
+  });
+  if (error) console.error("Could not keep a Scrydex answer", error.code);
+  return { answer, paid: true };
+}
+
+/**
+ * Scrydex's matches for one picture, in our catalogue. "failed" when
+ * Scrydex could not answer; an empty `matches` when it answered and saw
+ * nothing we carry (a game we do not scan, a blank pocket, a blur).
+ */
+export async function recogniseCard(
+  bytes: Uint8Array,
+  mediaType: "image/jpeg" | "image/png" | "image/webp",
+): Promise<VisionResult | "failed"> {
+  if (!visionConfigured()) return "failed";
+  const identified = await identify(bytes, mediaType);
+  if (identified === "failed") return "failed";
+  const { answer, paid } = identified;
+
+  const nothing: VisionResult = {
+    matches: [],
+    sure: false,
+    printingSettled: false,
+    read: { found: false, game: "other", name: "", englishName: "", number: "", setCode: "" },
+    paid,
+  };
   const game = answer.game ? SEGMENT_TO_GAME.get(answer.game) : undefined;
-  if (!game) return null;
+  if (!game) return nothing;
   const judged = judgeVision(answer.matches);
-  if (judged.picks.length === 0) return null;
+  if (judged.picks.length === 0) return { ...nothing, read: { ...nothing.read, game } };
 
   const { data, error } = await getSupabaseAdmin()
     .from("cards")
@@ -110,15 +169,12 @@ export async function recogniseCard(
       "provider_external_id",
       judged.picks.map((pick) => pick.externalId),
     );
-  if (error || !data) return null;
+  if (error || !data) return "failed";
   const ours = new Map(
     data.map((row) => [row.provider_external_id as string, row.id as string]),
   );
   const cards = new Map(
-    (await cardResultsByIds([...new Set(ours.values())])).map((card) => [
-      card.id,
-      card,
-    ]),
+    (await cardResultsByIds([...new Set(ours.values())])).map((card) => [card.id, card]),
   );
 
   const matches: ScanMatch[] = [];
@@ -131,7 +187,7 @@ export async function recogniseCard(
       (card.printings.length === 1 ? card.printings[0] : null);
     matches.push({ card, printingId: printing ? printing.id : null });
   }
-  if (matches.length === 0) return null;
+  if (matches.length === 0) return { ...nothing, read: { ...nothing.read, game } };
 
   /* Sure only when the card Scrydex was sure of is the one we hold. */
   const topIsOurs = ours.get(judged.picks[0].externalId) === matches[0].card.id;
@@ -139,8 +195,7 @@ export async function recogniseCard(
   return {
     matches,
     sure: judged.sure && topIsOurs,
-    printingSettled:
-      judged.printingSettled && topIsOurs && matches[0].printingId !== null,
+    printingSettled: judged.printingSettled && topIsOurs && matches[0].printingId !== null,
     read: {
       found: true,
       game,
@@ -149,5 +204,6 @@ export async function recogniseCard(
       number: top.canonicalCardNumber,
       setCode: "",
     },
+    paid,
   };
 }

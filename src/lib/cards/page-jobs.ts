@@ -20,7 +20,8 @@ import {
 import { readPagePhoto, type DetectMethod } from "@/lib/cards/page-vision";
 import {
   photoType,
-  scannerAccess,
+  chargeScans,
+  scanRights,
   withoutKeys,
   type PocketOutcome,
 } from "@/lib/cards/scan";
@@ -126,7 +127,10 @@ export async function sendPage(
   | { ok: false; reason: PageSendRefusal }
 > {
   if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
-  if ((await scannerAccess(who)) !== "on") return { ok: false, reason: "not-allowed" };
+  const rights = await scanRights(who);
+  if (rights.pages !== "on") return { ok: false, reason: "not-allowed" };
+  /* A Pro month's scans used up: a page would read none of its cards. */
+  if (rights.monthLeft === 0) return { ok: false, reason: "monthly-scans" };
   if ((await binderOwner(input.binderId)) !== who.playerId) {
     return { ok: false, reason: "not-yours" };
   }
@@ -448,6 +452,7 @@ export async function readPage(id: string): Promise<void> {
       looked = await lookAt(row, page.bytes, corners, games, settings);
     }
     const { outcome } = looked;
+    await chargeScans(row.player_id, outcome.run.paid ?? 0);
     if (!outcome.ok) {
       await finish(row, {
         status: "failed",
@@ -567,6 +572,7 @@ export async function rescanPocket(
       pageScanId: row.id,
       kind: "pocket",
     });
+    await chargeScans(who.playerId, outcome.run.paid ?? 0);
     if (!outcome.ok) {
       return {
         ok: false,
@@ -891,10 +897,7 @@ export async function sweepPageScans(): Promise<{ failed: number; removed: numbe
   const readsCutoff = new Date(Date.now() - KEEP_READS_MS).toISOString();
   await admin.from("scan_recognitions").delete().lt("created_at", readsCutoff);
   await admin.from("binder_scan_placements").delete().lt("created_at", readsCutoff);
-  /* Free single scans only count for a day; two is plenty of history. */
-  await admin
-    .from("card_scans")
-    .delete()
-    .lt("created_at", new Date(Date.now() - 2 * DAY_MS).toISOString());
+  /* card_scans is kept: the free scans are once per account, and a Pro
+     month is counted from it (scan.ts). One small row per card read. */
   return { failed, removed: (old ?? []).length };
 }

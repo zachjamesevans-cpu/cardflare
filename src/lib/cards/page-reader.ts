@@ -51,7 +51,7 @@ import {
   type ScanMode,
   type ScannerSettings,
 } from "@/lib/cards/scan-settings";
-import { recogniseCard, type VisionResult } from "@/lib/cards/scrydex-vision";
+import { recogniseCard, visionConfigured } from "@/lib/cards/scrydex-vision";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
 /**
@@ -113,12 +113,11 @@ export interface ReadOptions {
   careful?: boolean;
   /** False for the admin's benchmark: every mode pays for its own reads, as it would live. */
   cache?: boolean;
-  /** False when Scrydex Vision has already looked at this picture. */
-  vision?: boolean;
 }
 
 export interface RunSummary {
-  mode: ScanMode;
+  /** "scrydex" for every live scan now; the AI modes for the admin's benchmark. */
+  mode: ScanMode | "scrydex";
   calls: ProviderCall[];
   /** Calls made again after a failure: a provider down, the other tried. */
   retries: number;
@@ -129,9 +128,8 @@ export interface RunSummary {
   cached: number;
   /** Slots hybrid mode sent to the second reader. */
   escalated: number[];
-  /** Pictures sent to Scrydex Vision, and how many it was sure of (no AI read). */
-  vision: number;
-  visionSure: number;
+  /** Pictures Scrydex was paid to name (an answer kept from before is free). */
+  paid?: number;
   /** Most cards read upside down: the page was photographed turned round. */
   upsideDown: boolean;
   matched: number;
@@ -539,7 +537,7 @@ async function tiebreak(
 /* ---- The whole read ------------------------------------------------- */
 
 /** A run that made no calls. */
-export const emptyRun = (mode: ScanMode): RunSummary => ({
+export const emptyRun = (mode: ScanMode | "scrydex"): RunSummary => ({
   mode,
   calls: [],
   retries: 0,
@@ -548,8 +546,6 @@ export const emptyRun = (mode: ScanMode): RunSummary => ({
   cards: 0,
   cached: 0,
   escalated: [],
-  vision: 0,
-  visionSure: 0,
   upsideDown: false,
   matched: 0,
   review: 0,
@@ -566,6 +562,9 @@ export async function readCrops(
   crops: readonly ScanCrop[],
   options: ReadOptions,
 ): Promise<ReadOutcome> {
+  /* Scrydex names every live scan's cards. The AI readers below are only
+     asked by the admin's benchmark, which names its mode. */
+  if (!options.mode && visionConfigured()) return readWithScrydex(crops);
   const started = Date.now();
   const settings = options.settings ?? (await scannerSettings());
   const mode = options.mode ?? settings.mode;
@@ -591,28 +590,7 @@ export async function readCrops(
   if (!keys[primary]) return finish({ ok: false, reason: "no-key", run });
 
   const bySlot = new Map(crops.map((crop) => [crop.slot, crop]));
-  const nonEmpty = crops.filter((crop) => !crop.looksEmpty);
-
-  /* 0: Scrydex Vision, every pocket at once. A pocket it is sure of
-     (vision-rules.ts) is matched there and never sent to an AI reader;
-     the rest are read as before. Not for the admin's benchmark (which
-     compares the AI readers) or a careful second read of one pocket
-     (Scrydex would say what it said the first time). */
-  const byVision = new Map<number, VisionResult>();
-  if (options.vision !== false && !options.careful && options.cache !== false) {
-    const seen = await Promise.all(
-      nonEmpty.map(
-        async (crop) =>
-          [crop.slot, await recogniseCard(crop.bytes, crop.mediaType)] as const,
-      ),
-    );
-    run.vision = seen.filter(([, result]) => result !== null).length;
-    for (const [slot, result] of seen) {
-      if (result?.sure) byVision.set(slot, result);
-    }
-    run.visionSure = byVision.size;
-  }
-  const toRead = nonEmpty.filter((crop) => !byVision.has(crop.slot));
+  const toRead = crops.filter((crop) => !crop.looksEmpty);
 
   let first = await readWith(primary, toRead, withSettings, run);
   /* The primary down altogether: the other reader, once, when it has a key. */
@@ -621,12 +599,7 @@ export async function readCrops(
     primary = otherOf(primary);
     first = await readWith(primary, toRead, withSettings, run);
   }
-  if (
-    first.failed &&
-    first.reads.size === 0 &&
-    toRead.length > 0 &&
-    byVision.size === 0
-  ) {
+  if (first.failed && first.reads.size === 0 && toRead.length > 0) {
     return finish({ ok: false, reason: first.failed, run });
   }
 
@@ -778,23 +751,6 @@ export async function readCrops(
         glare,
       };
       if (crop.looksEmpty) return empty;
-      const sure = byVision.get(slot);
-      if (sure) {
-        return {
-          slot,
-          state: "found",
-          read: sure.read,
-          matches: sure.matches,
-          sure: true,
-          position,
-          status: "matched",
-          confidence: 0.95,
-          reasons: ["artwork matches"],
-          printingUncertain:
-            !sure.printingSettled && sure.matches[0].card.printings.length > 1,
-          glare,
-        };
-      }
       if (!seen) {
         const v = verdict({ kind: "none", readerSaw: false }, thresholds);
         return { slot, state: "unread", read: null, position, ...v, glare };
@@ -890,6 +846,97 @@ export async function readCrops(
   return finish({ ok: true, pockets: pockets.map(stripVerdict), run });
 }
 
+const SCRYDEX_AT_ONCE = 4;
+
+/**
+ * Every pocket named by Scrydex Vision (scrydex-vision.ts), all at once.
+ * A sure match is matched (green); a match it was unsure of is for the
+ * player to check (yellow), with its other guesses; a card it could not
+ * name is for the player to find (red); a pocket the photo shows empty
+ * is never sent. The same picture sent again is answered from what was
+ * kept, for nothing.
+ */
+async function readWithScrydex(crops: readonly ScanCrop[]): Promise<ReadOutcome> {
+  const started = Date.now();
+  const run = emptyRun("scrydex");
+  /* Four at a time: nine at once left the slowest past its timeout. */
+  const toSend = crops.filter((crop) => !crop.looksEmpty);
+  const seen = new Map<number, Awaited<ReturnType<typeof recogniseCard>>>();
+  for (let at = 0; at < toSend.length; at += SCRYDEX_AT_ONCE) {
+    const batch = toSend.slice(at, at + SCRYDEX_AT_ONCE);
+    const answers = await Promise.all(
+      batch.map((crop) => recogniseCard(crop.bytes, crop.mediaType)),
+    );
+    batch.forEach((crop, index) => seen.set(crop.slot, answers[index]));
+  }
+  run.cards = seen.size;
+  run.paid = [...seen.values()].filter(
+    (result) => result !== "failed" && result.paid,
+  ).length;
+  run.cached =
+    seen.size - run.paid - [...seen.values()].filter((r) => r === "failed").length;
+
+  const pockets = crops.map((crop): PocketOutcome => {
+    const slot = crop.slot;
+    const position = slotName(slot);
+    const glare = Boolean(crop.glare);
+    const result = seen.get(slot);
+    if (crop.looksEmpty || !result) {
+      return {
+        slot,
+        state: "empty",
+        position,
+        status: "empty",
+        confidence: 1,
+        reasons: [],
+        glare,
+      };
+    }
+    if (result === "failed" || result.matches.length === 0) {
+      return {
+        slot,
+        state: "unread",
+        read: result === "failed" ? null : result.read,
+        position,
+        status: "unrecognized",
+        confidence: 0,
+        reasons: [result === "failed" ? "not read" : "no card matched the picture"],
+        glare,
+      };
+    }
+    const reasons = [result.sure ? "artwork matches" : "artwork close, not certain"];
+    if (glare) reasons.push("glare over the card");
+    return {
+      slot,
+      state: "found",
+      read: result.read,
+      matches: result.matches,
+      sure: result.sure,
+      position,
+      status: result.sure ? "matched" : "ambiguous",
+      confidence: result.sure ? 0.95 : 0.5,
+      reasons,
+      printingUncertain:
+        !result.printingSettled && result.matches[0].card.printings.length > 1,
+      glare,
+    };
+  });
+
+  for (const pocket of pockets) {
+    if (pocket.status === "matched") run.matched += 1;
+    else if (pocket.status === "ambiguous") run.review += 1;
+    else if (pocket.status === "unrecognized") run.unrecognized += 1;
+    else run.empty += 1;
+  }
+  run.ms = Date.now() - started;
+  const outcome: ReadOutcome =
+    seen.size > 0 && [...seen.values()].every((result) => result === "failed")
+      ? { ok: false, reason: "unavailable", run }
+      : { ok: true, pockets, run };
+  logRun(outcome);
+  return outcome;
+}
+
 /** The verdict's needsReview is the status's to say: not sent to clients. */
 function stripVerdict(
   pocket: PocketOutcome & { needsReview?: boolean },
@@ -921,8 +968,7 @@ function logRun(outcome: ReadOutcome): void {
     cards: run.cards,
     cached: run.cached,
     escalated: run.escalated.length,
-    vision: run.vision,
-    visionSure: run.visionSure,
+    paid: run.paid ?? 0,
     matched: run.matched,
     review: run.review,
     unrecognized: run.unrecognized,

@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -65,7 +66,9 @@ import {
   SENDING_PAGE,
   START_EARLIER,
   START_LATER,
+  SCAN_YOUR_OWN,
   TAKE_PHOTO,
+  TRY_SAMPLE_PAGE,
   firstEmptyPage,
   freeScansLeftLine,
   pageAddedLine,
@@ -82,6 +85,7 @@ import {
 } from "./scan-flow";
 import { frameInPhoto, guideFrame, scanResize } from "./scan-frame";
 import { scanHit } from "./scan-hit";
+import { SamplePage } from "./sample-page";
 import { Stepper } from "./stepper";
 import { colors, gutter, radius, spacing } from "./theme";
 import { AsyncButton, Body, Button, Loading, SheetClose, Tap } from "./ui";
@@ -128,7 +132,9 @@ type Step =
   | { kind: "reading" }
   | { kind: "viewer"; pocket: ViewerPocket }
   | { kind: "pro"; why: "pages" | "daily-singles" }
-  | { kind: "refused"; line: string };
+  | { kind: "refused"; line: string }
+  /* The sample binder page (sample-page.tsx). */
+  | { kind: "sample" };
 
 /** A page just shot, on its way to be read. */
 interface ShotPage {
@@ -610,7 +616,19 @@ function Scanner({
   const pagesOut = queue.length > 0;
 
   let body: ReactNode;
-  if (step.kind === "reading") {
+  if (step.kind === "sample") {
+    body = (
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: spacing(4) }}>
+        <SamplePage
+          action={
+            rights.singles === "on" && rights.singlesLeft !== 0 && !finishing
+              ? { label: SCAN_YOUR_OWN, onPress: again }
+              : null
+          }
+        />
+      </ScrollView>
+    );
+  } else if (step.kind === "reading") {
     body = (
       <View style={{ flex: 1, justifyContent: "center" }}>
         <Loading label={READING_CARD} />
@@ -678,6 +696,19 @@ function Scanner({
             <Text style={styles.hint}>{FILL_THE_FRAME}</Text>
             {rights.singlesLeft !== null ? (
               <Text style={styles.small}>{freeScansLeftLine(rights.singlesLeft)}</Text>
+            ) : null}
+            {/* The sample page: the scanner at work on a real page, for
+                nothing (the website's scan-demo.ts). */}
+            {rights.demo && !pagesOut ? (
+              <Tap
+                onPress={() => setStep({ kind: "sample" })}
+                accessibilityRole="button"
+                style={{ paddingVertical: spacing(1) }}
+              >
+                <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "700" }}>
+                  {TRY_SAMPLE_PAGE}
+                </Text>
+              </Tap>
             ) : null}
           </View>
         )}

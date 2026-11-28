@@ -287,24 +287,68 @@ describe("Scrydex Vision in the scanner", () => {
     expect(judged.sure).toBe(false);
   });
 
-  it("is asked before the AI reader, for a single card and for each pocket", () => {
+  it("names every live scan's cards; the AI readers are only the admin's benchmark", () => {
     const scan = read("src/lib/cards/scan.ts");
-    expect(scan.indexOf("await recogniseCard(")).toBeGreaterThan(-1);
-    expect(scan.indexOf("await recogniseCard(")).toBeLessThan(
-      scan.indexOf("await readCard(bytes, mediaType)"),
-    );
-    /* The second look does not pay Scrydex twice. */
-    expect(scan).toContain("vision: false");
+    expect(scan).toContain("await recogniseCard(bytes, mediaType)");
+    expect(scan).not.toContain("@anthropic-ai/sdk");
     const reader = read("src/lib/cards/page-reader.ts");
     expect(reader).toContain(
-      "options.vision !== false && !options.careful && options.cache !== false",
+      "if (!options.mode && visionConfigured()) return readWithScrydex(crops);",
     );
-    expect(reader).toContain("nonEmpty.filter((crop) => !byVision.has(crop.slot))");
+    /* The benchmark names its mode, so it still compares the AI readers. */
+    expect(read("src/lib/cards/scan-bench.ts")).toMatch(
+      /readCrops\(crops, \{[^}]*mode,/,
+    );
+  });
+
+  it("keeps each answer by the picture's hash, so the same photo is paid once", () => {
+    const vision = read("src/lib/cards/scrydex-vision.ts");
+    expect(vision).toContain('.from("scan_recognitions")');
+    expect(vision).toContain("return { answer: cached, paid: false };");
+    expect(read("src/lib/cards/page-jobs.ts")).toContain(
+      "await chargeScans(row.player_id, outcome.run.paid ?? 0);",
+    );
+  });
+
+  it("sends a page's pockets a few at a time, not all nine at once", () => {
+    expect(read("src/lib/cards/page-reader.ts")).toContain(
+      "const SCRYDEX_AT_ONCE = 4;",
+    );
   });
 
   it("never names a card our catalogue does not hold", () => {
     const vision = read("src/lib/cards/scrydex-vision.ts");
     expect(vision).toContain('.eq("provider_key", SCRYDEX_KEY)');
     expect(vision).toContain("judged.sure && topIsOurs");
+  });
+});
+
+describe("the sample page", () => {
+  it("is offered only once its photo is on the deploy", () => {
+    const rules = read("src/lib/cards/scan-rules.ts");
+    expect(rules).toContain("export const SCAN_DEMO_READY = false;");
+    expect(read("src/lib/cards/scan.ts")).toContain("const demo = SCAN_DEMO_READY;");
+    expect(read("src/lib/cards/scan-demo.ts")).toContain(
+      "return SCAN_DEMO_READY && visionConfigured();",
+    );
+  });
+
+  it("is read by the real page scanner, from its own file, and kept at the edge", () => {
+    const demo = read("src/lib/cards/scan-demo.ts");
+    expect(demo).toContain("await readPagePhoto(bytes)");
+    expect(demo).toContain("await readCrops(");
+    const route = read("src/app/api/v1/cards/scan/demo/route.ts");
+    expect(route).toContain("s-maxage=86400");
+    expect(read("next.config.ts")).toContain('"./public/scan-demo/**"');
+  });
+
+  it("is a step of the scanner on both platforms, behind rights.demo", () => {
+    const web = read("src/components/cards/scanner.tsx");
+    expect(web).toContain("rights.demo && !anyPage && !retake");
+    expect(web).toContain("<SamplePage");
+    const app = read("mobile/src/card-scanner.tsx");
+    expect(app).toContain("rights.demo && !pagesOut");
+    expect(app).toContain("<SamplePage");
+    expect(read("mobile/src/api.ts")).toContain('"/api/v1/cards/scan/demo"');
   });
 });

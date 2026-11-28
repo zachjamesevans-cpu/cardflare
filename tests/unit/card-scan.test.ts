@@ -61,24 +61,30 @@ describe("reading a collector number", () => {
   });
 });
 
-/* ---- The server, with the database and the network faked ------------ */
+/* ---- The server, with the database and Scrydex faked --------------- */
 
 const adminRow = vi.fn();
 const playerRow = vi.fn();
-const cardRows = vi.fn();
-const cardResultsByIds = vi.fn();
-const searchCards = vi.fn();
+const recognise = vi.fn();
+const inserted: unknown[] = [];
 
-/* Free scans already used today, as the card_scans count returns it. */
-let freeUsed = 0;
+/* Cards already read for this account, as the card_scans count returns it. */
+let used = 0;
+let sinceAsked: string | null = null;
 
 function chain(result: () => unknown) {
   const self: Record<string, unknown> = {};
-  for (const name of ["select", "eq", "in", "order", "gte"]) self[name] = () => self;
-  self.insert = async () => ({ error: null });
+  for (const name of ["select", "eq", "in", "order"]) self[name] = () => self;
+  self.gte = (_column: string, value: string) => {
+    sinceAsked = value;
+    return self;
+  };
+  self.insert = async (rows: unknown) => {
+    inserted.push(rows);
+    return { error: null };
+  };
   self.then = (resolve: (value: unknown) => unknown) =>
-    resolve({ count: freeUsed, data: [] });
-  self.limit = async () => result();
+    resolve({ count: used, data: [] });
   self.maybeSingle = async () => result();
   return self;
 }
@@ -91,13 +97,14 @@ vi.mock("@/lib/supabase/admin", () => ({
         ? chain(adminRow)
         : table === "players"
           ? chain(playerRow)
-          : chain(cardRows),
+          : chain(() => ({ data: null, error: null })),
   }),
 }));
 
-vi.mock("@/lib/cards/search", () => ({
-  cardResultsByIds: (ids: string[]) => cardResultsByIds(ids),
-  searchCards: (query: string, filters: unknown) => searchCards(query, filters),
+let configured = true;
+vi.mock("@/lib/cards/scrydex-vision", () => ({
+  visionConfigured: () => configured,
+  recogniseCard: (bytes: Uint8Array, mediaType: string) => recognise(bytes, mediaType),
 }));
 
 const scan = await import("@/lib/cards/scan");
@@ -105,64 +112,64 @@ const scan = await import("@/lib/cards/scan");
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
 const who = { playerId: "player-1", userId: "user-1" };
 
-let sent: Record<string, unknown> | null = null;
-
-function answer(body: Record<string, unknown>) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (_url: unknown, init: RequestInit) => {
-      sent = JSON.parse(String(init.body)) as Record<string, unknown>;
-      return new Response(
-        JSON.stringify({
-          id: "msg_1",
-          type: "message",
-          role: "assistant",
-          model: "test",
-          content: [{ type: "text", text: JSON.stringify(body) }],
-          stop_reason: "end_turn",
-          stop_sequence: null,
-          usage: { input_tokens: 1, output_tokens: 1 },
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }),
-  );
-}
+const zoro = {
+  card: {
+    id: "card-op",
+    exactName: "Roronoa Zoro",
+    canonicalCardNumber: "OP01-025",
+    printings: [],
+  },
+  printingId: null,
+};
+const seen = (over: Record<string, unknown> = {}) => ({
+  matches: [zoro],
+  sure: true,
+  printingSettled: true,
+  read: {
+    found: true,
+    game: "one-piece",
+    name: "Roronoa Zoro",
+    englishName: "Roronoa Zoro",
+    number: "OP01-025",
+    setCode: "",
+  },
+  paid: true,
+  ...over,
+});
 
 beforeEach(() => {
-  vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  configured = true;
+  used = 0;
+  sinceAsked = null;
+  inserted.length = 0;
+  vi.stubEnv("CARD_SCANNER_OPEN", "");
   vi.stubEnv("CARD_SCANNER_FOR_PRO", "");
-  for (const fn of [adminRow, playerRow, cardRows, cardResultsByIds, searchCards]) {
-    fn.mockReset();
-  }
+  for (const fn of [adminRow, playerRow, recognise]) fn.mockReset();
   adminRow.mockReturnValue({ data: { user_id: "user-1" }, error: null });
   playerRow.mockReturnValue({ data: { tier: "free" }, error: null });
-  cardRows.mockReturnValue({ data: [], error: null });
-  searchCards.mockResolvedValue([]);
-  sent = null;
+  recognise.mockResolvedValue(seen());
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
 describe("who may scan", () => {
-  it("is nobody without a key, so no button is ever drawn that cannot work", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+  it("is nobody without Scrydex, so no button is ever drawn that cannot work", async () => {
+    configured = false;
     expect(await scan.scannerAccess(who)).toBeNull();
   });
 
-  it("is admins only during the trial", async () => {
+  it("is admins only until the scanner is opened", async () => {
     expect(await scan.scannerAccess(who)).toBe("on");
     adminRow.mockReturnValue({ data: null, error: null });
     playerRow.mockReturnValue({ data: { tier: "pro" }, error: null });
     expect(await scan.scannerAccess(who)).toBeNull();
   });
 
-  it("opens to Pro with one setting, and shows everyone else the door", async () => {
-    vi.stubEnv("CARD_SCANNER_FOR_PRO", "on");
+  it("opens with one setting: pages for Pro, the door for everyone else", async () => {
+    vi.stubEnv("CARD_SCANNER_OPEN", "on");
     adminRow.mockReturnValue({ data: null, error: null });
     playerRow.mockReturnValue({ data: { tier: "pro" }, error: null });
     expect(await scan.scannerAccess(who)).toBe("on");
@@ -170,127 +177,74 @@ describe("who may scan", () => {
     expect(await scan.scannerAccess(who)).toBe("pro-door");
   });
 
-  it("refuses a scan from someone who may not, before any paid call", async () => {
+  it("refuses a scan from someone who may not, before Scrydex is asked", async () => {
     adminRow.mockReturnValue({ data: null, error: null });
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
     expect(await scan.scanCard(who, JPEG)).toEqual({
       ok: false,
       reason: "not-allowed",
     });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(recognise).not.toHaveBeenCalled();
   });
 });
 
 describe("a scan", () => {
-  it("refuses bytes that are not a photo without calling the model", async () => {
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
-    const outcome = await scan.scanCard(who, new Uint8Array([1, 2, 3, 4]));
-    expect(outcome).toEqual({ ok: false, reason: "no-card" });
-    expect(fetch).not.toHaveBeenCalled();
+  it("refuses bytes that are not a photo without asking Scrydex", async () => {
+    expect(await scan.scanCard(who, new Uint8Array([1, 2, 3, 4]))).toEqual({
+      ok: false,
+      reason: "no-card",
+    });
+    expect(recognise).not.toHaveBeenCalled();
   });
 
-  it("sends the photo with a schema, and the catalogue picks the card", async () => {
-    answer({
-      layout: "one-card",
-      found: true,
-      game: "one-piece",
-      name: "Roronoa Zoro",
-      englishName: "Roronoa Zoro",
-      number: "OP01-025",
-      setCode: "OP01",
-    });
-    cardRows.mockReturnValue({
-      data: [
-        { id: "card-st", canonical_card_number: "ST01-013" },
-        { id: "card-op", canonical_card_number: "OP01-025" },
-      ],
-      error: null,
-    });
-    cardResultsByIds.mockImplementation(async (ids: string[]) =>
-      ids.map((id) => ({
-        id,
-        canonicalCardNumber: id === "card-op" ? "OP01-025" : "ST01-013",
-        printings: [{ id: `${id}-p`, setCode: id === "card-op" ? "OP01" : "ST01" }],
-      })),
-    );
-
+  it("is Scrydex's answer: its cards, sure or not, for the player to confirm", async () => {
     const outcome = await scan.scanCard(who, JPEG);
-
-    expect(sent).not.toBeNull();
-    const body = sent as unknown as {
-      model: string;
-      output_config: { effort: string; format: { type: string } };
-      messages: { content: { type: string; source?: { media_type: string } }[] }[];
-    };
-    expect(body.model).toBe("claude-haiku-5-5");
-    expect(body.output_config.effort).toBe("low");
-    expect(body.output_config.format.type).toBe("json_schema");
-    expect(body.messages[0].content[0]).toMatchObject({
-      type: "image",
-      source: { media_type: "image/jpeg" },
-    });
-
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
-    expect(cardResultsByIds).toHaveBeenCalledWith(["card-op", "card-st"]);
-    expect(outcome.matches[0]).toMatchObject({
-      card: { id: "card-op" },
-      printingId: "card-op-p",
-    });
+    expect(recognise).toHaveBeenCalledWith(JPEG, "image/jpeg");
+    expect(outcome).toMatchObject({ ok: true, sure: true, matches: [zoro] });
+    recognise.mockResolvedValue(seen({ sure: false }));
+    expect(await scan.scanCard(who, JPEG)).toMatchObject({ ok: true, sure: false });
   });
 
-  it("says when there is no card, or a game we do not carry", async () => {
-    answer({
-      layout: "no-card",
-      found: false,
-      game: "other",
-      name: "",
-      englishName: "",
-      number: "",
-      setCode: "",
-    });
-    expect((await scan.scanCard(who, JPEG)).ok).toBe(false);
-    answer({
-      layout: "one-card",
-      found: true,
-      game: "other",
-      name: "Dark Magician",
-      englishName: "Dark Magician",
-      number: "LOB-005",
-      setCode: "LOB",
-    });
-    const outcome = await scan.scanCard(who, JPEG);
-    expect(outcome).toMatchObject({ ok: false, reason: "not-carried" });
-  });
-
-  it("answers unavailable when the model call fails, and logs no photo", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("{}", { status: 500 })),
+  it("says it could not tell when Scrydex saw nothing we carry", async () => {
+    recognise.mockResolvedValue(
+      seen({
+        matches: [],
+        sure: false,
+        read: {
+          found: false,
+          game: "other",
+          name: "",
+          englishName: "",
+          number: "",
+          setCode: "",
+        },
+      }),
     );
+    expect(await scan.scanCard(who, JPEG)).toMatchObject({
+      ok: false,
+      reason: "not-found",
+    });
+  });
+
+  it("answers unavailable when Scrydex cannot be reached", async () => {
+    recognise.mockResolvedValue("failed");
     expect(await scan.scanCard(who, JPEG)).toEqual({
       ok: false,
       reason: "unavailable",
     });
   });
+
+  it("never asks an AI reader", () => {
+    const source = read("src/lib/cards/scan.ts");
+    expect(source).not.toContain("@anthropic-ai/sdk");
+    expect(source).not.toContain("readCard(");
+  });
 });
 
 describe("the boundaries", () => {
-  it("keeps the key and the model on the server", () => {
+  it("keeps the keys on the server", () => {
     const source = read("src/lib/cards/scan.ts");
     expect(source.startsWith('import "server-only";')).toBe(true);
     expect(read("src/lib/cards/scan-rules.ts")).not.toMatch(/import /);
-  });
-
-  it("never lets the model pick a card id", () => {
-    const source = read("src/lib/cards/scan.ts");
-    const schema = source.slice(
-      source.indexOf("const readSchema"),
-      source.indexOf("const READ_PROMPT"),
-    );
-    expect(schema).not.toMatch(/cardId|card_id|\bid:/);
   });
 
   it("asks the gate before the app sends a single piece, and drops the pieces after", () => {
@@ -316,84 +270,74 @@ describe("the key", () => {
     expect(cleaned).not.toContain("ghi-456");
     expect(cleaned).toContain("sk-ant-[hidden]");
   });
-
-  it("works with line breaks pasted into it, and never logs a raw error", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-test\n-key ");
-    answer({
-      layout: "no-card",
-      found: false,
-      game: "other",
-      name: "",
-      englishName: "",
-      number: "",
-      setCode: "",
-    });
-    /* Reaching the model at all is the proof: a line break in the key
-       throws in Headers.append before any request is made. */
-    expect(await scan.scanCard(who, JPEG)).toMatchObject({
-      ok: false,
-      reason: "no-card",
-    });
-    expect(sent).not.toBeNull();
-    const source = read("src/lib/cards/scan.ts");
-    expect(source).not.toContain('console.error("Card scan read failed", error)');
-  });
 });
 
-describe("free singles and pages", () => {
+describe("the allowance", () => {
   beforeEach(() => {
-    freeUsed = 0;
     vi.stubEnv("CARD_SCANNER_OPEN", "on");
     adminRow.mockReturnValue({ data: null, error: null });
     playerRow.mockReturnValue({ data: { tier: "free" }, error: null });
   });
 
-  it("gives a free player ten single scans a day, and pages behind Pro", async () => {
-    expect(await scan.scanRights(who)).toEqual({
+  it("gives a free player three scans, once ever, and pages behind Pro", async () => {
+    expect(await scan.scanRights(who)).toMatchObject({
       singles: "on",
-      singlesLeft: 10,
+      singlesLeft: 3,
       pages: "pro-door",
+      monthLeft: null,
     });
-    freeUsed = 10;
-    expect(await scan.scanRights(who)).toEqual({
+    /* Ever: no window on the count. */
+    expect(sinceAsked).toBeNull();
+    used = 3;
+    expect(await scan.scanRights(who)).toMatchObject({
       singles: "used-up",
       singlesLeft: 0,
-      pages: "pro-door",
     });
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
     expect(await scan.scanCard(who, JPEG)).toEqual({
       ok: false,
       reason: "daily-singles",
     });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(recognise).not.toHaveBeenCalled();
   });
 
-  it("gives Pro and admins everything, with no count", async () => {
+  it("gives Pro 300 a month, counted over thirty days", async () => {
     playerRow.mockReturnValue({ data: { tier: "pro" }, error: null });
-    expect(await scan.scanRights(who)).toEqual({
+    used = 120;
+    expect(await scan.scanRights(who)).toMatchObject({
       singles: "on",
       singlesLeft: null,
       pages: "on",
+      monthLeft: 180,
+    });
+    const days = (Date.now() - Date.parse(sinceAsked ?? "")) / 86_400_000;
+    expect(Math.round(days)).toBe(30);
+    used = 300;
+    expect(await scan.scanCard(who, JPEG)).toEqual({
+      ok: false,
+      reason: "monthly-scans",
     });
   });
 
-  it("says when a photo is a whole page, without reading it as a card", async () => {
-    answer({
-      layout: "binder-page",
-      found: true,
-      game: "one-piece",
-      name: "",
-      englishName: "",
-      number: "",
-      setCode: "",
+  it("gives admins everything, with no count", async () => {
+    adminRow.mockReturnValue({ data: { user_id: "user-1" }, error: null });
+    expect(await scan.scanRights(who)).toMatchObject({
+      singles: "on",
+      singlesLeft: null,
+      pages: "on",
+      monthLeft: null,
     });
-    const outcome = await scan.scanCard(who, JPEG);
-    expect(outcome).toMatchObject({ ok: false, reason: "is-page" });
-    const source = read("src/lib/cards/scan.ts");
-    const page = source.indexOf('looked.layout === "binder-page"');
-    const count = source.indexOf('.from("card_scans")\n      .insert(');
-    expect(page).toBeGreaterThan(-1);
-    expect(count === -1 || page < count).toBe(true);
+  });
+
+  it("counts a paid read, and not an answer kept from the same photo", async () => {
+    await scan.scanCard(who, JPEG);
+    expect(inserted).toEqual([[{ player_id: "player-1" }]]);
+    recognise.mockResolvedValue(seen({ paid: false }));
+    await scan.scanCard(who, JPEG);
+    expect(inserted).toHaveLength(1);
+  });
+
+  it("keeps the count: the free scans are once, not once a day", () => {
+    const jobs = read("src/lib/cards/page-jobs.ts");
+    expect(jobs).not.toMatch(/from\("card_scans"\)\s*\.delete\(\)/);
   });
 });

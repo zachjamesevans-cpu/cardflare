@@ -35,14 +35,15 @@ export function scanReadLine(read: { name: string; number: string }): string {
 export const SCAN_REFUSALS = {
   "no-card": "No card in that photo. Get closer, in better light, and try again.",
   "not-found":
-    "We read the card but could not find it in our list. Search for it instead.",
+    "We couldn't tell which card that is. Search for it instead.",
   "not-carried": "That game isn't on cardflare yet.",
   "too-big": "That photo is too big. Try again.",
   "not-allowed": "Scanning is a Pro feature.",
   limit: "That is a lot of scans at once. Try again in a few minutes.",
   "daily-pages": "That's 20 pages for today. You can scan more tomorrow.",
   "daily-singles":
-    "That's your 10 free scans for today. Pro scans without a limit, whole binder pages too.",
+    "That's your 3 free scans. Pro scans 300 cards a month, whole binder pages too.",
+  "monthly-scans": "That's your 300 scans for this month. More when the month turns over.",
   "is-page": "That's a whole binder page. Scanning pages is Pro.",
   unavailable: "The scanner isn't working right now. Try again in a moment.",
 } as const;
@@ -259,8 +260,36 @@ export function pagesLeftLine(left: number): string {
  * quick reader says which it is.
  */
 
-/** Single-card scans a free account gets a day. Pro and admins have no limit. */
-export const FREE_SCANS_PER_DAY = 10;
+/**
+ * Single-card scans a free account gets, once, ever: enough to see it
+ * work on their own cards. Scanning runs on Scrydex Vision, five credits
+ * a card, so it cannot be an everyday free thing (the founder,
+ * 2026-11-28: "scanning is too expensive to even give to one person at 5
+ * free scans per day"). The sample page shows the rest for nothing.
+ */
+export const FREE_SCANS = 3;
+
+/**
+ * Whether the sample binder page is on this deploy: true once its photo
+ * is in public/scan-demo (the founder supplies a real page). The scanner
+ * offers "Try a sample page" only then.
+ */
+export const SCAN_DEMO_READY = false;
+/** The sample binder page's photo, under the site's public folder. */
+export const SCAN_DEMO_PHOTO = "scan-demo/page.jpg";
+export const TRY_SAMPLE_PAGE = "Try a sample page";
+export const SAMPLE_PAGE = "Sample page";
+export const SAMPLE_READING = "Reading the page...";
+export const SAMPLE_LINE =
+  "A real binder page, read by the scanner. Each card is matched by its picture.";
+export const SCAN_YOUR_OWN = "Scan your own card";
+
+/** "9 of 9 cards matched" under the sample page. */
+export function sampleMatchedLine(matched: number, cards: number): string {
+  return `${matched} of ${cards} ${cards === 1 ? "card" : "cards"} matched`;
+}
+/** Cards a Pro account (or a page's pockets) may scan in thirty days. Admins have no limit. */
+export const PRO_SCANS_PER_MONTH = 300;
 
 export const SCAN_TITLE = "Scan";
 export const SCAN_INTRO_SINGLE = "Scan a card.";
@@ -279,7 +308,7 @@ export const GET_PRO = "Get Pro";
 export const PAGES_NOT_YET =
   "Whole binder pages can't be scanned yet. One card at a time for now.";
 export const LAUNCH_REFUSALS = {
-  "daily-singles": "That's your 10 free scans for today. More tomorrow.",
+  "daily-singles": "That's your 3 free scans.",
   "is-page": "That's a whole binder page. Scan one card at a time for now.",
 } as const;
 export const THATS_IT = "That's it";
@@ -290,9 +319,9 @@ export const OUR_MATCH = "Our match";
 /** Over the cards a pocket might be, when the reader knew it but could not place it. */
 export const MIGHT_BE_THESE = "Might be one of these";
 
-/** "7 of 10 free scans left today". */
+/** "2 of 3 free scans left". */
 export function freeScansLeftLine(left: number): string {
-  return `${left} of ${FREE_SCANS_PER_DAY} free scans left today`;
+  return `${left} of ${FREE_SCANS} free scans left`;
 }
 
 /** After a page is shot: "Page 4 added. Reading it in the background." */

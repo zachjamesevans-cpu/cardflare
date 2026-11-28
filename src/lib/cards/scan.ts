@@ -1,16 +1,13 @@
 import "server-only";
 
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { z } from "zod";
-
 import { normalizeName } from "@/lib/cards/domain";
 import {
   type ScanRead,
   type ScanRefusal,
   type ScanTraits,
-  FREE_SCANS_PER_DAY,
-  SCAN_GAMES,
+  FREE_SCANS,
+  PRO_SCANS_PER_MONTH,
+  SCAN_DEMO_READY,
   SCAN_MATCHES,
   SCAN_MAX_BYTES,
   POCKETS_PER_PAGE,
@@ -27,29 +24,32 @@ import {
 export { photoType };
 import type { CardResult } from "@/lib/cards/schema";
 import { cardResultsByIds, searchCards } from "@/lib/cards/search";
-import { recogniseCard, type VisionResult } from "@/lib/cards/scrydex-vision";
+import { recogniseCard, visionConfigured } from "@/lib/cards/scrydex-vision";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { tierAllows } from "@/lib/tiers";
 
 /**
- * The card scanner, server side: who may scan, reading a photo, and
- * finding the card it shows in our catalogue.
+ * The card scanner, server side: who may scan, how many, and the card a
+ * photo shows.
  *
- * The model only READS. It is asked what is printed on the card, and
- * our catalogue decides which card that is, the same way a pasted list
- * is looked up; the player then confirms before anything goes in a
- * binder. A card id never comes from the model, so a misread can only
- * ever produce a wrong guess the player can see and decline.
+ * Scrydex Vision names the card: it matches the photo against every
+ * card's picture (scrydex-vision.ts), and our catalogue must hold the
+ * card it names. The AI readers that read the printed text are no longer
+ * asked (the founder, 2026-11-28: "our AI reader was abysmal even after
+ * trying so many different models"). The player confirms before
+ * anything goes in a binder, so an unsure match is a guess they can see
+ * and decline.
  *
- * The photo is sent, read and dropped. Nothing about it is stored.
+ * Each card costs Scrydex credits, so each account has an allowance:
+ * three free scans, once, or 300 a month on Pro (scan-rules.ts). The
+ * photo is sent and dropped; only Scrydex's answer is kept, by the
+ * photo's hash, so the same photo is never paid for twice.
  */
 
-const SCAN_MODEL = "claude-haiku-5-5";
-
-/** Whether the scanner can run at all: a key, and somewhere to look cards up. */
+/** Whether the scanner can run at all: Scrydex, and somewhere to look cards up. */
 export function scannerConfigured(): boolean {
-  return Boolean(scannerKey()) && isSupabaseConfigured();
+  return visionConfigured();
 }
 
 /**
@@ -90,28 +90,54 @@ function scannerOpen(): boolean {
 }
 
 /**
- * What a player may scan. `singles` is "on", "used-up" (the day's free
- * scans are gone) or null (nothing drawn); `singlesLeft` is the free
- * scans left today, null when there is no limit; `pages` is "on", the
- * door to Pro, or null. Never a button that cannot work.
+ * What a player may scan. `singles` is "on", "used-up" (the free scans,
+ * or the month's, are gone) or null (nothing drawn); `singlesLeft` is the
+ * free scans left, null when there is no free allowance; `pages` is
+ * "on", the door to Pro, or null; `monthLeft` is a Pro account's scans
+ * left in thirty days, null when there is no monthly allowance. Never a
+ * button that cannot work.
  */
 export interface ScanRights {
   singles: "on" | "used-up" | null;
   singlesLeft: number | null;
   pages: "on" | "pro-door" | null;
+  monthLeft?: number | null;
+  /** "Try a sample page" is on offer (scan-demo.ts). */
+  demo?: boolean;
 }
 
 const NO_RIGHTS: ScanRights = { singles: null, singlesLeft: null, pages: null };
-const ALL_RIGHTS: ScanRights = { singles: "on", singlesLeft: null, pages: "on" };
+const ALL_RIGHTS: ScanRights = {
+  singles: "on",
+  singlesLeft: null,
+  pages: "on",
+  monthLeft: null,
+};
 
-/** Free scans this account has used in the last day. */
-async function freeScansToday(playerId: string): Promise<number> {
-  const { count } = await getSupabaseAdmin()
+const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Cards this account has had read: ever, or since a moment. */
+async function scansUsed(playerId: string, since?: Date): Promise<number> {
+  let query = getSupabaseAdmin()
     .from("card_scans")
     .select("id", { count: "exact", head: true })
-    .eq("player_id", playerId)
-    .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+    .eq("player_id", playerId);
+  if (since) query = query.gte("created_at", since.toISOString());
+  const { count } = await query;
   return count ?? 0;
+}
+
+/**
+ * Cards read for this account, one row each. Only a paid read counts: an
+ * answer kept from the same photo before cost nothing, so it takes
+ * nothing from the allowance. Kept, not swept: the free scans are once.
+ */
+export async function chargeScans(playerId: string, cards: number): Promise<void> {
+  if (cards <= 0 || !isSupabaseConfigured()) return;
+  const { error } = await getSupabaseAdmin()
+    .from("card_scans")
+    .insert(Array.from({ length: cards }, () => ({ player_id: playerId })));
+  if (error) console.error("Could not count a scan", error.message);
 }
 
 export async function scanRights(who: {
@@ -124,11 +150,28 @@ export async function scanRights(who: {
     admin.from("admin_users").select("user_id").eq("user_id", who.userId).maybeSingle(),
     admin.from("players").select("tier").eq("id", who.playerId).maybeSingle(),
   ]);
-  if (adminRow) return ALL_RIGHTS;
+  const demo = SCAN_DEMO_READY;
+  if (adminRow) return { ...ALL_RIGHTS, demo };
   if (!scannerOpen()) return NO_RIGHTS;
-  if (tierAllows(player?.tier ?? null, "cardScanner")) return ALL_RIGHTS;
-  const left = Math.max(0, FREE_SCANS_PER_DAY - (await freeScansToday(who.playerId)));
-  return { singles: left > 0 ? "on" : "used-up", singlesLeft: left, pages: "pro-door" };
+  if (tierAllows(player?.tier ?? null, "cardScanner")) {
+    const used = await scansUsed(who.playerId, new Date(Date.now() - MONTH_MS));
+    const left = Math.max(0, PRO_SCANS_PER_MONTH - used);
+    return {
+      singles: left > 0 ? "on" : "used-up",
+      singlesLeft: null,
+      pages: "on",
+      monthLeft: left,
+      demo,
+    };
+  }
+  const left = Math.max(0, FREE_SCANS - (await scansUsed(who.playerId)));
+  return {
+    singles: left > 0 ? "on" : "used-up",
+    singlesLeft: left,
+    pages: "pro-door",
+    monthLeft: null,
+    demo,
+  };
 }
 
 /**
@@ -184,14 +227,22 @@ function allowReads(playerId: string, reads: number): boolean {
   return true;
 }
 
-/** A scan, start to finish: the gate, the ceilings, the read, the lookup. */
+/** A scan, start to finish: the gate, the allowance, the ceilings, Scrydex. */
 export async function scanCard(
   who: { playerId: string; userId: string },
   bytes: Uint8Array,
 ): Promise<ScanOutcome> {
   const rights = await scanRights(who);
   if (rights.singles === null) return { ok: false, reason: "not-allowed" };
-  if (rights.singles === "used-up") return { ok: false, reason: "daily-singles" };
+  if (rights.singles === "used-up") {
+    return {
+      ok: false,
+      reason:
+        rights.monthLeft !== undefined && rights.monthLeft !== null
+          ? "monthly-scans"
+          : "daily-singles",
+    };
+  }
 
   if (bytes.length === 0 || bytes.length > SCAN_MAX_BYTES) {
     return { ok: false, reason: "too-big" };
@@ -201,139 +252,17 @@ export async function scanCard(
 
   if (!allowReads(who.playerId, 1)) return { ok: false, reason: "limit" };
 
-  /* Scrydex Vision first: it matches the photo against every card's
-     picture in a second or two, and when it is sure (vision-rules.ts)
-     that is the answer. When it is not, the AI reader reads the card as
-     before, and Scrydex's guesses join the end of the list. */
   const seen = await recogniseCard(bytes, mediaType);
-  if (seen?.sure) {
-    await countFreeScan(who.playerId, rights);
-    return {
-      ok: true,
-      read: seen.read,
-      matches: seen.matches.slice(0, SCAN_MATCHES),
-      sure: true,
-    };
+  if (seen === "failed") return { ok: false, reason: "unavailable" };
+  if (seen.paid) await chargeScans(who.playerId, 1);
+  if (seen.matches.length === 0) {
+    return { ok: false, reason: "not-found", read: seen.read };
   }
-
-  const looked = await readCard(bytes, mediaType);
-  if (!looked) return withVision(seen, { ok: false, reason: "unavailable" });
-  /* A whole page: the client sends it as a page when the player may scan
-     pages, and shows the door to Pro when not. Not counted as a free
-     scan: no card was read. */
-  if (looked.layout === "binder-page") {
-    return { ok: false, reason: "is-page", read: looked.read };
-  }
-  await countFreeScan(who.playerId, rights);
-  const read = looked.read;
-  if (!read.found) return withVision(seen, { ok: false, reason: "no-card", read });
-  if (read.game === "other") {
-    return withVision(seen, { ok: false, reason: "not-carried", read });
-  }
-
-  const matches = await findScanned(read);
-  /* Sure when the number read names the top card. Anything less gets
-     the careful reader's second look, which costs a few cents and only
-     happens when the quick look could be wrong. */
-  const certain =
-    matches.length > 0 && scanScore(read, matches[0].card.canonicalCardNumber) >= 2;
-  if (!certain) {
-    const careful = await secondLook(who.playerId, { bytes, mediaType }, read, matches);
-    if (careful) return withVision(seen, careful);
-  }
-  if (matches.length === 0)
-    return withVision(seen, { ok: false, reason: "not-found", read });
-  return withVision(seen, { ok: true, read, matches });
-}
-
-/** A free scan used, for an account with a daily allowance. */
-async function countFreeScan(playerId: string, rights: ScanRights): Promise<void> {
-  if (rights.singlesLeft === null) return;
-  const { error } = await getSupabaseAdmin()
-    .from("card_scans")
-    .insert({ player_id: playerId });
-  if (error) console.error("Could not count a free scan", error.message);
-}
-
-/**
- * Scrydex's unsure guesses beside the reader's answer: after its own
- * guesses when it found some, in place of "not found" when it found
- * none. Never marked sure: the player picks.
- */
-function withVision(seen: VisionResult | null, outcome: ScanOutcome): ScanOutcome {
-  if (!seen || seen.matches.length === 0) return outcome;
-  if (outcome.ok) {
-    const matches = [...outcome.matches];
-    for (const match of seen.matches) {
-      if (!matches.some((each) => each.card.id === match.card.id)) matches.push(match);
-    }
-    return { ...outcome, matches: matches.slice(0, SCAN_MATCHES) };
-  }
-  if (
-    outcome.reason === "no-card" ||
-    outcome.reason === "not-found" ||
-    outcome.reason === "not-carried" ||
-    outcome.reason === "unavailable"
-  ) {
-    return {
-      ok: true,
-      read: outcome.read?.found ? outcome.read : seen.read,
-      matches: seen.matches.slice(0, SCAN_MATCHES),
-      sure: false,
-    };
-  }
-  return outcome;
-}
-
-/**
- * The page reader's look at one card the quick reader was unsure of:
- * the scanner's reader describes it (by the scanner settings' mode), the
- * catalogue narrows by what it saw, and the picture comparison decides
- * when that leaves a few. Its
- * pick first, then the quick reader's guesses. Null when it found
- * nothing either, or could not run.
- */
-async function secondLook(
-  playerId: string,
-  photo: { bytes: Uint8Array; mediaType: "image/jpeg" | "image/png" | "image/webp" },
-  read: ScanRead,
-  quick: ScanMatch[],
-): Promise<Extract<ScanOutcome, { ok: true }> | null> {
-  if (!allowReads(playerId, 1)) return null;
-  /* Loaded when needed: the reader imports this module back. */
-  const [{ readCrops, recordRun }, { listPlayerGames }] = await Promise.all([
-    import("@/lib/cards/page-reader"),
-    import("@/lib/players/games"),
-  ]);
-  const outcome = await readCrops([{ slot: 0, ...photo }], {
-    games: await listPlayerGames(playerId),
-    /* Scrydex Vision has looked already, and was not sure. */
-    vision: false,
-  });
-  await recordRun(outcome.run, { playerId, kind: "card" });
-  if (!outcome.ok) return null;
-  const pocket = outcome.pockets[0];
-  if (!pocket || pocket.state === "empty") return null;
-  const careful =
-    pocket.state === "found" ? pocket.matches : (pocket.suggestions ?? []);
-  if (careful.length === 0) return null;
-
-  const matches = [...careful];
-  for (const match of quick) {
-    if (!matches.some((each) => each.card.id === match.card.id)) matches.push(match);
-  }
-  const seen = pocket.read;
   return {
     ok: true,
-    read: {
-      ...read,
-      name: read.name || seen?.name || "",
-      englishName: read.englishName || seen?.englishName || "",
-      number: read.number || seen?.number || "",
-    },
-    matches: matches.slice(0, SCAN_MATCHES),
-    sure: pocket.state === "found" ? pocket.sure : false,
-    note: pocket.note,
+    read: seen.read,
+    matches: seen.matches.slice(0, SCAN_MATCHES),
+    sure: seen.sure,
   };
 }
 
@@ -408,16 +337,18 @@ export type PageOutcome =
   { ok: true; pockets: PocketOutcome[] } | { ok: false; reason: ScanRefusal };
 
 /**
- * A page: the nine pockets the client cut out of one photo, read side by
- * side. A pocket the client sent nothing for is empty. Each is read and
- * looked up exactly as a single card is, so a page is only ever as good
- * or as bad as nine single scans.
+ * A page from builds that cut the nine pockets on the phone: each pocket
+ * is named by Scrydex as a single card is. A pocket the client sent
+ * nothing for is empty. Newer builds send the photo to the page queue
+ * (page-jobs.ts) instead.
  */
 export async function scanPage(
   who: { playerId: string; userId: string },
   cells: (Uint8Array | null)[],
 ): Promise<PageOutcome> {
-  if ((await scannerAccess(who)) !== "on") return { ok: false, reason: "not-allowed" };
+  const rights = await scanRights(who);
+  if (rights.pages !== "on") return { ok: false, reason: "not-allowed" };
+  if (rights.monthLeft === 0) return { ok: false, reason: "monthly-scans" };
   if (cells.length !== POCKETS_PER_PAGE) return { ok: false, reason: "no-card" };
 
   const typed = cells.map((bytes) => {
@@ -432,126 +363,30 @@ export async function scanPage(
   if (reads === 0) return { ok: false, reason: "no-card" };
   if (!allowReads(who.playerId, reads)) return { ok: false, reason: "limit" };
 
+  let paid = 0;
   const pockets = await Promise.all(
     typed.map(async (cell, slot): Promise<PocketOutcome> => {
       if (cell === null || cell === "too-big") return { slot, state: "empty" };
-      const looked = await readCard(cell.bytes, cell.mediaType, true);
-      if (!looked) return { slot, state: "unread", read: null };
-      const read = looked.read;
-      if (!read.found) return { slot, state: "empty" };
-      if (read.game === "other") return { slot, state: "unread", read };
-      const matches = await findScanned(read);
-      return matches.length > 0
-        ? { slot, state: "found", read, matches }
-        : { slot, state: "unread", read };
+      const seen = await recogniseCard(cell.bytes, cell.mediaType);
+      if (seen === "failed") return { slot, state: "unread", read: null };
+      if (seen.paid) paid += 1;
+      return seen.matches.length > 0
+        ? {
+            slot,
+            state: "found",
+            read: seen.read,
+            matches: seen.matches,
+            sure: seen.sure,
+          }
+        : { slot, state: "unread", read: seen.read };
     }),
   );
+  await chargeScans(who.playerId, paid);
   /* Every read failing is the service, not the page. */
   if (pockets.every((pocket) => pocket.state === "unread" && pocket.read === null)) {
     return { ok: false, reason: "unavailable" };
   }
   return { ok: true, pockets };
-}
-
-const readSchema = z.object({
-  layout: z.enum(["one-card", "binder-page", "no-card"]),
-  found: z.boolean(),
-  game: z.enum([...SCAN_GAMES, "other"]),
-  name: z.string(),
-  englishName: z.string(),
-  number: z.string(),
-  setCode: z.string(),
-});
-
-const READ_PROMPT = [
-  "This photo should show one trading card. Read what is printed on it.",
-  "layout: binder-page if the photo shows a binder page or a grid holding several cards; one-card if it shows one card (other cards only at the edges); no-card if there is no card.",
-  "found: false if there is no trading card in the photo.",
-  "game: one-piece, riftbound, lorcana, mtg (Magic: The Gathering), pokemon, flesh-and-blood, or other.",
-  "name: the card's own name exactly as printed. Not the set, the artist or the card type.",
-  "englishName: the card's English name if it is printed in another language, otherwise the same as name.",
-  "number: the collector number exactly as printed, usually along the bottom edge, such as 199/165, OP01-001, WTR001, 123/204 or 0123.",
-  "setCode: the set code printed beside the number, such as SVI, MKM, OP01 or OGN. Empty if none is printed.",
-  "Write an empty string for anything you cannot read clearly. Never guess a number.",
-].join("\n");
-
-/* A pocket is cut from a photo of a whole page, a little larger than
-   its square, so the edges of the cards beside it show. */
-const POCKET_LEAD = [
-  "This photo is one pocket cut from a photo of a binder page, so the edges of the cards beside it may show.",
-  "Read only the card in the middle. found: false if the middle of the pocket is empty.",
-].join("\n");
-
-/** A client per scan: it is a plain object, and the key is read when used. */
-function anthropic(): Anthropic {
-  return new Anthropic({
-    apiKey: scannerKey(),
-    /* A scan is a person holding a card up to a camera. Past this they
-       have given up, so a slow answer is a failed one. */
-    timeout: 20_000,
-    maxRetries: 1,
-  });
-}
-
-/** What the model read off the photo, or null when the call failed. */
-async function readCard(
-  bytes: Uint8Array,
-  mediaType: "image/jpeg" | "image/png" | "image/webp",
-  pocket = false,
-): Promise<{ layout: "one-card" | "binder-page" | "no-card"; read: ScanRead } | null> {
-  try {
-    const response = await anthropic().messages.parse({
-      model: SCAN_MODEL,
-      max_tokens: 1024,
-      output_config: { effort: "low", format: zodOutputFormat(readSchema) },
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: mediaType,
-                data: Buffer.from(bytes).toString("base64"),
-              },
-            },
-            {
-              type: "text",
-              text: pocket ? `${POCKET_LEAD}\n${READ_PROMPT}` : READ_PROMPT,
-            },
-          ],
-        },
-      ],
-    });
-    if (response.stop_reason === "refusal") return null;
-    const parsed = readSchema.safeParse(response.parsed_output);
-    if (!parsed.success) return null;
-    const { layout, ...read } = parsed.data;
-    return { layout, read };
-  } catch (error) {
-    /*
-     * Logged with the status and the API's own sentence ("Your credit
-     * balance is too low...", "invalid x-api-key"), which say what to
-     * fix, with anything shaped like a key blanked. The photo is never
-     * logged.
-     */
-    if (error instanceof Anthropic.APIError) {
-      console.error(
-        "Card scan read failed",
-        error.status,
-        error.name,
-        withoutKeys(error.message),
-      );
-    } else {
-      /* Never the error object itself: its message and stack can quote a
-         header, and the key with it. */
-      const name = error instanceof Error ? error.name : "Error";
-      const message = error instanceof Error ? error.message : String(error);
-      console.error("Card scan read failed", name, withoutKeys(message));
-    }
-    return null;
-  }
 }
 
 /** Cards a name can be, at most this many, before the number narrows them. */
