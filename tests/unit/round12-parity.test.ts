@@ -49,7 +49,9 @@ const app = {
   /* Round 13 moved the send out of the zoom into the one review sheet. */
   review: read("mobile/src/offer-review-sheet.tsx"),
   hunt: read("mobile/src/hunt-binder.tsx") + read("mobile/src/hunts-panel.tsx"),
-  thread: read("mobile/src/screens/flare-post.tsx"),
+  /* The thread's line, drawn by the post screen and the comments sheet. */
+  thread: read("mobile/src/comment-line.tsx"),
+  post: read("mobile/src/screens/flare-post.tsx"),
   pager: read("mobile/src/flare-deck-pager.tsx"),
   /* The app's zoom sends through a callback; these screens wire it. */
   home: read("mobile/src/screens/home.tsx"),
@@ -169,7 +171,7 @@ describe("one send, one notice, through the door that answers", () => {
     expect(app.zoom).toMatch(/quantity: 1|= 1;/);
     expect(app.zoom + app.review + app.sheet).toContain("offerFailureMessage(");
     expect(app.zoom).not.toMatch(/action: "offer"[^-]/);
-    for (const screen of [app.home, app.thread]) {
+    for (const screen of [app.home, app.post]) {
       expect(screen).toContain("offerItemsOnPost(");
     }
   });

@@ -16,7 +16,8 @@ const lib = read("src/lib/admin/moderation.ts");
 const actions = read("src/lib/admin/moderation-actions.ts");
 const queue = read("src/components/admin/report-queue.tsx");
 const safety = read("src/lib/players/safety.ts");
-const post = read("mobile/src/screens/flare-post.tsx");
+/* The held comment is one line, drawn by the post screen and the comments sheet. */
+const post = read("mobile/src/comment-line.tsx");
 
 describe("the admin's Remove", () => {
   it("is admin-only, checked before anything else in each action", () => {
@@ -66,7 +67,7 @@ describe("the admin's Remove", () => {
 describe("holding a comment in the app", () => {
   it("opens the same menu as its ⋯, with a tick, and VoiceOver can reach it", () => {
     expect(post).toContain("onLongPress={");
-    expect(post).toContain("setCommentMenu(comment);");
+    expect(post).toContain("onMenu();");
     expect(post).toContain("delayLongPress={350}");
     expect(post).toContain("Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)");
     expect(post).toContain("accessibilityActions={");

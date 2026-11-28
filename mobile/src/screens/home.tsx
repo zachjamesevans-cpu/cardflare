@@ -94,6 +94,8 @@ import { agoFrom } from "../ago";
 import { cachedPlayerId, readCache, rememberAccount, writeCache } from "../cache";
 import { feedKeys } from "../feed-keys";
 import { postSubject } from "../flare-copy";
+import { prefetchComments } from "../comment-cache";
+import { CommentsSheet } from "../comments-sheet";
 import { markFeedStale, onFeedStale } from "../feed-refresh";
 import { UndoToast, type UndoOffer } from "../undo-toast";
 import { refreshTick } from "../refresh-tick";
@@ -488,6 +490,8 @@ interface PostDoors {
   takeDown: (postId: string) => Promise<void>;
   block: (playerId: string, name: string) => void;
   setPicksFor: (postId: string, next: ZoomPicks) => void;
+  /** Opens a post's comments in the sheet (comments-sheet.tsx). */
+  setCommentsFor: (postId: string) => void;
 }
 
 /**
@@ -529,6 +533,7 @@ const FeedPost = memo(function FeedPost({
     takeDown,
     block,
     setPicksFor,
+    setCommentsFor,
   } = doors;
 
   return guest ? (
@@ -562,7 +567,7 @@ const FeedPost = memo(function FeedPost({
       post={postRef(item)}
       onOpenProfile={(id) => navigation.navigate("PlayerProfile", { playerId: id })}
       onLike={(liked) => likePost(item.postId, liked)}
-      onOpenThread={() => navigation.navigate("FlarePost", { postId: item.postId })}
+      onOpenThread={() => setCommentsFor(item.postId)}
       onShare={() =>
         setSharing({
           postId: item.postId,
@@ -592,7 +597,7 @@ const FeedPost = memo(function FeedPost({
       post={postRef(item)}
       onOpenProfile={(id) => navigation.navigate("PlayerProfile", { playerId: id })}
       onLike={(liked) => likePost(item.postId, liked)}
-      onOpenThread={() => navigation.navigate("FlarePost", { postId: item.postId })}
+      onOpenThread={() => setCommentsFor(item.postId)}
       onShare={() =>
         setSharing({
           postId: item.postId,
@@ -698,6 +703,26 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
             !(item.kind === "hunt" && hidden.has(item.postId)),
         );
   const shown = shownFor(tab);
+  /* The post whose comments are open in the sheet (comments-sheet.tsx). */
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  /* The threads of the first posts with comments, fetched quietly, so
+     the comments sheet opens already full (comment-cache.ts). */
+  const threadsAhead = shown
+    .flatMap((item) =>
+      "postId" in item &&
+      typeof item.postId === "string" &&
+      "comments" in item &&
+      typeof item.comments === "number" &&
+      item.comments > 0
+        ? [item.postId]
+        : [],
+    )
+    .slice(0, 10)
+    .join(",");
+  useEffect(() => {
+    /* A guest's sample Feed has no threads to read: the server says no. */
+    if (threadsAhead && !guest) prefetchComments(threadsAhead.split(","));
+  }, [threadsAhead, guest]);
   const toSignUp = useCallback(
     () => navigation.navigate("CreateAccount"),
     [navigation],
@@ -1150,7 +1175,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       viewOffer: () =>
         item.playerId
           ? void openOfferThread(navigation, item.playerId)
-          : navigation.navigate("FlarePost", { postId: item.postId }),
+          : setCommentsFor(item.postId),
       offer: async (items, message) => {
         const result = await offerItemsOnPost(item.postId, items, message);
         /* OFFERED at once. The founder: "immediately visually show that
@@ -1295,6 +1320,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       takeDown,
       block,
       setPicksFor,
+      setCommentsFor,
     }),
     [postRef, toSignUp, takeDown, block, setPicksFor],
   );
@@ -1530,7 +1556,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     }
                     onLike={(liked) => likePost(item.postId, liked)}
                     onOpenThread={() =>
-                      navigation.navigate("FlarePost", { postId: item.postId })
+                      setCommentsFor(item.postId)
                     }
                     onRsvp={rsvpToCode}
                   />
@@ -2368,6 +2394,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           onChanged={() => void load(() => true)}
         />
         <ReportSheet target={report} onClose={() => setReport(null)} />
+        <CommentsSheet
+          postId={commentsFor}
+          onClose={() => setCommentsFor(null)}
+          onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
+        />
 
         {!guest && feedReady && feed.length < 3 && (
           <Card>

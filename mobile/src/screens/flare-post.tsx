@@ -1,6 +1,5 @@
 import { useHeaderHeight } from "@react-navigation/elements";
 import { openOfferThread } from "../view-offer";
-import * as Haptics from "expo-haptics";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
@@ -8,7 +7,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   View,
@@ -39,11 +37,11 @@ import { cardsLabel } from "../flare-copy";
 import { FlareCardSlide, FlareStrip, shelfFor } from "../flare-deck-pager";
 import { FlareStatus, postActions, statusLabel } from "../flare-feed-card";
 import { FlareProgressSheet } from "../flare-progress-sheet";
+import { CommentLine } from "../comment-line";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
-import { PlayerAvatar } from "../player-avatar";
 import { PostSocialRow, type PostRef } from "../post-social";
 import { StorePostBody, StorePostHeader } from "../store-post-card";
-import { colors, gutter, radius, spacing } from "../theme";
+import { colors, gutter, spacing } from "../theme";
 import {
   AsyncButton,
   ErrorLine,
@@ -529,107 +527,14 @@ export function FlarePostScreen({ postId }: { postId: string }) {
                  yours or on your post), the way Instagram does; the "⋯"
                  stays beside it for anyone who does not know to hold.
                  VoiceOver offers the same as a named action. */
-              <Pressable
+              <CommentLine
                 key={comment.id}
-                onLongPress={
-                  commentActions(comment)
-                    ? () => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
-                          () => {},
-                        );
-                        setCommentMenu(comment);
-                      }
-                    : undefined
+                comment={comment}
+                onOpenProfile={() =>
+                  navigation.navigate("PlayerProfile", { playerId: comment.playerId })
                 }
-                delayLongPress={350}
-                accessibilityActions={
-                  commentActions(comment) ? [{ name: "menu", label: "More options" }] : []
-                }
-                onAccessibilityAction={() => setCommentMenu(comment)}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "flex-start",
-                  gap: spacing(2.5),
-                  marginHorizontal: -spacing(1.5),
-                  paddingHorizontal: spacing(1.5),
-                  paddingVertical: spacing(1),
-                  borderRadius: radius.control,
-                  backgroundColor: pressed ? colors.elevated : "transparent",
-                })}
-              >
-                <Tap
-                  onPress={() =>
-                    navigation.navigate("PlayerProfile", { playerId: comment.playerId })
-                  }
-                  accessibilityLabel={`${comment.displayName}'s profile`}
-                >
-                  <PlayerAvatar
-                    displayName={comment.displayName}
-                    seed={comment.playerId}
-                    avatarUrl={comment.avatarUrl}
-                    frame={comment.frame}
-                    ring={comment.ring}
-                    size={32}
-                  />
-                </Tap>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: spacing(1.5),
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: colors.textPrimary,
-                        fontWeight: "700",
-                        fontSize: 14,
-                      }}
-                    >
-                      {comment.displayName}
-                    </Text>
-                    {comment.kind === "offer" ? (
-                      /* The OFFER line: a hand up on a named card. */
-                      <View
-                        style={{
-                          borderRadius: radius.control,
-                          borderWidth: 1,
-                          borderColor: colors.accentMuted,
-                          backgroundColor: colors.elevated,
-                          paddingHorizontal: spacing(2),
-                          paddingVertical: 1,
-                        }}
-                      >
-                        <Text
-                          maxFontSizeMultiplier={1.3}
-                          style={{
-                            color: colors.accent,
-                            fontSize: 11,
-                            fontWeight: "700",
-                            letterSpacing: 0.5,
-                          }}
-                        >
-                          {(comment.cardName
-                            ? `Offered ${comment.cardName}`
-                            : "Offered it"
-                          ).toUpperCase()}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text style={{ color: colors.textPrimary, fontSize: 15 }}>
-                    {comment.body}
-                  </Text>
-                </View>
-                <DotsButton
-                  onPress={
-                    commentActions(comment) ? () => setCommentMenu(comment) : null
-                  }
-                  label="More about this comment"
-                />
-              </Pressable>
+                onMenu={commentActions(comment) ? () => setCommentMenu(comment) : null}
+              />
             ))
           )}
         </View>
