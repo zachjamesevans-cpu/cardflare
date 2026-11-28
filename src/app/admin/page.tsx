@@ -32,6 +32,8 @@ import { requireAdmin } from "@/lib/auth/session";
 import { pagesScannedLately } from "@/lib/cards/scan-bench";
 import { catalogBySet, failuresForRun } from "@/lib/cards/health";
 import { ScrydexProvider } from "@/lib/cards/providers/scrydex/adapter";
+import { scrydexUsage } from "@/lib/cards/scrydex-usage";
+import type { ScrydexUsage } from "@/lib/cards/scrydex-usage-shape";
 import { countCards, countPrintingImages } from "@/lib/cards/search";
 import { latestSyncRun } from "@/lib/cards/sync";
 import { countParticipants } from "@/lib/events/participants";
@@ -194,7 +196,7 @@ export default async function AdminPage() {
   const providerName = new ScrydexProvider("one-piece").displayName;
 
   // Depends on which run was last, so it cannot join the batch above.
-  const [setCoverage, failures, wentWrong] = await Promise.all([
+  const [setCoverage, failures, wentWrong, credits] = await Promise.all([
     within("catalogBySet", { sets: [], truncated: true }, catalogBySet()),
     within(
       "failuresForRun",
@@ -208,6 +210,7 @@ export default async function AdminPage() {
       { failures: [], blindSpots: ["The failure list did not answer in time."] },
       recentFailures(),
     ),
+    within("scrydexUsage", null, scrydexUsage()),
   ]);
 
   return (
@@ -357,6 +360,8 @@ export default async function AdminPage() {
           </p>
         </div>
 
+        <ScrydexCredits usage={credits} />
+
         <Card>
           <SyncCatalogForm providerName={providerName} />
         </Card>
@@ -393,5 +398,52 @@ export default async function AdminPage() {
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Scrydex credits this period: prices, price history, imports and card
+ * scans all spend them, so the founder sees the balance and the pace
+ * here rather than learning from a failed request.
+ */
+function ScrydexCredits({ usage }: { usage: ScrydexUsage | null }) {
+  const number = (value: number) => value.toLocaleString("en-US");
+  if (!usage) {
+    return (
+      <Card>
+        <p className="text-sm text-text-secondary">
+          Scrydex credits: Scrydex did not answer, or its keys are not set here.
+        </p>
+      </Card>
+    );
+  }
+  const resets = new Date(usage.resets).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  return (
+    <Card>
+      <div className="flex flex-col gap-1">
+        <p className="text-xs font-semibold tracking-[0.14em] text-text-muted uppercase">
+          Scrydex credits
+        </p>
+        <p className="font-display text-2xl font-extrabold text-text-primary tabular-nums">
+          {number(usage.remaining)} left
+        </p>
+        <p className="text-sm text-text-secondary">
+          {number(usage.used)} used this period · about {number(usage.perDay)} a day ·
+          resets {resets}
+        </p>
+        {usage.overage > 0 ? (
+          <p className="text-sm font-semibold text-danger">
+            {number(usage.overage)} credits over the plan, billed next cycle.
+          </p>
+        ) : usage.runsOut ? (
+          <p className="text-sm font-semibold text-danger">
+            At this pace the credits run out before {resets}.
+          </p>
+        ) : null}
+      </div>
+    </Card>
   );
 }
