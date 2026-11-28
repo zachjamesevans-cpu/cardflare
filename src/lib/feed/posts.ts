@@ -201,14 +201,22 @@ async function storePostContext(postId: string): Promise<PostContext | null> {
 async function postContext(postId: string): Promise<PostContext | null> {
   const admin = getSupabaseAdmin();
 
-  const { data, error } = await admin
-    .from("flares")
-    .select(
-      "id, card_id, status, event_id, player_session_id, player_id, deck_label, printing_id, quantity, found_quantity, hunt_request_id, note, card_note, intent",
-    )
-    .eq("posted_batch", postId)
-    .order("created_at")
-    .limit(60);
+  /* The post row is read alongside the Flares: one round, not two. */
+  const [{ data, error }, { data: post }] = await Promise.all([
+    admin
+      .from("flares")
+      .select(
+        "id, card_id, status, event_id, player_session_id, player_id, deck_label, printing_id, quantity, found_quantity, hunt_request_id, note, card_note, intent",
+      )
+      .eq("posted_batch", postId)
+      .order("created_at")
+      .limit(60),
+    admin
+      .from("flare_posts")
+      .select("caption, intent, hunt_id")
+      .eq("id", postId)
+      .maybeSingle(),
+  ]);
 
   if (error) {
     console.error("Could not read the post", error);
@@ -235,14 +243,8 @@ async function postContext(postId: string): Promise<PostContext | null> {
     ownerPlayerId = session?.player_id ?? null;
   }
 
-  /* The post row, when the batch has one. Older batches have none, and
-     the first flare's words and way stand in. */
-  const { data: post } = await admin
-    .from("flare_posts")
-    .select("caption, intent, hunt_id")
-    .eq("id", postId)
-    .maybeSingle();
-
+  /* The post row (read above), when the batch has one. Older batches
+     have none, and the first flare's words and way stand in. */
   return {
     ownerSessionId,
     ownerPlayerId,
@@ -613,68 +615,95 @@ export async function postDetail(
 ): Promise<PostDetail | null> {
   if (!isSupabaseConfigured()) return null;
 
-  const context = await postContext(postId);
+  /* The post, who the viewer blocks and the viewer's sessions depend on
+     nothing of each other: one round. Each round is a trip to the
+     database, and the post screen used to wait on ten of them. */
+  const [context, blocked, viewerSessions] = await Promise.all([
+    postContext(postId),
+    blockedSet(viewerId),
+    sessionsForPlayers([viewerId]),
+  ]);
   if (!context) return null;
   /* A post by somebody blocked either way is not there for the viewer,
      the same as on the Feed. */
   if (
     context.ownerPlayerId &&
     context.ownerPlayerId !== viewerId &&
-    (await blockedSet(viewerId)).has(context.ownerPlayerId)
+    blocked.has(context.ownerPlayerId)
   ) {
     return null;
   }
 
   const admin = getSupabaseAdmin();
-  const viewerSessions = await sessionsForPlayers([viewerId]);
   const viewerSessionIds = new Set(viewerSessions.keys());
   const [ownSession] = [...viewerSessionIds];
 
   const shown = context.flares.filter((flare) => flare.status !== "cancelled");
   const cardIds = [...new Set(shown.map((flare) => flare.cardId))];
 
-  const [cards, printings, answers, social, thread, faces, binder, event] =
-    await Promise.all([
-      admin
-        .from("cards")
-        .select("id, exact_name, canonical_card_number")
-        .in("id", cardIds),
-      admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", cardIds),
-      answersFor(
-        shown.map((flare) => flare.id),
-        viewerSessionIds,
-      ),
-      socialForPosts([postId], viewerId),
-      listComments(postId, viewerId),
-      context.ownerPlayerId ? facesFor([context.ownerPlayerId]) : new Map(),
-      ownSession ? listBinder(ownSession) : Promise.resolve([]),
-      context.eventId
-        ? admin
+  const wantedPrintings = [
+    ...new Set(shown.flatMap((flare) => (flare.printingId ? [flare.printingId] : []))),
+  ];
+  const [
+    cards,
+    printings,
+    answers,
+    social,
+    thread,
+    faces,
+    binder,
+    { event, store },
+    [huntName, huntStarts],
+    remaining,
+    pickedPrintings,
+  ] = await Promise.all([
+    admin
+      .from("cards")
+      .select("id, exact_name, canonical_card_number")
+      .in("id", cardIds),
+    admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", cardIds),
+    answersFor(
+      shown.map((flare) => flare.id),
+      viewerSessionIds,
+    ),
+    socialForPosts([postId], viewerId),
+    listComments(postId, viewerId),
+    context.ownerPlayerId ? facesFor([context.ownerPlayerId]) : new Map(),
+    ownSession ? listBinder(ownSession) : Promise.resolve([]),
+    /* The room, then its store, chained so neither waits on the rest. */
+    (async () => {
+      const event = context.eventId
+        ? await admin
             .from("events")
             .select("name, join_code, store_id")
             .eq("id", context.eventId)
             .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-
-  const store = event.data?.store_id
-    ? await admin
-        .from("stores")
-        .select("name")
-        .eq("id", event.data.store_id)
-        .maybeSingle()
-    : { data: null };
-  const [huntName, huntStarts] = context.huntId
-    ? await Promise.all([
-        admin
-          .from("hunts")
-          .select("name")
-          .eq("id", context.huntId)
-          .maybeSingle()
-          .then((result) => result.data?.name ?? null),
-        huntStartPosts([context.huntId]),
-      ])
-    : [null, new Map<string, string>()];
+        : { data: null };
+      const store = event.data?.store_id
+        ? await admin
+            .from("stores")
+            .select("name")
+            .eq("id", event.data.store_id)
+            .maybeSingle()
+        : { data: null };
+      return { event, store };
+    })(),
+    context.huntId
+      ? Promise.all([
+          admin
+            .from("hunts")
+            .select("name")
+            .eq("id", context.huntId)
+            .maybeSingle()
+            .then((result) => result.data?.name ?? null),
+          huntStartPosts([context.huntId]),
+        ])
+      : Promise.resolve([null, new Map<string, string>()] as const),
+    remainingByFlare(context),
+    wantedPrintings.length > 0
+      ? admin.from("card_printings").select(PRINTING_COLUMNS).in("id", wantedPrintings)
+      : Promise.resolve({ data: [] }),
+  ]);
 
   const cardById = new Map((cards.data ?? []).map((row) => [row.id, row]));
   /* Every printing per card, so the art is the best imaged one rather than
@@ -684,21 +713,10 @@ export async function postDetail(
     byCard.set(row.card_id, [...(byCard.get(row.card_id) ?? []), toPrinting(row)]);
   }
   const held = heldByCard(binder);
-  const remaining = await remainingByFlare(context);
-  const wantedPrintings = [
-    ...new Set(shown.flatMap((flare) => (flare.printingId ? [flare.printingId] : []))),
-  ];
   const printingById = new Map(
-    wantedPrintings.length > 0
-      ? (
-          ((
-            await admin
-              .from("card_printings")
-              .select(PRINTING_COLUMNS)
-              .in("id", wantedPrintings)
-          ).data ?? []) as PrintingRow[]
-        ).map((row) => [row.id, toPrinting(row)] as const)
-      : [],
+    ((pickedPrintings.data ?? []) as PrintingRow[]).map(
+      (row) => [row.id, toPrinting(row)] as const,
+    ),
   );
 
   const seen = new Set<string>();

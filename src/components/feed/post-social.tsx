@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import { PlayerAvatar } from "@/components/players/player-avatar";
+import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { useOpened } from "@/components/ui/use-opened";
 import { cn } from "@/lib/cn";
@@ -90,6 +91,8 @@ export function PostSocial({
     });
   };
   const [loading, startLoading] = useTransition();
+  /* The thread's own: a like in flight must not hold the thread back. */
+  const [threadLoading, startThreadLoading] = useTransition();
   const [draft, setDraft] = useState("");
   const [sending, startSending] = useTransition();
   /* A comment that did not post, or a thread that did not load, says
@@ -109,23 +112,36 @@ export function PostSocial({
     });
   };
 
+  /* The thread, asked for as soon as a pointer comes near the button,
+     so the sheet usually opens already filled. */
+  const fetchThread = () => {
+    if (thread !== null || threadLoading) return;
+    setError(null);
+    startThreadLoading(async () => {
+      try {
+        setThread(await loadPostThreadAction(postId));
+      } catch {
+        setThread(null);
+      }
+    });
+  };
+
   const openThread = () => {
-    const next = !open;
-    setOpen(next);
-    if (next && thread === null) {
-      setError(null);
-      startLoading(async () => {
-        try {
-          setThread(await loadPostThreadAction(postId));
-        } catch {
-          /* Stop the spinner: an empty thread with the reason under it,
-             and closing and reopening tries again. */
-          setThread(null);
-          setOpen(false);
-          setError("Couldn't load comments. Try again.");
-        }
-      });
-    }
+    setOpen(true);
+    /* Already in, or already on its way from the pointer coming near. */
+    if (thread !== null || threadLoading) return;
+    setError(null);
+    startThreadLoading(async () => {
+      try {
+        setThread(await loadPostThreadAction(postId));
+      } catch {
+        /* Stop the spinner: the sheet closes with the reason under the
+           post, and opening it again tries again. */
+        setThread(null);
+        setOpen(false);
+        setError("Couldn't load comments. Try again.");
+      }
+    });
   };
 
   /* "View offer" from a card's zoom: open this post's comments, where
@@ -184,8 +200,10 @@ export function PostSocial({
           type="button"
           ref={commentsButton}
           onClick={openThread}
-          aria-expanded={open}
-          aria-label={open ? "Hide comments" : "Show comments"}
+          onPointerEnter={fetchThread}
+          onFocus={fetchThread}
+          aria-haspopup="dialog"
+          aria-label="Show comments"
           className={cn(
             "flex cursor-pointer items-center gap-1.5 text-sm font-medium transition-colors",
             open ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
@@ -203,8 +221,49 @@ export function PostSocial({
         </p>
       )}
 
-      {open && (
-        <div className="flex flex-col gap-3 border-t border-border pt-3">
+      {/* The thread in a sheet over the Feed, not unfolded into it: the
+          founder (2026-11-28), "it should just swipe up from bottom to
+          show comments, like instagram does". On the web that is the
+          site's sheet, faded in on a blur; the app's slides up. */}
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Comments"
+        footer={
+          <div className="flex flex-col gap-2">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                send();
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                maxLength={POST_COMMENT_MAX}
+                placeholder="Add a comment"
+                aria-label="Add a comment"
+                className="min-w-0 flex-1 rounded-[var(--radius-control)] border border-border bg-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-muted hover:border-border-strong focus:border-accent focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sending || draft.trim().length === 0}
+                className="shrink-0 cursor-pointer rounded-[var(--radius-control)] border border-border bg-elevated px-3 py-2 text-sm font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-default disabled:opacity-60"
+              >
+                {sending ? "Posting…" : "Post"}
+              </button>
+            </form>
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
           {thread === null || (loading && thread === null) ? (
             <p
               role="status"
@@ -287,38 +346,8 @@ export function PostSocial({
               targetId={reporting ?? ""}
             />
           )}
-
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              send();
-            }}
-            className="flex items-center gap-2"
-          >
-            <input
-              type="text"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              maxLength={POST_COMMENT_MAX}
-              placeholder="Add a comment"
-              aria-label="Add a comment"
-              className="min-w-0 flex-1 rounded-[var(--radius-control)] border border-border bg-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-muted hover:border-border-strong focus:border-accent focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={sending || draft.trim().length === 0}
-              className="shrink-0 cursor-pointer rounded-[var(--radius-control)] border border-border bg-elevated px-3 py-2 text-sm font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-default disabled:opacity-60"
-            >
-              {sending ? "Posting…" : "Post"}
-            </button>
-          </form>
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
         </div>
-      )}
+      </Sheet>
     </div>
   );
 }

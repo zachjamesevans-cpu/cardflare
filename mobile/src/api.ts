@@ -3580,6 +3580,22 @@ export interface PostComment {
   cardName: string | null;
 }
 
+/** A thread line with what the viewer may do to it, from the comments route. */
+export interface ThreadComment extends PostComment {
+  mine: boolean;
+  deletable: boolean;
+}
+
+/**
+ * A post's comments alone, for the comments sheet: three quick rounds on
+ * the server instead of the whole post (src/comment-cache.ts keeps them).
+ */
+export const getPostComments = (postId: string) =>
+  call<{ comments: ThreadComment[] }>(
+    "GET",
+    `/api/v1/posts/${encodeURIComponent(postId)}/comments`,
+  ).then((result) => result.comments);
+
 /** A comment's ceiling, the server's number. */
 export const POST_COMMENT_MAX = 280;
 
