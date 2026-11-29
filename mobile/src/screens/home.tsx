@@ -1469,7 +1469,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
 
             {showsYours ? (
               <NearbyYours
-                miles={nearbyMiles ?? 50}
                 binders={tradeBinders}
                 onBinder={(binderId) => navigation.navigate("Binder", { binderId })}
               />
@@ -2480,34 +2479,21 @@ function NearbyEmpty({
 }
 
 /**
- * "Yours", at the top of Nearby: what players near you see of you. Your
- * open Flares follow it in the list; your binders up for trade are rows
- * here. The founder (2026-11-27): a Flare posted from Nearby "doesn't
+ * Your trade binders at the top of Nearby, no heading of their own: the
+ * founder (2026-11-29) found "Yours" and "Players within 100 mi see
+ * these" redundant. Your open Flares follow in the list. The founder (2026-11-27): a Flare posted from Nearby "doesn't
  * even go in this screen". The website's Nearby is the same.
  */
 function NearbyYours({
-  miles,
   binders,
   onBinder,
 }: {
-  miles: number;
   binders: BinderSummary[];
   onBinder: (binderId: string) => void;
 }) {
+  if (binders.length === 0) return null;
   return (
     <View style={{ gap: spacing(2) }}>
-      <Text
-        style={{
-          color: colors.textMuted,
-          fontSize: 12,
-          fontWeight: "600",
-          letterSpacing: 1.4,
-          textTransform: "uppercase",
-        }}
-      >
-        Yours
-      </Text>
-      <Muted>{`Players within ${miles} mi see these.`}</Muted>
       {binders.map((binder) => (
         <Tap
           key={binder.id}
