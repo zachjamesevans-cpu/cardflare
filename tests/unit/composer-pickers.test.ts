@@ -98,9 +98,31 @@ describe("a card's own choices", () => {
      tap out to go to next card" - the cards in this flare. */
   it("pages along the cards in this flare without closing", () => {
     expect(app).toContain("<CardPager");
-    expect(app).toContain("pagingEnabled");
+    expect(app).toContain("snapToInterval={slot}");
     expect(web).toContain("<CardSteps");
     expect(web).toContain('event.key === "ArrowRight"');
+  });
+
+  /* "its not super obvious that you can swipe between these cards. make
+     the cards closer together so you know to swipe" (2026-11-29): the
+     neighbours show at the edges, a carousel, on both platforms. */
+  /* "the text of the card is already ON the card ... same thing with the
+     3 dots ... not necessary at all" (2026-11-29). */
+  it("shows the card alone: no name or set under it, no count of cards", () => {
+    expect(app).not.toContain("Card ${at + 1} of ${count}");
+    expect(app).not.toMatch(/function CardFace[\s\S]{0,400}<Text/);
+    expect(web).not.toContain("{index + 1} of {count}");
+    expect(web).not.toContain("{item.card.exactName}\n");
+  });
+
+  it("shows the cards either side, so it reads as a carousel", () => {
+    expect(app).toContain("const slot = CAROUSEL_CARD + CAROUSEL_GAP");
+    expect(app).toContain("opacity: page_ === at ? 1 : 0.45");
+    expect(web).toContain(
+      '<NeighbourCard card={neighbours.prev} label="Previous card" />',
+    );
+    expect(web).toContain('<NeighbourCard card={neighbours.next} label="Next card" />');
+    expect(web).toContain("opacity-45");
   });
 });
 

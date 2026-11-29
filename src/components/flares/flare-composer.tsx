@@ -11,9 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Plus, Store, Trash2 } from "lucide-react";
-
-import { variantName } from "@/lib/cards/price-shape";
+import { Check, Plus, Store, Trash2 } from "lucide-react";
 
 import { CART_CHANGED } from "@/components/flares/flare-cart";
 import { FlareComposerPreview } from "@/components/flares/flare-composer-preview";
@@ -538,6 +536,21 @@ function ComposerBody({
             <CardEditor
               onDone={() => setEditing(null)}
               item={editingCard}
+              neighbours={(() => {
+                const at = draft.cards.findIndex(
+                  (item) => keyOf(item) === keyOf(editingCard),
+                );
+                const side = (index: number) => {
+                  const card = draft.cards[index];
+                  return card
+                    ? {
+                        imageUrl: chosenPrinting(card)?.imageUrl ?? null,
+                        onPick: () => setEditing(keyOf(card)),
+                      }
+                    : null;
+                };
+                return { prev: side(at - 1), next: side(at + 1) };
+              })()}
               copiesLabel={copiesLabel}
               onQuantity={(quantity) => patchCard(keyOf(editingCard), { quantity })}
             />
@@ -637,57 +650,43 @@ function ComposerBody({
  */
 function CardEditor({
   item,
+  neighbours,
   copiesLabel,
   onQuantity,
   onDone,
 }: {
   onDone: () => void;
   item: DraftCard;
+  /* The cards either side, showing at the sheet's edges so the row
+     reads as a carousel: the founder (2026-11-29), "make the cards
+     closer together so you know to swipe." A tap steps to one. */
+  neighbours: { prev: Neighbour | null; next: Neighbour | null };
   copiesLabel: string;
   onQuantity: (quantity: number) => void;
 }) {
   const printing = chosenPrinting(item);
 
-  /* One choice per picture: a foil and a normal sharing an image are one
-     art, as on the card page's carousel. */
-  const arts: { imageUrl: string; label: string; printingId: string }[] = [];
-  for (const entry of item.card.printings) {
-    if (!entry.imageUrl || arts.some((art) => art.imageUrl === entry.imageUrl))
-      continue;
-    arts.push({
-      imageUrl: entry.imageUrl,
-      label: entry.variantType ? variantName(entry.variantType) : "Standard",
-      printingId: entry.id,
-    });
-  }
-  const chosen = item.printingId
-    ? item.card.printings.find((entry) => entry.id === item.printingId)
-    : undefined;
-  const chosenArt = chosen
-    ? arts.find((art) => art.imageUrl === chosen.imageUrl)
-    : undefined;
-
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="block h-[224px] w-[160px] shrink-0 overflow-hidden rounded-[8px] border border-border bg-elevated">
-          {printing?.imageUrl && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={printing.imageUrl} alt="" className="size-full object-contain" />
-          )}
-        </span>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="truncate text-lg font-extrabold text-text-primary">
-            {item.card.exactName}
-          </p>
-          <p className="text-sm text-text-muted">
-            {[
-              item.card.canonicalCardNumber,
-              chosenArt ? chosenArt.label : arts.length > 1 ? "Any art" : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+      {/* The card alone: its name, number and art are printed on it.
+          The founder (2026-11-29): "the text of the card is already ON
+          the card." */}
+      <div className="flex flex-col items-center">
+        {/* Wider than the sheet's padding, so a neighbour runs off the
+            edge as a carousel's does. */}
+        <div className="-mx-4 flex w-[calc(100%+2rem)] items-center justify-center gap-3 overflow-hidden">
+          <NeighbourCard card={neighbours.prev} label="Previous card" />
+          <span className="block h-[280px] w-[200px] shrink-0 overflow-hidden rounded-[8px] border border-border bg-elevated">
+            {printing?.imageUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={printing.imageUrl}
+                alt=""
+                className="size-full object-contain"
+              />
+            )}
+          </span>
+          <NeighbourCard card={neighbours.next} label="Next card" />
         </div>
       </div>
 
@@ -711,9 +710,30 @@ function CardEditor({
   );
 }
 
+type Neighbour = { imageUrl: string | null; onPick: () => void };
+
+/** A card beside the one being edited, dimmed; an empty slot keeps the
+    middle card centred at either end of the row. */
+function NeighbourCard({ card, label }: { card: Neighbour | null; label: string }) {
+  if (!card)
+    return <span aria-hidden="true" className="block h-[280px] w-[200px] shrink-0" />;
+  return (
+    <button
+      type="button"
+      onClick={card.onPick}
+      aria-label={label}
+      className="block h-[280px] w-[200px] shrink-0 cursor-pointer overflow-hidden rounded-[8px] border border-border bg-elevated opacity-45 transition-opacity hover:opacity-70"
+    >
+      {card.imageUrl && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={card.imageUrl} alt="" className="size-full object-contain" />
+      )}
+    </button>
+  );
+}
+
 /**
- * "‹ 2 of 3 ›" over the card in the sheet, and the same steps from the
- * keyboard's arrows and a sideways swipe: the cards in this flare, one
+ * The keyboard's arrows and a sideways swipe in the sheet: the cards in this flare, one
  * after another, without closing. The app's overlay swipes the same way.
  */
 function CardSteps({
@@ -756,31 +776,10 @@ function CardSteps({
     };
   });
 
-  return (
-    <div className="mb-3 flex items-center justify-center gap-4">
-      <button
-        type="button"
-        onClick={() => go(-1)}
-        disabled={index === 0}
-        aria-label="Previous card"
-        className="cursor-pointer rounded-full p-1.5 text-text-secondary hover:text-text-primary disabled:cursor-default disabled:opacity-30"
-      >
-        <ChevronLeft className="size-5" aria-hidden="true" />
-      </button>
-      <span className="text-sm text-text-muted">
-        {index + 1} of {count}
-      </span>
-      <button
-        type="button"
-        onClick={() => go(1)}
-        disabled={index === count - 1}
-        aria-label="Next card"
-        className="cursor-pointer rounded-full p-1.5 text-text-secondary hover:text-text-primary disabled:cursor-default disabled:opacity-30"
-      >
-        <ChevronRight className="size-5" aria-hidden="true" />
-      </button>
-    </div>
-  );
+  /* Nothing drawn: the neighbours at the edges say there is more, and
+     "2 of 3" said it again. The founder (2026-11-29), on the count:
+     "not necessary at all." */
+  return null;
 }
 
 /** "Add cards": the search, cards only, narrowed to the room's game, and
