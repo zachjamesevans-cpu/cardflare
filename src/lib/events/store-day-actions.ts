@@ -18,6 +18,7 @@ import { accountIdentity } from "@/lib/players/account-identity";
 import { getPlayerSession, setPlayerCookie } from "@/lib/players/session";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientKey } from "@/lib/request-context";
+import { EMPTY_PEEK, storePeek, type StorePeek } from "@/lib/stores/store-peek";
 
 /**
  * Store days, the website's server half. A Server Action is a public
@@ -95,4 +96,20 @@ export async function storeHereAction(
 export async function storePickerAction(): Promise<StorePicker> {
   const account = await accountIdentity(await getViewer());
   return storePicker(account?.playerId ?? null, null);
+}
+
+/**
+ * The store banner's look into the trade room: the cards people are
+ * looking for and the tournament clocks. Public, the same board
+ * the room's own page shows anyone; polled while the banner is up.
+ */
+export async function storePeekAction(
+  storeId: string,
+  code: string,
+): Promise<StorePeek> {
+  const id = storeIdSchema.safeParse(storeId);
+  if (!id.success || typeof code !== "string" || code.length > 32) return EMPTY_PEEK;
+  const rate = checkRateLimit(`store-peek:${await clientKey()}`, 120, 10 * 60 * 1000);
+  if (!rate.allowed) return EMPTY_PEEK;
+  return storePeek(id.data, code);
 }

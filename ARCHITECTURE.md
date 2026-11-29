@@ -988,11 +988,24 @@ per code, and a scan as the countdown hits zero is honoured one window late.
 
 Checking in (`lib/stores/check-in.ts`): the phone's position, once, inside a
 store's pin (`storeHere`), pays 1 Ember a day, 5 at a CardFlare Ultra (or
-Max) store, one paid check-in a day wherever it is. The app checks in from
-the "You're at ..." banner; the website from Rooms. Joining a store's room
+Max) store, one paid check-in a day wherever it is. There is no button:
+being there is the check-in. The app's opening look (`checkStoreHere`, only
+with location already allowed) that finds the store sends the same position
+to `/api/v1/stores/check-in`, and the banner's chip says what it paid with a
+small burst. The website does the same from Rooms when the browser already
+has permission, or after "Find the store I'm in". Joining a store's room
 counts too, but only at a store saved before today, since a counter code can
 be typed from anywhere. Paid as `attendance`, which the store-visits
 milestone counts.
+
+The store banner (`mobile/src/youre-here.tsx`, `components/stores/store-banner.tsx`)
+is the way into the store's trade room and stays up inside it: the store, the
+day's Embers, the tournament clocks (instants, ticked on the device) and the
+cards people there are looking for, from `lib/stores/store-peek.ts` via
+`/api/v1/stores/peek` (polled every 20 seconds while shown). Read-only and
+public, the same board the room shows anyone; no head count, since "here now"
+left player screens in 2026-10. A sideways swipe (the X on the web) puts it
+away for the day.
 
 ### Milestones, the daily shop, packs and the pity rule (2026-10-11)
 

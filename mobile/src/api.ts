@@ -4823,6 +4823,30 @@ export interface StoreHere {
   code: string;
 }
 
+/** A card in the store banner's look into the room. */
+export interface PeekCard {
+  id: string;
+  cardName: string;
+  imageUrl: string | null;
+  intent: "want" | "showcase";
+}
+
+/**
+ * The store banner's look into the trade room (src/lib/stores/store-peek.ts):
+ * the cards people are looking for and the tournament clocks.
+ */
+export interface StorePeek {
+  flareCount: number;
+  cards: PeekCard[];
+  timers: RoomTimerWire[];
+}
+
+export const getStorePeek = (storeId: string, code: string) =>
+  call<StorePeek>(
+    "GET",
+    `/api/v1/stores/peek?store=${encodeURIComponent(storeId)}&code=${encodeURIComponent(code)}`,
+  );
+
 /** A store in the picker's first step. */
 export interface PickerStore {
   storeId: string;

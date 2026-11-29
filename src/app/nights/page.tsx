@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { NightList, nightTabFrom } from "@/components/nights/night-list";
 import { TabPageShell } from "@/components/players/tab-page-shell";
-import { CheckInButton } from "@/components/stores/check-in-button";
+import { StoreBanner } from "@/components/stores/store-banner";
 import { getViewer } from "@/lib/auth/session";
 import { listNights } from "@/lib/events/nights";
 import { playerForUser } from "@/lib/players/accounts";
@@ -52,8 +52,8 @@ export default async function NightsPage({
 
   return (
     <TabPageShell title="Rooms">
-      {/* Showing up pays: 1 Ember a day, 5 at an Ultra store. */}
-      {playerId && <CheckInButton />}
+      {/* The store you're standing in, its room and the day's Embers. */}
+      <StoreBanner signedIn={Boolean(playerId)} />
       <NightList nights={nights} signedIn={Boolean(playerId)} tab={nightTabFrom(tab)} />
     </TabPageShell>
   );

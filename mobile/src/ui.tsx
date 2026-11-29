@@ -17,6 +17,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  type PressableProps,
   ScrollView,
   type ScrollViewProps,
   StyleSheet,
@@ -94,6 +95,8 @@ export function Tap({
   accessibilityLabel,
   accessibilityRole = "button",
   accessibilityState,
+  accessibilityActions,
+  onAccessibilityAction,
   children,
 }: PropsWithChildren<{
   onPress?: () => void;
@@ -111,6 +114,9 @@ export function Tap({
    */
   accessibilityRole?: AccessibilityRole;
   accessibilityState?: AccessibilityState;
+  /** A second thing it does, for VoiceOver: the store banner's Not now. */
+  accessibilityActions?: PressableProps["accessibilityActions"];
+  onAccessibilityAction?: PressableProps["onAccessibilityAction"];
 }>) {
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -138,6 +144,8 @@ export function Tap({
       accessibilityState={
         disabled ? { ...accessibilityState, disabled: true } : accessibilityState
       }
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       onPressIn={() => {
         Animated.spring(scale, {
           toValue: 0.95,

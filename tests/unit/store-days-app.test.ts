@@ -313,32 +313,37 @@ describe("you're here", () => {
     expect(body(src.here, "export function FindMyStore(")).toContain("requestCoords()");
   });
 
-  it("never joins by itself: the one door is Join the room's tap", () => {
+  it("never joins by itself: the one door is the banner's tap", () => {
     expect(src.here.match(/rememberRoom\(/g)).toHaveLength(1);
     expect(src.here.match(/openRoom\(/g)).toHaveLength(1);
     expect(src.here).not.toContain("joinRoom");
     const banner = body(src.here, "export function YoureHereBanner(");
     const handler = banner.slice(
       banner.indexOf("const joinTheRoom = async () => {"),
-      banner.indexOf("const notNow = () => {"),
+      banner.indexOf("const paid ="),
     );
     expect(handler).toContain("await rememberRoom(store.code);");
     expect(handler).toContain("await rememberRoomGame(null);");
     expect(handler).toContain("openRoom(navigation);");
     expect(banner).toContain("onPress={() => void joinTheRoom()}");
-    expect(banner).toContain("accessibilityLabel={JOIN_THE_ROOM}");
+    expect(banner).toContain("{OPEN_TRADE_ROOM}");
     expect(banner).toContain("{youreAtLine(store.storeName)}");
     expect(body(src.here, "export async function checkStoreHere(")).not.toContain(
       "rememberRoom",
     );
   });
 
-  it("waves a store off for the day, and stays quiet inside that store's room", () => {
-    expect(body(src.here, "export function YoureHereBanner(")).toContain(
-      "void dismissForToday(store.storeId);",
+  /* 2026-11-29: the banner stays up inside the store's own room, the
+     founder's "central point of cf"; a swipe puts it away for the day. */
+  it("is put away for the day by a swipe, and stays up inside the room", () => {
+    const banner = body(src.here, "export function YoureHereBanner(");
+    expect(banner).toContain("if (current) void dismissForToday(current.storeId);");
+    expect(banner).toContain("PanResponder.create(");
+    expect(banner).toContain(
+      'accessibilityActions={[{ name: "dismiss", label: NOT_NOW }]}',
     );
     const offer = body(src.here, "async function offerFor(");
-    expect(offer).toContain("=== store.code) return null;");
+    expect(offer).not.toContain("lastRoom");
     expect(offer).toContain("if (await dismissedToday(store.storeId)) return null;");
   });
 

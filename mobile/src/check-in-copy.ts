@@ -8,12 +8,12 @@
  * (mobile/src/check-in-copy.ts).
  */
 
-export const CHECK_IN = "Check in";
-export const CHECK_IN_AT_STORE = "Check in at a store";
-export const CHECK_IN_HINT =
-  "1 Ember a day for showing up. 5 at CardFlare Ultra stores.";
-export const NO_STORE_FOR_CHECK_IN =
-  "No store found right here. Check in from inside the store.";
-export const CHECK_IN_LOCATION_OFF =
-  "Location is off for cardflare. Turn it on to check in.";
-export const CHECK_IN_SIGN_IN = "Sign in to check in and earn Embers.";
+/**
+ * Being there is the check-in (2026-11-29): "if you're there and you
+ * open the app, it should just give you the embers." What the banner's
+ * chip says once it has: "+1 Ember", "+5 Embers", then "Checked in".
+ */
+export const CHECKED_IN = "Checked in";
+export function checkedInChip(earned: number): string {
+  return earned > 0 ? `+${earned} Ember${earned === 1 ? "" : "s"}` : CHECKED_IN;
+}
