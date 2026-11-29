@@ -106,6 +106,15 @@ describe("a card's own choices", () => {
   /* "its not super obvious that you can swipe between these cards. make
      the cards closer together so you know to swipe" (2026-11-29): the
      neighbours show at the edges, a carousel, on both platforms. */
+  /* "the text of the card is already ON the card ... same thing with the
+     3 dots ... not necessary at all" (2026-11-29). */
+  it("shows the card alone: no name or set under it, no count of cards", () => {
+    expect(app).not.toContain("Card ${at + 1} of ${count}");
+    expect(app).not.toMatch(/function CardFace[\s\S]{0,400}<Text/);
+    expect(web).not.toContain("{index + 1} of {count}");
+    expect(web).not.toContain("{item.card.exactName}\n");
+  });
+
   it("shows the cards either side, so it reads as a carousel", () => {
     expect(app).toContain("const slot = CAROUSEL_CARD + CAROUSEL_GAP");
     expect(app).toContain("opacity: page_ === at ? 1 : 0.45");

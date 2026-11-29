@@ -765,9 +765,7 @@ export function FlareComposer({
                     count={draft.items.length}
                     index={draft.items.findIndex((item) => keyOf(item) === editing)}
                     onIndex={(index) => setEditing(keyOf(draft.items[index]))}
-                    renderPage={(index, current) => (
-                      <CardFace item={draft.items[index]} current={current} />
-                    )}
+                    renderPage={(index) => <CardFace item={draft.items[index]} />}
                   />
                   {/* Still while the card slides: the founder (2026-11-27),
                       "id like some static elements, and only the card
@@ -902,50 +900,19 @@ function artFor(item: DraftItem): string | null {
 /** The card being edited: its art, name, number and art name. It is
     what slides in the pager; the controls stay still below it. */
 /** The card in the overlay's carousel, and the air between two. */
-const CAROUSEL_CARD = 160;
+const CAROUSEL_CARD = 200;
 const CAROUSEL_GAP = 12;
 
-function CardFace({ item, current = true }: { item: DraftItem; current?: boolean }) {
-  /* One choice per picture: a foil and a normal sharing an image are
-     one art (as on the card sheet's carousel). */
-  const arts: { imageUrl: string; label: string; printingId: string }[] = [];
-  for (const printing of item.printings) {
-    if (!printing.imageUrl || arts.some((art) => art.imageUrl === printing.imageUrl)) continue;
-    arts.push({
-      imageUrl: printing.imageUrl,
-      label: artName(printing.label),
-      printingId: printing.id,
-    });
-  }
-  const chosen = item.printingId
-    ? item.printings.find((printing) => printing.id === item.printingId)
-    : undefined;
-
+/* The card alone: its name, number and art are printed on it. The
+   founder (2026-11-29): "the text of the card is already ON the card." */
+function CardFace({ item }: { item: DraftItem }) {
   return (
-    <View style={{ alignItems: "center", gap: spacing(2) }}>
-      <CardImage
-        imageUrl={artFor(item)}
-        width={CAROUSEL_CARD}
-        name={item.name}
-        cardNumber={item.cardNumber}
-      />
-      {/* Only the card in the middle is named: a neighbour is the
-          picture alone, so the row reads as cards, not a list. Kept in
-          place (not removed) so every slot is the same height. */}
-      <View style={{ alignItems: "center", gap: 2, opacity: current ? 1 : 0 }}>
-        <Text
-          numberOfLines={1}
-          style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 17 }}
-        >
-          {item.name}
-        </Text>
-        <Text style={{ color: colors.textMuted, fontSize: 13 }}>
-          {[item.cardNumber, chosen ? artName(chosen.label) : arts.length > 1 ? "Any art" : null]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-      </View>
-    </View>
+    <CardImage
+      imageUrl={artFor(item)}
+      width={CAROUSEL_CARD}
+      name={item.name}
+      cardNumber={item.cardNumber}
+    />
   );
 }
 
@@ -1009,8 +976,8 @@ export function artName(label: string | null): string {
  * one being edited in the middle and its neighbours showing at the
  * edges, so it reads as something to swipe. The founder (2026-11-29):
  * "its not super obvious that you can swipe between these cards. make
- * the cards closer together so you know to swipe." Dots under them say
- * where you are. The website's sheet shows its neighbours the same way.
+ * the cards closer together so you know to swipe." No dots under them:
+ * the neighbours already say there is more ("not necessary at all"). The website's sheet shows its neighbours the same way.
  */
 function CardPager({
   count,
@@ -1021,7 +988,7 @@ function CardPager({
   count: number;
   index: number;
   onIndex: (index: number) => void;
-  renderPage: (index: number, current: boolean) => ReactNode;
+  renderPage: (index: number) => ReactNode;
 }) {
   const { width } = useWindowDimensions();
   /* The overlay's panel: the window less its margins and its border. */
@@ -1083,34 +1050,11 @@ function CardPager({
             {/* A neighbour's picture would open its own zoom; the tap
                 belongs to the carousel, which brings it to the middle. */}
             <View pointerEvents={page_ === at ? "auto" : "none"}>
-              {renderPage(page_, page_ === at)}
+              {renderPage(page_)}
             </View>
           </Pressable>
         ))}
       </ScrollView>
-      {count > 1 ? (
-        <View
-          accessibilityLabel={`Card ${at + 1} of ${count}`}
-          style={{
-            flexDirection: "row",
-            justifyContent: "center",
-            gap: spacing(1.5),
-            paddingBottom: spacing(4),
-          }}
-        >
-          {Array.from({ length: count }, (_, dot) => (
-            <View
-              key={dot}
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: dot === at ? colors.accent : colors.borderStrong,
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
     </View>
   );
 }
