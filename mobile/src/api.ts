@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 import type { PriceHistory, PricePeriod } from "./price-history";
+import type { Slab } from "./slab";
 import { EXPERIMENT_API_BASE, experimentPath, UI_EXPERIMENT } from "./ui-experiment";
 import type { GiftBar } from "./gift-copy";
 import { clearCache } from "./cache";
@@ -3569,6 +3570,8 @@ export interface FeedCard {
   huntRequestId?: string | null;
   /** Why this card, in the poster's words (card-note.ts). */
   cardNote?: string | null;
+  /** A card on offer that is graded, shown as "PSA 10" (slab.ts). */
+  slab?: Slab | null;
 }
 
 export type CardState = "open" | "offered" | "found";
@@ -3623,6 +3626,8 @@ export interface PostCard {
   huntRequestId?: string | null;
   /** Why this card, in the poster's words. */
   cardNote?: string | null;
+  /** A card on offer that is graded (slab.ts). */
+  slab?: Slab | null;
 }
 
 /** The whole post, for its own screen. Mirrors the server's PostDetail. */
@@ -4010,6 +4015,14 @@ export const setCardNote = (postId: string, flareId: string, note: string | null
     "POST",
     `/api/v1/posts/${encodeURIComponent(postId)}`,
     { action: "set-card-note", flareId, note },
+  );
+
+/** "Graded?" on your own card on offer: its grader and grade, or null for raw. */
+export const setCardSlab = (postId: string, flareId: string, slab: Slab | null) =>
+  call<{ ok: true; slab: Slab | null }>(
+    "POST",
+    `/api/v1/posts/${encodeURIComponent(postId)}`,
+    { action: "set-card-slab", flareId, slab },
   );
 
 export const likePost = (postId: string, liked: boolean) =>

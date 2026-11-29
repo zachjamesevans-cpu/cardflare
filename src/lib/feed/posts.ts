@@ -1,6 +1,7 @@
 import "server-only";
 
 import { binderOfferBody } from "@/lib/binder/offer-copy";
+import { slabOf, type Slab } from "@/lib/flares/slab";
 import { sendCardsMessage } from "@/lib/local/threads";
 import { huntStartPosts } from "@/lib/feed/hunt-starts";
 import { randomUUID } from "node:crypto";
@@ -73,6 +74,8 @@ export interface PostCard {
   huntRequestId: string | null;
   /** Why this card, in the poster's words (flares.card_note). */
   cardNote: string | null;
+  /** A card on offer that is graded (lib/flares/slab.ts). */
+  slab: Slab | null;
 }
 
 export interface PostDetail extends PostSocial {
@@ -139,6 +142,7 @@ interface PostContext {
     foundQuantity: number;
     huntRequestId: string | null;
     cardNote: string | null;
+    slab: Slab | null;
   }[];
   /** Set when the id names a store's post; see storePostContext. */
   store: StorePostHeader | null;
@@ -206,7 +210,7 @@ async function postContext(postId: string): Promise<PostContext | null> {
     admin
       .from("flares")
       .select(
-        "id, card_id, status, event_id, player_session_id, player_id, deck_label, printing_id, quantity, found_quantity, hunt_request_id, note, card_note, intent",
+        "id, card_id, status, event_id, player_session_id, player_id, deck_label, printing_id, quantity, found_quantity, hunt_request_id, note, card_note, grader, grade, intent",
       )
       .eq("posted_batch", postId)
       .order("created_at")
@@ -263,6 +267,7 @@ async function postContext(postId: string): Promise<PostContext | null> {
       foundQuantity: row.found_quantity ?? 0,
       huntRequestId: row.hunt_request_id ?? null,
       cardNote: row.card_note ?? null,
+      slab: slabOf(row.grader, row.grade),
     })),
   };
 }
@@ -748,6 +753,7 @@ export async function postDetail(
       remaining: remaining.get(flare.id) ?? 0,
       huntRequestId: flare.huntRequestId,
       cardNote: flare.cardNote,
+      slab: flare.slab,
     });
   }
   /* Cards you hold first, the order the found ones are then moved

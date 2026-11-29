@@ -5,6 +5,7 @@ import {
 } from "@/components/cards/card-image-zoom";
 import { cardImageAlt, cardImagesEnabled } from "@/lib/cards/images";
 import type { FeedCard } from "@/lib/feed/repository";
+import { slabTag, type Slab } from "@/lib/flares/slab";
 
 /**
  * The card tiles the Feed draws, in their own module so a post and the
@@ -78,6 +79,7 @@ export function CardRail({
     youHave: card.match ? { kind: card.match, count: 0 } : null,
     have: haveFor(card, post),
     note: card.cardNote ?? null,
+    slab: card.slab ?? null,
     state: card.state ?? "open",
     noteEdit: post?.yours && card.flareId ? { flareId: card.flareId } : null,
   }));
@@ -96,6 +98,7 @@ export function CardRail({
             position={index}
             state={card.state}
             have={haveFor(card, post)}
+            slab={card.slab ?? null}
           />
         </div>
       ))}
@@ -131,6 +134,7 @@ export function FeedTile({
   state = "open",
   direction = "want",
   have = null,
+  slab = null,
 }: {
   imageUrl: string | null;
   name: string;
@@ -148,6 +152,8 @@ export function FeedTile({
   direction?: "want" | "showcase";
   /** The offer in the large view, when the viewer can make one. */
   have?: ZoomHave | null;
+  /** A graded card: "PSA 10" in its top right corner. */
+  slab?: Slab | null;
   /**
    * What the viewer's binder says, or null for nothing.
    *
@@ -213,6 +219,13 @@ export function FeedTile({
           />
         )}
       </span>
+      {slab && (
+        /* Small and in the corner the copies count leaves free: a fact
+           about the card, not a feature (lib/flares/slab.ts). */
+        <span className="pointer-events-none absolute top-1 right-1 rounded-full bg-canvas/85 px-1.5 py-px text-[9px] font-bold text-text-primary tabular-nums ring-1 ring-border-strong">
+          {slabTag(slab)}
+        </span>
+      )}
       {state !== "open" && (
         /* The one-word state, pinned to the foot of the card so the
            art above it still reads as the card it is. */

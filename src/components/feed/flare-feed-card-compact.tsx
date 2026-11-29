@@ -49,8 +49,11 @@ export function FlareFeedCardCompact({ item }: { item: HuntItem }) {
     youHave: card.match ? { kind: card.match, count: 0 } : null,
     have: haveFor(card, post),
     note: card.cardNote ?? null,
+    slab: card.slab ?? null,
     state: card.state ?? "open",
     noteEdit: item.yours && card.flareId ? { flareId: card.flareId } : null,
+    /* "Graded?" on your own card on offer only (lib/flares/slab.ts). */
+    slabEdit: item.yours && offering && card.flareId ? { flareId: card.flareId } : null,
   }));
 
   /* Cash is the only term that is not the default, so it is the only
@@ -136,6 +139,7 @@ export function FlareFeedCardCompact({ item }: { item: HuntItem }) {
                 state={card.state}
                 direction={offering ? "showcase" : "want"}
                 have={haveFor(card, post)}
+                slab={card.slab ?? null}
                 siblings={shelf}
                 position={index}
               />

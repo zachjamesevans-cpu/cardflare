@@ -26,7 +26,9 @@ import {
 import type { OfferLine, OfferOutcome } from "@/components/flares/offer-review";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { CardNoteField } from "@/components/flares/card-note-field";
-import { setCardNoteAction } from "@/lib/feed/post-actions";
+import { setCardNoteAction, setCardSlabAction } from "@/lib/feed/post-actions";
+import { Select } from "@/components/ui/controls";
+import { SLAB_GRADERS, SLAB_GRADES, slabTag, type Slab } from "@/lib/flares/slab";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useOpened } from "@/components/ui/use-opened";
 import { CardThumbnail } from "./card-thumbnail";
@@ -115,6 +117,13 @@ export interface ZoomCard {
    * "Edit note"). Null on anybody else's card.
    */
   noteEdit?: { flareId: string } | null;
+  /** A graded card: "PSA 10" under the picture (lib/flares/slab.ts). */
+  slab?: Slab | null;
+  /**
+   * Your own card on offer: "Graded?" to set its grader and grade, or
+   * clear it back to raw. Null on a want and on anybody else's card.
+   */
+  slabEdit?: { flareId: string } | null;
   /**
    * FOUND or OFFERED, so the open card says what its thumbnail said.
    * The founder: "when viewing a card in full view, it should still
@@ -915,6 +924,8 @@ export function CardImageZoom({
   const have = shown ? (shown.have ?? null) : ownHave;
   const ask = shown ? (shown.ask ?? null) : ownAsk;
   const noteEdit = shown ? (shown.noteEdit ?? null) : null;
+  const slab = shown ? (shown.slab ?? null) : null;
+  const slabEdit = shown ? (shown.slabEdit ?? null) : null;
   const cardState = shown ? (shown.state ?? "open") : "open";
   /* Found: black and white, the thumbnail's own rule. Offered, opened:
      the card whole and bright, with no band over its name and type line
@@ -1584,6 +1595,14 @@ export function CardImageZoom({
             </ul>
           )}
           {terms && <p className="text-sm font-medium text-accent">{terms}</p>}
+          {/* The grade, on a slab: a fact about the card, beside its note. */}
+          {slabEdit ? (
+            <ZoomSlabEditor key={`slab-${at}`} flareId={slabEdit.flareId} slab={slab} />
+          ) : (
+            slab && (
+              <p className="text-sm font-semibold text-text-primary">{slabTag(slab)}</p>
+            )
+          )}
           {/* The note travels with the card: the carousel tile has no
               room for it, so the zoom is where it gets read. */}
           {noteEdit ? (
@@ -1710,6 +1729,127 @@ function ZoomNoteEditor({
         >
           {pending ? "Saving…" : "Save"}
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setEditing(false)}
+        >
+          Cancel
+        </Button>
+      </div>
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * "Graded?" under your own card on offer: pick the grader and the grade
+ * (or Authentic), or take it back to raw. Saved on its own, the Feed
+ * underneath refreshed so the tag follows. The app's is the same
+ * (mobile/src/ui.tsx ZoomSlabEditor).
+ */
+function ZoomSlabEditor({ flareId, slab }: { flareId: string; slab: Slab | null }) {
+  const router = useRouter();
+  const [saved, setSaved] = useState(slab);
+  const [editing, setEditing] = useState(false);
+  const [grader, setGrader] = useState<string>(slab?.grader ?? SLAB_GRADERS[0]);
+  const [grade, setGrade] = useState<number | null>(slab ? slab.grade : 10);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const save = async (next: Slab | null) => {
+    setPending(true);
+    setError(null);
+    const result = await setCardSlabAction(flareId, next);
+    setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setSaved(result.slab);
+    setEditing(false);
+    router.refresh();
+  };
+
+  if (!editing) {
+    return (
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {saved && (
+          <p className="text-sm font-semibold text-text-primary">{slabTag(saved)}</p>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setGrader(saved?.grader ?? SLAB_GRADERS[0]);
+            setGrade(saved ? saved.grade : 10);
+            setEditing(true);
+          }}
+          className="cursor-pointer text-sm font-semibold text-accent"
+        >
+          {saved ? "Edit grade" : "Graded?"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Grader">
+        {SLAB_GRADERS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="radio"
+            aria-checked={grader === name}
+            onClick={() => setGrader(name)}
+            className={cn(
+              "cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold",
+              grader === name
+                ? "border-accent bg-accent text-accent-contrast"
+                : "border-border text-text-secondary",
+            )}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <Select
+        aria-label="Grade"
+        value={grade === null ? "authentic" : String(grade)}
+        onChange={(event) =>
+          setGrade(
+            event.target.value === "authentic" ? null : Number(event.target.value),
+          )
+        }
+      >
+        {SLAB_GRADES.map((value) => (
+          <option key={value} value={String(value)}>
+            {String(value)}
+          </option>
+        ))}
+        <option value="authentic">Authentic</option>
+      </Select>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={pending}
+          onClick={() => void save({ grader, grade })}
+        >
+          {pending ? "Saving…" : "Save"}
+        </Button>
+        {saved && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => void save(null)}
+          >
+            Not graded
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

@@ -1,5 +1,6 @@
 import { CARD_NOTE_MAX } from "@/lib/flares/card-note";
 import { setCardNote } from "@/lib/flares/card-note-server";
+import { setCardSlab } from "@/lib/flares/slab-server";
 import { z } from "zod";
 
 import { restoreFlares, withdrawFlares } from "@/lib/flares/withdraw";
@@ -63,6 +64,15 @@ const actionSchema = z.discriminatedUnion("action", [
     note: z
       .string()
       .max(CARD_NOTE_MAX * 2)
+      .nullable(),
+  }),
+  /* Your own card on offer: graded (a grader and grade, or Authentic)
+     or back to raw (null). lib/flares/slab.ts. */
+  z.object({
+    action: z.literal("set-card-slab"),
+    flareId: z.guid(),
+    slab: z
+      .object({ grader: z.string().max(8), grade: z.number().nullable() })
       .nullable(),
   }),
   /* "I have these": several cards, each with how many, in one offer. */
@@ -134,6 +144,17 @@ export async function POST(
           { error: result.reason },
           { status: result.reason === "not-yours" ? 403 : 503 },
         );
+  }
+
+  if (body.action === "set-card-slab") {
+    const limited = tooMany(`card-slab:${player.playerId}`, 60, 60 * MINUTE);
+    if (limited) return limited;
+
+    const result = await setCardSlab(player.playerId, body.flareId, body.slab);
+    if (result.ok) return Response.json({ ok: true, slab: result.slab });
+    const status =
+      result.reason === "not-yours" ? 403 : result.reason === "unavailable" ? 503 : 400;
+    return Response.json({ error: result.reason }, { status });
   }
 
   if (body.action === "take-down") {

@@ -1,6 +1,7 @@
 import { ScrollView, Text, View } from "react-native";
 
-import { setCardNote, type FeedCard } from "./api";
+import { setCardNote, setCardSlab, type FeedCard } from "./api";
+import { SlabTag } from "./slab-tag";
 import { availableLabel, GONE_LABEL, printingLabel } from "./flare-copy";
 import { seeAllLabel, wantsLine } from "./offer-copy";
 import { HELD_RING_WIDTH, HeldRing } from "./held-ring";
@@ -70,7 +71,12 @@ export function haveWithCap(
 }
 
 /** The shelf the zoom pages along, built from the cards it draws. */
-export function shelfFor(cards: FeedCard[], post: PostRef | undefined): ZoomCard[] {
+export function shelfFor(
+  cards: FeedCard[],
+  post: PostRef | undefined,
+  /** A post of cards on offer: only those can be marked graded. */
+  offering = false,
+): ZoomCard[] {
   return cards.map((card) => ({
     imageUrl: card.imageUrl,
     name: card.cardName,
@@ -89,6 +95,17 @@ export function shelfFor(cards: FeedCard[], post: PostRef | undefined): ZoomCard
             save: (note: string | null) =>
               setCardNote(post.postId, card.flareId as string, note).then(
                 (result) => result.note,
+              ),
+          }
+        : null,
+    /* "Graded?" on your own card on offer only (slab.ts). */
+    slab: card.slab ?? null,
+    slabEdit:
+      offering && post?.yours && card.flareId
+        ? {
+            save: (slab) =>
+              setCardSlab(post.postId, card.flareId as string, slab).then(
+                (result) => result.slab,
               ),
           }
         : null,
@@ -158,6 +175,7 @@ export function FlareCardSlide({
         />
         {/* Inset: the pager clips anything outside the slide. */}
         <HeldRing match={card.match} inset />
+        <SlabTag slab={card.slab} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text
@@ -295,7 +313,7 @@ export function FlareStrip({
   /** The parent's side padding, so the strip can run to its edges. */
   bleed?: number;
 }) {
-  const shelf = shelfFor(cards, post);
+  const shelf = shelfFor(cards, post, direction === "showcase");
   const more = Math.max(0, (total ?? cards.length) - cards.length);
   const height = Math.round((STRIP_TILE * 88) / 63);
 
@@ -335,6 +353,7 @@ export function FlareStrip({
               />
               <HeldRing match={card.match} />
               <NeedBadge card={card} offering={direction === "showcase"} size="md" />
+              <SlabTag slab={card.slab} />
             </View>
           </View>
         );

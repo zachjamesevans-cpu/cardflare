@@ -47,6 +47,7 @@ import {
   CARD_NOTE_PLACEHOLDER,
 } from "./card-note";
 import { colors, radius, spacing } from "./theme";
+import { SLAB_GRADERS, SLAB_GRADES, slabTag, type Slab } from "./slab";
 
 /** The handful of primitives every screen shares, in the site's skin. */
 
@@ -263,6 +264,14 @@ export interface ZoomCard {
    * anybody else's card.
    */
   noteEdit?: { save: (note: string | null) => Promise<string | null> } | null;
+  /** A graded card: "PSA 10" under the picture (slab.ts). */
+  slab?: Slab | null;
+  /**
+   * Your own card on offer: "Graded?" to set its grader and grade, or
+   * clear it back to raw. `save` resolves to the slab as stored. Null on
+   * a want and on anybody else's card.
+   */
+  slabEdit?: { save: (slab: Slab | null) => Promise<Slab | null> } | null;
   /**
    * FOUND or OFFERED, so the open card says what its thumbnail said.
    * The founder: "when viewing a card in full view, it should still
@@ -1008,6 +1017,7 @@ export function CardImage({
   const cardNumber = shown ? shown.cardNumber : ownCardNumber;
   const caption = shown ? shown.caption : ownCaption;
   const note = shown ? shown.note : ownNote;
+  const slab = shown ? (shown.slab ?? null) : null;
   const lookingFor = shown ? shown.lookingFor : ownLookingFor;
   const stillNeeds = shown ? shown.stillNeeds : ownStillNeeds;
   const direction = shown ? (shown.direction ?? "want") : ownDirection;
@@ -1024,12 +1034,25 @@ export function CardImage({
     shelf?.some((card) => card.lookingFor != null || card.youHave),
   );
   const hasBelow = Boolean(
-    offer || have || Object.keys(picks).length > 0 || note || terms || pledges.length,
+    offer ||
+      have ||
+      Object.keys(picks).length > 0 ||
+      note ||
+      slab ||
+      shown?.slabEdit ||
+      terms ||
+      pledges.length,
   );
   const belowOnShelf = Boolean(
     shelf?.some(
       (card) =>
-        card.have || card.offer || card.note || card.terms || card.pledges?.length,
+        card.have ||
+        card.offer ||
+        card.note ||
+        card.slab ||
+        card.slabEdit ||
+        card.terms ||
+        card.pledges?.length,
     ),
   );
   const [belowMin, setBelowMin] = useState(0);
@@ -1568,6 +1591,17 @@ export function CardImage({
                         {terms}
                       </Text>
                     ) : null}
+                    {/* The grade, on a slab: a fact about the card, beside
+                      its note. */}
+                    {shown?.slabEdit ? (
+                      <ZoomSlabEditor
+                        key={`slab-${at}`}
+                        slab={slab}
+                        save={shown.slabEdit.save}
+                      />
+                    ) : slab ? (
+                      <Text style={styles.zoomSlab}>{slabTag(slab)}</Text>
+                    ) : null}
                     {/* The tile has no room for the note; the zoom is where
                       it gets read. */}
                     {shown?.noteEdit ? (
@@ -2045,6 +2079,12 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     gap: spacing(2),
   },
+  zoomSlab: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   zoomPledge: {
     color: colors.textSecondary,
     fontSize: 13,
@@ -2141,6 +2181,123 @@ function ZoomNoteEditor({
             }}
           />
         </View>
+        <View style={{ flex: 1 }}>
+          <Button label="Cancel" variant="secondary" onPress={() => setEditing(false)} />
+        </View>
+      </View>
+      <ErrorLine message={error} />
+    </View>
+  );
+}
+
+/**
+ * "Graded?" under your own card on offer: pick the grader and the grade
+ * (or Authentic), or take it back to raw. The website's is the same
+ * (src/components/cards/card-image-zoom.tsx ZoomSlabEditor).
+ */
+function ZoomSlabEditor({
+  slab,
+  save,
+}: {
+  slab: Slab | null;
+  save: (slab: Slab | null) => Promise<Slab | null>;
+}) {
+  const [saved, setSaved] = useState(slab);
+  const [editing, setEditing] = useState(false);
+  const [grader, setGrader] = useState<string>(slab?.grader ?? SLAB_GRADERS[0]);
+  const [grade, setGrade] = useState<number | null>(slab ? slab.grade : 10);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const store = (next: Slab | null) => {
+    setBusy(true);
+    setError(null);
+    save(next)
+      .then((stored) => {
+        setSaved(stored);
+        setEditing(false);
+      })
+      .catch(() => setError("Could not save that. Try again in a moment."))
+      .finally(() => setBusy(false));
+  };
+
+  if (!editing) {
+    return (
+      <View style={{ alignItems: "center", gap: spacing(1) }}>
+        {saved ? <Text style={styles.zoomSlab}>{slabTag(saved)}</Text> : null}
+        <Tap
+          accessibilityLabel={saved ? "Edit grade" : "Graded?"}
+          onPress={() => {
+            setGrader(saved?.grader ?? SLAB_GRADERS[0]);
+            setGrade(saved ? saved.grade : 10);
+            setEditing(true);
+          }}
+        >
+          <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>
+            {saved ? "Edit grade" : "Graded?"}
+          </Text>
+        </Tap>
+      </View>
+    );
+  }
+
+  const chip = (label: string, on: boolean, onPress: () => void) => (
+    <Tap
+      key={label}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: on ? colors.accent : colors.border,
+        backgroundColor: on ? colors.accent : "transparent",
+        paddingHorizontal: spacing(3),
+        paddingVertical: spacing(1),
+      }}
+    >
+      <Text
+        style={{
+          color: on ? colors.accentContrast : colors.textSecondary,
+          fontSize: 14,
+          fontWeight: "600",
+        }}
+      >
+        {label}
+      </Text>
+    </Tap>
+  );
+
+  return (
+    <View style={{ alignSelf: "stretch", gap: spacing(2) }}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Grader"
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(1.5) }}
+      >
+        {SLAB_GRADERS.map((name) => chip(name, grader === name, () => setGrader(name)))}
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel="Grade"
+        contentContainerStyle={{ gap: spacing(1.5) }}
+      >
+        {SLAB_GRADES.map((value) =>
+          chip(String(value), grade === value, () => setGrade(value)),
+        )}
+        {chip("Authentic", grade === null, () => setGrade(null))}
+      </ScrollView>
+      <View style={{ flexDirection: "row", gap: spacing(2) }}>
+        <View style={{ flex: 1 }}>
+          <Button label="Save" busy={busy} onPress={() => store({ grader, grade })} />
+        </View>
+        {saved ? (
+          <View style={{ flex: 1 }}>
+            <Button label="Not graded" variant="secondary" onPress={() => store(null)} />
+          </View>
+        ) : null}
         <View style={{ flex: 1 }}>
           <Button label="Cancel" variant="secondary" onPress={() => setEditing(false)} />
         </View>

@@ -2,6 +2,7 @@ import { ScrollView, View } from "react-native";
 
 import type { FeedCard } from "./api";
 import { HeldRing } from "./held-ring";
+import { SlabTag } from "./slab-tag";
 import { haveFor, type PostRef } from "./post-social";
 import { spacing } from "./theme";
 import { CardImage, Muted, type ZoomCard } from "./ui";
@@ -48,6 +49,7 @@ export function CardRail({
     youHave: card.match ? { kind: card.match, count: 0 } : null,
     have: haveFor(card, post),
     note: card.cardNote ?? null,
+    slab: card.slab ?? null,
     state: card.state ?? "open",
   }));
 
@@ -92,6 +94,7 @@ export function CardRail({
           />
           {/* A card you hold: the server put it first, the ring says so. */}
           <HeldRing match={card.match} />
+          <SlabTag slab={card.slab} />
         </View>
       ))}
       {more > 0 ? <Muted>{`+${more} more`}</Muted> : null}
