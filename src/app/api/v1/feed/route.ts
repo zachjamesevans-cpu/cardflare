@@ -3,6 +3,7 @@ import { feedRadiusFor, guestSampleFeed, listFeed } from "@/lib/feed/repository"
 import { sessionForPlayer } from "@/lib/players/accounts";
 import { absoluteAvatars } from "@/lib/api/absolute-avatars";
 import { pointFromCoords } from "@/lib/geo/zip";
+import { withFeedSnapshot } from "@/lib/feed/snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -37,28 +38,32 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ items: items.map(absoluteAvatars), guest: true });
   }
 
-  /*
-   * The account's room identity, and only as a fallback the token this
-   * device happens to hold — an account has exactly one session now, so the
-   * first answer is the right one and the second is for the moment before a
-   * player has ever joined anything.
-   */
-  const session =
-    (await sessionForPlayer(account.playerId)) ?? (await apiSession(request));
+  /* The session lookup and the radius ride the same single database trip
+     as the Feed's own reads (src/lib/feed/snapshot.ts). */
+  return withFeedSnapshot(account.playerId, device, async () => {
+    /*
+     * The account's room identity, and only as a fallback the token this
+     * device happens to hold — an account has exactly one session now, so the
+     * first answer is the right one and the second is for the moment before a
+     * player has ever joined anything.
+     */
+    const session =
+      (await sessionForPlayer(account.playerId)) ?? (await apiSession(request));
 
-  /*
-   * Where the phone is, if its owner granted permission. Query params
-   * rather than a stored column, and that is the privacy design rather
-   * than a shortcut: the coordinate exists for the length of this
-   * request and there is nowhere in the schema to put it. A player who
-   * refuses falls back to the ZIP on their profile, which the server
-   * reads itself - see originForPlayer.
-   */
-  const [items, radius] = await Promise.all([
-    listFeed(account.playerId, session?.id ?? null, device),
-    /* The Nearby tab's reach, for its "Near you · 25 mi" line. */
-    feedRadiusFor(account.playerId).catch(() => null),
-  ]);
+    /*
+     * Where the phone is, if its owner granted permission. Query params
+     * rather than a stored column, and that is the privacy design rather
+     * than a shortcut: the coordinate exists for the length of this
+     * request and there is nowhere in the schema to put it. A player who
+     * refuses falls back to the ZIP on their profile, which the server
+     * reads itself - see originForPlayer.
+     */
+    const [items, radius] = await Promise.all([
+      listFeed(account.playerId, session?.id ?? null, device),
+      /* The Nearby tab's reach, for its "Near you · 25 mi" line. */
+      feedRadiusFor(account.playerId).catch(() => null),
+    ]);
 
-  return Response.json({ items: items.map(absoluteAvatars), radius });
+    return Response.json({ items: items.map(absoluteAvatars), radius });
+  });
 }
