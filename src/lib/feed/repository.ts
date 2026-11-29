@@ -46,6 +46,7 @@ import { shopSeries } from "@/lib/packs/catalog";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { threadsOnFlaresFor } from "@/lib/local/threads";
 import { blockedSet } from "@/lib/players/safety";
+import { withFeedSnapshot } from "./snapshot";
 import { dropBlockedItems } from "./blocks";
 import { answersFor, foundInPosts, socialForPosts } from "./post-queries";
 import { wornFrame } from "@/lib/players/worn-frame";
@@ -3050,6 +3051,18 @@ export async function listFeed(
      permission. Optional so every existing caller keeps working, and
      never persisted - see originForPlayer. */
   device: Point | null = null,
+): Promise<FeedEntry[]> {
+  /* Every read below answered from one database trip where it can be
+     (src/lib/feed/snapshot.ts). What the Feed says does not change. */
+  return withFeedSnapshot(playerId, device, () =>
+    buildFeed(playerId, sessionId, device),
+  );
+}
+
+async function buildFeed(
+  playerId: string,
+  sessionId: string | null,
+  device: Point | null,
 ): Promise<FeedEntry[]> {
   /*
    * FOUR STAGES, NOT FIFTEEN.
