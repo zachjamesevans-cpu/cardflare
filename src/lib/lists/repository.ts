@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { slabOf, type Slab } from "@/lib/flares/slab";
 
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { markCardFound } from "@/lib/players/found";
@@ -25,6 +26,8 @@ export interface ListEntry {
   note: string | null;
   /** A Flare's note on this one card (flares.card_note); null elsewhere. */
   cardNote: string | null;
+  /** A card you have that is graded ("PSA 10"); null for raw and elsewhere. */
+  slab: Slab | null;
   /** The named hunt this Flare belongs to. Null = a loose card. */
   deckLabel: string | null;
   /**
@@ -83,7 +86,7 @@ const UNIQUE_VIOLATION = "23505";
  * and printings are fetched by id and joined below.
  */
 const FLARE_COLUMNS =
-  "id, quantity, note, card_note, deck_label, posted_batch, intent, accepts_trade, accepts_cash, created_at, card_id, printing_id, player_session_id, hunt_request_id, found_quantity";
+  "id, quantity, note, card_note, grader, grade, deck_label, posted_batch, intent, accepts_trade, accepts_cash, created_at, card_id, printing_id, player_session_id, hunt_request_id, found_quantity";
 const BINDER_COLUMNS =
   "id, quantity, note, created_at, card_id, printing_id, player_session_id, confirmed_at, local_trade, position";
 
@@ -94,6 +97,8 @@ interface EntryRow {
   /** Flares only; binder selects never ask for either. */
   deck_label?: string | null;
   card_note?: string | null;
+  grader?: string | null;
+  grade?: number | null;
   posted_batch?: string | null;
   hunt_request_id?: string | null;
   found_quantity?: number | null;
@@ -244,6 +249,7 @@ function toEntry(row: EntryRow, lookups: Lookups): ListEntry {
     quantity: row.quantity,
     note: row.note,
     cardNote: row.card_note ?? null,
+    slab: slabOf(row.grader, row.grade),
     deckLabel: row.deck_label ?? null,
     postedBatch: row.posted_batch ?? null,
     cardId: row.card_id,

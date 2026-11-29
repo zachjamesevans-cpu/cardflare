@@ -1,5 +1,6 @@
 import { huntStartPosts } from "@/lib/feed/hunt-starts";
 import { PRO_ENABLED } from "@/lib/billing/pro-enabled";
+import { slabOf, type Slab } from "@/lib/flares/slab";
 import {
   nearbyMatchesForHolder,
   wantedSummaryOf,
@@ -281,6 +282,8 @@ export interface FeedCard {
    * the card when it is opened; on the tile only as a small mark.
    */
   cardNote?: string | null;
+  /** A card on offer that is graded, shown as "PSA 10" (lib/flares/slab.ts). */
+  slab?: Slab | null;
 }
 
 export interface BoardItem {
@@ -1621,6 +1624,7 @@ async function boardWithHunts(
         remaining: Math.max(0, flare.quantity - flare.foundQuantity),
         huntRequestId: flare.huntRequestId,
         cardNote: flare.cardNote,
+        slab: flare.slab,
       })),
     });
   }
@@ -1685,7 +1689,7 @@ async function ownRoomFlares(viewerId: string) {
   const { data, error } = await admin
     .from("flares")
     .select(
-      "id, created_at, card_id, printing_id, posted_batch, deck_label, quantity, note, card_note, accepts_trade, accepts_cash, posted_postal_code, player_id, hunt_request_id, found_quantity, intent",
+      "id, created_at, card_id, printing_id, posted_batch, deck_label, quantity, note, card_note, grader, grade, accepts_trade, accepts_cash, posted_postal_code, player_id, hunt_request_id, found_quantity, intent",
     )
     .in("player_session_id", ids)
     /* Room Flares only: the ones with no event are already in the read
@@ -1706,7 +1710,7 @@ async function ownRoomFlares(viewerId: string) {
 }
 
 const AREA_FLARE_COLUMNS =
-  "id, created_at, card_id, printing_id, posted_batch, deck_label, quantity, note, card_note, accepts_trade, accepts_cash, posted_postal_code, player_id, hunt_request_id, found_quantity, intent";
+  "id, created_at, card_id, printing_id, posted_batch, deck_label, quantity, note, card_note, grader, grade, accepts_trade, accepts_cash, posted_postal_code, player_id, hunt_request_id, found_quantity, intent";
 
 async function areaHuntsFor(
   authors: Map<string, FollowedPlayer>,
@@ -1853,6 +1857,7 @@ async function areaHuntsFor(
           remaining: Math.max(0, flare.quantity - (flare.found_quantity ?? 0)),
           huntRequestId: flare.hunt_request_id ?? null,
           cardNote: flare.card_note ?? null,
+          slab: slabOf(flare.grader, flare.grade),
         };
       }),
       (card) => authorId !== viewerId && card.match !== null,
@@ -2659,7 +2664,7 @@ async function recentItems(
   const { data: flares, error } = await admin
     .from("flares")
     .select(
-      "id, created_at, event_id, player_session_id, card_id, intent, deck_label, posted_batch, note, card_note, accepts_trade, accepts_cash, printing_id, quantity, hunt_request_id, found_quantity",
+      "id, created_at, event_id, player_session_id, card_id, intent, deck_label, posted_batch, note, card_note, grader, grade, accepts_trade, accepts_cash, printing_id, quantity, hunt_request_id, found_quantity",
     )
     .eq("status", "open")
     .gte("created_at", since(FLARE_DAYS))
@@ -2739,6 +2744,7 @@ async function recentItems(
       remaining: Math.max(0, flare.quantity - (flare.found_quantity ?? 0)),
       huntRequestId: flare.hunt_request_id ?? null,
       cardNote: flare.card_note ?? null,
+      slab: slabOf(flare.grader, flare.grade),
     };
 
     /* Every card is collected; the cap is applied once the group is
@@ -3433,7 +3439,7 @@ export async function guestSampleFeed(origin: Point | null): Promise<FeedEntry[]
   const { data: flares, error } = await admin
     .from("flares")
     .select(
-      "id, created_at, card_id, printing_id, posted_batch, deck_label, quantity, note, card_note, accepts_trade, accepts_cash, posted_postal_code, player_id, found_quantity, intent",
+      "id, created_at, card_id, printing_id, posted_batch, deck_label, quantity, note, card_note, grader, grade, accepts_trade, accepts_cash, posted_postal_code, player_id, found_quantity, intent",
     )
     .eq("status", "open")
     .in("intent", ["want", "showcase"])
@@ -3493,6 +3499,7 @@ export async function guestSampleFeed(origin: Point | null): Promise<FeedEntry[]
           remaining: Math.max(0, flare.quantity - (flare.found_quantity ?? 0)),
           huntRequestId: null,
           cardNote: flare.card_note ?? null,
+          slab: slabOf(flare.grader, flare.grade),
         };
       },
     );

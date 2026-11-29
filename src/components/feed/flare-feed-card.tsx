@@ -228,8 +228,14 @@ export function FlareFeedCard({
     youHave: card.match ? { kind: card.match, count: 0 } : null,
     have: preview ? null : haveFor(card, post),
     note: card.cardNote ?? null,
+    slab: card.slab ?? null,
     state: card.state ?? "open",
     noteEdit: !preview && item.yours && card.flareId ? { flareId: card.flareId } : null,
+    /* "Graded?" on your own card on offer only (lib/flares/slab.ts). */
+    slabEdit:
+      !preview && item.yours && direction === "showcase" && card.flareId
+        ? { flareId: card.flareId }
+        : null,
   }));
 
   const tiles = cards.map((card, index) => (
@@ -243,6 +249,7 @@ export function FlareFeedCard({
       state={card.state}
       direction={direction}
       have={preview ? null : haveFor(card, post)}
+      slab={card.slab ?? null}
       siblings={shelf}
       position={index}
     />

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { LIMITS } from "@/lib/api/throttle";
 import { setCardNote } from "@/lib/flares/card-note-server";
+import type { Slab } from "@/lib/flares/slab";
+import { setCardSlab } from "@/lib/flares/slab-server";
 import { offerFailureMessage } from "@/lib/feed/offer-copy";
 import { getViewer, type Viewer } from "@/lib/auth/session";
 import { text } from "@/lib/form-value";
@@ -258,4 +260,35 @@ export async function setCardNoteAction(
   }
   revalidatePath("/feed");
   return { ok: true, note: result.note };
+}
+
+/**
+ * "Graded?" under your own card on offer: its grader and grade, or back
+ * to raw with null. The owner check is in setCardSlab.
+ */
+export async function setCardSlabAction(
+  flareId: string,
+  slab: Slab | null,
+): Promise<{ ok: true; slab: Slab | null } | { ok: false; message: string }> {
+  const player = await viewerPlayer(await getViewer());
+  if (!player || !flareId) return { ok: false, message: "Sign in first." };
+  if (!checkRateLimit(`card-slab:${player.id}`, 60, 60 * 60_000).allowed) {
+    return { ok: false, message: "That is a lot at once. Try again in a moment." };
+  }
+  const result = await setCardSlab(player.id, flareId, slab);
+  if (!result.ok) {
+    return {
+      ok: false,
+      message:
+        result.reason === "not-yours"
+          ? "That card is not yours."
+          : result.reason === "not-showcase"
+            ? "Only a card you have can be graded."
+            : result.reason === "invalid"
+              ? "Pick a grader and a grade."
+              : "Could not save that. Try again in a moment.",
+    };
+  }
+  revalidatePath("/feed");
+  return { ok: true, slab: result.slab };
 }

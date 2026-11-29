@@ -612,6 +612,10 @@ export type FlareRow = {
   note: string | null;
   /** Why this card, in the poster's words (80 at most). See the migration. */
   card_note: string | null;
+  /** A slab's grading company (PSA, BGS...), null for a raw card. Showcase only. */
+  grader: string | null;
+  /** The slab's grade, 1-10 in half steps; null with a grader is Authentic. */
+  grade: number | null;
   /** Groups a player's Flares under a named hunt ("RG Luffy"). Null = loose. */
   deck_label: string | null;
   /**
@@ -663,9 +667,13 @@ export type FlareInsert = Omit<
   | "hunt_request_id"
   | "found_quantity"
   | "card_note"
+  | "grader"
+  | "grade"
 > & {
   id?: string;
   card_note?: string | null;
+  grader?: string | null;
+  grade?: number | null;
   created_at?: string;
   updated_at?: string;
   player_id?: string | null;

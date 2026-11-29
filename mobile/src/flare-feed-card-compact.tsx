@@ -7,6 +7,7 @@ import { ActionSheet, DotsButton } from "./action-menu";
 import type { FeedEntry } from "./api";
 import { agoFrom, postActions } from "./flare-feed-card";
 import { NeedBadge, shelfFor } from "./flare-deck-pager";
+import { SlabTag } from "./slab-tag";
 import { HeldRing } from "./held-ring";
 import { PlayerAvatar } from "./player-avatar";
 import { PostSocialRow, type PostRef } from "./post-social";
@@ -80,9 +81,9 @@ export function FlareFeedCardCompact({
 }) {
   /* Found cards at the far right (found-last.ts). */
   const cards = [...item.cards].sort(foundLast);
-  const shelf = shelfFor(cards, post);
   const direction = item.direction ?? "want";
   const offering = direction === "showcase";
+  const shelf = shelfFor(cards, post, offering);
   const [menu, setMenu] = useState(false);
   const actions = postActions({
     total: item.total,
@@ -199,6 +200,7 @@ export function FlareFeedCardCompact({
             {/* The copies tag owns the top left. */}
             <HeldRing match={card.match} />
             <NeedBadge card={card} offering={offering} />
+            <SlabTag slab={card.slab} />
           </View>
         ))}
       </ScrollView>
