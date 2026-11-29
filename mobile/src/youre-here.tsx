@@ -3,34 +3,39 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Location from "expo-location";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Animated,
+  AppState,
+  PanResponder,
+  Text,
+  View,
+} from "react-native";
 
 import type { StackParams } from "../App";
 import {
-  ApiError,
   checkInHere,
   getStoreHere,
-  lastRoom,
+  getStorePeek,
   rememberRoom,
   rememberRoomGame,
   type StoreHere,
+  type StorePeek,
 } from "./api";
-import {
-  CHECK_IN,
-  CHECK_IN_LOCATION_OFF,
-  CHECK_IN_SIGN_IN,
-  NO_STORE_FOR_CHECK_IN,
-} from "./check-in-copy";
-import { EmberBurst, checkInBurst, type Burst } from "./ember-burst";
+import { checkedInChip } from "./check-in-copy";
+import { EmberChip } from "./ember-burst";
 import { requestCoords, type Coords } from "./location";
 import { openRoom } from "./open-room";
+import { RemoteImage } from "./remote-image";
+import { readRoomTimer } from "./room-timer-wire";
 import {
   FIND_MY_STORE,
-  JOIN_THE_ROOM,
   LOCATION_DENIED,
   NOT_NOW,
   NO_STORE_HERE,
+  OPEN_TRADE_ROOM,
+  roomPeekLine,
   youreAtLine,
 } from "./store-day-copy";
 import { colors, radius, spacing } from "./theme";
@@ -47,13 +52,16 @@ import { Muted, Tap } from "./ui";
  *     permission was granted before, somewhere a tap asked for it. The
  *     one place that asks is FindMyStore, a button that says what it
  *     is for.
- *   - Never joins by itself. The banner offers; JOIN_THE_ROOM is the
- *     only thing that walks in, and it walks in by the counter code,
- *     exactly as scanning the counter's QR does.
+ *   - Never joins by itself. The banner offers; a tap on it (Open trade
+ *     room) is the only thing that walks in, and it walks in by the
+ *     counter code, exactly as scanning the counter's QR does.
+ *   - Being there checks in. The same look pays the day's Embers, with
+ *     no button (2026-11-29), and says so on the banner's chip.
  *   - Foreground only, once per ten minutes, and the position goes into
  *     one request and out of memory (src/location.ts says why).
- *   - Not now is for the rest of the day at that store, kept across a
- *     relaunch so the banner does not come back on every unlock.
+ *   - A sideways swipe (Not now, to a screen reader) is for the rest of
+ *     the day at that store, kept across a relaunch so the banner does
+ *     not come back on every unlock.
  */
 
 /** How long a check stands before opening the app again checks again. */
@@ -72,6 +80,22 @@ const listeners = new Set<(store: StoreHere | null) => void>();
 function publish(store: StoreHere | null) {
   here = store;
   for (const listener of listeners) listener(store);
+}
+
+/** Today's check-in at the store on offer: what it paid, and whether
+    the chip should still play its pop (once, the moment it pays). */
+type CheckedIn = { storeId: string; earned: number; fresh: boolean };
+let checkedIn: CheckedIn | null = null;
+const checkInListeners = new Set<(value: CheckedIn | null) => void>();
+
+function publishCheckIn(value: CheckedIn) {
+  /* A later look the same day answers "already", which must not undo
+     the +1 the chip is showing. */
+  if (checkedIn && checkedIn.storeId === value.storeId && value.earned === 0) {
+    value = { ...checkedIn, fresh: false };
+  }
+  checkedIn = value;
+  for (const listener of checkInListeners) listener(value);
 }
 
 /** The phone's own date, for "the rest of the day". */
@@ -136,15 +160,38 @@ async function positionIfGranted(): Promise<Coords | null> {
 }
 
 /**
- * What the banner should offer for this answer: nothing when the phone
- * is already in that store's room (the last room is its counter code),
- * nothing when it was waved off today.
+ * What the banner should offer for this answer: nothing when it was
+ * waved off today. It stays up inside the store's own room too: the
+ * founder (2026-11-29), the banner is "a central point of cf --- seeing
+ * the timers in the trade room in app, and the flares of what people
+ * are looking for."
  */
 async function offerFor(store: StoreHere | null): Promise<StoreHere | null> {
   if (!store) return null;
-  if ((await lastRoom().catch(() => null)) === store.code) return null;
   if (await dismissedToday(store.storeId)) return null;
   return store;
+}
+
+/**
+ * Being there is the check-in. The founder (2026-11-29): "if you're
+ * there and you open the app, it should just give you the embers." The
+ * same position that found the store goes to the server, which checks
+ * it against the pin again and pays once a day (1 Ember, 5 at an Ultra
+ * store). Silent on any failure, a guest included: the next opening
+ * tries again, and there is no button to fail at.
+ */
+async function checkInAt(position: Coords): Promise<void> {
+  try {
+    const result = await checkInHere(position.latitude, position.longitude);
+    if (!result.store) return;
+    publishCheckIn({
+      storeId: result.store.id,
+      earned: result.earned,
+      fresh: result.earned > 0,
+    });
+  } catch {
+    /* Signed out, offline or throttled: nothing to show. */
+  }
 }
 
 /**
@@ -162,6 +209,7 @@ export async function checkStoreHere(): Promise<void> {
   try {
     const { store } = await getStoreHere(position.latitude, position.longitude);
     publish(await offerFor(store));
+    if (store) await checkInAt(position);
   } catch {
     /* Throttled or offline: the next opening tries again. */
     lastCheck = 0;
@@ -181,59 +229,115 @@ export function useStoreHere(): StoreHere | null {
   return store;
 }
 
+function useCheckIn(): CheckedIn | null {
+  const [value, setValue] = useState<CheckedIn | null>(checkedIn);
+  useEffect(() => {
+    checkInListeners.add(setValue);
+    setValue(checkedIn);
+    return () => {
+      checkInListeners.delete(setValue);
+    };
+  }, []);
+  return value;
+}
+
+/** How often the banner looks into the room while it is on screen. */
+const PEEK_EVERY_MS = 20_000;
+
+/** The room behind the banner, refreshed while it shows. */
+function useStorePeek(store: StoreHere | null): StorePeek | null {
+  const [peek, setPeek] = useState<{ key: string; peek: StorePeek } | null>(null);
+  const key = store ? `${store.storeId}:${store.code}` : null;
+  useEffect(() => {
+    if (!store) return;
+    let live = true;
+    const load = () => {
+      if (AppState.currentState !== "active") return;
+      getStorePeek(store.storeId, store.code)
+        .then((next) => {
+          if (live) setPeek({ key: `${store.storeId}:${store.code}`, peek: next });
+        })
+        .catch(() => {
+          /* The last look stands until the next one lands. */
+        });
+    };
+    load();
+    const id = setInterval(load, PEEK_EVERY_MS);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return peek && peek.key === key ? peek.peek : null;
+}
+
+/** The phone's own second, while there is a clock to move. */
+function useTick(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  return now;
+}
+
+const THUMB_WIDTH = 50;
+const THUMB_GAP = 6;
+/** How far a swipe goes before the banner is put away for the day. */
+const SWIPE_AWAY = 110;
+
 /**
- * The slim banner at the top of the Feed and of Rooms: "You're at Mox",
- * Join the room, Not now. Nothing at all when no store is on offer.
+ * The banner at the top of the Feed and of Rooms when the phone is in
+ * a store: the store and the day's Embers, the tournament clocks, the
+ * cards people there are looking for, and the door. The whole banner
+ * opens the room; a sideways swipe puts it away until tomorrow.
+ * Nothing at all when no store is on offer.
  */
 export function YoureHereBanner() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const store = useStoreHere();
+  const checkIn = useCheckIn();
+  const peek = useStorePeek(store);
+  const now = useTick((peek?.timers.length ?? 0) > 0);
   const [busy, setBusy] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [checkedIn, setCheckedIn] = useState<string | null>(null);
-  const [burst, setBurst] = useState<Burst | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [stripWidth, setStripWidth] = useState(0);
+  const dx = useRef(new Animated.Value(0)).current;
+
+  const putAway = () => {
+    const current = here;
+    publish(null);
+    dx.setValue(0);
+    if (current) void dismissForToday(current.storeId);
+  };
+
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, g) =>
+          Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderMove: Animated.event([null, { dx }], { useNativeDriver: false }),
+        onPanResponderRelease: (_, g) => {
+          if (Math.abs(g.dx) > SWIPE_AWAY || Math.abs(g.vx) > 0.8) {
+            Animated.timing(dx, {
+              toValue: Math.sign(g.dx || 1) * 480,
+              duration: 180,
+              useNativeDriver: false,
+            }).start(putAway);
+          } else {
+            Animated.spring(dx, { toValue: 0, useNativeDriver: false }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dx, { toValue: 0, useNativeDriver: false }).start();
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   if (!store) return null;
-
-  /* "Check in": 1 Ember a day for being here, 5 at a CardFlare Ultra
-     store (src/check-in-copy.ts). A fresh position, because the server
-     checks it against the store's pin itself. */
-  const checkIn = async () => {
-    if (checking) return;
-    setChecking(true);
-    setNote(null);
-    try {
-      const position = (await positionIfGranted()) ?? (await askedPosition());
-      if (!position) {
-        setNote(CHECK_IN_LOCATION_OFF);
-        return;
-      }
-      const result = await checkInHere(position.latitude, position.longitude);
-      if (!result.store) {
-        setNote(NO_STORE_FOR_CHECK_IN);
-        return;
-      }
-      setCheckedIn(result.store.id);
-      setBurst(
-        checkInBurst({
-          storeName: result.store.name,
-          earned: result.earned,
-          alreadyToday: result.alreadyToday,
-          ultra: result.ultra,
-        }),
-      );
-    } catch (caught) {
-      setNote(
-        caught instanceof ApiError && caught.status === 401
-          ? CHECK_IN_SIGN_IN
-          : "Could not reach cardflare. Try again.",
-      );
-    } finally {
-      setChecking(false);
-    }
-  };
-  const done = checkedIn === store.storeId;
 
   /* The scanner's door: remember the counter code, clear any game
      scope (the counter code is universal), then the Room joins it. */
@@ -243,7 +347,6 @@ export function YoureHereBanner() {
     try {
       await rememberRoom(store.code);
       await rememberRoomGame(null);
-      publish(null);
       openRoom(navigation);
     } catch {
       /* The keychain refused; the banner stays for another tap. */
@@ -252,103 +355,191 @@ export function YoureHereBanner() {
     }
   };
 
-  const notNow = () => {
-    publish(null);
-    void dismissForToday(store.storeId);
-  };
+  const paid = checkIn && checkIn.storeId === store.storeId ? checkIn : null;
+  const timers = (peek?.timers ?? []).slice(0, 2);
+  const cards = peek?.cards ?? [];
+  const fits = Math.max(1, Math.floor((stripWidth + THUMB_GAP) / (THUMB_WIDTH + THUMB_GAP)));
+  const total = peek?.flareCount ?? 0;
+  /* The last slot says how many more when they do not all fit. */
+  const shown = total > fits ? cards.slice(0, fits - 1) : cards.slice(0, fits);
+  const extra = total - shown.length;
+  /* The slots share the row exactly, so the strip ends at the edge. */
+  const thumb = stripWidth > 0 ? (stripWidth - THUMB_GAP * (fits - 1)) / fits : THUMB_WIDTH;
 
   return (
-    <View
+    <Animated.View
+      {...pan.panHandlers}
       style={{
-        gap: spacing(1.5),
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.accent,
-        backgroundColor: colors.surface,
-        paddingVertical: spacing(2),
-        paddingLeft: spacing(3),
-        paddingRight: spacing(2),
+        transform: [{ translateX: dx }],
+        opacity: dx.interpolate({
+          inputRange: [-240, 0, 240],
+          outputRange: [0.3, 1, 0.3],
+          extrapolate: "clamp",
+        }),
       }}
     >
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-      <Ionicons name="storefront" size={18} color={colors.accent} />
-      <Text
-        numberOfLines={1}
-        style={{ flex: 1, color: colors.textPrimary, fontSize: 14, fontWeight: "700" }}
-      >
-        {youreAtLine(store.storeName)}
-      </Text>
-      <Tap
-        onPress={notNow}
-        hitSlop={6}
-        accessibilityLabel={NOT_NOW}
-        style={{ paddingHorizontal: spacing(1.5), paddingVertical: spacing(1.5) }}
-      >
-        <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "600" }}>
-          {NOT_NOW}
-        </Text>
-      </Tap>
       <Tap
         onPress={() => void joinTheRoom()}
-        disabled={busy}
-        accessibilityLabel={JOIN_THE_ROOM}
+        accessibilityLabel={`${youreAtLine(store.storeName)}. ${OPEN_TRADE_ROOM}`}
+        accessibilityActions={[{ name: "dismiss", label: NOT_NOW }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === "dismiss") putAway();
+        }}
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing(1),
-          borderRadius: 999,
-          backgroundColor: colors.accent,
-          paddingHorizontal: spacing(3),
-          paddingVertical: spacing(1.5),
-          opacity: busy ? 0.7 : 1,
+          gap: spacing(2.5),
+          borderRadius: radius.card,
+          borderWidth: 1,
+          borderColor: colors.accent,
+          backgroundColor: colors.surface,
+          padding: spacing(3),
         }}
       >
-        {busy ? <ActivityIndicator size="small" color={colors.accentContrast} /> : null}
-        <Text style={{ color: colors.accentContrast, fontSize: 13, fontWeight: "700" }}>
-          {JOIN_THE_ROOM}
-        </Text>
-      </Tap>
-    </View>
-      {/* Showing up pays, room or no room. */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-        <Tap
-          onPress={() => void checkIn()}
-          disabled={checking || done}
-          accessibilityLabel={CHECK_IN}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+          <Ionicons name="storefront" size={18} color={colors.accent} />
+          <Text
+            numberOfLines={1}
+            style={{ flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "800" }}
+          >
+            {youreAtLine(store.storeName)}
+          </Text>
+          {paid ? (
+            <EmberChip
+              key={`${paid.storeId}:${paid.earned}:${paid.fresh}`}
+              earned={paid.earned}
+              fresh={paid.fresh}
+              label={checkedInChip(paid.earned)}
+            />
+          ) : null}
+        </View>
+
+        {/* The wall's clocks, for whoever stepped away from it. */}
+        {timers.map((wire) => {
+          const reading = readRoomTimer(wire, now);
+          return (
+            <View
+              key={wire.id}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing(2),
+                borderRadius: radius.control,
+                backgroundColor: colors.elevated,
+                paddingHorizontal: spacing(2.5),
+                paddingVertical: spacing(1.5),
+              }}
+            >
+              <Ionicons
+                name="timer-outline"
+                size={15}
+                color={reading.atTime ? colors.danger : colors.textSecondary}
+              />
+              <Text
+                numberOfLines={1}
+                style={{ flex: 1, color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}
+              >
+                {wire.gameName}
+                <Text style={{ color: colors.textMuted, fontWeight: "500" }}>
+                  {wire.round !== null ? ` · Round ${wire.round}` : ""}
+                  {` · ${reading.label}`}
+                </Text>
+              </Text>
+              <Text
+                style={{
+                  color: reading.atTime ? colors.danger : colors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: "800",
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {reading.clock}
+              </Text>
+            </View>
+          );
+        })}
+
+        {/* What people here are looking for. */}
+        <View style={{ gap: spacing(1.5) }}>
+          <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600" }}>
+            {peek ? roomPeekLine(peek.flareCount) : " "}
+          </Text>
+          {cards.length > 0 ? (
+            <View
+              onLayout={(event) => setStripWidth(event.nativeEvent.layout.width)}
+              style={{ flexDirection: "row", gap: THUMB_GAP }}
+            >
+              {shown.map((card) => (
+                <View
+                  key={card.id}
+                  style={{
+                    width: thumb,
+                    aspectRatio: 63 / 88,
+                    borderRadius: 4,
+                    overflow: "hidden",
+                    backgroundColor: colors.elevated,
+                    borderWidth: card.intent === "showcase" ? 1 : 0,
+                    borderColor: colors.accent,
+                  }}
+                >
+                  {card.imageUrl ? (
+                    <RemoteImage
+                      uri={card.imageUrl}
+                      contentFit="contain"
+                      accessibilityLabel={card.cardName}
+                      style={{ width: "100%", height: "100%" }}
+                    />
+                  ) : (
+                    <Text
+                      numberOfLines={4}
+                      style={{ color: colors.textMuted, fontSize: 8, padding: 3 }}
+                    >
+                      {card.cardName}
+                    </Text>
+                  )}
+                </View>
+              ))}
+              {extra > 0 ? (
+                <View
+                  style={{
+                    width: thumb,
+                    aspectRatio: 63 / 88,
+                    borderRadius: 4,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: colors.elevated,
+                  }}
+                >
+                  <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "800" }}>
+                    {`+${extra}`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View onLayout={(event) => setStripWidth(event.nativeEvent.layout.width)} />
+          )}
+        </View>
+
+        <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: spacing(1),
+            justifyContent: "center",
+            gap: spacing(1.5),
             borderRadius: 999,
-            borderWidth: 1,
-            borderColor: colors.ember,
-            paddingHorizontal: spacing(3),
-            paddingVertical: spacing(1.5),
-            opacity: checking || done ? 0.7 : 1,
+            backgroundColor: colors.accent,
+            paddingVertical: spacing(2),
+            opacity: busy ? 0.7 : 1,
           }}
         >
-          {checking ? (
-            <ActivityIndicator size="small" color={colors.ember} />
-          ) : (
-            <Ionicons name={done ? "checkmark" : "flame"} size={14} color={colors.ember} />
-          )}
-          <Text style={{ color: colors.ember, fontSize: 13, fontWeight: "700" }}>
-            {done ? "Checked in" : CHECK_IN}
+          {busy ? <ActivityIndicator size="small" color={colors.accentContrast} /> : null}
+          <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "800" }}>
+            {OPEN_TRADE_ROOM}
           </Text>
-        </Tap>
-        {note ? (
-          <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 12 }}>{note}</Text>
-        ) : null}
-      </View>
-      <EmberBurst burst={burst} onDone={() => setBurst(null)} />
-    </View>
+          <Ionicons name="arrow-forward" size={15} color={colors.accentContrast} />
+        </View>
+      </Tap>
+    </Animated.View>
   );
-}
-
-/** The position from a tap that asks, when it was never granted. */
-async function askedPosition(): Promise<Coords | null> {
-  const outcome = await requestCoords();
-  return outcome.status === "granted" ? outcome.coords : null;
 }
 
 /**
@@ -380,7 +571,8 @@ export function FindMyStore() {
         setNote(NO_STORE_HERE);
         return;
       }
-      if ((await lastRoom().catch(() => null)) !== store.code) publish(store);
+      publish(store);
+      await checkInAt(position);
     } catch {
       setNote(NO_STORE_HERE);
     } finally {

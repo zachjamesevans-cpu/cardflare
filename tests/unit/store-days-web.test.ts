@@ -194,22 +194,34 @@ describe("Find the store I'm in, on the website", () => {
     expect(calls).toBe(1);
     const handler = web.find.slice(
       web.find.indexOf("const find = () => {"),
-      web.find.indexOf("if (found) {"),
+      web.find.indexOf("if (found) return null;"),
     );
     expect(handler).toContain("navigator.geolocation.getCurrentPosition(");
     expect(web.find).not.toContain("useEffect");
+    /* The banner looks by itself only with permission already given,
+       so opening Rooms never raises the browser's prompt. */
+    const banner = read("src/components/stores/store-banner.tsx");
+    const look = banner.slice(banner.indexOf('.query({ name: "geolocation" })'));
+    expect(look.indexOf('status.state !== "granted"')).toBeGreaterThan(0);
+    expect(look.indexOf('status.state !== "granted"')).toBeLessThan(
+      look.indexOf("navigator.geolocation.getCurrentPosition("),
+    );
   });
 
-  it("shows the banner when a store is found, and never joins on its own", () => {
+  it("hands a found store to the banner, which never joins on its own", () => {
     expect(web.find).toContain(
       "storeHereAction(position.coords.latitude, position.coords.longitude)",
     );
-    expect(web.find).toContain("youreAtLine(found.storeName)");
-    expect(web.find).toContain("href={`/e/${found.code}`}");
-    expect(web.find).toContain("{JOIN_THE_ROOM}");
-    expect(web.find).toContain("{NOT_NOW}");
-    expect(web.find).not.toContain("router");
-    expect(web.find).not.toContain("location.assign");
+    expect(web.find).toContain("setFound({");
+    const banner = read("src/components/stores/store-banner.tsx");
+    expect(banner).toContain("youreAtLine(store.storeName)");
+    expect(banner).toContain("href={`/e/${store.code}`}");
+    expect(banner).toContain("{OPEN_TRADE_ROOM}");
+    expect(banner).toContain("aria-label={NOT_NOW}");
+    for (const source of [web.find, banner]) {
+      expect(source).not.toContain("router");
+      expect(source).not.toContain("location.assign");
+    }
   });
 
   it("says why when nothing is found or location is off", () => {

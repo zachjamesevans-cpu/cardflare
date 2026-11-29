@@ -85,6 +85,23 @@ export function youreAtLine(storeName: string): string {
   return `You're at ${storeName}`;
 }
 export const JOIN_THE_ROOM = "Join the room";
+/**
+ * The store banner's door and its look inside. The founder (2026-11-29):
+ * the banner "so you can see the trade room of people's flares ... the
+ * timers in the trade room in app, and the flares of what people are
+ * looking for."
+ */
+export const OPEN_TRADE_ROOM = "Open trade room";
+export const PEEK_EMPTY = "No Flares up yet. Be the first.";
+export const PEEK_LOOKING_FOR = "Looking for";
+
+/** "12 Flares", or the empty line. No head count: "here now" counted
+    people browsing from home, and left player screens (2026-10-09). */
+export function roomPeekLine(flareCount: number): string {
+  return flareCount > 0
+    ? `${PEEK_LOOKING_FOR} · ${flareCount} Flare${flareCount === 1 ? "" : "s"}`
+    : PEEK_EMPTY;
+}
 export const NOT_NOW = "Not now";
 export const FIND_MY_STORE = "Find the store I'm in";
 export const NO_STORE_HERE =

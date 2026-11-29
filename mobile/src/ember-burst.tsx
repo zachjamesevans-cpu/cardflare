@@ -290,3 +290,120 @@ export function checkInBurst(checkIn: {
     chip: checkIn.ultra && !checkIn.alreadyToday ? "CardFlare Ultra store · 5×" : null,
   };
 }
+
+/**
+ * The small one: a check-in paying on the store banner. Being there is
+ * the check-in (2026-11-29), so this plays every day the app opens in a
+ * store, and the full-screen burst would wear out by Tuesday. The chip
+ * pops, eight sparks fly off it, the number counts up, one buzz. Only
+ * when `fresh`: a banner coming back later that day just shows the chip.
+ */
+const CHIP_SPARKS = 8;
+
+export function EmberChip({
+  earned,
+  fresh,
+  label,
+}: {
+  earned: number;
+  fresh: boolean;
+  label: string;
+}) {
+  const pop = useSharedValue(fresh ? 0.4 : 1);
+  const fly = useSharedValue(0);
+  const counted = useCountUp(fresh ? earned : 0);
+  const paid = earned > 0;
+
+  useEffect(() => {
+    if (!fresh) return;
+    if (paid) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+    pop.value = withSequence(
+      withTiming(1.25, { duration: 260, easing: EASE }),
+      withTiming(1, { duration: 220, easing: EASE }),
+    );
+    if (paid) fly.value = withDelay(120, withTiming(1, { duration: 700, easing: EASE }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh]);
+
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const text = fresh && paid ? `+${counted} Ember${earned === 1 ? "" : "s"}` : label;
+
+  return (
+    <View style={{ alignItems: "center", justifyContent: "center" }}>
+      {paid
+        ? Array.from({ length: CHIP_SPARKS }, (_, index) => (
+            <ChipSpark key={index} index={index} fly={fly} />
+          ))
+        : null}
+      <Animated.View
+        accessibilityLabel={label}
+        style={[
+          {
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing(1),
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: paid ? colors.ember : colors.border,
+            backgroundColor: paid ? "rgba(255,138,61,0.14)" : "transparent",
+            paddingHorizontal: spacing(2.5),
+            paddingVertical: spacing(1),
+          },
+          popStyle,
+        ]}
+      >
+        <Ionicons
+          name={paid ? "flame" : "checkmark"}
+          size={13}
+          color={paid ? colors.ember : colors.textSecondary}
+        />
+        <Text
+          style={{
+            color: paid ? colors.ember : colors.textSecondary,
+            fontSize: 12,
+            fontWeight: "800",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {text}
+        </Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+function ChipSpark({
+  index,
+  fly,
+}: {
+  index: number;
+  fly: ReturnType<typeof useSharedValue<number>>;
+}) {
+  const angle = (Math.PI * 2 * index) / CHIP_SPARKS + 0.3;
+  const reach = 34 + (index % 2) * 12;
+  const style = useAnimatedStyle(() => ({
+    opacity: fly.value === 0 ? 0 : fly.value < 0.5 ? 1 : 2 - fly.value * 2,
+    transform: [
+      { translateX: Math.sin(angle) * reach * fly.value },
+      { translateY: -Math.cos(angle) * reach * 0.7 * fly.value },
+      { rotate: `${angle}rad` },
+      { scale: 1 - 0.5 * fly.value },
+    ],
+  }));
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          width: 4,
+          height: 10,
+          borderRadius: 2,
+          backgroundColor: colors.ember,
+        },
+        style,
+      ]}
+    />
+  );
+}

@@ -136,8 +136,11 @@ describe("both platforms", () => {
     }
   });
 
-  it("check in at a store: the Rooms page on the web, the store banner in the app", () => {
-    expect(read("src/app/nights/page.tsx")).toContain("<CheckInButton />");
+  it("check in at a store: by being there, from the store banner on both", () => {
+    expect(read("src/app/nights/page.tsx")).toContain("<StoreBanner signedIn=");
+    expect(read("src/components/stores/store-banner.tsx")).toContain(
+      "checkInAction(found.latitude, found.longitude)",
+    );
     expect(read("mobile/src/youre-here.tsx")).toContain(
       "checkInHere(position.latitude",
     );
