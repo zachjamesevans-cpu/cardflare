@@ -25,7 +25,10 @@ describe("Nearby leads with yours", () => {
     expect(app).toContain("<NearbyYours");
     expect(app).toContain("binders.filter((binder) => binder.forTrade)");
     const web = read("src/app/nearby/page.tsx");
-    expect(web).toContain("Players within ${miles ?? 50} mi see these.");
+    expect(web).toContain("tradeBinders.map((binder)");
+    /* No "Yours" heading or "Players within N mi see these" line (2026-11-29). */
+    expect(web).not.toContain("mi see these");
+    expect(app).not.toContain("mi see these");
     expect(web).toContain("binders.filter((binder) => binder.forTrade)");
   });
 });

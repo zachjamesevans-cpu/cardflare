@@ -30,10 +30,10 @@ describe("the share link", () => {
     expect(image).toContain("await readBinder(owner, null, id)");
   });
 
-  it("is claimed by the app on iOS, and nothing else is", () => {
+  it("is claimed by the app on iOS, with the trade handshake, and nothing else", () => {
     const aasa = flat(read("src/app/.well-known/apple-app-site-association/route.ts"));
     expect(aasa).toContain('const APP_ID = "J2N92N3SMA.gg.cardflare.app";');
-    expect(aasa).toContain('paths: ["/b/*"]');
+    expect(aasa).toContain('paths: ["/b/*", "/t/*"]');
     const app = JSON.parse(read("mobile/app.json")) as {
       expo: { ios: { associatedDomains?: string[]; bundleIdentifier: string } };
     };

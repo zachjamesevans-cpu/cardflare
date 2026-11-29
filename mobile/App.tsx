@@ -77,7 +77,7 @@ import { NightPlayerScreen } from "./src/screens/night-player";
 import { NightsCodeButton, NightsScreen } from "./src/screens/nights";
 import { RoomTab } from "./src/screens/room";
 import { ThreadScreen } from "./src/screens/thread";
-import { ScanScreen } from "./src/screens/scan";
+import { HandshakeLinkScreen, ScanScreen } from "./src/screens/scan";
 import { SettingsScreen } from "./src/screens/settings";
 import { DeckPasteScreen } from "./src/screens/deck-paste";
 import { StoreScreen } from "./src/screens/store";
@@ -221,7 +221,11 @@ export type StackParams = {
   Intro: undefined;
   /** Demo mode's walk through sign-up, nothing created. Development only. */
   SignUpPreview: undefined;
-  Scan: undefined;
+  /** The QR scanner: a store's counter code, or (`trade`) the other
+      side's trade handshake code, which it reads either way. */
+  Scan: { trade?: boolean } | undefined;
+  /** A trade handshake link opened by a phone's own camera: /t/TOKEN. */
+  Handshake: { token: string };
   /** No section is the menu; a section opens that category (settings-sections.ts). */
   Settings: { section?: import("./src/settings-sections").SettingsSection } | undefined;
   /* Paste a deck list: every card goes up as one Flare post. */
@@ -845,6 +849,8 @@ const linking: LinkingOptions<StackParams> = {
     initialRouteName: "Tabs",
     screens: {
       Binder: "b/:binderId",
+      /* A trade's handshake code read by the phone's own camera. */
+      Handshake: "t/:token",
       /* A shared post's line (post-link.ts), when it is tapped
          somewhere other than a chat that draws it. */
       FlarePost: "post/:postId",
@@ -1204,8 +1210,18 @@ function AppGates() {
             </Stack.Screen>
           ) : null}
           <Stack.Screen name="Scan" options={{ title: "Scan" }}>
-            {({ navigation }) => <ScanScreen onCode={() => openRoom(navigation)} />}
+            {({ navigation, route }) => (
+              <ScanScreen
+                onCode={() => openRoom(navigation)}
+                forTrade={route.params?.trade === true}
+              />
+            )}
           </Stack.Screen>
+          <Stack.Screen
+            name="Handshake"
+            component={HandshakeLinkScreen}
+            options={{ title: "Confirm trade" }}
+          />
           {/* Development builds only, like the Settings card that
               opens it: a release binary has no route to it at all. */}
           {__DEV__ ? (

@@ -5229,6 +5229,57 @@ export const answerThreadTrade = (
   );
 
 /**
+ * A confirmed trade, as the burst says it: the card, who with, and
+ * what the viewer earned. Mirrors src/lib/trades/thread-trades.ts.
+ */
+export interface TradeConfirmed {
+  tradeId: string;
+  cardName: string;
+  quantity: number;
+  earned: number;
+  withName: string | null;
+  inPerson: boolean;
+}
+
+/** The handshake for the side who said "We traded" (src/handshake.tsx). */
+export type HandshakeState =
+  | {
+      status: "showing";
+      token: string;
+      url: string;
+      expiresInMs: number;
+      /** The QR code's modules, a string of 0 and 1 per row. */
+      rows: string[];
+    }
+  | ({ status: "confirmed" } & TradeConfirmed);
+
+/** The code to show while the trade waits, or what it came to. Polled. */
+export const getHandshake = (tradeId: string) =>
+  call<{ ok: true; state: HandshakeState }>(
+    "GET",
+    `/api/v1/trades/${encodeURIComponent(tradeId)}/handshake`,
+  );
+
+/** Scanning the other side's code: confirmed in person, full Embers. */
+export const redeemHandshake = (token: string) =>
+  call<{ ok: true; trade: TradeConfirmed }>("POST", "/api/v1/trades/handshake", {
+    token,
+  });
+
+/** One check-in at the store the phone is standing in. */
+export type CheckIn =
+  | { store: null }
+  | {
+      store: { id: string; name: string; code: string };
+      earned: number;
+      alreadyToday: boolean;
+      ultra: boolean;
+    };
+
+export const checkInHere = (latitude: number, longitude: number) =>
+  call<CheckIn>("POST", "/api/v1/stores/check-in", { latitude, longitude });
+
+/**
  * What a refused "We traded" says, in the website's words
  * (src/lib/trades/thread-trade-copy.ts), keyed by the reason the
  * server named. Anything else is the plain failure line.
@@ -5248,6 +5299,10 @@ export function threadTradeFailureMessage(caught: unknown): string {
       return "That one was already answered.";
     case "not-found":
       return "That trade is not here any more.";
+    case "expired":
+      return "That code has changed. Scan the one on their screen now.";
+    case "own-code":
+      return "That's your own code. The other person scans it.";
     default:
       return "Something went wrong. Please try again in a moment.";
   }

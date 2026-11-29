@@ -197,14 +197,6 @@ export default async function NearbyPage() {
 
       {showsYours && (
         <section className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-xs font-semibold tracking-[0.14em] text-text-muted uppercase">
-              Yours
-            </h2>
-            <p className="text-sm text-text-secondary">
-              {`Players within ${miles ?? 50} mi see these.`}
-            </p>
-          </div>
           {tradeBinders.map((binder) => (
             <Link
               key={binder.id}

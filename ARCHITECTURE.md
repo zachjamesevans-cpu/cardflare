@@ -968,9 +968,31 @@ the store hosts the room, it does not read it.
 
 A confirmed trade is the main thing that earns, and the only one that earns
 week after week. Three smaller sources sit beside it, each capped by
-construction: 1 Ember for turning up at a store you had already saved (once
-per store per day, 3 a week), 40 for a pack pull you already own, and the
-milestones below, each of which pays once ever.
+construction: checking in at a game store (below), 40 for a pack pull you
+already own, and the milestones below, each of which pays once ever.
+
+### The trade handshake and checking in (2026-11-29)
+
+The founder: "we need a better way to confirm trades", and yes to a QR
+handshake. The side who said "We traded" in a conversation shows a code
+(`lib/trades/handshake.ts`): the trade, the 30-second window it was made in,
+and an HMAC over both, as a cardflare.gg/t/TOKEN link. The screen counts
+down to the next code and polls; the other side scans it with the app's
+scanner, the website's (BarcodeDetector where the browser has one), or any
+phone camera, which opens the app (`/t/*` is claimed in the AASA) or the
+website's /t page. Scanning sets `trades.in_person_at` and pays the full
+ladder; two taps alone still confirm, and pay at most `EMBERS_TAPS_ONLY` (2);
+one side's word nobody answered pays nothing. Room trades pay as before,
+since both sides came in by the counter code. Stateless, so nothing is stored
+per code, and a scan as the countdown hits zero is honoured one window late.
+
+Checking in (`lib/stores/check-in.ts`): the phone's position, once, inside a
+store's pin (`storeHere`), pays 1 Ember a day, 5 at a CardFlare Ultra (or
+Max) store, one paid check-in a day wherever it is. The app checks in from
+the "You're at ..." banner; the website from Rooms. Joining a store's room
+counts too, but only at a store saved before today, since a counter code can
+be typed from anywhere. Paid as `attendance`, which the store-visits
+milestone counts.
 
 ### Milestones, the daily shop, packs and the pity rule (2026-10-11)
 
@@ -1150,8 +1172,9 @@ nothing to drift.
 Per 90-day season, a pair's trades pay 10, then 4, then 2, then nothing; the
 first five paid trades in a room are full rate and the next five half; a
 young account earns half; past 60 trade-Embers in a week each trade pays 1; a
-trade with nobody named pays 0, and an unanswered one pays its author 3 a day
-later (`ember-rules.ts` is the source of these numbers). The taper is NOT
+trade with nobody named pays 0, a conversation trade confirmed by taps rather
+than the handshake pays at most 2, and an unanswered one pays nothing
+(`ember-rules.ts` is the source of these numbers). The taper is NOT
 something the founder asked for — it is
 in `ember-rules.ts` because without it two friends can sit at a table tapping
 confirm at each other until the badge means nothing, and the badge is the

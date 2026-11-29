@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ATTENDANCE_WEEKLY_CAP,
   EMBERS_BOTH_NEW,
+  EMBERS_CHECK_IN,
+  EMBERS_CHECK_IN_ULTRA,
   EMBERS_LATE_ACKNOWLEDGE,
   EMBERS_NEW_PARTNER,
   EMBERS_PAST_CEILING,
+  EMBERS_TAPS_ONLY,
   EMBER_TIERS,
   NEW_ACCOUNT_DAYS,
   PAIR_LADDER,
@@ -13,8 +15,9 @@ import {
   ROOM_HALF_TRADES,
   WEEKLY_CEILING,
   ageInDays,
-  attendancePays,
+  checkInRef,
   emberTier,
+  embersForCheckIn,
   embersForLateTrade,
   embersForTrade,
   purchaseRef,
@@ -118,19 +121,32 @@ describe("embersForTrade", () => {
   });
 });
 
-describe("the late trade", () => {
-  it("pays the author the unconfirmed rate, and the ceiling still applies", () => {
-    expect(embersForLateTrade(0)).toBe(EMBERS_LATE_ACKNOWLEDGE);
-    expect(embersForLateTrade(WEEKLY_CEILING)).toBe(EMBERS_PAST_CEILING);
-    expect(EMBERS_LATE_ACKNOWLEDGE).toBeLessThan(EMBERS_NEW_PARTNER);
+describe("face to face, or two taps (2026-11-29)", () => {
+  it("pays the full ladder for a scanned trade, and a little for taps alone", () => {
+    expect(embersForTrade({ ...honest, inPerson: true })).toBe(EMBERS_NEW_PARTNER);
+    expect(embersForTrade({ ...honest, inPerson: false })).toBe(EMBERS_TAPS_ONLY);
+    expect(EMBERS_TAPS_ONLY).toBe(2);
+    /* Taps alone never pay more than the ladder would. */
+    expect(
+      embersForTrade({ ...honest, pairTradesThisSeason: 3, inPerson: false }),
+    ).toBe(0);
+  });
+
+  it("pays nothing for one side's word that nobody answered", () => {
+    expect(embersForLateTrade()).toBe(0);
+    expect(EMBERS_LATE_ACKNOWLEDGE).toBe(0);
   });
 });
 
-describe("attendance", () => {
-  it("pays up to the weekly cap and then stops", () => {
-    expect(attendancePays(0)).toBe(true);
-    expect(attendancePays(ATTENDANCE_WEEKLY_CAP - 1)).toBe(true);
-    expect(attendancePays(ATTENDANCE_WEEKLY_CAP)).toBe(false);
+describe("checking in at a store", () => {
+  it("pays 1, and 5 at an Ultra store, once a day wherever it is", () => {
+    expect(EMBERS_CHECK_IN).toBe(1);
+    expect(EMBERS_CHECK_IN_ULTRA).toBe(5);
+    expect(embersForCheckIn("free")).toBe(1);
+    expect(embersForCheckIn(null)).toBe(1);
+    expect(embersForCheckIn("ultra")).toBe(5);
+    expect(embersForCheckIn("max")).toBe(5);
+    expect(checkInRef("p1", "2026-11-29")).toBe("checkin:p1:2026-11-29");
   });
 
   it("measures an account's age in whole days, never negative", () => {

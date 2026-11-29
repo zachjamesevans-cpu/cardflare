@@ -39,7 +39,8 @@ const app = {
 };
 
 describe("We traded, in a conversation", () => {
-  const CONFIRM_LINE = "They confirm on their side and you both earn Embers.";
+  const CONFIRM_LINE =
+    "Next you show them a code to scan. That confirms it and pays you both.";
 
   it("offers the same four words on both platforms", () => {
     for (const source of [web.tradeBlock, app.thread]) {
@@ -49,14 +50,20 @@ describe("We traded, in a conversation", () => {
       expect(source).toContain("Yes, we did");
       expect(source).toContain("Confirming…");
       expect(source).toContain(CONFIRM_LINE);
-      expect(source).toContain("Yes pays you both Embers.");
+      /* The handshake (2026-11-29): a tap still confirms, and pays 2;
+         scanning the other side's code pays the full amount. */
+      expect(source).toContain("Show code");
+      expect(source).toContain("Scan their code");
+      expect(source).toContain(
+        "Scanning their code pays you both full Embers. A tap pays 2.",
+      );
+      expect(source).toContain("They scan it and you both earn full Embers.");
     }
   });
 
   it("says the three states in the same sentences", () => {
     for (const source of [web.tradeBlock, app.thread]) {
       expect(source).toContain("You said you traded");
-      expect(source).toContain("to confirm. Then you both earn Embers.");
       expect(source).toContain("says you traded");
       expect(source).toContain("Both confirmed.");
       expect(source).toContain("never confirmed.");
