@@ -54,10 +54,17 @@ import { RemoteImage } from "../remote-image";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { SharedPostBubble } from "../shared-post-bubble";
 import { Stepper } from "../stepper";
+import { HandshakeCodeModal } from "../handshake";
 import { WE_TRADED } from "../thread-trade-copy";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, gutter, radius, spacing } from "../theme";
 import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
+
+/* The handshake's words, the website's (thread-trade-block.tsx). */
+const SHOW_CODE = "Show code";
+const SHOW_CODE_HINT = "They scan it and you both earn full Embers.";
+const SCAN_CODE = "Scan their code";
+const SCAN_CODE_HINT = "Scanning their code pays you both full Embers. A tap pays 2.";
 
 /**
  * One conversation: about a Flare, a saved want, or, since a profile
@@ -495,6 +502,9 @@ export function ThreadScreen() {
     setTradeError(null);
   };
 
+  /* The handshake code, opened by saying "We traded" (src/handshake.tsx). */
+  const [showingCode, setShowingCode] = useState(false);
+
   /* "Mark as traded": one side's word, waiting for the other's. */
   const markTraded = async () => {
     setTradeError(null);
@@ -519,6 +529,8 @@ export function ThreadScreen() {
       return;
     }
     closeTradeForm();
+    /* Said while standing together, usually: the code comes straight up. */
+    setShowingCode(true);
     await load();
   };
 
@@ -838,9 +850,28 @@ export function ThreadScreen() {
                   </Text>
                 </View>
                 {trade.saidByYou ? (
-                  <Muted>
-                    Waiting for {otherName} to confirm. Then you both earn Embers.
-                  </Muted>
+                  <>
+                    {/* Face to face: they scan your code and it is done,
+                        at full Embers. The website's Show code. */}
+                    <View style={{ flexDirection: "row" }}>
+                      <AsyncButton
+                        label={SHOW_CODE}
+                        pendingLabel={SHOW_CODE}
+                        onPress={async () => setShowingCode(true)}
+                      />
+                    </View>
+                    <Muted>{SHOW_CODE_HINT}</Muted>
+                    <HandshakeCodeModal
+                      tradeId={trade.id}
+                      withName={withName}
+                      visible={showingCode}
+                      onClose={() => setShowingCode(false)}
+                      onConfirmed={() => {
+                        setShowingCode(false);
+                        void load();
+                      }}
+                    />
+                  </>
                 ) : (
                   <>
                     {trade.quantity > 1 ? (
@@ -848,10 +879,18 @@ export function ThreadScreen() {
                         {trade.quantity} copies
                       </Text>
                     ) : null}
+                    <View style={{ flexDirection: "row" }}>
+                      <AsyncButton
+                        label={SCAN_CODE}
+                        pendingLabel={SCAN_CODE}
+                        onPress={async () => navigation.navigate("Scan", { trade: true })}
+                      />
+                    </View>
                     <View style={{ flexDirection: "row", gap: spacing(2) }}>
                       <AsyncButton
                         label="Yes, we did"
                         pendingLabel="Confirming…"
+                        variant="secondary"
                         onPress={() => answerTrade(true)}
                       />
                       <AsyncButton
@@ -861,7 +900,7 @@ export function ThreadScreen() {
                         onPress={() => answerTrade(false)}
                       />
                     </View>
-                    <Muted>Yes pays you both Embers.</Muted>
+                    <Muted>{SCAN_CODE_HINT}</Muted>
                   </>
                 )}
                 <ErrorLine message={tradeError} />
@@ -987,7 +1026,7 @@ export function ThreadScreen() {
                     label="copies"
                   />
                 </View>
-                <Muted>They confirm on their side and you both earn Embers.</Muted>
+                <Muted>Next you show them a code to scan. That confirms it and pays you both.</Muted>
                 <View
                   style={{
                     flexDirection: "row",

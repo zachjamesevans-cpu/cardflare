@@ -6,8 +6,8 @@ import {
   SEASON_DAYS,
   WEEKLY_CEILING,
   ageInDays,
-  attendanceRef,
-  attendancePays,
+  checkInRef,
+  embersForCheckIn,
   embersForLateTrade,
   embersForTrade,
   tradeAwardRef,
@@ -329,13 +329,7 @@ export async function awardTradeEmbers(
 
   try {
     const admin = getSupabaseAdmin();
-    const { data: trade } = await admin
-      .from("trades")
-      .select(
-        "id, event_id, requester_session_id, holder_session_id, requester_player_id, holder_player_id, proposed_by, paid_at, disputed_at",
-      )
-      .eq("id", tradeId)
-      .maybeSingle();
+    const trade = await tradeForAward(tradeId);
     if (!trade || trade.paid_at || trade.disputed_at) return;
 
     /* A conversation trade names its accounts outright; a room trade
@@ -360,8 +354,8 @@ export async function awardTradeEmbers(
       /* The one whose word went unanswered: the author in a room, and
          whichever side said "We traded" in a conversation. */
       const claimant = trade.proposed_by ?? requester;
-      if (claimant && partnerKnown) {
-        const amount = embersForLateTrade(await weekEarned(claimant));
+      const amount = embersForLateTrade();
+      if (claimant && partnerKnown && amount > 0) {
         await awardEmbers(
           claimant,
           amount,
@@ -411,6 +405,10 @@ export async function awardTradeEmbers(
           weekEarned: week,
           accountAgeDays: side.age,
           partnerAgeDays: side.partnerAge,
+          /* A conversation trade is face to face only when its code was
+             scanned; a room trade's two sides were both let in by the
+             store's counter code. */
+          inPerson: trade.thread_id ? Boolean(trade.in_person_at) : true,
         });
         if (amount > 0) {
           await awardEmbers(
@@ -418,7 +416,7 @@ export async function awardTradeEmbers(
             amount,
             "trade",
             tradeAwardRef(tradeId, side.id),
-            "Confirmed trade",
+            trade.in_person_at ? "Trade, confirmed in person" : "Confirmed trade",
           );
         }
       }),
@@ -485,54 +483,107 @@ export async function reverseTradeEmbers(
   }
 }
 
+/** What one check-in came to: the Embers, and why that many. */
+export interface CheckInResult {
+  /** Paid by this check-in: 0 when today's was already paid. */
+  earned: number;
+  /** Today's check-in had already been paid, here or at another store. */
+  alreadyToday: boolean;
+  /** The store is on CardFlare Ultra, which pays five. */
+  ultra: boolean;
+}
+
 /**
- * Turning up: one Ember for joining a room at a store the player had
- * ALREADY saved, once per store per day, capped per week.
- *
- * The one thing besides a trade that pays, and it is small on purpose:
- * it gives a new player their first tier in about a month of showing
- * up, which is what the ladder needs, and it cannot be farmed faster
- * than a calendar. "Already saved" is the corroboration: the first
- * join at a store saves it, so the first night pays nothing.
+ * Checking in at a game store: 1 Ember, or 5 at a CardFlare Ultra
+ * store, once a day (ember-rules.ts has the founder's words). The
+ * proof is being there: a check-in from the app or the website is
+ * only made when the phone's position falls inside the store's pin
+ * (`storeHere`), and joining a store's room by its counter code is
+ * one too. Paid under the ledger's "attendance" reason, which is what
+ * the store-visits milestone already counts.
  */
-export async function awardAttendance(
+export async function awardCheckIn(
+  playerId: string,
+  storeId: string,
+): Promise<CheckInResult> {
+  const none: CheckInResult = { earned: 0, alreadyToday: false, ultra: false };
+  if (!isSupabaseConfigured()) return none;
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data: store } = await admin
+      .from("stores")
+      .select("tier")
+      .eq("id", storeId)
+      .maybeSingle();
+    if (!store) return none;
+
+    const amount = embersForCheckIn(store.tier);
+    const ultra = amount > 1;
+    const day = new Date().toISOString().slice(0, 10);
+    const paid = await awardEmbers(
+      playerId,
+      amount,
+      "attendance",
+      checkInRef(playerId, day),
+      ultra ? "Checked in at an Ultra store" : "Checked in at a store",
+    );
+    return paid
+      ? { earned: amount, alreadyToday: false, ultra }
+      : { earned: 0, alreadyToday: true, ultra };
+  } catch (error) {
+    console.error("Could not award a check-in", error);
+    return none;
+  }
+}
+
+/**
+ * Joining a store's room counts as checking in there, with the old
+ * corroboration kept: a counter code can be typed from anywhere, so
+ * the store must have been saved before today. A phone standing in the
+ * store checks in by its position instead (awardCheckIn).
+ */
+export async function awardRoomCheckIn(
   playerId: string,
   storeId: string,
 ): Promise<void> {
   if (!isSupabaseConfigured()) return;
-
   try {
-    const admin = getSupabaseAdmin();
+    const { data: local } = await getSupabaseAdmin()
+      .from("player_locals")
+      .select("created_at")
+      .eq("player_id", playerId)
+      .eq("store_id", storeId)
+      .maybeSingle();
     const dayStart = new Date();
     dayStart.setUTCHours(0, 0, 0, 0);
-
-    const [{ data: local }, { count }] = await Promise.all([
-      admin
-        .from("player_locals")
-        .select("created_at")
-        .eq("player_id", playerId)
-        .eq("store_id", storeId)
-        .maybeSingle(),
-      admin
-        .from("ember_ledger")
-        .select("id", { count: "exact", head: true })
-        .eq("player_id", playerId)
-        .eq("reason", "attendance")
-        .gt("created_at", new Date(Date.now() - 7 * DAY_MS).toISOString()),
-    ]);
-
     if (!local || Date.parse(local.created_at) >= dayStart.getTime()) return;
-    if (!attendancePays(count ?? 0)) return;
-
-    const day = dayStart.toISOString().slice(0, 10);
-    await awardEmbers(
-      playerId,
-      1,
-      "attendance",
-      attendanceRef(playerId, storeId, day),
-      "Turned up at a saved store",
-    );
+    await awardCheckIn(playerId, storeId);
   } catch (error) {
-    console.error("Could not award attendance", error);
+    console.error("Could not check in from a room", error);
   }
+}
+
+/**
+ * A trade as the payout reads it. `in_person_at` came with the QR
+ * handshake (20261129120000_trade_in_person.sql); until that migration
+ * has run the column is missing, and the read falls back to the old
+ * shape rather than paying nobody.
+ */
+async function tradeForAward(tradeId: string) {
+  const admin = getSupabaseAdmin();
+  const base =
+    "id, event_id, thread_id, requester_session_id, holder_session_id, requester_player_id, holder_player_id, proposed_by, paid_at, disputed_at";
+  const withColumn = await admin
+    .from("trades")
+    .select(`${base}, in_person_at`)
+    .eq("id", tradeId)
+    .maybeSingle();
+  if (!withColumn.error) return withColumn.data;
+  const without = await admin
+    .from("trades")
+    .select(base)
+    .eq("id", tradeId)
+    .maybeSingle();
+  return without.data ? { ...without.data, in_person_at: null as string | null } : null;
 }

@@ -893,6 +893,8 @@ export type TradeRow = {
   confirmed_at: string;
   /** When the named partner said yes. Null until they do. */
   acknowledged_at: string | null;
+  /** When the partner scanned the handshake code, face to face. */
+  in_person_at?: string | null;
   /** When the payout was decided, whatever the amount. */
   paid_at: string | null;
   disputed_at: string | null;

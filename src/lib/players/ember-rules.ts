@@ -46,16 +46,39 @@ export const EMBERS_BOTH_NEW = 1;
 export const EMBERS_UNNAMED_PARTNER = 0;
 
 /**
- * The partner never answered. After the window the trade still pays
- * the author, at the corroborated-by-nobody rate, and the partner
- * nothing. One tap from them turns this into the full amount.
+ * Face to face, or two taps. The founder (2026-11-29): "we need a better
+ * way to confirm trades", and yes to the QR handshake: the side who
+ * said "We traded" shows a code, the other side scans it. A scanned
+ * trade pays the full ladder below. A trade confirmed by two taps
+ * alone still records and still counts toward the partner milestones,
+ * but pays at most this, because two taps can come from two cities.
+ */
+export const EMBERS_TAPS_ONLY = 2;
+
+/**
+ * The partner never answered. After the window the trade settles: it
+ * stays on the claimant's history and pays nobody, since one side's
+ * word alone is exactly what the handshake exists to stop paying for.
  */
 export const ACKNOWLEDGE_WINDOW_HOURS = 24;
-export const EMBERS_LATE_ACKNOWLEDGE = 3;
+export const EMBERS_LATE_ACKNOWLEDGE = 0;
 
-/** Turning up at a store you have saved: once per store per day, capped per week. */
-export const EMBERS_ATTENDANCE = 1;
-export const ATTENDANCE_WEEKLY_CAP = 3;
+/**
+ * Checking in at a game store: the founder (2026-11-29), "even just
+ * checking in at a game store should give embers, even if there's no
+ * tournament ... 1 ember per check in, then 5 for cardflare ultra
+ * stores ... once per day." One paid check-in a day, wherever it is;
+ * the phone has to be standing inside the store's pin to make it.
+ */
+export const EMBERS_CHECK_IN = 1;
+export const EMBERS_CHECK_IN_ULTRA = 5;
+
+/** What a check-in at this store pays. */
+export function embersForCheckIn(storeTier: string | null | undefined): number {
+  return storeTier === "ultra" || storeTier === "max"
+    ? EMBERS_CHECK_IN_ULTRA
+    : EMBERS_CHECK_IN;
+}
 
 export interface TradeAwardInput {
   /** Somebody was named and raised a hand. False pays nothing. */
@@ -70,6 +93,12 @@ export interface TradeAwardInput {
   accountAgeDays: number;
   /** How old the partner's account is, in days. */
   partnerAgeDays: number;
+  /**
+   * The partner scanned the handshake code. Left out, it counts as
+   * face to face: a room trade's author and partner were both let in
+   * by the counter code.
+   */
+  inPerson?: boolean;
 }
 
 /**
@@ -100,22 +129,17 @@ export function embersForTrade(input: TradeAwardInput): number {
   const ageFactor = youngYou ? 0.5 : 1;
 
   const amount = Math.max(1, Math.floor(base * roomFactor * ageFactor));
+  const corroborated =
+    input.inPerson === false ? Math.min(amount, EMBERS_TAPS_ONLY) : amount;
 
   return input.weekEarned >= WEEKLY_CEILING
-    ? Math.min(amount, EMBERS_PAST_CEILING)
-    : amount;
+    ? Math.min(corroborated, EMBERS_PAST_CEILING)
+    : corroborated;
 }
 
-/** What the author gets when the partner never answered inside the window. */
-export function embersForLateTrade(weekEarned: number): number {
-  return weekEarned >= WEEKLY_CEILING
-    ? Math.min(EMBERS_LATE_ACKNOWLEDGE, EMBERS_PAST_CEILING)
-    : EMBERS_LATE_ACKNOWLEDGE;
-}
-
-/** Whether a join at a saved store pays today, given this week's count. */
-export function attendancePays(attendedThisWeek: number): boolean {
-  return attendedThisWeek < ATTENDANCE_WEEKLY_CAP;
+/** What the claimant gets when the partner never answered: nothing now. */
+export function embersForLateTrade(): number {
+  return EMBERS_LATE_ACKNOWLEDGE;
 }
 
 /** Days between two instants, floored, never negative. */
@@ -141,9 +165,12 @@ export function tradeReversalRef(tradeId: string, playerId: string): string {
   return `reversal:trade:${tradeId}:${playerId}`;
 }
 
-/** The key for one day's attendance at one store. */
-export function attendanceRef(playerId: string, storeId: string, day: string): string {
-  return `attend:${playerId}:${storeId}:${day}`;
+/**
+ * The key for one day's check-in: per player per day, not per store,
+ * so the second store of the day pays nothing ("once per day").
+ */
+export function checkInRef(playerId: string, day: string): string {
+  return `checkin:${playerId}:${day}`;
 }
 
 /** The idempotency key for buying one cosmetic once. */

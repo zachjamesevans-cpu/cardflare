@@ -56,7 +56,7 @@ describe("a trade confirmed in a conversation", () => {
 
   it("pays by the room's rules, with the pair counted by account too", () => {
     const embers = read("src/lib/players/embers.ts");
-    expect(lib).toContain('await awardTradeEmbers(tradeId, "acknowledged");');
+    expect(lib).toContain('await awardTradeEmbers(trade.id, "acknowledged");');
     expect(embers).toContain('.eq("requester_player_id", from)');
     expect(embers).toContain("const claimant = trade.proposed_by ?? requester;");
     expect(embers).toContain("if (!eventId || sessions.length === 0) return 0;");

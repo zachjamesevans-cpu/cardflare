@@ -32,7 +32,7 @@ import {
   nameSessionAfterAccount,
 } from "@/lib/players/room-identity";
 import { hasLocal, saveLocal } from "@/lib/players/locals";
-import { awardAttendance } from "@/lib/players/embers";
+import { awardRoomCheckIn } from "@/lib/players/embers";
 import { collectionAvailability } from "@/lib/players/collection";
 import {
   createPlayerSession,
@@ -443,7 +443,7 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
   // Same rule as the website's join: a signed-in join saves the store as
   // one of the player's locals, silently and idempotently.
   if (accountPlayerId) {
-    void awardAttendance(accountPlayerId, event.storeId);
+    void awardRoomCheckIn(accountPlayerId, event.storeId);
     await saveLocal(accountPlayerId, event.storeId);
     /* The player's Flares go up on the board as they walk in; the app's
        next read of the room shows them. See auto-post.ts. */

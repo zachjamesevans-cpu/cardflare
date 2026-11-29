@@ -26,6 +26,10 @@ export function tradeFailureMessage(reason: ThreadTradeFailure): string {
       return "That one was already answered.";
     case "not-found":
       return "That trade is not here any more.";
+    case "expired":
+      return "That code has changed. Scan the one on their screen now.";
+    case "own-code":
+      return "That's your own code. The other person scans it.";
     default:
       return "Something went wrong. Please try again in a moment.";
   }

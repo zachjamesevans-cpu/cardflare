@@ -671,6 +671,9 @@ function ThreadView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
 
+  /* The handshake code, opened by saying "We traded". */
+  const [showingCode, setShowingCode] = useState(false);
+
   function propose(input: ProposeInput) {
     setTradeError(null);
     startTrade(async () => {
@@ -680,6 +683,8 @@ function ThreadView({
         return;
       }
       setComposingTrade(false);
+      /* Said while standing together, usually: the code comes straight up. */
+      setShowingCode(true);
       load();
     });
   }
@@ -982,6 +987,9 @@ function ThreadView({
                 setTradeError(null);
                 setComposingTrade(open);
               }}
+              showCode={showingCode}
+              onShowCodeChange={setShowingCode}
+              onSettled={load}
             />
           )}
           <MessageComposer

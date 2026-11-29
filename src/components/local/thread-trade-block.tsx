@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Handshake } from "lucide-react";
+import { Handshake, QrCode, ScanLine } from "lucide-react";
 
 import { CardSearch } from "@/components/cards/card-search";
+import { HandshakeCodeSheet, HandshakeScanSheet } from "@/components/trades/handshake";
 import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import {
@@ -41,6 +42,12 @@ import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
 
 const LABEL = "text-sm font-medium text-text-secondary";
 
+/* The handshake's words, the app's too (mobile/src/screens/thread.tsx). */
+const SHOW_CODE = "Show code";
+const SHOW_CODE_HINT = "They scan it and you both earn full Embers.";
+const SCAN_CODE = "Scan their code";
+const SCAN_CODE_HINT = "Scanning their code pays you both full Embers. A tap pays 2.";
+
 type Direction = "got" | "gave";
 
 export function ThreadTradeBlock({
@@ -56,6 +63,9 @@ export function ThreadTradeBlock({
   error,
   composing,
   onComposingChange,
+  showCode = false,
+  onShowCodeChange,
+  onSettled,
 }: {
   trade: ThreadTrade | null;
   kind: "flare" | "want" | "direct";
@@ -75,7 +85,22 @@ export function ThreadTradeBlock({
    */
   composing?: boolean;
   onComposingChange?: (open: boolean) => void;
+  /**
+   * The handshake code is up. The thread opens it the moment "We
+   * traded" is said, since the two are usually standing together.
+   */
+  showCode?: boolean;
+  onShowCodeChange?: (open: boolean) => void;
+  /** A scan confirmed the trade: the thread reloads. */
+  onSettled?: () => void;
 }) {
+  const [ownShowCode, setOwnShowCode] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const codeOpen = showCode || ownShowCode;
+  const setCodeOpen = (next: boolean) => {
+    setOwnShowCode(next);
+    onShowCodeChange?.(next);
+  };
   const [ownComposing, setOwnComposing] = useState(false);
   const controlled = onComposingChange !== undefined;
   const open = controlled ? (composing ?? false) : ownComposing;
@@ -93,10 +118,29 @@ export function ThreadTradeBlock({
         <p className="text-sm font-semibold text-text-primary">
           You said you traded {trade.cardName}.
         </p>
-        <p className="text-xs text-text-muted">
-          Waiting for {they} to confirm. Then you both earn Embers.
-        </p>
+        {/* Face to face: they scan your code and it is done, at full
+            Embers. Otherwise it waits for their tap. */}
+        <Button
+          type="button"
+          size="sm"
+          className="self-start"
+          onClick={() => setCodeOpen(true)}
+        >
+          <QrCode className="size-4" aria-hidden="true" />
+          {SHOW_CODE}
+        </Button>
+        <p className="text-xs text-text-muted">{SHOW_CODE_HINT}</p>
         {error && <ErrorLine>{error}</ErrorLine>}
+        <HandshakeCodeSheet
+          tradeId={trade.id}
+          withName={withName}
+          open={codeOpen}
+          onClose={() => setCodeOpen(false)}
+          onConfirmed={() => {
+            setCodeOpen(false);
+            onSettled?.();
+          }}
+        />
       </TradeCard>
     );
   }
@@ -113,10 +157,21 @@ export function ThreadTradeBlock({
             {trade.quantity} copies
           </p>
         )}
+        <Button
+          type="button"
+          size="sm"
+          className="self-start"
+          onClick={() => setScanning(true)}
+          disabled={pending}
+        >
+          <ScanLine className="size-4" aria-hidden="true" />
+          {SCAN_CODE}
+        </Button>
         <div className="flex items-center gap-2">
           <Button
             type="button"
             size="sm"
+            variant="secondary"
             onClick={() => onAnswer(trade.id, true)}
             disabled={pending}
           >
@@ -125,15 +180,23 @@ export function ThreadTradeBlock({
           <Button
             type="button"
             size="sm"
-            variant="secondary"
+            variant="ghost"
             onClick={() => onAnswer(trade.id, false)}
             disabled={pending}
           >
             No
           </Button>
         </div>
-        <p className="text-xs text-text-muted">Yes pays you both Embers.</p>
+        <p className="text-xs text-text-muted">{SCAN_CODE_HINT}</p>
         {error && <ErrorLine>{error}</ErrorLine>}
+        <HandshakeScanSheet
+          open={scanning}
+          onClose={() => setScanning(false)}
+          onConfirmed={() => {
+            setScanning(false);
+            onSettled?.();
+          }}
+        />
       </TradeCard>
     );
   }
@@ -333,7 +396,7 @@ function ProposeForm({
       </div>
 
       <p className="text-xs text-text-muted">
-        They confirm on their side and you both earn Embers.
+        Next you show them a code to scan. That confirms it and pays you both.
       </p>
 
       {error && <ErrorLine>{error}</ErrorLine>}

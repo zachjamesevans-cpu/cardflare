@@ -12,7 +12,7 @@ import {
   accountRoomIdentity,
   nameSessionAfterAccount,
 } from "@/lib/players/room-identity";
-import { awardAttendance } from "@/lib/players/embers";
+import { awardRoomCheckIn } from "@/lib/players/embers";
 import { saveLocal } from "@/lib/players/locals";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -241,7 +241,7 @@ export async function joinEventAction(
   if (accountPlayerId) {
     /* Attendance pays before the save, so tonight's first join at a NEW
        store saves it and pays nothing; the next night pays. */
-    void awardAttendance(accountPlayerId, event.storeId);
+    void awardRoomCheckIn(accountPlayerId, event.storeId);
     await saveLocal(accountPlayerId, event.storeId);
     /* And the player's Flares go up on the board, which is the whole
        point of walking in. See auto-post.ts. */
