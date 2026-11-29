@@ -16,7 +16,7 @@ type Extra = {
 
 const extra: Extra = (Constants.expoConfig?.extra ?? {}) as Extra;
 
-export const API_BASE = extra.apiBase ?? "https://cardflare.gg";
+export const API_BASE = extra.apiBase ?? "https://www.cardflare.gg";
 export const SUPABASE_URL = extra.supabaseUrl ?? "";
 export const SUPABASE_ANON_KEY = extra.supabaseAnonKey ?? "";
 

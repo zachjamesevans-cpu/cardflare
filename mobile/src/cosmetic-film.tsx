@@ -47,8 +47,10 @@ export interface ArtFile {
  * with `www.` added or taken away.
  *
  * BECAUSE ONE OF THEM REDIRECTS TO THE OTHER, and that killed a
- * cosmetic in production. `API_BASE` is the apex, `https://cardflare.gg`,
+ * cosmetic in production. `API_BASE` was the apex, `https://cardflare.gg`,
  * and the deployment answers it with a 308 to `https://www.cardflare.gg`.
+ * It is `www` now (every API call was paying for that redirect), and the
+ * server still stamps art with the apex, so both spellings stay ours.
  * `fetch` does not care - it follows the redirect and every API call in
  * the app works - but a WebView polices NAVIGATION by origin, and the
  * redirect lands on a host that was not on the list. So the founder's
@@ -56,9 +58,9 @@ export interface ArtFile {
  * app looked perfectly healthy.
  *
  * The server stamps art URLs with `siteUrl()`, which is the apex, so
- * this cannot be fixed by pointing the app at `www` instead: that would
- * only move the mismatch to the other side and make `playerUrl` reject
- * our own files. Both spellings of our own host are us. Nothing else is.
+ * pointing the app at `www` alone moved the mismatch to the other side
+ * and would have made `playerUrl` reject our own files. Both spellings
+ * of our own host are us. Nothing else is.
  *
  * Still exactly two bare origins, no path and no "/*" - see the
  * whitelist note below, which is load-bearing for a different reason.
