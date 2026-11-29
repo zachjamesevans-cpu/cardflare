@@ -765,7 +765,9 @@ export function FlareComposer({
                     count={draft.items.length}
                     index={draft.items.findIndex((item) => keyOf(item) === editing)}
                     onIndex={(index) => setEditing(keyOf(draft.items[index]))}
-                    renderPage={(index) => <CardFace item={draft.items[index]} />}
+                    renderPage={(index, current) => (
+                      <CardFace item={draft.items[index]} current={current} />
+                    )}
                   />
                   {/* Still while the card slides: the founder (2026-11-27),
                       "id like some static elements, and only the card
@@ -899,7 +901,11 @@ function artFor(item: DraftItem): string | null {
  */
 /** The card being edited: its art, name, number and art name. It is
     what slides in the pager; the controls stay still below it. */
-function CardFace({ item }: { item: DraftItem }) {
+/** The card in the overlay's carousel, and the air between two. */
+const CAROUSEL_CARD = 160;
+const CAROUSEL_GAP = 12;
+
+function CardFace({ item, current = true }: { item: DraftItem; current?: boolean }) {
   /* One choice per picture: a foil and a normal sharing an image are
      one art (as on the card sheet's carousel). */
   const arts: { imageUrl: string; label: string; printingId: string }[] = [];
@@ -919,11 +925,14 @@ function CardFace({ item }: { item: DraftItem }) {
     <View style={{ alignItems: "center", gap: spacing(2) }}>
       <CardImage
         imageUrl={artFor(item)}
-        width={160}
+        width={CAROUSEL_CARD}
         name={item.name}
         cardNumber={item.cardNumber}
       />
-      <View style={{ alignItems: "center", gap: 2 }}>
+      {/* Only the card in the middle is named: a neighbour is the
+          picture alone, so the row reads as cards, not a list. Kept in
+          place (not removed) so every slot is the same height. */}
+      <View style={{ alignItems: "center", gap: 2, opacity: current ? 1 : 0 }}>
         <Text
           numberOfLines={1}
           style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 17 }}
@@ -996,8 +1005,12 @@ export function artName(label: string | null): string {
 
 
 /**
- * The cards in this flare, side by side in the overlay, one page each:
- * swipe to the next without closing. Dots under them say where you are.
+ * The cards in this flare, side by side in the overlay: a carousel, the
+ * one being edited in the middle and its neighbours showing at the
+ * edges, so it reads as something to swipe. The founder (2026-11-29):
+ * "its not super obvious that you can swipe between these cards. make
+ * the cards closer together so you know to swipe." Dots under them say
+ * where you are. The website's sheet shows its neighbours the same way.
  */
 function CardPager({
   count,
@@ -1008,11 +1021,16 @@ function CardPager({
   count: number;
   index: number;
   onIndex: (index: number) => void;
-  renderPage: (index: number) => ReactNode;
+  renderPage: (index: number, current: boolean) => ReactNode;
 }) {
   const { width } = useWindowDimensions();
   /* The overlay's panel: the window less its margins and its border. */
-  const page = width - spacing(4) * 2 - 2;
+  const panel = width - spacing(4) * 2 - 2;
+  /* One card's slot: the 160 card and a little air, so the next card
+     starts just past this one's edge. Centred, it leaves room either
+     side for the neighbours to show. */
+  const slot = CAROUSEL_CARD + CAROUSEL_GAP;
+  const side = Math.max(0, (panel - slot) / 2);
   const [at, setAt] = useState(index);
   const rail = useRef<ScrollView>(null);
   /* Only a swipe the player made moves the card; the jump to the
@@ -1023,28 +1041,51 @@ function CardPager({
       <ScrollView
         ref={rail}
         horizontal
-        pagingEnabled
+        snapToInterval={slot}
+        decelerationRate="fast"
+        disableIntervalMomentum
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: side }}
         /* Open on the card that was tapped, once there is a width to
            scroll by: contentOffset alone is dropped before layout. */
-        onLayout={() => rail.current?.scrollTo({ x: index * page, animated: false })}
+        onLayout={() => rail.current?.scrollTo({ x: index * slot, animated: false })}
         onScrollBeginDrag={() => {
           dragged.current = true;
         }}
         onMomentumScrollEnd={(event) => {
           if (!dragged.current) return;
           dragged.current = false;
-          const next = Math.round(event.nativeEvent.contentOffset.x / page);
+          const next = Math.round(event.nativeEvent.contentOffset.x / slot);
           if (next < 0 || next >= count || next === at) return;
           setAt(next);
           onIndex(next);
         }}
       >
         {Array.from({ length: count }, (_, page_) => (
-          <View key={page_} style={{ width: page, padding: spacing(4) }}>
-            {renderPage(page_)}
-          </View>
+          <Pressable
+            key={page_}
+            /* A tap on a neighbour brings it to the middle. */
+            disabled={page_ === at}
+            onPress={() => {
+              rail.current?.scrollTo({ x: page_ * slot, animated: true });
+              setAt(page_);
+              onIndex(page_);
+            }}
+            accessibilityLabel={page_ === at ? undefined : `Card ${page_ + 1}`}
+            style={{
+              width: slot,
+              paddingVertical: spacing(4),
+              paddingHorizontal: CAROUSEL_GAP / 2,
+              opacity: page_ === at ? 1 : 0.45,
+            }}
+          >
+            {/* A neighbour's picture would open its own zoom; the tap
+                belongs to the carousel, which brings it to the middle. */}
+            <View pointerEvents={page_ === at ? "auto" : "none"}>
+              {renderPage(page_, page_ === at)}
+            </View>
+          </Pressable>
         ))}
       </ScrollView>
       {count > 1 ? (

@@ -538,6 +538,21 @@ function ComposerBody({
             <CardEditor
               onDone={() => setEditing(null)}
               item={editingCard}
+              neighbours={(() => {
+                const at = draft.cards.findIndex(
+                  (item) => keyOf(item) === keyOf(editingCard),
+                );
+                const side = (index: number) => {
+                  const card = draft.cards[index];
+                  return card
+                    ? {
+                        imageUrl: chosenPrinting(card)?.imageUrl ?? null,
+                        onPick: () => setEditing(keyOf(card)),
+                      }
+                    : null;
+                };
+                return { prev: side(at - 1), next: side(at + 1) };
+              })()}
               copiesLabel={copiesLabel}
               onQuantity={(quantity) => patchCard(keyOf(editingCard), { quantity })}
             />
@@ -637,12 +652,17 @@ function ComposerBody({
  */
 function CardEditor({
   item,
+  neighbours,
   copiesLabel,
   onQuantity,
   onDone,
 }: {
   onDone: () => void;
   item: DraftCard;
+  /* The cards either side, showing at the sheet's edges so the row
+     reads as a carousel: the founder (2026-11-29), "make the cards
+     closer together so you know to swipe." A tap steps to one. */
+  neighbours: { prev: Neighbour | null; next: Neighbour | null };
   copiesLabel: string;
   onQuantity: (quantity: number) => void;
 }) {
@@ -670,12 +690,22 @@ function CardEditor({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="block h-[224px] w-[160px] shrink-0 overflow-hidden rounded-[8px] border border-border bg-elevated">
-          {printing?.imageUrl && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={printing.imageUrl} alt="" className="size-full object-contain" />
-          )}
-        </span>
+        {/* Wider than the sheet's padding, so a neighbour runs off the
+            edge as a carousel's does. */}
+        <div className="-mx-4 flex w-[calc(100%+2rem)] items-center justify-center gap-3 overflow-hidden">
+          <NeighbourCard card={neighbours.prev} label="Previous card" />
+          <span className="block h-[224px] w-[160px] shrink-0 overflow-hidden rounded-[8px] border border-border bg-elevated">
+            {printing?.imageUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={printing.imageUrl}
+                alt=""
+                className="size-full object-contain"
+              />
+            )}
+          </span>
+          <NeighbourCard card={neighbours.next} label="Next card" />
+        </div>
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="truncate text-lg font-extrabold text-text-primary">
             {item.card.exactName}
@@ -708,6 +738,28 @@ function CardEditor({
         Done
       </Button>
     </div>
+  );
+}
+
+type Neighbour = { imageUrl: string | null; onPick: () => void };
+
+/** A card beside the one being edited, dimmed; an empty slot keeps the
+    middle card centred at either end of the row. */
+function NeighbourCard({ card, label }: { card: Neighbour | null; label: string }) {
+  if (!card)
+    return <span aria-hidden="true" className="block h-[224px] w-[160px] shrink-0" />;
+  return (
+    <button
+      type="button"
+      onClick={card.onPick}
+      aria-label={label}
+      className="block h-[224px] w-[160px] shrink-0 cursor-pointer overflow-hidden rounded-[8px] border border-border bg-elevated opacity-45 transition-opacity hover:opacity-70"
+    >
+      {card.imageUrl && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={card.imageUrl} alt="" className="size-full object-contain" />
+      )}
+    </button>
   );
 }
 
