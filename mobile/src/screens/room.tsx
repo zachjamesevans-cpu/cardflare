@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -84,6 +84,7 @@ import { AccountPitch } from "../account-pitch";
 import { RoomTimersCard } from "../room-timers";
 import { OpenToTradesTag } from "../open-to-trades-tag";
 import { ROOM_HELP_LABEL } from "../room-help-copy";
+import { takeArrival } from "../open-room";
 import { TournamentHelpModal } from "../tournament-help";
 import { PlayerAvatar } from "../player-avatar";
 import { PlayerPeekModal } from "../player-peek";
@@ -833,7 +834,11 @@ function RoomScreen({
    * not started is joined by saying Going on its header, as before.
    */
   const autoJoined = useRef<string | null>(null);
+  /* Only where the phone just arrived (open-room.ts): the store banner
+     or the counter's QR. A room reopened from memory is only read. */
+  const arrived = useMemo(() => takeArrival(code), [code]);
   const autoJoin =
+    arrived &&
     !guest &&
     Boolean(state?.account) &&
     (state?.state === "lobby" ||
@@ -888,6 +893,19 @@ function RoomScreen({
      Signed in, that happened on arrival (autoJoin above); a guest still
      needs a name for the board, and that is all this asks. */
   if (state.state === "lobby") {
+    if (state.account && !autoJoin && !busy && !error) {
+      /* Not standing in the store: nothing to join from here. Being
+         there, or scanning the counter, opens it. */
+      return (
+        <View style={{ paddingHorizontal: gutter, paddingVertical: spacing(4) }}>
+          <Card>
+            {state.store && <Muted>{state.store.name}</Muted>}
+            <Title>No room open right now</Title>
+            <Body>It opens when someone is in the store.</Body>
+          </Card>
+        </View>
+      );
+    }
     if (state.account) {
       return error ? (
         <View style={{ paddingHorizontal: gutter, paddingVertical: spacing(4) }}>

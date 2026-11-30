@@ -119,7 +119,7 @@ describe("Find the store I'm in, on the website", () => {
     expect(web.find).toContain("setFound({");
     const banner = read("src/components/stores/store-banner.tsx");
     expect(banner).toContain("youreAtLine(store.storeName)");
-    expect(banner).toContain("href={`/e/${store.code}`}");
+    expect(banner).toContain("href={`/e/${store.code}?here=1`}");
     expect(banner).toContain("{OPEN_TRADE_ROOM}");
     expect(banner).toContain("aria-label={NOT_NOW}");
     for (const source of [web.find, banner]) {

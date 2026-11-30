@@ -641,9 +641,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     if (arrival) toTop(false);
   }, [arrival]);
   const [me, setMe] = useState<Me | null>(null);
-  /* Whether `me` came from the server this visit, not from last
-     open's saved copy: the "Room open" banner trusts nothing older. */
-  const [meFresh, setMeFresh] = useState(false);
   /* The Nearby tour's stops (tour.tsx): Wanted near you, the ZIP ask. */
   const tourWanted = useTourTarget("nearby", "wanted");
   const tourLocation = useTourTarget("nearby", "location");
@@ -972,7 +969,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
         const fresh = await meRequest;
         if (alive()) {
           setMe(fresh);
-          setMeFresh(true);
         }
         /* The signed-in account's own id: the one place the cache's
            pointer is set (cache.ts). */
@@ -2318,55 +2314,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           </Card>
         ) : null}
 
-        {/*
-         * The Room tab's job, as a banner: gone from the bar, never gone
-         * from reach. The moment a room is open at one of your stores it
-         * pins here, above everything derived, and one tap lands on the
-         * board. The website's Feed wears the same banner.
-         */}
-        {/*
-         * Only from a fresh answer. The founder (2026-11-17): "EVERYTIME
-         * I open the app... it says room open at Mox... If I give it a
-         * few seconds it goes way on its own." The saved copy painted
-         * last visit's room as open; "right now" is the one thing a
-         * saved copy cannot know, so the banner waits for the server.
-         */}
-        {meFresh && me?.locals.some((local) => local.liveNow) && (
-          <Tap
-            onPress={() => {
-              const live = me.locals.find((local) => local.liveNow);
-              if (live) void enter(live.code);
-            }}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing(3),
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: colors.accent,
-              backgroundColor: colors.elevated,
-              padding: spacing(3),
-            }}
-          >
-            <View
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: 5,
-                backgroundColor: colors.accent,
-              }}
-            />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                numberOfLines={1}
-                style={{ color: colors.textPrimary, fontWeight: "700" }}
-              >
-                Room open at {me.locals.find((local) => local.liveNow)?.name}
-              </Text>
-              <Muted>Tap to jump onto the board.</Muted>
-            </View>
-          </Tap>
-        )}
         {/* This screen's half of the feed; a guest reads the one sample
             list on either. */}
         {tabContent(guest ? "following" : tab)}

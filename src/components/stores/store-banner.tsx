@@ -237,7 +237,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
       </div>
 
       <Link
-        href={`/e/${store.code}`}
+        href={`/e/${store.code}?here=1`}
         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-accent text-sm font-extrabold text-accent-contrast hover:opacity-90"
       >
         {OPEN_TRADE_ROOM}

@@ -75,34 +75,6 @@ export function FeedList({
 }
 
 /**
- * The Room tab's job, as a banner: gone from the bar, never gone from
- * reach. Shows the moment a room is open at one of your stores and
- * takes you straight onto its board. On the Feed and on Nearby, as in
- * the app.
- */
-export function LiveRoomBanner({ name, joinCode }: { name: string; joinCode: string }) {
-  return (
-    <Link
-      href={`/e/${joinCode}`}
-      className="flex w-full max-w-2xl items-center gap-3 rounded-[var(--radius-card)] border border-accent bg-elevated p-4 hover:border-accent-hover"
-    >
-      <span className="relative flex size-3 shrink-0">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
-        <span className="relative inline-flex size-3 rounded-full bg-accent" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold text-text-primary">
-          Room open at {name}
-        </span>
-        <span className="block text-sm text-text-secondary">
-          Tap to jump onto the board.
-        </span>
-      </span>
-    </Link>
-  );
-}
-
-/**
  * The explainer, for a screen that has not filled up yet.
  *
  * Unconditional, it meant an established player read "how it works"

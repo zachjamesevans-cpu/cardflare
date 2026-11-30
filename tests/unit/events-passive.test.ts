@@ -45,7 +45,7 @@ describe("being there is being in the room", () => {
     const lobby = read("src/components/events/store-code-screens.tsx");
     expect(lobby).not.toContain("Nobody is trading yet");
     expect(lobby).toMatch(
-      /if \(accountName\) \{[\s\S]{0,200}<AutoJoin code=\{code\} \/>/,
+      /if \(accountName && here\) \{[\s\S]{0,200}<AutoJoin code=\{code\} \/>/,
     );
     expect(read("src/components/events/auto-join.tsx")).toContain(
       "joinEventAction(JOIN_PLAYER_IDLE, form)",
@@ -57,6 +57,26 @@ describe("being there is being in the room", () => {
     expect(read("src/components/events/store-code-screens.tsx")).toContain(
       "Pick a name to trade here",
     );
+  });
+});
+
+/* The simulator relaunched onto Dragon's Lair's room, joined it and
+   opened a walk-in room with nobody in the shop (2026-11-29). */
+describe("only where you are", () => {
+  it("joins by itself only on arrival: the store banner or the counter's QR", () => {
+    const app = read("mobile/src/screens/room.tsx");
+    expect(app).toContain("const arrived = useMemo(() => takeArrival(code), [code]);");
+    expect(app).toMatch(/const autoJoin =\s*arrived &&/);
+    expect(read("mobile/src/youre-here.tsx")).toContain("markArrival(store.code);");
+    expect(read("mobile/src/screens/scan.tsx")).toContain("markArrival(scanned.code);");
+    const page = read("src/app/e/[code]/page.tsx");
+    expect(page).toContain('const here = params_.here === "1";');
+    expect(page).toMatch(/\{here \? \(\s*<AutoJoin code=\{normalized\} \/>/);
+  });
+
+  it("never pins a room to the Feed for a store you only follow", () => {
+    expect(read("mobile/src/screens/home.tsx")).not.toContain("Room open at");
+    expect(read("src/components/feed/feed-list.tsx")).not.toContain("LiveRoomBanner");
   });
 });
 

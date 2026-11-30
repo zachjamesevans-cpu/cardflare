@@ -50,16 +50,20 @@ export function StoreLobby({
   code,
   knownAs,
   accountName,
+  here = false,
 }: {
   storeName: string;
   code: string;
   knownAs?: string | null;
   /** A signed-in account's name, which wins over the session's. */
   accountName?: string | null;
+  /** Arrived from the store banner: the phone is in the store. */
+  here?: boolean;
 }) {
-  /* Signed in, there is no step: opening it is joining (AutoJoin). A
-     guest needs a name for the board, and that is all this asks. */
-  if (accountName) {
+  /* Arrived from the store banner, signed in: no step, opening it is
+     joining (AutoJoin). A guest needs a name for the board. Anyone else
+     opened the link away from the counter and gets one tap. */
+  if (accountName && here) {
     return (
       <Card className="flex flex-col gap-1">
         <p className="text-sm font-medium text-accent">{storeName}</p>
@@ -76,9 +80,13 @@ export function StoreLobby({
             Pick a name to trade here
           </h1>
         </div>
-        <JoinEventForm code={code} knownAs={knownAs ?? undefined} />
+        <JoinEventForm
+          code={code}
+          knownAs={knownAs ?? undefined}
+          accountName={accountName ?? undefined}
+        />
       </Card>
-      <AccountPitch next={`/e/${code}`} variant="join" />
+      {!accountName && <AccountPitch next={`/e/${code}`} variant="join" />}
     </>
   );
 }

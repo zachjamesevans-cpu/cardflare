@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PostedLine } from "@/components/feed/posted-line";
+import { StoreBanner } from "@/components/stores/store-banner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { PostSpotlight } from "@/components/onboarding/post-spotlight";
 import { TabPageShell } from "@/components/players/tab-page-shell";
-import {
-  FeedList,
-  GuestDoor,
-  HowItWorks,
-  LiveRoomBanner,
-} from "@/components/feed/feed-list";
+import { FeedList, GuestDoor, HowItWorks } from "@/components/feed/feed-list";
 import { Search } from "lucide-react";
 import { HEADER_BUTTON, HEADER_ICON } from "@/components/ui/header-button";
 import { NotificationBell } from "@/components/feed/notification-bell";
@@ -23,7 +19,6 @@ import { playerForUser, sessionForPlayer } from "@/lib/players/accounts";
 import { listFeed } from "@/lib/feed/repository";
 import { rememberFeed } from "@/lib/feed/memo";
 import { feedViewFor } from "@/lib/feed/view-settings";
-import { listLocals } from "@/lib/players/locals";
 import { unreadCount } from "@/lib/notifications/inbox";
 import { isSupabaseConfigured } from "@/lib/supabase/admin";
 
@@ -179,18 +174,13 @@ export default async function FeedPage({
   }
 
   const session = await sessionForPlayer(playerId);
-  const [items, locals, unread] = await Promise.all([
+  const [items, unread] = await Promise.all([
     /* Remembered for half a minute: the Feed and Nearby are two reads
        of this one list, and a tab tap must not rebuild it. See memo.ts. */
     rememberFeed(playerId, () => listFeed(playerId, session?.id ?? null)),
-    /* For the live-room banner below. Room lost its tab to Local, so
-       the Feed is where a live room announces itself now. */
-    listLocals(playerId),
     /* The bell's dot. */
     unreadCount(playerId),
   ]);
-
-  const liveLocal = locals.find((local) => local.liveNow) ?? null;
 
   /* The Following half of the server's list; Nearby draws the other
      (src/app/nearby/page.tsx). Which half an item belongs to is decided
@@ -214,11 +204,9 @@ export default async function FeedPage({
         <PostedLine />
       </Suspense>
 
-      {/* A room open at one of your stores, pinned above everything
-          derived. */}
-      {liveLocal && (
-        <LiveRoomBanner name={liveLocal.name} joinCode={liveLocal.joinCode} />
-      )}
+      {/* The store you are standing in, and nothing for a store you
+          only follow (2026-11-29): one banner, the app's. */}
+      <StoreBanner signedIn />
 
       {shown.length === 0 ? (
         <Card className="flex flex-col gap-3">

@@ -108,7 +108,12 @@ export default async function JoinByCodePage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ resumed?: string; skipped?: string; g?: string }>;
+  searchParams: Promise<{
+    resumed?: string;
+    skipped?: string;
+    g?: string;
+    here?: string;
+  }>;
 }) {
   const { code } = await params;
   const params_ = await searchParams;
@@ -129,7 +134,7 @@ async function RoomBody({
   params_,
 }: {
   normalized: string;
-  params_: { resumed?: string; skipped?: string; g?: string };
+  params_: { resumed?: string; skipped?: string; g?: string; here?: string };
 }) {
   /*
    * The scan's game, when the code came off a tournament's own screen.
@@ -143,6 +148,10 @@ async function RoomBody({
    * URL degrades the same way.
    */
   const scannedGame = isGameSlug(params_.g ?? "") ? (params_.g as GameSlug) : null;
+  /* Arrived from the store banner, whose position matched the store:
+     the one case the room joins by itself (AutoJoin). A link or a
+     typed code opened at home is only read, or joined with a tap. */
+  const here = params_.here === "1";
 
   /*
    * A well-formed code that cannot be looked up is not the same as one that
@@ -285,6 +294,7 @@ async function RoomBody({
           code={normalized}
           knownAs={waiting?.display_name}
           accountName={accountName}
+          here={here}
         />
       </NightShell>
     );
@@ -739,12 +749,10 @@ async function RoomBody({
         </div>
       )}
 
-      {/* The way in, for whoever the Going chip cannot seat: a guest,
-          who has no account to say Going with; and anyone on a live
-          night, where the door is what pays attendance. */}
-      {/* The way in. A guest names themselves; a signed-in player on a
-          live night is simply in (AutoJoin, 2026-11-29). Before a night
-          starts, the Going chip is the way in. */}
+      {/* The way in. A guest names themselves. A signed-in player who
+          arrived from the store banner is simply in (AutoJoin,
+          2026-11-29); one who opened the link anywhere else has one
+          tap. Before a night starts, the Going chip is the way in. */}
       {browsing && readable && !accountName && (
         <Card className="p-4">
           <JoinEventForm code={normalized} knownAs={session?.display_name} />
@@ -752,7 +760,11 @@ async function RoomBody({
       )}
       {browsing && accountName && phase === "live" && (
         <Card className="p-4">
-          <AutoJoin code={normalized} />
+          {here ? (
+            <AutoJoin code={normalized} />
+          ) : (
+            <JoinEventForm code={normalized} accountName={accountName} />
+          )}
         </Card>
       )}
 

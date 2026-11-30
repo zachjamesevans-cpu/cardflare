@@ -111,7 +111,7 @@ describe("which view the page draws", () => {
       /\{browsing && readable && !accountName && \(\s*<Card className="p-4">\s*<JoinEventForm/,
     );
     expect(pageCode).toMatch(
-      /\{browsing && accountName && phase === "live" && \(\s*<Card className="p-4">\s*<AutoJoin/,
+      /\{browsing && accountName && phase === "live" && \(\s*<Card className="p-4">\s*\{here \? \(\s*<AutoJoin/,
     );
   });
 });

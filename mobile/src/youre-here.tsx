@@ -26,7 +26,7 @@ import {
 import { checkedInChip, roomStartedLine } from "./check-in-copy";
 import { EmberChip } from "./ember-burst";
 import { requestCoords, type Coords } from "./location";
-import { openRoom } from "./open-room";
+import { markArrival, openRoom } from "./open-room";
 import { RemoteImage } from "./remote-image";
 import { readRoomTimer } from "./room-timer-wire";
 import {
@@ -352,6 +352,8 @@ export function YoureHereBanner() {
     try {
       await rememberRoom(store.code);
       await rememberRoomGame(null);
+      /* Matched to the store's pin: the phone is in the shop. */
+      markArrival(store.code);
       openRoom(navigation);
     } catch {
       /* The keychain refused; the banner stays for another tap. */

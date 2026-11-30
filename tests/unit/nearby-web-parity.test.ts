@@ -141,7 +141,7 @@ describe("Nearby's sections, in the app's order with the app's words", () => {
     inOrder(
       web.page,
       [
-        "<LiveRoomBanner",
+        "<StoreBanner signedIn />",
         "<NearbyHeader miles={miles} />",
         "{plan.ask && (",
         "{showsYours && (",
