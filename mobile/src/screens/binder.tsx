@@ -256,8 +256,9 @@ export function BinderScreen({
   scan?: string;
   /**
    * Opened from a friend's pickup in the Feed (2026-11-29): the card ids
-   * that just went in, comma-separated. Those pockets wear NEW and the
-   * binder opens on the page of the first, for this visit only.
+   * that just went in, comma-separated. Those pockets wear NEW for this
+   * visit. The binder still opens at its first page: the pickup already
+   * showed the new cards, so jumping to them was the same thing twice.
    */
   fresh?: string;
 }) {
@@ -603,18 +604,6 @@ export function BinderScreen({
     pager.current?.scrollTo({ x: next * pageWidthRef.current, animated: true });
   };
 
-  /* From a pickup: open on the page of the first card that just went
-     in, once, as soon as the binder and the pager's width are known. */
-  const freshTurned = useRef(false);
-  useEffect(() => {
-    if (freshTurned.current || freshIds.size === 0 || pageWidth <= 0) return;
-    const first = allCards.find((card) => freshIds.has(card.cardId));
-    if (!first) return;
-    freshTurned.current = true;
-    const target = Math.floor(first.pocket / POCKETS_PER_PAGE);
-    if (target > 0) setTimeout(() => turnTo(target), 250);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allCards, freshIds, pageWidth]);
 
   const drag = useDragToPocket({
     /* Only the owner, and only once the fresh read has landed: a card
