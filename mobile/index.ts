@@ -3,11 +3,14 @@ import { createElement, useEffect, useState, type ComponentType } from 'react';
 
 import { loadBackdrop, onRedraw } from './src/backdrop';
 import { installBootErrorTrap } from './src/boot-errors';
+import { startCrashReports, withCrashReports } from './src/crash-reports';
 import { LaunchView } from './src/launch-view';
 
 // Before the first render, so a module that dies initializing is
 // caught with its real name - see src/boot-errors.ts for the why.
 installBootErrorTrap();
+// Crash reports, once a Sentry key is in app.json (src/crash-reports.ts).
+startCrashReports();
 
 /*
  * The player's backdrop (green-black or pure black, src/backdrop.ts) is
@@ -43,4 +46,4 @@ function Root() {
 // registerRootComponent calls AppRegistry.registerComponent('main', () => Root);
 // It also ensures that whether you load the app in Expo Go or in a native build,
 // the environment is set up appropriately
-registerRootComponent(Root);
+registerRootComponent(withCrashReports(Root));
