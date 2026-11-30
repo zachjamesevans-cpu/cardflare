@@ -8,13 +8,11 @@ import {
   ROOM_HELP_LABEL,
   ROOM_HELP_LINES,
   ROOM_HELP_TITLE,
-  TOURNAMENT_HELP_LINES,
-  TOURNAMENT_HELP_TITLE,
 } from "@/lib/events/room-help-copy";
 
 /**
- * The ? at the top of a room: the room in four lines and a first
- * tournament in three, so the room itself says only what is happening.
+ * The ? at the top of a room: the room in four lines, so the room
+ * itself says only what is happening.
  * The founder (2026-11-29): "consolidate all of the information of a
  * trade room into that question mark thing", then "this needs to go
  * down to like 20% of this." The app's twin is its ? sheet
@@ -34,13 +32,7 @@ export function RoomHelpButton() {
         <CircleHelp className="size-4" aria-hidden="true" />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={ROOM_HELP_TITLE}>
-        <div className="flex flex-col gap-5">
-          <HelpList lines={ROOM_HELP_LINES} />
-          <div className="flex flex-col gap-2">
-            <h3 className="font-bold text-text-primary">{TOURNAMENT_HELP_TITLE}</h3>
-            <HelpList lines={TOURNAMENT_HELP_LINES} />
-          </div>
-        </div>
+        <HelpList lines={ROOM_HELP_LINES} />
       </Sheet>
     </>
   );

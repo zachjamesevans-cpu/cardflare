@@ -1,17 +1,12 @@
 import { Modal, Pressable, Text, View } from "react-native";
 
-import {
-  ROOM_HELP_LINES,
-  ROOM_HELP_TITLE,
-  TOURNAMENT_HELP_LINES,
-  TOURNAMENT_HELP_TITLE,
-} from "./room-help-copy";
+import { ROOM_HELP_LINES, ROOM_HELP_TITLE } from "./room-help-copy";
 import { Tap } from "./ui";
 import { colors, radius, spacing } from "./theme";
 
 /**
- * The ? at the top of a room: the room in four lines and a first
- * tournament in three (src/room-help-copy.ts, the website's words). The
+ * The ? at the top of a room: the room in four lines
+ * (src/room-help-copy.ts, the website's words). The
  * founder (2026-11-29) of the long version with every game in it: "this
  * needs to go down to like 20% of this." Short enough not to scroll.
  */
@@ -38,7 +33,6 @@ export function TournamentHelpModal({
         }}
       >
         <HelpList title={ROOM_HELP_TITLE} lines={ROOM_HELP_LINES} />
-        <HelpList title={TOURNAMENT_HELP_TITLE} lines={TOURNAMENT_HELP_LINES} />
         <Tap
           onPress={onClose}
           style={{
