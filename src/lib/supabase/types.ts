@@ -1043,6 +1043,8 @@ export type PlayerRow = {
   cover_image: string | null;
   /** Joining a room posts their open Flares to its board. On by default. */
   auto_post_flares: boolean;
+  /** Being at a store seats them in its room. On by default (20261129160000). */
+  show_in_rooms?: boolean;
   /** The four push switches, on by default; the Inbox keeps every notice either way. */
   push_offers: boolean;
   push_messages: boolean;
@@ -1190,6 +1192,7 @@ export type PlayerInsert = Omit<
   | "avatar_animated"
   | "cover_image"
   | "auto_post_flares"
+  | "show_in_rooms"
   | "push_offers"
   | "push_messages"
   | "push_nights"
@@ -1219,6 +1222,7 @@ export type PlayerInsert = Omit<
   avatar_animated?: string | null;
   cover_image?: string | null;
   auto_post_flares?: boolean;
+  show_in_rooms?: boolean;
   push_offers?: boolean;
   push_messages?: boolean;
   push_nights?: boolean;

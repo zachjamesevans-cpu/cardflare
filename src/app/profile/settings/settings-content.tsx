@@ -28,6 +28,7 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FeedViewPicker } from "@/components/feed/feed-view-picker";
 import { AutoPostToggle } from "@/components/players/auto-post-toggle";
+import { showInRoomsFor } from "@/lib/stores/room-presence";
 import { BackdropToggle } from "@/components/players/backdrop-toggle";
 import { LOOK_HEADING } from "@/lib/players/backdrop";
 import { PushPrefToggles } from "@/components/players/push-pref-toggles";
@@ -195,7 +196,10 @@ export async function SettingsContent({
   /* Whether joining a room posts your Flares to it. On by default. */
   const roomsCard = !playerId ? null : (
     <Card key="rooms">
-      <AutoPostToggle current={await autoPostFor(playerId)} />
+      <AutoPostToggle
+        current={await autoPostFor(playerId)}
+        showInRooms={await showInRoomsFor(playerId)}
+      />
     </Card>
   );
 

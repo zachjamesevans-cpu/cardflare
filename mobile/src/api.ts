@@ -757,6 +757,8 @@ export interface Me {
     feedView?: string;
     /** Joining a room posts their Flares to it. Absent on an older server: on. */
     autoPostFlares?: boolean;
+    /** "Show me in rooms when I'm at a store". Absent from an older server. */
+    showInRooms?: boolean;
     /** The sign-in email, for Settings. Absent on an older server. */
     email?: string | null;
   };
@@ -4017,6 +4019,13 @@ export const getPost = (postId: string) =>
 export const setAutoPost = (on: boolean) =>
   call<{ ok: true; autoPostFlares: boolean }>("POST", "/api/v1/profile", {
     action: "set-auto-post",
+    on,
+  });
+
+/** "Show me in rooms when I'm at a store" (room-presence.ts). */
+export const setShowInRooms = (on: boolean) =>
+  call<{ ok: true; showInRooms: boolean }>("POST", "/api/v1/profile", {
+    action: "set-show-in-rooms",
     on,
   });
 

@@ -32,12 +32,14 @@ import {
   type Me,
   savePostalCode,
   setAutoPost as saveAutoPost,
+  setShowInRooms as saveShowInRooms,
   setFeedView,
   setPushPref,
   signOut,
   storedAccessToken,
   unblockPlayer,
 } from "../api";
+import { SHOW_IN_ROOMS, SHOW_IN_ROOMS_HINT } from "../room-presence-copy";
 import { GiftBar } from "../gift-bar";
 import { NearbyCard } from "../nearby";
 import {
@@ -145,6 +147,7 @@ export function SettingsScreen() {
      account says otherwise, which is also what an older server means. */
   const [autoPost, setAutoPost] = useState(true);
   const [autoPostError, setAutoPostError] = useState<string | null>(null);
+  const [showInRooms, setShowInRoomsState] = useState(true);
   /* The ZIP, shown and changed on the Account card. */
   const [postalCode, setPostalCode] = useState<string | null>(null);
 
@@ -181,6 +184,7 @@ export function SettingsScreen() {
     setPostalCode(data.postalCode);
     setView(feedViewFrom(data.me.player.feedView));
     setAutoPost(data.me.player.autoPostFlares ?? true);
+    setShowInRoomsState(data.me.player.showInRooms ?? true);
     setPrefs(data.prefs);
     setBlocked(data.blocked);
     setReady(true);
@@ -406,6 +410,44 @@ export function SettingsScreen() {
           name={autoPost ? "toggle" : "toggle-outline"}
           size={32}
           color={autoPost ? colors.accent : colors.textMuted}
+        />
+      </Tap>
+      {/* Being at a store seats you in its room; this says no (2026-11-29). */}
+      <Tap
+        accessibilityLabel={`${SHOW_IN_ROOMS}, ${showInRooms ? "on" : "off"}`}
+        onPress={() => {
+          const next = !showInRooms;
+          setShowInRoomsState(next);
+          setAutoPostError(null);
+          saveShowInRooms(next).catch(() => {
+            setShowInRoomsState(!next);
+            setAutoPostError("Could not save that. Try again in a moment.");
+          });
+        }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing(3),
+          borderRadius: radius.control,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.elevated,
+          padding: spacing(3),
+        }}
+      >
+        <View style={{ flexShrink: 1, gap: spacing(0.5) }}>
+          <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>
+            {SHOW_IN_ROOMS}
+          </Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+            {SHOW_IN_ROOMS_HINT}
+          </Text>
+        </View>
+        <Ionicons
+          name={showInRooms ? "toggle" : "toggle-outline"}
+          size={32}
+          color={showInRooms ? colors.accent : colors.textMuted}
         />
       </Tap>
       {autoPostError ? <ErrorLine message={autoPostError} /> : null}

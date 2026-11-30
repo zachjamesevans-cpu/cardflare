@@ -34,6 +34,7 @@ import { tierAllows } from "@/lib/tiers";
 import { subscriptionForPlayer } from "@/lib/billing/repository";
 import { huntLimitFor } from "@/lib/players/hunts";
 import { autoPostFor, setAutoPost } from "@/lib/events/auto-post";
+import { setShowInRooms } from "@/lib/stores/room-presence";
 import { feedViewFor, setFeedView } from "@/lib/feed/view-settings";
 import { feedViewFrom } from "@/lib/feed/views";
 
@@ -218,6 +219,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set-feed-view"), view: z.string().max(20) }),
   /* Whether joining a room posts the player's Flares to it. */
   z.object({ action: z.literal("set-auto-post"), on: z.boolean() }),
+  z.object({ action: z.literal("set-show-in-rooms"), on: z.boolean() }),
   /* The handle is its own action for the same reason it is its own form
      on the website: only one of the two can come back "taken". */
   z.object({ action: z.literal("set-handle"), handle: z.string() }),
@@ -288,6 +290,13 @@ export async function POST(request: Request): Promise<Response> {
     const result = await setAutoPost(player.playerId, body.on);
     return result.ok
       ? Response.json({ ok: true, autoPostFlares: body.on })
+      : Response.json({ error: "unavailable" }, { status: 503 });
+  }
+
+  if (body.action === "set-show-in-rooms") {
+    const result = await setShowInRooms(player.playerId, body.on);
+    return result.ok
+      ? Response.json({ ok: true, showInRooms: body.on })
       : Response.json({ error: "unavailable" }, { status: 503 });
   }
 
