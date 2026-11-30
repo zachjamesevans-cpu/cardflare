@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import type { EarlyBoard } from "@/lib/events/schema";
+import { AutoJoin } from "@/components/events/auto-join";
 import { JoinEventForm } from "./join-event-form";
 
 /** "Wednesday's board is already taking Flares" — the pinned link's payoff. */
@@ -49,39 +50,35 @@ export function StoreLobby({
   code,
   knownAs,
   accountName,
-  earlyBoard,
 }: {
   storeName: string;
   code: string;
   knownAs?: string | null;
   /** A signed-in account's name, which wins over the session's. */
   accountName?: string | null;
-  earlyBoard?: EarlyBoard | null;
 }) {
-  return (
-    <>
+  /* Signed in, there is no step: opening it is joining (AutoJoin). A
+     guest needs a name for the board, and that is all this asks. */
+  if (accountName) {
+    return (
       <Card className="flex flex-col gap-1">
         <p className="text-sm font-medium text-accent">{storeName}</p>
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-          Trade here today
-        </h1>
-        <p className="text-text-secondary">
-          Nobody is trading yet. Join and you will be the first, and anyone who scans
-          this code after you lands in the same room.
-        </p>
+        <AutoJoin code={code} />
       </Card>
-
-      {earlyBoard && <EarlyBoardCard board={earlyBoard} />}
-
-      <Card>
-        <JoinEventForm
-          code={code}
-          knownAs={knownAs ?? undefined}
-          accountName={accountName ?? undefined}
-        />
+    );
+  }
+  return (
+    <>
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-accent">{storeName}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+            Pick a name to trade here
+          </h1>
+        </div>
+        <JoinEventForm code={code} knownAs={knownAs ?? undefined} />
       </Card>
-
-      {!accountName && <AccountPitch next={`/e/${code}`} variant="join" />}
+      <AccountPitch next={`/e/${code}`} variant="join" />
     </>
   );
 }

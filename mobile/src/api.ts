@@ -5298,6 +5298,8 @@ export type CheckIn =
       earned: number;
       alreadyToday: boolean;
       ultra: boolean;
+      /** Paid for starting the store's empty room (2026-11-29): 0 or 2. */
+      started?: number;
     };
 
 export const checkInHere = (latitude: number, longitude: number) =>

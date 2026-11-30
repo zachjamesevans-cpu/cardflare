@@ -26,8 +26,6 @@ const web = {
   tabs: spoken(read("src/components/players/player-tabs.tsx")),
   list: spoken(read("src/components/nights/night-list.tsx")),
   page: spoken(read("src/app/nights/page.tsx")),
-  card: spoken(read("src/components/nights/plan-visit-card.tsx")),
-  sheet: spoken(read("src/components/nights/plan-visit-sheet.tsx")),
   find: spoken(read("src/components/nights/find-my-store.tsx")),
   store: spoken(read("src/app/s/[storeId]/page.tsx")),
   feed: spoken(read("src/components/feed/feed-items.tsx")),
@@ -60,127 +58,33 @@ describe("the Rooms tab", () => {
     expect(web.page).toContain("export default async function NightsPage");
   });
 
-  it("is headed Rooms, with Plan a visit at the top above the strip", () => {
-    expect(web.page).toContain('title: "Rooms"');
-    expect(web.page).toContain('<TabPageShell title="Rooms">');
-    expect(web.list).toContain(">Rooms</h2>");
+  it("is headed Events, with Find the store I'm in above the strip", () => {
+    expect(web.page).toContain('title: "Events"');
+    expect(web.page).toContain('<TabPageShell title="Events">');
+    expect(web.list).toContain(">Events</h2>");
     expectInOrder(
       web.list,
-      [
-        ">Rooms</h2>",
-        "<CodeSheet />",
-        "<PlanVisitCard signedIn={signedIn} />",
-        "<NightsTabs",
-      ],
-      "the Rooms page",
+      [">Events</h2>", "<CodeSheet />", "<FindMyStore />", "<NightsTabs"],
+      "the Events page",
     );
-  });
-
-  it("draws the card as the hint and the one button, with Find the store I'm in", () => {
-    expect(web.card).toContain("{PLAN_VISIT_HINT}");
-    expect(web.card).toContain("label={PLAN_VISIT}");
-    expect(web.card).toContain("<PlanVisitButton");
-    expect(web.card).toContain("<FindMyStore />");
-  });
-});
-
-describe("the plan-a-visit sheet", () => {
-  it("is a client sheet, portalled, that starts at Pick a store", () => {
-    expect(web.sheet).toContain('"use client"');
-    expect(web.sheet).toContain("createPortal(");
-    expect(web.sheet).toContain("<Sheet");
-    expect(web.sheet).toContain("chosen ? chosen.name || WHICH_DAY : PICK_A_STORE");
-  });
-
-  it("searches stores with a debounced field, and otherwise lists followed then near", () => {
-    expect(web.sheet).toContain("placeholder={SEARCH_STORES}");
-    expect(web.sheet).toContain("searchStoresAction(query)");
-    expect(web.sheet).toContain("setTimeout(");
-    expect(web.sheet).toContain("SEARCH_DEBOUNCE_MS");
-    expect(web.sheet).toContain("storePickerAction()");
-    expectInOrder(
-      web.sheet,
-      ["title={STORES_YOU_FOLLOW}", "title={STORES_NEAR_YOU}"],
-      "the store step",
-    );
-    /* Miles when known, the city otherwise. */
-    expect(web.sheet).toContain(
-      "store.miles !== null ? `${store.miles} mi` : (store.city ??",
-    );
-  });
-
-  it("opens straight at the day step for a store it is handed", () => {
-    expect(web.sheet).toContain('storeId ? { storeId, name: "" } : null');
-    expect(web.sheet).toContain("<DayStep");
-  });
-
-  it("draws Which day? as seven chips, closed days disabled, with a back chevron", () => {
-    expect(web.sheet).toContain("storeDaysAction(storeId)");
-    expect(web.sheet).toContain("{WHICH_DAY}");
-    expect(web.sheet).toContain("<ChevronLeft");
-    expect(web.sheet).toContain("aria-label={PICK_A_STORE}");
-    expect(web.sheet).toContain("onClick={onBack}");
-    expect(web.sheet).toContain("days.days.map((entry)");
-    expect(web.sheet).toContain("{entry.label}");
-    expect(web.sheet).toContain("disabled={entry.closed || pending}");
-    expect(web.sheet).toContain("{CLOSED_THAT_DAY}");
-  });
-
-  it("says the day's room, or why there cannot be one, under the chips", () => {
-    expect(web.sheet).toContain("dayRoomLine(room.name, room.goingCount)");
-    expect(web.sheet).toContain(
-      "const noRoom = days !== null && !days.openTrading && room === null;",
-    );
-    expect(web.sheet).toContain('{PLAN_REFUSALS["no-open-trading"]}');
-  });
-
-  it("has one Going button, You're going and disabled once you are", () => {
-    expect(web.sheet).toContain("{room?.youGoing ? YOURE_GOING : GOING}");
-    expect(web.sheet).toMatch(/disabled=\{[^}]*noRoom[^}]*Boolean\(room\?\.youGoing\)/);
-  });
-
-  it("is the sign-in door signed out, as the Going chip is", () => {
-    expect(web.sheet).toContain(
-      'href={`/login?next=${encodeURIComponent("/nights")}`}',
-    );
-  });
-
-  it("plans the visit, says where you are going, offers binders on the chip's rule, then opens the room", () => {
-    expect(web.sheet).toContain("planVisitAction(days.storeId, day.date)");
-    expect(web.sheet).toContain(
-      "goingToStoreLine(days.storeName, day.date, days.today)",
-    );
-    expect(web.sheet).toContain("nightBinderStateAction(result.eventId)");
-    expect(web.sheet).toContain("binders.state.editable &&");
-    expect(web.sheet).toContain("binders.state.binders.length > 0 &&");
-    expect(web.sheet).toContain("binders.state.selectedCount === 0");
-    expect(web.sheet).toContain("<BringingPicker");
-    expect(web.sheet).toContain("result.code ? `/e/${result.code}`");
-    expect(web.sheet).toContain("router.push(");
-    /* A refusal is said in the sheet. */
-    expect(web.sheet).toContain("setError(result.message)");
   });
 });
 
 describe("the store page", () => {
-  it("has Plan a visit beside Follow, opening the sheet at this store", () => {
-    expectInOrder(
-      web.store,
-      ["<FollowStoreButton", "<PlanVisitButton"],
-      "the store page",
-    );
-    expect(web.store).toContain("label={PLAN_VISIT}");
-    expect(web.store).toContain("storeId={store.storeId}");
+  it("has Follow and its events, and no Plan a visit", () => {
+    expect(web.store).toContain("<FollowStoreButton");
+    expect(web.store).not.toContain("PlanVisitButton");
   });
 });
 
 describe("the Feed's store starter", () => {
-  it("is Find your store, opening the sheet at its first step", () => {
+  it("is Find your store, opening Events", () => {
     expect(web.feed).toContain('label: "Find your store"');
     expect(web.feed).not.toContain("Enter a store code");
-    expect(web.feed).toContain("<PlanVisitButton label={starter.label}");
+    expect(web.feed).toContain('href: "/nights?tab=nearby"');
+    expect(web.feed).not.toContain("PlanVisitButton");
     expect(web.feed).toContain(
-      "Join your store's room once and it saves itself here, with its next board and who is looking for what. The code is on the counter.",
+      "Follow the store you play at and its events show up here, with who is going and who has the cards you want.",
     );
   });
 });

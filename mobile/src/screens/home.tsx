@@ -35,7 +35,6 @@ import type { StackParams, TabParams } from "../../App";
 import { LOCAL_ENABLED } from "../local-enabled";
 import { GoingButton } from "../going-button";
 import { openRoom } from "../open-room";
-import { openPlanVisit } from "../plan-visit-sheet";
 import { followHref } from "../follow-href";
 import {
   belongsToTab,
@@ -159,7 +158,7 @@ const STARTERS = {
   store: {
     icon: "map-marker-outline",
     headline: "Where do you play?",
-    body: "Join your store's room once and it saves itself here, with its next board and who is looking for what. The code is on the counter.",
+    body: "Follow the store you play at and its events show up here, with who is going and who has the cards you want.",
     label: "Find your store",
   },
   deck: {
@@ -1651,10 +1650,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     <Button
                       label={STARTERS[item.topic].label}
                       onPress={() =>
-                        /* The store starter opens Plan a visit at its first
-                           step: a store picked there is a day from its room. */
+                        /* The store starter opens Events: the stores near
+                           you and their events (2026-11-29). */
                         item.topic === "store"
-                          ? openPlanVisit()
+                          ? navigation.navigate("Tabs", { screen: "Nights" })
                           : navigation.navigate("DeckPaste")
                       }
                     />

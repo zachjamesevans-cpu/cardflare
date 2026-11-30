@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import type { EmberReason } from "@/lib/supabase/types";
 import {
+  EMBERS_ROOM_STARTED,
   SEASON_DAYS,
   WEEKLY_CEILING,
   ageInDays,
@@ -10,6 +11,7 @@ import {
   embersForCheckIn,
   embersForLateTrade,
   embersForTrade,
+  roomStartedRef,
   tradeAwardRef,
   tradeReversalRef,
 } from "./ember-rules";
@@ -491,6 +493,8 @@ export interface CheckInResult {
   alreadyToday: boolean;
   /** The store is on CardFlare Ultra, which pays five. */
   ultra: boolean;
+  /** Paid for starting the store's empty room, on top: 0 or 2. */
+  started?: number;
 }
 
 /**
@@ -586,4 +590,24 @@ async function tradeForAward(tradeId: string) {
     .eq("id", tradeId)
     .maybeSingle();
   return without.data ? { ...without.data, in_person_at: null as string | null } : null;
+}
+
+/**
+ * The first-in bonus: this check-in found the store's room empty and put
+ * the player in it. Once a day wherever it is (roomStartedRef), under
+ * attendance, which the store-visits milestone counts without it.
+ */
+export async function awardRoomStarted(
+  playerId: string,
+  storeName: string,
+): Promise<number> {
+  const day = new Date().toISOString().slice(0, 10);
+  const paid = await awardEmbers(
+    playerId,
+    EMBERS_ROOM_STARTED,
+    "attendance",
+    roomStartedRef(playerId, day),
+    `Started the room at ${storeName}`,
+  ).catch(() => false);
+  return paid ? EMBERS_ROOM_STARTED : 0;
 }

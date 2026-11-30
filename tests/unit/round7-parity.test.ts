@@ -258,8 +258,8 @@ describe("Embers are three facts, not one number three ways", () => {
 
 describe("a store page shows its upcoming nights", () => {
   it("on the website, inside the player chrome for a player", () => {
-    expect(web.storePage).toContain("Upcoming nights");
-    expect(web.storePage).toContain("Join the room");
+    expect(web.storePage).toMatch(/>\s*Events\s*</);
+    expect(web.storePage).toContain("Open trade room");
     /* The words live in the shared empty copy, with the line that
        points at Follow (tests/unit/empty-copy-parity.test.ts). */
     expect(web.storePage).toContain("{STORE_NIGHTS_EMPTY}");
@@ -277,8 +277,8 @@ describe("a store page shows its upcoming nights", () => {
   });
 
   it("in the app", () => {
-    expect(app.storePage).toContain("Upcoming nights");
-    expect(app.storePage).toContain("Join the room");
+    expect(app.storePage).toMatch(/>\s*Events\s*</);
+    expect(app.storePage).toContain("Open trade room");
     expect(app.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(app.storePage).toContain("storeNightsEmptyHint(store.following === true)");
     expect(read("mobile/src/empty-copy.ts")).toContain('"Nothing scheduled yet."');

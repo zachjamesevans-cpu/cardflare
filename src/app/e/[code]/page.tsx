@@ -10,6 +10,7 @@ import { FlareBoard } from "@/components/lists/list-entries";
 import { EarlyBanner } from "@/components/events/early-banner";
 import { EventDetails } from "@/components/events/event-details";
 import { FlaresAtNight, OffersNote } from "@/components/events/flares-at-night";
+import { AutoJoin } from "@/components/events/auto-join";
 import { JoinEventForm } from "@/components/events/join-event-form";
 import { MatchesForYou, RoomMatchLine } from "@/components/events/matches-for-you";
 import {
@@ -25,8 +26,6 @@ import { RoomComposerDoor } from "@/components/events/room-composer-door";
 import { RoomDoor } from "@/components/events/room-door";
 import { RoomTicker } from "@/components/events/room-ticker";
 import { RoomTimers } from "@/components/event-hub/room-timers";
-import { WhatToBring } from "@/components/events/what-to-bring";
-import { YourBinders } from "@/components/nights/your-binders";
 import { ShowSearch } from "@/components/shows/show-search";
 import { RoomLoading } from "@/components/events/room-loading";
 import { StoreLobby, StoreQuiet } from "@/components/events/store-code-screens";
@@ -67,7 +66,6 @@ import { boardReadable, boardWritable, roomPhase } from "@/lib/events/schema";
 import { roomViewFor } from "@/lib/events/room-view";
 import { goingState, nightRoster } from "@/lib/events/going";
 import { EMPTY_MATCHES, nightMatches } from "@/lib/events/night-matches";
-import { nightBinderState } from "@/lib/events/night-binders";
 import { roomTimersForStore } from "@/lib/event-hub/room-timers";
 import { organizerStoresFor } from "@/lib/stores/staff";
 import { publicStore } from "@/lib/stores/public-profile";
@@ -309,7 +307,6 @@ async function RoomBody({
           code={normalized}
           knownAs={waiting?.display_name}
           accountName={accountName}
-          earlyBoard={resolved.earlyBoard}
         />
       </NightShell>
     );
@@ -448,11 +445,6 @@ async function RoomBody({
       ? nightMatches(event.id, accountPlayerId)
       : Promise.resolve(EMPTY_MATCHES),
     scheduled ? publicStore(event.storeId, accountPlayerId) : Promise.resolve(null),
-    accountPlayerId
-      ? goingRead.then((going) =>
-          going?.youGoing ? nightBinderState(event.id, accountPlayerId) : null,
-        )
-      : Promise.resolve(null),
     /* The hunts a post from this room can join (the composer, below). */
     inRoom && accountPlayerId ? huntsFor(accountPlayerId, accountPlayerId) : [],
     /*
@@ -490,7 +482,6 @@ async function RoomBody({
       rawRoster,
       matches,
       store,
-      binderState,
       hunts,
       followingStore,
       organizerStores,
@@ -786,13 +777,17 @@ async function RoomBody({
       {/* The way in, for whoever the Going chip cannot seat: a guest,
           who has no account to say Going with; and anyone on a live
           night, where the door is what pays attendance. */}
-      {browsing && readable && (!accountName || phase === "live") && (
+      {/* The way in. A guest names themselves; a signed-in player on a
+          live night is simply in (AutoJoin, 2026-11-29). Before a night
+          starts, the Going chip is the way in. */}
+      {browsing && readable && !accountName && (
         <Card className="p-4">
-          <JoinEventForm
-            code={normalized}
-            knownAs={session?.display_name}
-            accountName={phase === "live" ? accountName : undefined}
-          />
+          <JoinEventForm code={normalized} knownAs={session?.display_name} />
+        </Card>
+      )}
+      {browsing && accountName && phase === "live" && (
+        <Card className="p-4">
+          <AutoJoin code={normalized} />
         </Card>
       )}
 
@@ -824,13 +819,6 @@ async function RoomBody({
             />
           )}
 
-          {/* The binders they are bringing, just above the matches
-              those binders feed, while the night takes changes. Planning
-              only: in the room the binders are on the table already. */}
-          {!roomView && accountPlayerId && night?.youGoing && binderState?.editable && (
-            <YourBinders eventId={event.id} code={normalized} state={binderState} />
-          )}
-
           {/* Matches for you: the first section, for an account. A
               guest sees here the one thing they lose without one. In
               the room it is one line, or nothing (2026-11-15). */}
@@ -849,11 +837,6 @@ async function RoomBody({
               next={`/e/${normalized}`}
               variant={inRoom ? "room" : "join"}
             />
-          )}
-
-          {/* What to pack is a question for home, not for the counter. */}
-          {!roomView && accountPlayerId && matches.bring.length > 0 && (
-            <WhatToBring eventId={event.id} bring={matches.bring} />
           )}
         </>
       )}

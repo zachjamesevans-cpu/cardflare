@@ -17,3 +17,8 @@ export const CHECKED_IN = "Checked in";
 export function checkedInChip(earned: number): string {
   return earned > 0 ? `+${earned} Ember${earned === 1 ? "" : "s"}` : CHECKED_IN;
 }
+
+/** The first-in bonus, under the store's name: "+2 for starting the room". */
+export function roomStartedLine(started: number): string {
+  return `+${started} Embers for starting the room`;
+}

@@ -1007,6 +1007,33 @@ public, the same board the room shows anyone; no head count, since "here now"
 left player screens in 2026-10. A sideways swipe (the X on the web) puts it
 away for the day.
 
+### Events, made passive (2026-11-29)
+
+The founder: "if you're at the store, you're already in the trade room
+automatically - it's redundant to have a join thing", and of picking the
+binders you're bringing, "in reality that's too much work."
+
+- **Being there is being in.** The check-in that matched the phone to a
+  store's pin also seats the account in that store's room
+  (`lib/stores/enter-store-room.ts`): the same steps as the room's join,
+  by the counter code, which opens today's walk-in room if nothing runs.
+  It reuses the account's seat (`sessionForPlayer`) rather than minting a
+  token per check-in.
+- **No join step for a signed-in player.** Opening a live room joins it
+  (`autoJoin` in the app's room screen, `AutoJoin` on the website). A
+  guest is still asked for a name, the one thing a board needs. Before a
+  night starts, Going is the way in, as before.
+- **First in, +2 Embers** (`EMBERS_ROOM_STARTED`), paid only by a
+  check-in that found the room empty, once a day wherever
+  (`room-start:<player>:<day>`), under `attendance` but not counted as a
+  store visit by the milestone.
+- **Gone:** Plan a visit (the sheet, the Rooms card, the store page
+  button, the Feed starter's door), the binders-you're-bringing picker and
+  row, and What to bring. Their tables and API routes stay, for builds
+  already on phones; nothing writes them from the UI now.
+- The Rooms page is **Events**. Matches for a night (`nightMatches`) and
+  the same-day reminder already read Flares and binders on their own.
+
 ### Milestones, the daily shop, packs and the pity rule (2026-10-11)
 
 From the founder's Embers review: earning came almost only from trades, the

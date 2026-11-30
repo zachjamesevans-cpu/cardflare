@@ -35,8 +35,9 @@ describe("the app's room while the night is on", () => {
   });
 
   it("leaves the planning blocks for before the night", () => {
-    expect(room).toContain("going?.youGoing && !finished && !inRoom ? (");
-    expect(room).toContain("!finished && !inRoom && bring.length > 0 ? (");
+    /* The binders you're bringing and What to bring went (2026-11-29). */
+    expect(room).not.toContain("<YourBinders");
+    expect(room).not.toContain("<WhatToBring");
     expect(room).toMatch(/\{inRoom \? null : \(\s*<>\s*<PlayersGoing/);
   });
 

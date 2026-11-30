@@ -16,7 +16,6 @@ import type { FeedView } from "@/lib/feed/views";
 import { CardRail, FeedTile, tileWidth } from "@/components/feed/feed-tile";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { GoingButton } from "@/components/nights/going-button";
-import { PlanVisitButton } from "@/components/nights/plan-visit-sheet";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { FeedPerson, PersonLink } from "@/components/feed/feed-person";
@@ -86,11 +85,11 @@ const STARTERS = {
     icon: MapPin,
     variant: "primary",
     headline: "Where do you play?",
-    body: "Join your store's room once and it saves itself here, with its next board and who is looking for what. The code is on the counter.",
-    /* The plan-a-visit sheet at its first step, not the code door: a
-       store picked there is a day away from its room (2026-10-09). */
+    body: "Follow the store you play at and its events show up here, with who is going and who has the cards you want.",
+    /* The Events page: the stores near you and their events, and the
+       store you are standing in (2026-11-29, Plan a visit gone). */
     label: "Find your store",
-    href: null,
+    href: "/nights?tab=nearby",
   },
   deck: {
     icon: ClipboardList,
@@ -157,14 +156,9 @@ export function Item({
 
         <p className="text-sm text-text-secondary">{starter.body}</p>
 
-        {starter.href ? (
-          <Link href={starter.href} className={buttonStyles(starter.variant, "sm")}>
-            {starter.label}
-          </Link>
-        ) : (
-          /* The Feed is a signed-in page, so the sheet's Going is live. */
-          <PlanVisitButton label={starter.label} variant={starter.variant} signedIn />
-        )}
+        <Link href={starter.href} className={buttonStyles(starter.variant, "sm")}>
+          {starter.label}
+        </Link>
       </Card>
     );
   }

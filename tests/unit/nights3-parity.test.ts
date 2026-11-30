@@ -49,7 +49,6 @@ const web = {
   matches: read("src/lib/events/night-matches.ts"),
   matchList: read("src/components/events/match-list.tsx"),
   mutualMatch: read("src/components/events/mutual-match.tsx"),
-  whatToBring: read("src/components/events/what-to-bring.tsx"),
   matchesForYou: read("src/components/events/matches-for-you.tsx"),
   nightPlayer: read("src/components/events/night-player.tsx"),
 };
@@ -58,7 +57,6 @@ const app = {
   api: read("mobile/src/api.ts"),
   nightMatches: read("mobile/src/screens/night-matches.tsx"),
   mutualMatch: read("mobile/src/mutual-match.tsx"),
-  whatToBring: read("mobile/src/what-to-bring.tsx"),
   nightPlayer: read("mobile/src/screens/night-player.tsx"),
 };
 
@@ -173,20 +171,6 @@ describe("the line under the card", () => {
     expect(app.nightPlayer).toContain("cards={view.theyHave}");
     expect(app.nightPlayer).toContain("cards={view.theyWant}");
     expect(app.nightPlayer).not.toContain('side="they-');
-  });
-
-  it("says YOU, and only YOU, on the What to bring checklist", () => {
-    for (const source of [web.whatToBring, app.whatToBring]) {
-      expect(source).toContain('card.match === "other-printing"');
-      expect(source).toContain("{OTHER_PRINTING_YOU}");
-      expect(source).not.toContain("OTHER_PRINTING_THEY");
-    }
-    expect(web.whatToBring).toMatch(
-      /card\.match === "other-printing" && \(\s*<span className="text-xs text-text-muted">\{OTHER_PRINTING_YOU\}<\/span>/,
-    );
-    expect(app.whatToBring).toMatch(
-      /row\.card\.match === "other-printing" \? \(\s*<Text style=\{\{ color: colors\.textMuted, fontSize: 12 \}\}>\s*\{OTHER_PRINTING_YOU\}/,
-    );
   });
 
   it("is not drawn by Matches for you, which hands its cards to the mutual block", () => {

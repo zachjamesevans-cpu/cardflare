@@ -48,8 +48,6 @@ import { TradeHistoryScreen } from "./src/screens/trade-history";
 import { LogTradeScreen } from "./src/screens/log-trade";
 import { ProfileScreen } from "./src/screens/profile";
 import { EditProfileScreen } from "./src/screens/edit-profile";
-import { BringingHost } from "./src/bringing-sheet";
-import { PlanVisitHost } from "./src/plan-visit-sheet";
 import { checkStoreHere } from "./src/youre-here";
 import { BinderScreen } from "./src/screens/binder";
 import { BindersScreen } from "./src/screens/binders";
@@ -673,8 +671,8 @@ function Tabs() {
           /* The QR icon at the header's end: Scan QR, or Enter event
              code. The giant "Scan or enter a code" button is gone. */
           options={{
-            title: "Rooms",
-            tabBarLabel: "Rooms",
+            title: "Events",
+            tabBarLabel: "Events",
             headerRight: () => <NightsCodeButton />,
             tabBarItemStyle: { display: "none" },
           }}
@@ -1409,12 +1407,6 @@ function AppGates() {
             )}
           </Stack.Screen>
         </Stack.Navigator>
-        {/* The binders picker after Going, over whatever screen is up
-            (src/bringing-sheet.tsx says why it lives here). */}
-        <BringingHost />
-        {/* Plan a visit, opened from Rooms, a store's page and the Feed
-            (src/plan-visit-sheet.tsx says why it lives here). */}
-        <PlanVisitHost />
       </NavigationContainer>
     </StartupGuard>
   );

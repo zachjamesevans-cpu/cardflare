@@ -10,7 +10,7 @@ import { NO_ORIGIN, originForPlayer } from "@/lib/players/location";
 import { isSupabaseConfigured } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = {
-  title: "Rooms",
+  title: "Events",
   robots: { index: false, follow: false },
 };
 
@@ -51,7 +51,7 @@ export default async function NightsPage({
   const nights = isSupabaseConfigured() ? await listNights(playerId, origin.point) : [];
 
   return (
-    <TabPageShell title="Rooms">
+    <TabPageShell title="Events">
       {/* The store you're standing in, its room and the day's Embers. */}
       <StoreBanner signedIn={Boolean(playerId)} />
       <NightList nights={nights} signedIn={Boolean(playerId)} tab={nightTabFrom(tab)} />

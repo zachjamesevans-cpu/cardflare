@@ -65,8 +65,6 @@ import { FLARES_AT_THIS_NIGHT } from "../night-copy";
 import { NightHeader } from "../night-header";
 import { NightSection } from "../night-section";
 import { PlayersGoing } from "../players-going";
-import { WhatToBring } from "../what-to-bring";
-import { YourBinders } from "../your-binders";
 import {
   AsyncButton,
   Body,
@@ -845,6 +843,30 @@ function RoomScreen({
     if (offer) setUndo(offer);
   };
 
+  /*
+   * NO JOIN STEP for a signed-in player. The founder (2026-11-29): "if
+   * you're at the store, you're already in the trade room automatically
+   * - it's redundant to have a join thing." Opening a store's room that
+   * is running now (or nothing yet, which this opens) is the join: the
+   * same POST the old Join button sent, once per code. A night that has
+   * not started is joined by saying Going on its header, as before.
+   */
+  const autoJoined = useRef<string | null>(null);
+  const autoJoin =
+    !guest &&
+    Boolean(state?.account) &&
+    (state?.state === "lobby" ||
+      (state?.state === "room" &&
+        !state.joined &&
+        (state.room?.phase === "live" ||
+          (state.room?.phase === undefined && state.room?.status === "open"))));
+  useEffect(() => {
+    if (!autoJoin || autoJoined.current === code) return;
+    autoJoined.current = code;
+    void join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoJoin, code]);
+
   if (!state) {
     if (!error) {
       return <Loading label="Opening the room" />;
@@ -881,8 +903,23 @@ function RoomScreen({
     );
   }
 
-  /* A sleeping counter code: joining is what opens the walk-in room. */
+  /* A sleeping counter code: joining is what opens the walk-in room.
+     Signed in, that happened on arrival (autoJoin above); a guest still
+     needs a name for the board, and that is all this asks. */
   if (state.state === "lobby") {
+    if (state.account) {
+      return error ? (
+        <View style={{ paddingHorizontal: gutter, paddingVertical: spacing(4) }}>
+          <Card>
+            {state.store && <Muted>{state.store.name}</Muted>}
+            <ErrorLine message={error} />
+            <Button label="Try again" onPress={() => void join()} busy={busy} />
+          </Card>
+        </View>
+      ) : (
+        <Loading label="Opening the room" />
+      );
+    }
     return (
       <ScrollView
         contentContainerStyle={{
@@ -893,60 +930,21 @@ function RoomScreen({
       >
         <Card>
           {state.store && <Muted>{state.store.name}</Muted>}
-          <Title>Nothing on yet. Start the room</Title>
-          <Body>
-            Trading is open here. Pick a name and you&rsquo;re in; the room opens with
-            you.
-          </Body>
+          <Title>Pick a name to trade here</Title>
           <ErrorLine message={error} />
-          {state.account ? (
-            <JoiningAs name={state.account.displayName} />
-          ) : (
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder="Display name"
-              autoCapitalize="words"
-            />
-          )}
+          <Input
+            value={name}
+            onChangeText={setName}
+            placeholder="Display name"
+            autoCapitalize="words"
+          />
           <Button
             label={busy ? "Joining…" : "Join"}
             onPress={() => void join()}
             busy={busy}
           />
         </Card>
-
-        {guest && <AccountPitch variant="join" />}
-
-        {/* Nothing at the counter, but a board may already be taking
-            Flares, which is exactly what someone checking from home wants. */}
-        {state.earlyBoard && (
-          <Card>
-            <Title>{`${state.earlyBoard.name} is taking Flares early`}</Title>
-            <Body>
-              {`The board for ${new Date(state.earlyBoard.startsAt).toLocaleDateString(
-                "en-US",
-                { weekday: "long", month: "short", day: "numeric" },
-              )} is already open.${
-                state.earlyBoard.playersIn > 0
-                  ? ` ${state.earlyBoard.playersIn} ${
-                      state.earlyBoard.playersIn === 1 ? "player is" : "players are"
-                    } already on it.`
-                  : ""
-              } Post now so people know what to bring.`}
-            </Body>
-            <AsyncButton
-              label="Open the early board"
-              pendingLabel="Opening…"
-              onPress={async () => {
-                const early = state.earlyBoard;
-                if (!early) return;
-                await rememberRoom(early.code);
-                onSwitch(early.code);
-              }}
-            />
-          </Card>
-        )}
+        <AccountPitch variant="join" />
       </ScrollView>
     );
   }
@@ -1035,7 +1033,7 @@ function RoomScreen({
    * server too old to say Going, in a room that is taking people.
    */
   const needsJoinForm =
-    !joined && (guest || !going || !eventId) && (room.status === "open" || room.early);
+    !joined && guest && (room.status === "open" || room.early);
 
   /* The viewer's seat, once they have one; the board reads without it. */
   const youId = state.you?.sessionId ?? null;
@@ -1124,7 +1122,6 @@ function RoomScreen({
   const roster = rosterOf(state);
   const playersCount = going?.goingCount ?? roster.length;
   const matchesByPlayer = matches?.perPlayer ?? {};
-  const bring = matches?.bring ?? [];
   const openPlayer = (playerId: string) =>
     navigation.navigate("NightPlayer", { code, playerId });
   return (
@@ -1244,21 +1241,6 @@ function RoomScreen({
         ) : null}
 
         {/*
-         * YOUR BINDERS FOR TONIGHT: what the viewer said they are
-         * bringing, just above their matches, for a player who is
-         * going. The row itself steps aside once the night takes no
-         * changes. A save re-reads the matches, which take the
-         * binders in.
-         */}
-        {!guest && eventId && going?.youGoing && !finished && !inRoom ? (
-          <YourBinders
-            eventId={eventId}
-            reloadOn={matches}
-            onChanged={() => void refresh({ matches: true })}
-          />
-        ) : null}
-
-        {/*
          * MATCHES FOR YOU: the first section under the header, for a
          * signed-in viewer. A guest sees the sign-in pitch in its
          * place, because matching is between accounts and their
@@ -1284,11 +1266,6 @@ function RoomScreen({
               onPlayer={openPlayer}
             />
           )
-        ) : null}
-
-        {/* What to bring, only when there is something to pack. */}
-        {!guest && eventId && !finished && !inRoom && bring.length > 0 ? (
-          <WhatToBring eventId={eventId} bring={bring} />
         ) : null}
 
         {/* The wall's clocks, for a seat that cannot see the wall, or

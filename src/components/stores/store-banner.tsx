@@ -18,7 +18,7 @@ import {
   roomPeekLine,
   youreAtLine,
 } from "@/lib/events/store-day-rules";
-import { checkedInChip } from "@/lib/stores/check-in-copy";
+import { checkedInChip, roomStartedLine } from "@/lib/stores/check-in-copy";
 import type { StorePeek } from "@/lib/stores/store-peek";
 import { checkInAction } from "@/lib/trades/handshake-actions";
 
@@ -40,7 +40,7 @@ const PEEK_EVERY_MS = 20_000;
 const SHOWN_CARDS = 7;
 const CHIP_SPARKS = 8;
 
-type Paid = { storeId: string; earned: number; fresh: boolean };
+type Paid = { storeId: string; earned: number; started: number; fresh: boolean };
 
 export function StoreBanner({ signedIn }: { signedIn: boolean }) {
   const found = useFound();
@@ -89,7 +89,13 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
       .then((result) => {
         if (!live || !result.ok || !result.checkIn.store) return;
         const earned = result.checkIn.earned;
-        setPaid({ storeId: result.checkIn.store.id, earned, fresh: earned > 0 });
+        const started = result.checkIn.started ?? 0;
+        setPaid({
+          storeId: result.checkIn.store.id,
+          earned,
+          started,
+          fresh: earned + started > 0,
+        });
       })
       .catch(() => {});
     return () => {
@@ -144,7 +150,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
         <p className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-text-primary">
           {youreAtLine(store.storeName)}
         </p>
-        {chip && <EmberChip earned={chip.earned} fresh={chip.fresh} />}
+        {chip && <EmberChip earned={chip.earned + chip.started} fresh={chip.fresh} />}
         <button
           type="button"
           aria-label={NOT_NOW}
@@ -158,6 +164,12 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
+
+      {chip && chip.started > 0 && (
+        <p className="-mt-1.5 text-xs font-bold text-ember">
+          {roomStartedLine(chip.started)}
+        </p>
+      )}
 
       {/* The wall's clocks, for whoever stepped away from it. */}
       {timers.map((wire) => {

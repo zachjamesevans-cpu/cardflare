@@ -32,7 +32,6 @@ const src = {
   root: spoken(read("mobile/App.tsx")),
   api: read("mobile/src/api.ts"),
   copy: read("mobile/src/store-day-copy.ts"),
-  sheet: spoken(read("mobile/src/plan-visit-sheet.tsx")),
   here: spoken(read("mobile/src/youre-here.tsx")),
   rooms: spoken(read("mobile/src/screens/nights.tsx")),
   store: spoken(read("mobile/src/screens/store-profile.tsx")),
@@ -146,7 +145,7 @@ describe("the Rooms tab", () => {
     expect(src.root).toContain('name="Nights"');
     /* No slot in the bar since Nearby took it; the route still answers. */
     expect(src.root).toMatch(
-      /options=\{\{\s*title: "Rooms",\s*tabBarLabel: "Rooms",\s*headerRight: \(\) => <NightsCodeButton \/>,\s*tabBarItemStyle: \{ display: "none" \},\s*\}\}/,
+      /options=\{\{\s*title: "Events",\s*tabBarLabel: "Events",\s*headerRight: \(\) => <NightsCodeButton \/>,\s*tabBarItemStyle: \{ display: "none" \},\s*\}\}/,
     );
     expect(src.root).toContain(
       'Nights: { idle: "storefront-outline", focused: "storefront" }',
@@ -155,17 +154,16 @@ describe("the Rooms tab", () => {
     expect(src.root).not.toContain("calendar-outline");
   });
 
-  it("opens on the banner, then Plan a visit, then the strip", () => {
+  /* Plan a visit went (2026-11-29): a store posts its events, you
+     follow and say Going; being there is the room. */
+  it("opens on the banner, then the strip, with no Plan a visit", () => {
     expectInOrder(
       src.rooms,
-      [
-        "<YoureHereBanner />",
-        "{PLAN_VISIT_HINT}",
-        "label={PLAN_VISIT} onPress={() => openPlanVisit()}",
-        "<NightTabs",
-      ],
-      "the Rooms screen",
+      ["<YoureHereBanner />", "<NightTabs"],
+      "the Events screen",
     );
+    expect(src.rooms).not.toContain("openPlanVisit");
+    expect(src.rooms).not.toContain("PLAN_VISIT");
   });
 
   it("offers Find the store I'm in only while location was never given", () => {
@@ -174,98 +172,19 @@ describe("the Rooms tab", () => {
   });
 });
 
-describe("the plan-a-visit sheet", () => {
-  it("is one host at the root, opened by name", () => {
-    expect(src.root).toContain("<PlanVisitHost />");
-    expect(src.sheet).toContain("export function openPlanVisit(");
-  });
-
-  it("picks a store first: search, then followed, then near", () => {
-    const step = body(src.sheet, "function StoreStep(");
-    expectInOrder(
-      step,
-      [
-        "<Title>{PICK_A_STORE}</Title>",
-        "placeholder={SEARCH_STORES}",
-        "STORES_YOU_FOLLOW",
-        "STORES_NEAR_YOU",
-      ],
-      "step 1",
-    );
-    expect(step).toContain("searchStores(trimmed)");
-    expect(step).toContain("SEARCH_DEBOUNCE_MS");
-    expect(src.sheet).toContain("return miles !== null ? `${miles} mi` : city;");
-  });
-
-  it("sends the position to the picker only when it is already ours", () => {
-    const step = body(src.sheet, "function StoreStep(");
-    expect(step).toContain("silentCoords()");
-    expect(src.sheet).not.toContain("requestCoords");
-    expect(src.sheet).not.toContain("requestForegroundPermissionsAsync");
-  });
-
-  it("then the day: the store's name, back, the chips, the room and one Going", () => {
-    const step = body(src.sheet, "function DayStep(");
-    expectInOrder(
-      step,
-      [
-        'name="chevron-back"',
-        "<Title>{name}</Title>",
-        "{WHICH_DAY}",
-        "week.days.map(",
-        "{CLOSED_THAT_DAY}",
-        "dayRoomLine(room.name, room.goingCount)",
-        'PLAN_REFUSALS["no-open-trading"]',
-        "label={GOING} onPress={toSignIn}",
-        "label={YOURE_GOING}",
-        "onPress={going}",
-      ],
-      "step 2",
-    );
-    expect(step).toContain("disabled={d.closed ||");
-    expect(step).toContain(
-      "const noOpenTrading = Boolean(week && !week.openTrading && day && !room);",
-    );
-    expect(step).toContain("disabled={!day || noOpenTrading || signedIn === null}");
-  });
-
-  it("goes, says so, opens the room the scanner's way and offers the binders", () => {
-    const go = body(src.sheet, "function DayStep(");
-    expectInOrder(
-      go,
-      [
-        "await planVisit(store.storeId, day.date)",
-        "markFeedStale()",
-        "goingToStoreLine(name, day.date, week.today)",
-        "await rememberRoom(answer.code)",
-        "await rememberRoomGame(null)",
-        "openRoom(navigation)",
-        "offerBringingAfterGoing(answer.eventId)",
-      ],
-      "Going",
-    );
-    expect(go).toContain("setError(planRefusal(");
-    expect(go).toContain('navigation.navigate("SignIn")');
-  });
-});
-
 describe("the store's page", () => {
-  it("puts Plan a visit after Follow, straight to this store's days", () => {
+  it("has Follow and its events, and no Plan a visit", () => {
     expectInOrder(
       src.store,
-      [
-        "<FollowStoreButton",
-        "label={PLAN_VISIT}",
-        "openPlanVisit({ storeId: store.storeId, storeName: store.name })",
-        "Following puts this store",
-      ],
+      ["<FollowStoreButton", "Following puts this store&rsquo;s events"],
       "the store page",
     );
+    expect(src.store).not.toContain("openPlanVisit");
   });
 });
 
 describe("the Feed", () => {
-  it('asks "Where do you play?" in the website\'s words, and Find your store opens the sheet', () => {
+  it('asks "Where do you play?" in the website\'s words, and Find your store opens Events', () => {
     const webFeed = read("src/components/feed/feed-items.tsx");
     const store = (source: string) =>
       source.slice(source.indexOf("store: {"), source.indexOf("deck: {"));
@@ -275,7 +194,9 @@ describe("the Feed", () => {
       expect(line(src.home, key), key).toBe(line(webFeed, key));
     }
     expect(line(src.home, "label")).toBe("Find your store");
-    expect(src.home).toMatch(/item\.topic === "store"\s*\?\s*openPlanVisit\(\)/);
+    expect(src.home).toMatch(
+      /item\.topic === "store"\s*\?\s*navigation\.navigate\("Tabs", \{ screen: "Nights" \}\)/,
+    );
   });
 
   it("wears the You're-here banner at the top, above the list", () => {

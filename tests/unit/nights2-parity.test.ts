@@ -64,7 +64,6 @@ const web = {
   earlyBanner: read("src/components/events/early-banner.tsx"),
   matchesForYou: read("src/components/events/matches-for-you.tsx"),
   mutualMatch: read("src/components/events/mutual-match.tsx"),
-  whatToBring: read("src/components/events/what-to-bring.tsx"),
   flaresAtNight: read("src/components/events/flares-at-night.tsx"),
   playersGoing: read("src/components/events/players-going.tsx"),
   eventDetails: read("src/components/events/event-details.tsx"),
@@ -83,7 +82,6 @@ const app = {
   earlyBanner: read("mobile/src/early-banner.tsx"),
   matchesForYou: read("mobile/src/matches-for-you.tsx"),
   mutualMatch: read("mobile/src/mutual-match.tsx"),
-  whatToBring: read("mobile/src/what-to-bring.tsx"),
   playersGoing: read("mobile/src/players-going.tsx"),
   eventDetails: read("mobile/src/event-details.tsx"),
   flareFab: read("mobile/src/flare-fab.tsx"),
@@ -249,9 +247,9 @@ describe("the words on a Night", () => {
 
 describe("the Nights landing", () => {
   it("is Nights with the small QR icon at its right, on both", () => {
-    expect(web.nightList).toContain(">Rooms</h2>");
+    expect(web.nightList).toContain(">Events</h2>");
     expect(web.nightList).toContain("<CodeSheet />");
-    expect(web.nightsPage).toContain('title="Rooms"');
+    expect(web.nightsPage).toContain('title="Events"');
     /* The icon is lucide QrCode / Ionicons qr-code-outline, labelled
        "Scan or enter a code" on both. */
     expect(web.codeSheet).toMatch(
@@ -338,7 +336,6 @@ describe("the night page", () => {
     "<NightHeader",
     "<EarlyBanner",
     "<MatchesForYou",
-    "<WhatToBring",
     "<FlaresAtNight",
     "<PlayersGoing",
     "<EventDetails",
@@ -435,25 +432,6 @@ describe("the night page", () => {
     expect(app.mutualMatch).toContain("borderColor: colors.accent");
     expect(app.mutualMatch).toContain('"flame"');
     expect(app.mutualMatch).toContain("openDirectThread(");
-  });
-
-  it("draws What to bring only with cards in it, and Packed persists on the server", () => {
-    expect(web.whatToBring).toMatch(/^"use client";/);
-    expect(web.whatToBring).toContain("setPackedAction(eventId, cardId, next)");
-    expect(web.whatToBring).toContain('role="checkbox"');
-    expect(web.whatToBring).toContain("aria-checked={on}");
-    expect(web.whatToBring).toContain("export const INLINE_BRING = 3;");
-    expect(web.room).toMatch(
-      /!roomView && accountPlayerId && matches\.bring\.length > 0 && \(\s*<WhatToBring/,
-    );
-    for (const source of [web.whatToBring, app.whatToBring]) {
-      expect(source).toContain("WHAT_TO_BRING");
-      expect(source).toContain("PACKED");
-      expect(source).toContain("VIEW_LIST");
-      expect(source).toContain("bringLine(");
-      expect(source).toContain("wantedByLine(");
-    }
-    expect(app.whatToBring).toContain("setPacked(eventId, cardId, next)");
   });
 
   it("draws Flares at this Night once, with no All | Hunting | Offering filter", () => {
@@ -615,7 +593,6 @@ describe("the website's files", () => {
       "nightsTabs",
       "codeSheet",
       "earlyBanner",
-      "whatToBring",
       "flareFab",
       "composerDoor",
     ] as const) {

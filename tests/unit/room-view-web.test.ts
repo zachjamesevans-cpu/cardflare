@@ -71,23 +71,16 @@ describe("which view the page draws", () => {
   });
 
   it("keeps the planning blocks out of the room", () => {
-    expect(pageCode).toMatch(
-      /\{!roomView && accountPlayerId && night\?\.youGoing && binderState\?\.editable && \(\s*<YourBinders/,
-    );
-    expect(pageCode).toMatch(
-      /\{!roomView && accountPlayerId && matches\.bring\.length > 0 && \(\s*<WhatToBring/,
-    );
+    /* The binders you're bringing and What to bring went (2026-11-29):
+       "in reality that's too much work". */
+    expect(pageCode).not.toContain("<YourBinders");
+    expect(pageCode).not.toContain("<WhatToBring");
     expect(pageCode).toMatch(
       /\{!roomView && readable && scheduled && \(\s*<PlayersGoing/,
     );
     expect(pageCode).toMatch(/\{!roomView && scheduled && \(\s*<EventDetails/);
     /* Every one of them still drawn somewhere: in planning. */
-    for (const block of [
-      "<YourBinders",
-      "<WhatToBring",
-      "<PlayersGoing",
-      "<EventDetails",
-    ]) {
+    for (const block of ["<PlayersGoing", "<EventDetails"]) {
       expect(pageCode.match(new RegExp(block, "g")), block).toHaveLength(1);
     }
   });
@@ -113,9 +106,14 @@ describe("which view the page draws", () => {
     }
   });
 
-  it("removes no way in: the join form keeps its rule", () => {
+  /* "if you're at the store, you're already in the trade room
+     automatically - it's redundant to have a join thing" (2026-11-29). */
+  it("removes no way in: a guest names themselves, a signed-in player is in", () => {
     expect(pageCode).toMatch(
-      /\{browsing && readable && \(!accountName \|\| phase === "live"\) && \(\s*<Card className="p-4">\s*<JoinEventForm/,
+      /\{browsing && readable && !accountName && \(\s*<Card className="p-4">\s*<JoinEventForm/,
+    );
+    expect(pageCode).toMatch(
+      /\{browsing && accountName && phase === "live" && \(\s*<Card className="p-4">\s*<AutoJoin/,
     );
   });
 });

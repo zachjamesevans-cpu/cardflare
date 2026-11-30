@@ -77,7 +77,7 @@ describe("the dock", () => {
     expect(app).toContain('{() => <HomeScreen mode="nearby" />}');
     expect(app).toContain('<Tab.Screen\n          name="Nights"');
     expect(app).toMatch(
-      /options=\{\{\s*title: "Rooms",\s*tabBarLabel: "Rooms",\s*headerRight: \(\) => <NightsCodeButton \/>,\s*tabBarItemStyle: \{ display: "none" \},\s*\}\}/,
+      /options=\{\{\s*title: "Events",\s*tabBarLabel: "Events",\s*headerRight: \(\) => <NightsCodeButton \/>,\s*tabBarItemStyle: \{ display: "none" \},\s*\}\}/,
     );
     expect(read("mobile/src/screens/home.tsx")).toContain(
       'left={tab === "nearby" ? <NightsCodeButton /> : undefined}',

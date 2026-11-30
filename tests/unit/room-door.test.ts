@@ -241,7 +241,6 @@ describe("what stays, in order", () => {
       "<RoomComposerDoor",
       "<MatchesForYou",
       'variant={inRoom ? "room" : "join"}',
-      "<WhatToBring",
       "<FlaresAtNight",
       "<PlayersGoing",
       "<EventDetails",

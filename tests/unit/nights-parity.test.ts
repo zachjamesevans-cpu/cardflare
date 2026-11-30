@@ -141,7 +141,7 @@ describe("the dock", () => {
 
   it("gives Room's slot to Nights in the app, calendar idle and filled focused", () => {
     expect(appRoot).toContain('name="Nights"');
-    expect(appRoot).toContain('tabBarLabel: "Rooms"');
+    expect(appRoot).toContain('tabBarLabel: "Events"');
     expect(appRoot).not.toMatch(/<Tab\.Screen\s+name="Room"/);
     expect(appRoot).toContain(
       'Nights: { idle: "storefront-outline", focused: "storefront" }',
@@ -162,9 +162,9 @@ describe("the dock", () => {
 
 describe("the Nights screen", () => {
   it("is headed Nights on both", () => {
-    expect(webNights).toContain(">Rooms</h2>");
-    expect(webNightsPage).toContain('title="Rooms"');
-    expect(appRoot).toContain('title: "Rooms"');
+    expect(webNights).toContain(">Events</h2>");
+    expect(webNightsPage).toContain('title="Events"');
+    expect(appRoot).toContain('title: "Events"');
   });
 
   it("draws the same three tabs in the same order on both", () => {
