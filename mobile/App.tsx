@@ -1257,13 +1257,13 @@ function AppGates() {
               options={{ title: "Design lab" }}
             />
           ) : null}
-          {__DEV__ ? (
-            <Stack.Screen
-              name="DemoShots"
-              component={DemoShotsScreen}
-              options={{ title: "Demo mode" }}
-            />
-          ) : null}
+          {/* Every build: Settings opens it only for a development build or
+              an admin (src/demo/demo-mode.ts). */}
+          <Stack.Screen
+            name="DemoShots"
+            component={DemoShotsScreen}
+            options={{ title: "Demo mode" }}
+          />
           <Stack.Screen
             name="Settings"
             component={SettingsScreen}

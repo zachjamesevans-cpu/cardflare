@@ -58,6 +58,11 @@ export function takeNavigation(): object | undefined {
   return state;
 }
 
+/** Redraw the whole app from the root, back on the same screen. */
+export function redrawApp(): void {
+  redraw?.();
+}
+
 /** Save, apply and redraw. */
 export async function setBackdrop(next: Backdrop): Promise<void> {
   current = next;

@@ -9,7 +9,7 @@ import type { RoomTimerWire } from "./room-timer-wire";
 
 import { API_BASE } from "./config";
 import type { ArtFile } from "./cosmetic-film";
-import { demoReady, demoOn } from "./demo/demo-mode";
+import { demoReady, demoOn, forgetDemo, noteAdmin } from "./demo/demo-mode";
 import { demoAnswer, demoSaw } from "./demo/demo-server";
 import type { BinderCoverId } from "./binder-covers";
 import type { WantedSort } from "./nearby-shared";
@@ -165,6 +165,8 @@ export async function signOut(): Promise<void> {
  * way (a refused refresh has no live token to unregister with).
  */
 async function forgetAccountLocals(): Promise<void> {
+  /* Demo mode and the admin's right to it belong to the account. */
+  await forgetDemo();
   /* The guest room identity goes too: it was joined under this
      account's name and would follow the next sign-in into the room.
      Dropped from memory before the delete and again after it, so a
@@ -724,6 +726,12 @@ async function call<T>(
   } catch {
     throw new ApiError(response.status, "bad-json");
   }
+  /* Whether this account may run demo mode, from the server's own word
+     (src/demo/demo-mode.ts). */
+  if (method === "GET" && path === "/api/v1/me") {
+    const player = (parsed as { player?: { isAdmin?: boolean } } | null)?.player;
+    if (player) noteAdmin(player.isAdmin === true);
+  }
   return demo ? (demoSaw(method, path, parsed) as T) : parsed;
 }
 
@@ -761,6 +769,8 @@ export interface Me {
     showInRooms?: boolean;
     /** The sign-in email, for Settings. Absent on an older server. */
     email?: string | null;
+    /** A cardflare admin: may turn on demo mode. Absent on an older server. */
+    isAdmin?: boolean;
   };
   wants: {
     id: string;

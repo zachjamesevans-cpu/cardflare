@@ -227,6 +227,8 @@ describe("GET /api/v1/me", () => {
       /* The sign-in email, for the app's Settings. A read that cannot
          reach the auth admin gives null, not a failed /me. */
       email: null,
+      /* Not on the admin list: no demo mode on their phone. */
+      isAdmin: false,
     });
     expect(body.wants).toHaveLength(1);
     // The deck label rides the snapshot so the app can re-post the folder.

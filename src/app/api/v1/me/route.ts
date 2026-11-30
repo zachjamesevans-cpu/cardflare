@@ -79,6 +79,7 @@ export async function GET(request: Request): Promise<Response> {
     staff,
     foundCards,
     email,
+    isAdmin,
   ] = await Promise.all([
     listWants(player.playerId),
     /* Both directions on one list: see the Flare tab. */
@@ -120,6 +121,18 @@ export async function GET(request: Request): Promise<Response> {
         return null;
       }
     })(),
+    /* An admin may run demo mode on their own phone (2026-11-30): "i
+       should be able to show off our app in person on my phone". A
+       failed read is "no". */
+    (async () => {
+      const { data, error } = await getSupabaseAdmin()
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", player.userId)
+        .maybeSingle();
+      if (error) console.error("Could not read the admin list", error);
+      return Boolean(data);
+    })(),
   ]);
 
   return Response.json({
@@ -128,6 +141,7 @@ export async function GET(request: Request): Promise<Response> {
       displayName: player.displayName,
       handle: player.handle,
       avatarUrl: account.data?.avatar_url ?? null,
+      isAdmin,
       embersBalance: account.data?.embers_balance ?? 0,
       /*
        * How they want the Feed drawn. Here as well as on the profile

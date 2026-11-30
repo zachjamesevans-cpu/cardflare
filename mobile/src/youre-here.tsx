@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { demoOn, demoReady } from "./demo/demo-mode";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -216,6 +217,26 @@ async function checkInAt(position: Coords): Promise<void> {
  * minutes; a silent no when permission was never given.
  */
 export async function checkStoreHere(): Promise<void> {
+  /* Demo mode: Dragon's Lair is always here, wherever the phone is, so
+     the banner and its room can be shown off anywhere (2026-11-30: "need
+     to be able to see that room at all times as a banner"). Every call
+     is answered on the phone (src/demo/demo-server.ts). */
+  await demoReady();
+  if (demoOn()) {
+    try {
+      const { store } = await getStoreHere(0, 0);
+      publish(store);
+      await checkInAt({ latitude: 0, longitude: 0 });
+    } catch {
+      /* Nothing to show. */
+    }
+    return;
+  }
+  /* Demo mode just went off: its store goes, and the real check runs now. */
+  if (here?.storeId === "demo-store-lair") {
+    publish(null);
+    lastCheck = 0;
+  }
   const now = Date.now();
   if (now - lastCheck < CHECK_EVERY_MS) return;
   lastCheck = now;
@@ -269,11 +290,24 @@ function useStorePeek(store: StoreHere | null): StorePeek | null {
   useEffect(() => {
     if (!store) return;
     let live = true;
+    let wake: ReturnType<typeof setTimeout> | null = null;
     const load = () => {
       if (AppState.currentState !== "active") return;
       getStorePeek(store.storeId, store.code)
         .then((next) => {
-          if (live) setPeek({ key: `${store.storeId}:${store.code}`, peek: next });
+          if (!live) return;
+          setPeek({ key: `${store.storeId}:${store.code}`, peek: next });
+          /* Demo mode's clocks start again at zero: look again the
+             moment the next one runs out, not up to 20 seconds later. */
+          if (demoOn()) {
+            const soonest = Math.min(
+              ...next.timers.map((t) => (t.endsAt ? Date.parse(t.endsAt) : Infinity)),
+            );
+            if (wake) clearTimeout(wake);
+            if (Number.isFinite(soonest)) {
+              wake = setTimeout(load, Math.max(0, soonest - Date.now()) + 300);
+            }
+          }
         })
         .catch(() => {
           /* The last look stands until the next one lands. */
@@ -284,6 +318,7 @@ function useStorePeek(store: StoreHere | null): StorePeek | null {
     return () => {
       live = false;
       clearInterval(id);
+      if (wake) clearTimeout(wake);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
