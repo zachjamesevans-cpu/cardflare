@@ -92,10 +92,6 @@ describe("notices after the response", () => {
   it("are kept alive with after(), not launched with void", () => {
     for (const file of [
       "src/app/api/players/[playerId]/route.ts",
-      "src/app/api/v1/rooms/[code]/flares/route.ts",
-      "src/lib/players/account-actions.ts",
-      "src/lib/events/auto-post.ts",
-      "src/lib/events/follow-on.ts",
     ]) {
       const source = read(file);
       expect(source, file).not.toMatch(/\bvoid notify/);

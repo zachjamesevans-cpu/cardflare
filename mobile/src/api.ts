@@ -757,6 +757,8 @@ export interface Me {
     feedView?: string;
     /** Joining a room posts their Flares to it. Absent on an older server: on. */
     autoPostFlares?: boolean;
+    /** "Show me in rooms when I'm at a store". Absent from an older server. */
+    showInRooms?: boolean;
     /** The sign-in email, for Settings. Absent on an older server. */
     email?: string | null;
   };
@@ -4020,6 +4022,13 @@ export const setAutoPost = (on: boolean) =>
     on,
   });
 
+/** "Show me in rooms when I'm at a store" (room-presence.ts). */
+export const setShowInRooms = (on: boolean) =>
+  call<{ ok: true; showInRooms: boolean }>("POST", "/api/v1/profile", {
+    action: "set-show-in-rooms",
+    on,
+  });
+
 export const setFeedView = (view: string) =>
   call<{ ok: true; feedView: string }>("POST", "/api/v1/profile", {
     action: "set-feed-view",
@@ -5343,6 +5352,8 @@ export type CheckIn =
       ultra: boolean;
       /** Paid for starting the store's empty room (2026-11-29): 0 or 2. */
       started?: number;
+      /** Seated by being here; false with "Automatically join trade rooms" off. */
+      inRoom?: boolean;
     };
 
 export const checkInHere = (latitude: number, longitude: number) =>

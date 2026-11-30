@@ -7,7 +7,6 @@ import { pushPrefsFor } from "@/lib/notifications/push-prefs-server";
 import type { NotificationRow } from "@/lib/supabase/types";
 
 import { sendEmail } from "@/lib/email/client";
-import { collectionAvailability } from "@/lib/players/collection";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { avatarSrc } from "@/lib/players/profile-image";
 import { blockedBetween } from "@/lib/players/safety";
@@ -17,7 +16,6 @@ import {
   PUSHES_PER_DAY,
   WANTED_PATH,
 } from "@/lib/nearby/shared";
-import { storeHasFeature } from "@/lib/stores/ultra-access";
 import { siteUrl } from "@/lib/site";
 import { STORE_POST_NOTICES_PER_DAY } from "@/lib/stores/post-schema";
 
@@ -435,104 +433,6 @@ export async function notifyOfferReceived(
 }
 
 /**
- * "Wednesday's board is open, and you own cards these players want."
- *
- * The digest that gets binders into cars. Fired lazily, the way
- * everything here works: the first Flares landing on an early board
- * trigger it, and the dedupe key (one per player per event) makes every
- * later trigger free. Sent to players who saved this store as a local,
- * excluding anyone already on the board - they know. Guests are
- * unreachable by design, as everywhere.
- *
- * Never throws, never blocks a post: the Flare that triggered this
- * already succeeded, and a digest is worth nothing if it costs a post.
- */
-export async function notifyEarlyBoardFlares(eventId: string): Promise<void> {
-  if (!isSupabaseConfigured()) return;
-
-  try {
-    const admin = getSupabaseAdmin();
-
-    const { data: event } = await admin
-      .from("events")
-      .select("id, name, join_code, starts_at, store_id")
-      .eq("id", eventId)
-      .maybeSingle();
-    if (!event?.join_code) return;
-    /* The push to a store's regulars is part of its Ultra. */
-    if (!(await storeHasFeature(event.store_id, "earlyBoardPush"))) return;
-
-    const [{ data: store }, { data: flares }, { data: savers }, { data: inRoom }] =
-      await Promise.all([
-        admin.from("stores").select("name").eq("id", event.store_id).maybeSingle(),
-        admin
-          .from("flares")
-          .select("card_id")
-          .eq("event_id", eventId)
-          .eq("status", "open"),
-        admin.from("player_locals").select("player_id").eq("store_id", event.store_id),
-        admin
-          .from("event_participants")
-          .select("player_session_id")
-          .eq("event_id", eventId),
-      ]);
-
-    const cardIds = [...new Set((flares ?? []).map((row) => row.card_id))];
-    if (cardIds.length === 0) return;
-
-    // Players already on the board need no invitation to it.
-    const sessionIds = (inRoom ?? []).map((row) => row.player_session_id);
-    const joinedPlayers = new Set<string>();
-    if (sessionIds.length > 0) {
-      const { data: sessions } = await admin
-        .from("player_sessions")
-        .select("player_id")
-        .in("id", sessionIds);
-      for (const row of sessions ?? []) {
-        if (row.player_id) joinedPlayers.add(row.player_id);
-      }
-    }
-
-    const day = new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      timeZone: "UTC",
-    }).format(new Date(event.starts_at));
-    const storeName = store?.name ?? "your local store";
-    const title = `The ${event.name} board is open at ${storeName}`;
-    const path = `/e/${event.join_code}`;
-
-    for (const saver of savers ?? []) {
-      if (joinedPlayers.has(saver.player_id)) continue;
-
-      const matches = await collectionAvailability(saver.player_id, cardIds);
-      const body =
-        matches.size > 0
-          ? `${cardIds.length} ${cardIds.length === 1 ? "card is" : "cards are"} already wanted for ${day}, and you own ${matches.size} of them. Bring the binder.`
-          : `${cardIds.length} ${cardIds.length === 1 ? "card is" : "cards are"} already wanted for ${day}. Post yours and see who is coming.`;
-
-      const id = await record({
-        playerId: saver.player_id,
-        kind: "early-board",
-        actorId: null,
-        title,
-        body,
-        url: path,
-        dedupeKey: `early-board:${eventId}:${saver.player_id}`,
-      });
-
-      if (id) {
-        await deliverByPush(saver.player_id, title, body, path, "early-board");
-
-        const email = await playerEmail(saver.player_id);
-        if (email) await deliverByEmail(id, email, title, body, path);
-      }
-    }
-  } catch (error) {
-    console.error("Could not send the early-board digest", error);
-  }
-}
-
-/**
  * "Zach has your Perona" — a showcase answering a Flare already up.
  *
  * The other half of the founder's showcase loop, and the half that
@@ -777,19 +677,6 @@ export async function sendTestNotice(
   return { recorded: id !== null, devices: count ?? 0 };
 }
 
-/** A player's email, for the delivery lanes that use one. */
-async function playerEmail(playerId: string): Promise<string | null> {
-  const admin = getSupabaseAdmin();
-  const { data: player } = await admin
-    .from("players")
-    .select("user_id")
-    .eq("id", playerId)
-    .maybeSingle();
-  if (!player) return null;
-  const { data: user } = await admin.auth.admin.getUserById(player.user_id);
-  return user?.user?.email ?? null;
-}
-
 /**
  * Somebody followed you.
  *
@@ -848,136 +735,6 @@ export async function notifyNewFollower(
       await deliverByPush(followedId, title, body, path, "new-follower", followerId);
   } catch (error) {
     console.error("Could not announce the new follower", error);
-  }
-}
-
-/**
- * Somebody posted a Flare in a room you are standing in.
- *
- * The board updates the moment a card goes up, and nobody at a counter
- * is watching a board. This is the nudge that turns a posted card into
- * a conversation before either player leaves.
- *
- * Sent to every signed-in player in the room except the poster, push
- * and inbox only - a room can fill quickly, and email at that rate is
- * how a sender gets marked as spam. Never throws: the Flare is already
- * on the board.
- */
-export async function notifyRoomFlare(
-  eventId: string,
-  posterSessionId: string,
-  posterName: string,
-  /**
-   * Every card that went up in ONE posting action.
-   *
-   * A list rather than a card because a deck is one act. This used to
-   * take a single id and be called once per Flare, so a player posting
-   * thirty cards for a build sent thirty pushes to everybody in the
-   * room — the founder's words: "I don't want all of those
-   * notifications to show up as separate posts." One notice now, and
-   * the count is the news.
-   */
-  cardIds: string[],
-  intent: "want" | "showcase",
-): Promise<void> {
-  if (!isSupabaseConfigured()) return;
-
-  try {
-    const admin = getSupabaseAdmin();
-
-    /* The card's name is read here rather than passed in, so the app's
-       route and the website's action cannot word the same event
-       differently - and so no caller can put text of its own in a push. */
-    const unique = [...new Set(cardIds)];
-    if (unique.length === 0) return;
-
-    const [{ data: event }, { data: participants }, { data: cards }, actorId] =
-      await Promise.all([
-        admin.from("events").select("join_code").eq("id", eventId).maybeSingle(),
-        admin
-          .from("event_participants")
-          .select("player_session_id")
-          .eq("event_id", eventId),
-        /* Names are read here rather than passed in, so the app's route
-           and the website's action cannot word the same event
-           differently — and so no caller can put text of its own in a
-           push. Only the first is needed, but reading one row and
-           counting the rest would be two queries for one sentence. */
-        admin.from("cards").select("exact_name").in("id", unique).limit(2),
-        playerIdForSession(posterSessionId),
-      ]);
-
-    if (!event?.join_code) return;
-    const cardName = cards?.[0]?.exact_name ?? "a card";
-    const count = unique.length;
-
-    const sessionIds = (participants ?? [])
-      .map((row) => row.player_session_id)
-      .filter((id) => id !== posterSessionId);
-    if (sessionIds.length === 0) return;
-
-    const { data: sessions } = await admin
-      .from("player_sessions")
-      .select("player_id")
-      .in("id", sessionIds);
-
-    const recipients = new Set(
-      (sessions ?? []).flatMap((row) => (row.player_id ? [row.player_id] : [])),
-    );
-    if (recipients.size === 0) return;
-
-    /*
-     * One card is named; a batch is counted. "Zach is looking for 24 cards"
-     * is the whole news — naming one of twenty-four would suggest the
-     * others matter less, and listing them will not fit in a push.
-     */
-    const subject = count === 1 ? cardName : `${count} cards`;
-
-    const title =
-      intent === "showcase"
-        ? `${posterName} is offering ${subject}`
-        : `${posterName} is looking for ${subject}`;
-    const body =
-      intent === "showcase"
-        ? count === 1
-          ? "It just went up in your room. Have a look before it goes."
-          : "They just went up in your room. Have a look before they go."
-        : count === 1
-          ? "It just went up in your room. Check your binder."
-          : "They just went up in your room. Check your binder.";
-    const path = `/e/${event.join_code}`;
-
-    /*
-     * Keyed on the batch rather than the card, so posting a deck cannot
-     * dedupe down to one card's worth of news, and re-running the same
-     * post is still free.
-     */
-    const key = unique.slice().sort().join(",");
-
-    /* Ten at a time rather than one after another: a full room is a
-       hundred people, and a hundred sequential inserts and pushes is
-       the difference between "instant" and "a minute later". */
-    const everyone = [...recipients];
-    for (let at = 0; at < everyone.length; at += 10) {
-      await Promise.all(
-        everyone.slice(at, at + 10).map(async (playerId) => {
-          const id = await record({
-            playerId,
-            kind: "room-flare",
-            title,
-            body,
-            url: path,
-            dedupeKey: `room-flare:${eventId}:${posterSessionId}:${key}:${playerId}`,
-            actorId,
-          });
-
-          if (id)
-            await deliverByPush(playerId, title, body, path, "room-flare", actorId);
-        }),
-      );
-    }
-  } catch (error) {
-    console.error("Could not tell the room about the Flare", error);
   }
 }
 

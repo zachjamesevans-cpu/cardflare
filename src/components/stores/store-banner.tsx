@@ -13,6 +13,7 @@ import {
 import { readRoomTimer } from "@/lib/event-hub/room-timer-wire";
 import { storeHereAction, storePeekAction } from "@/lib/events/store-day-actions";
 import {
+  JOIN_TRADE_ROOM,
   NOT_NOW,
   OPEN_TRADE_ROOM,
   roomPeekLine,
@@ -40,7 +41,14 @@ const PEEK_EVERY_MS = 20_000;
 const SHOWN_CARDS = 7;
 const CHIP_SPARKS = 8;
 
-type Paid = { storeId: string; earned: number; started: number; fresh: boolean };
+type Paid = {
+  storeId: string;
+  earned: number;
+  started: number;
+  fresh: boolean;
+  /** Seated by being here; false with "Automatically join trade rooms" off. */
+  inRoom: boolean;
+};
 
 export function StoreBanner({ signedIn }: { signedIn: boolean }) {
   const found = useFound();
@@ -99,6 +107,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
           earned,
           started,
           fresh: earned + started > 0,
+          inRoom: result.checkIn.inRoom ?? true,
         });
       })
       .catch(() => {});
@@ -139,6 +148,8 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
   if (!found || hidden === found.store.storeId) return null;
   const { store } = found;
   const chip = paid && paid.storeId === store.storeId ? paid : null;
+  /* "Join trade room" when the check-in did not seat you (2026-11-29). */
+  const door = chip && !chip.inRoom ? JOIN_TRADE_ROOM : OPEN_TRADE_ROOM;
   const total = look?.flareCount ?? 0;
   const cards = look?.cards ?? [];
   const shown = total > SHOWN_CARDS ? cards.slice(0, SHOWN_CARDS - 1) : cards;
@@ -244,7 +255,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
         href={`/e/${store.code}?here=1`}
         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-accent text-sm font-extrabold text-accent-contrast hover:opacity-90"
       >
-        {OPEN_TRADE_ROOM}
+        {door}
         <ArrowRight className="size-[15px]" aria-hidden="true" />
       </Link>
     </section>

@@ -1,5 +1,6 @@
 import { apiPlayer, apiStaffStores, unauthorized } from "@/lib/api/auth";
 import { autoPostFor } from "@/lib/events/auto-post";
+import { showInRoomsFor } from "@/lib/stores/room-presence";
 import { feedViewFor } from "@/lib/feed/view-settings";
 import { collectionSyncFor } from "@/lib/players/collection";
 import { listLocals } from "@/lib/players/locals";
@@ -74,6 +75,7 @@ export async function GET(request: Request): Promise<Response> {
     posted,
     feedView,
     autoPost,
+    showInRooms,
     staff,
     foundCards,
     email,
@@ -102,6 +104,7 @@ export async function GET(request: Request): Promise<Response> {
     postedCardStores(player.playerId),
     feedViewFor(player.playerId),
     autoPostFor(player.playerId),
+    showInRoomsFor(player.playerId),
     /* The stores this account may RUN, for the remote: owners and
        organizers alike. Empty for nearly everybody. */
     staffedStores(player.userId),
@@ -139,6 +142,8 @@ export async function GET(request: Request): Promise<Response> {
       feedView,
       /* Joining a room posts their Flares to it, unless they said no. */
       autoPostFlares: autoPost,
+      /* "Show me in rooms when I'm at a store" (room-presence.ts). */
+      showInRooms,
       email,
     },
     wants: [...asked, ...offering].map((want) => ({

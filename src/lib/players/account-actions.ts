@@ -19,8 +19,7 @@ import { findCardsByNumbers } from "@/lib/cards/search";
 import { compactCardNumber, parseDeckList, type DeckImportState } from "./deck-list";
 import { previewDeckList, type DeckPreviewEntry } from "./deck-list-preview";
 import { addEntrySchema, type ListState } from "@/lib/lists/schema";
-import { afterResponse } from "@/lib/after-response";
-import { notifyEarlyBoardFlares } from "@/lib/notifications/notify";
+
 import { accountRoomIdentity } from "@/lib/players/room-identity";
 import { getPlayerSession, setPlayerCookie } from "@/lib/players/session";
 import { siteUrl } from "@/lib/site";
@@ -183,11 +182,9 @@ export async function rsvpAction(formData: FormData): Promise<void> {
     })),
   );
 
-  // An RSVP's Flares wake the store's regulars the same way any early
-  // post does; the dedupe makes this free when the digest already went.
-  if (phase === "early" && wants.length > 0) {
-    afterResponse(() => notifyEarlyBoardFlares(event.id));
-  }
+  /* No push for a post to the room (2026-11-29): "they should only be
+     notified if someone messages them or makes an offer on a card
+     they're looking for. otherwise that's wayy too many notifications." */
 
   redirect(`/e/${code}`);
 }

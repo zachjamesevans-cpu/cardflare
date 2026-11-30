@@ -14,7 +14,7 @@ import { currentRoomForSession } from "@/lib/players/current-room";
 import { boardWritable, roomPhase } from "@/lib/events/schema";
 import { CAPTION_MAX, publishPost } from "@/lib/flares/publish";
 import { pointFromCoords } from "@/lib/geo/zip";
-import { notifyEarlyBoardFlares, notifyRoomFlare } from "@/lib/notifications/notify";
+
 import { OBJECTIONABLE_MESSAGE } from "@/lib/moderation/objectionable";
 
 export const dynamic = "force-dynamic";
@@ -90,7 +90,6 @@ export async function POST(request: Request): Promise<Response> {
 
   let eventId: string | null = null;
   let session: { id: string; displayName: string } | null = null;
-  let early = false;
 
   if (body.code) {
     const code = normalizeJoinCode(body.code);
@@ -112,7 +111,6 @@ export async function POST(request: Request): Promise<Response> {
     if (!participation) return unauthorized();
     eventId = resolved.room.id;
     session = { id: room.id, displayName: room.display_name ?? player.displayName };
-    early = phase === "early";
   } else if (await autoPostFor(player.playerId)) {
     /* No room named: a post from the Feed tab. If the player is standing
        in a live room, it lands there too, the same rule as joining
@@ -124,7 +122,6 @@ export async function POST(request: Request): Promise<Response> {
       if (phase === "live" || phase === "early") {
         eventId = current.event.id;
         session = { id: room.id, displayName: room.display_name ?? player.displayName };
-        early = phase === "early";
       }
     }
   }
@@ -180,23 +177,9 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ ok: false, error: "unavailable" }, { status: 500 });
   }
 
-  /* The room hears about it once, as it always has for a batch. */
-  if (eventId && session) {
-    const roomId = eventId;
-    const poster = session;
-    if (early && body.intent === "want")
-      afterResponse(() => notifyEarlyBoardFlares(roomId));
-    afterResponse(() =>
-      notifyRoomFlare(
-        roomId,
-        poster.id,
-        poster.displayName,
-        /* The cards that went up, not every card asked for. */
-        result.postedCardIds,
-        body.intent,
-      ),
-    );
-  }
+  /* No push for a post to the room (2026-11-29): "they should only be
+     notified if someone messages them or makes an offer on a card
+     they're looking for. otherwise that's wayy too many notifications." */
 
   /* Onto every night the player is going to, after the answer goes out. */
   if (!body.code) {

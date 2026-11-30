@@ -4,8 +4,7 @@ import { autoPostFor } from "@/lib/events/auto-post";
 import { boardWritable, roomPhase } from "@/lib/events/schema";
 import { addFlareBatch } from "@/lib/lists/repository";
 import type { Accepts } from "@/lib/lists/schema";
-import { afterResponse } from "@/lib/after-response";
-import { notifyRoomFlare } from "@/lib/notifications/notify";
+
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
 /**
@@ -126,12 +125,9 @@ export async function followOntoNights(input: {
       );
       if (batch.posted.length === 0) continue;
       boards += 1;
-      if (input.intent === "want") {
-        const posted = batch.posted;
-        afterResponse(() =>
-          notifyRoomFlare(event.id, sessionId, input.displayName, posted, "want"),
-        );
-      }
+      /* No push for a post to the room (2026-11-29): "they should only be
+         notified if someone messages them or makes an offer on a card
+         they're looking for. otherwise that's wayy too many notifications." */
     }
     return { boards };
   } catch (error) {

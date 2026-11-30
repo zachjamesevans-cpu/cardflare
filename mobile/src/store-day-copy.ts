@@ -92,6 +92,8 @@ export const JOIN_THE_ROOM = "Join the room";
  * looking for."
  */
 export const OPEN_TRADE_ROOM = "Open trade room";
+/** The banner's door when "Automatically join trade rooms" is off. */
+export const JOIN_TRADE_ROOM = "Join trade room";
 export const PEEK_EMPTY = "No Flares up yet. Be the first.";
 export const PEEK_LOOKING_FOR = "Looking for";
 

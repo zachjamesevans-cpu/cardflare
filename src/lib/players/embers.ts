@@ -495,6 +495,8 @@ export interface CheckInResult {
   ultra: boolean;
   /** Paid for starting the store's empty room, on top: 0 or 2. */
   started?: number;
+  /** The check-in seated them in the store's room. */
+  inRoom?: boolean;
 }
 
 /**

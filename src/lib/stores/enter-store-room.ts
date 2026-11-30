@@ -6,6 +6,7 @@ import { boardWritable, roomPhase } from "@/lib/events/schema";
 import { postFlaresOnJoin } from "@/lib/events/auto-post";
 import { linkSessionToPlayer, sessionForPlayer } from "@/lib/players/accounts";
 import { saveLocal } from "@/lib/players/locals";
+import { showInRoomsFor } from "@/lib/stores/room-presence";
 import {
   accountRoomIdentity,
   nameSessionAfterAccount,
@@ -34,6 +35,9 @@ export async function enterStoreRoom(
   storeCode: string,
 ): Promise<EnteredRoom | null> {
   if (!isSupabaseConfigured()) return null;
+  /* "Show me in rooms when I'm at a store", off: the check-in still pays,
+     nobody is seated (room-presence.ts). */
+  if (!(await showInRoomsFor(playerId))) return null;
   try {
     /* Who was in before, asked before this player's own seat is written. */
     const before = await resolveCode(storeCode);

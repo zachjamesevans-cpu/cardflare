@@ -1,8 +1,7 @@
 import "server-only";
 
 import { addFlareBatch } from "@/lib/lists/repository";
-import { afterResponse } from "@/lib/after-response";
-import { notifyRoomFlare } from "@/lib/notifications/notify";
+
 import { openWants } from "@/lib/players/wants";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
@@ -108,17 +107,9 @@ export async function postFlaresOnJoin(
 
     const batch = await addFlareBatch(roomId, session.id, inputs, "want");
     const posted = batch.posted;
-    if (posted.length > 0) {
-      afterResponse(() =>
-        notifyRoomFlare(
-          roomId,
-          session.id,
-          session.display_name ?? "A player",
-          posted,
-          "want",
-        ),
-      );
-    }
+    /* No push for a post to the room (2026-11-29): "they should only be
+       notified if someone messages them or makes an offer on a card
+       they're looking for. otherwise that's wayy too many notifications." */
 
     /* What did not fit, said rather than swallowed: the founder's
        complaint about the old cap was that it went quiet. */

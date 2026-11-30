@@ -34,6 +34,7 @@ import {
   LOCATION_DENIED,
   NOT_NOW,
   NO_STORE_HERE,
+  JOIN_TRADE_ROOM,
   OPEN_TRADE_ROOM,
   roomPeekLine,
   youreAtLine,
@@ -84,7 +85,14 @@ function publish(store: StoreHere | null) {
 
 /** Today's check-in at the store on offer: what it paid, and whether
     the chip should still play its pop (once, the moment it pays). */
-type CheckedIn = { storeId: string; earned: number; started: number; fresh: boolean };
+type CheckedIn = {
+  storeId: string;
+  earned: number;
+  started: number;
+  fresh: boolean;
+  /** Seated by being here. False with "Automatically join trade rooms" off. */
+  inRoom: boolean;
+};
 let checkedIn: CheckedIn | null = null;
 const checkInListeners = new Set<(value: CheckedIn | null) => void>();
 
@@ -96,6 +104,7 @@ function publishCheckIn(value: CheckedIn) {
       ...checkedIn,
       started: Math.max(checkedIn.started, value.started),
       fresh: value.started > checkedIn.started,
+      inRoom: value.inRoom,
     };
   }
   checkedIn = value;
@@ -193,6 +202,8 @@ async function checkInAt(position: Coords): Promise<void> {
       earned: result.earned,
       started: result.started ?? 0,
       fresh: result.earned > 0 || (result.started ?? 0) > 0,
+      /* An older server says nothing: it seated everyone. */
+      inRoom: result.inRoom ?? true,
     });
   } catch {
     /* Signed out, offline or throttled: nothing to show. */
@@ -368,6 +379,9 @@ export function YoureHereBanner() {
   };
 
   const paid = checkIn && checkIn.storeId === store.storeId ? checkIn : null;
+  /* "Join trade room" when the check-in did not seat you: "Automatically
+     join trade rooms" is off. The tap joins, as Open does (2026-11-29). */
+  const door = paid && !paid.inRoom ? JOIN_TRADE_ROOM : OPEN_TRADE_ROOM;
   const timers = (peek?.timers ?? []).slice(0, 2);
   const cards = peek?.cards ?? [];
   const fits = Math.max(1, Math.floor((stripWidth + THUMB_GAP) / (THUMB_WIDTH + THUMB_GAP)));
@@ -392,7 +406,7 @@ export function YoureHereBanner() {
     >
       <Tap
         onPress={() => void joinTheRoom()}
-        accessibilityLabel={`${youreAtLine(store.storeName)}. ${OPEN_TRADE_ROOM}`}
+        accessibilityLabel={`${youreAtLine(store.storeName)}. ${door}`}
         accessibilityActions={[{ name: "dismiss", label: NOT_NOW }]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === "dismiss") putAway();
@@ -548,7 +562,7 @@ export function YoureHereBanner() {
           }}
         >
           <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "800" }}>
-            {OPEN_TRADE_ROOM}
+            {door}
           </Text>
           <Ionicons name="arrow-forward" size={15} color={colors.accentContrast} />
         </View>

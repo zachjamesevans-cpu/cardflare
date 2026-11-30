@@ -33,7 +33,6 @@ describe("a push wears the face of whoever did it", () => {
     for (const call of [
       '"offer-received", actorId);',
       '"new-follower", followerId);',
-      '"room-flare", actorId);',
       '"message-received", senderId);',
       '"post-comment", commenterId);',
       '"nearby-match", match.wanterId);',
