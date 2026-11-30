@@ -205,7 +205,7 @@ describe("the night's page", () => {
       "<NightHeader",
       "<EarlyBanner />",
       "<MatchesForYou",
-      "label={FLARES_AT_THIS_NIGHT}",
+      "<NightSection label={null}>",
       "<PlayersGoing",
       "<EventDetails",
       "<FlareFab",

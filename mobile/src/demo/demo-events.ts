@@ -350,8 +350,9 @@ export function demoEventFeed(): FeedEntry[] {
       frame: kaito.frame,
       ring: kaito.ring,
       total: PICKUP_CARDS.length,
-      onYourListCount: 1,
-      cards: pickupCards().map((card, index) => ({ ...card, onYourList: index === 0 })),
+/* A PC binder: never "you're looking for" (the server's rule). */
+      onYourListCount: 0,
+      cards: pickupCards().map((card) => ({ ...card, onYourList: false })),
       postId: PICKUP_ID,
       binderName: "PC",
       binderId: PICKUP_BINDER,

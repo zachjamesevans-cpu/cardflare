@@ -83,7 +83,8 @@ describe("the board section", () => {
   );
 
   it("is one section labelled Flares at this Night, players split by hairlines, with no filter", () => {
-    expect(board).toContain("label={FLARES_AT_THIS_NIGHT}");
+    /* No heading over the board (2026-11-29): the chips start it. */
+    expect(board).toContain("<NightSection label={null}>");
     expect(board).not.toContain("FlareFilterRow");
     expect(room).not.toContain("<Title>Flares in the room</Title>");
     expect(room).not.toContain("Newest first");

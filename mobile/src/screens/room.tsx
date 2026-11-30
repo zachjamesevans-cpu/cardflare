@@ -61,7 +61,6 @@ import { EarlyBanner } from "../early-banner";
 import { EventDetails } from "../event-details";
 import { FAB_HEIGHT, FlareFab } from "../flare-fab";
 import { MatchesForYou } from "../matches-for-you";
-import { FLARES_AT_THIS_NIGHT } from "../night-copy";
 import { NightHeader } from "../night-header";
 import { NightSection } from "../night-section";
 import { PlayersGoing } from "../players-going";
@@ -1270,9 +1269,9 @@ function RoomScreen({
             filter, and "Nothing posted yet" would be a lie about it. */}
         {shut && (state.flares ?? []).length === 0 ? null : (
           <View ref={tourBoard} collapsable={false}>
-          <NightSection
-            label={FLARES_AT_THIS_NIGHT}
-          >
+          {/* No "Flares at this night" over the board (2026-11-29: "that
+              whole line of text can be removed"): the game chips say it. */}
+          <NightSection label={null}>
             <BoardGameChips
               games={boardGames}
               total={allFlares.length}

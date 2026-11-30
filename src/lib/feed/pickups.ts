@@ -66,9 +66,18 @@ export async function pickupItems(
 
   const [binders, trade, facts, social] = await Promise.all([
     binderIds.length > 0
-      ? admin.from("binders").select("id, name, is_public, cover").in("id", binderIds)
+      ? admin
+          .from("binders")
+          .select("id, name, is_public, cover, for_trade")
+          .in("id", binderIds)
       : Promise.resolve({
-          data: [] as { id: string; name: string; is_public: boolean; cover: string }[],
+          data: [] as {
+            id: string;
+            name: string;
+            is_public: boolean;
+            cover: string;
+            for_trade: boolean;
+          }[],
         }),
     tradeOwners.length > 0
       ? admin
@@ -98,6 +107,13 @@ export async function pickupItems(
     if (!isPublic) return [];
     const cardIds: string[] = [...new Set(row.card_ids ?? [])];
     if (cardIds.length === 0) return [];
+    /*
+     * "You're looking for" only on a binder that is up for trade
+     * (2026-11-29). A PC binder is nobody's offer: pointing at a card
+     * in it sets up a "can I have it?" the owner never invited.
+     */
+    const forTrade = row.binder_id ? Boolean(binder?.for_trade) : true;
+    const yours = (cardId: string) => forTrade && wanted.has(cardId);
     const hearts = social.get(row.id);
     return [
       {
@@ -108,10 +124,10 @@ export async function pickupItems(
         frame: person.frame,
         ring: person.ring,
         total: cardIds.length,
-        onYourListCount: cardIds.filter((id) => wanted.has(id)).length,
+        onYourListCount: cardIds.filter(yours).length,
         cards: cardIds.slice(0, PICKUP_SHOWN).flatMap((cardId) => {
           const card = facts.get(cardId);
-          return card ? [{ cardId, ...card, onYourList: wanted.has(cardId) }] : [];
+          return card ? [{ cardId, ...card, onYourList: yours(cardId) }] : [];
         }),
         postId: row.id,
         binderName: binder?.name ?? "Trade",

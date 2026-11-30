@@ -175,10 +175,21 @@ export function PickupCards({
         ) : null}
       </ScrollView>
 
+      {/* Only ever on a binder up for trade (the server's rule), and a
+          door: the binder, where the card wears ON YOUR HUNT. */}
       {onYourListCount > 0 ? (
-        <Text style={{ color: colors.accent, fontWeight: "700" }}>
-          {lookingForLine(onYourListCount)}
-        </Text>
+        <Tap
+          onPress={onOpenBinder ?? undefined}
+          disabled={!onOpenBinder}
+          accessibilityRole={onOpenBinder ? "link" : "text"}
+          style={{ alignSelf: "flex-start" }}
+        >
+          <Text style={{ color: colors.accent, fontWeight: "700" }}>
+            {onOpenBinder
+              ? `${lookingForLine(onYourListCount)} ›`
+              : lookingForLine(onYourListCount)}
+          </Text>
+        </Tap>
       ) : null}
 
       {social ? (
