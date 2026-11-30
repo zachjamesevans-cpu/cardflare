@@ -11,6 +11,7 @@ import { EarlyBanner } from "@/components/events/early-banner";
 import { EventDetails } from "@/components/events/event-details";
 import { FlaresAtNight, OffersNote } from "@/components/events/flares-at-night";
 import { AutoJoin } from "@/components/events/auto-join";
+import { BoardGameChips } from "@/components/events/board-game-chips";
 import { JoinEventForm } from "@/components/events/join-event-form";
 import { MatchesForYou, RoomMatchLine } from "@/components/events/matches-for-you";
 import {
@@ -33,6 +34,8 @@ import { TradedTonight } from "@/components/trades/traded-tonight";
 import { Card } from "@/components/ui/card";
 import { formatEventWindow } from "@/lib/events/format";
 import { isValidJoinCode, normalizeJoinCode } from "@/lib/events/join-code";
+import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "@/lib/events/room-games";
+import { yourGames } from "@/lib/players/game-mix";
 import {
   findParticipation,
   listParticipants,
@@ -113,6 +116,7 @@ export default async function JoinByCodePage({
     skipped?: string;
     g?: string;
     here?: string;
+    game?: string;
   }>;
 }) {
   const { code } = await params;
@@ -134,7 +138,13 @@ async function RoomBody({
   params_,
 }: {
   normalized: string;
-  params_: { resumed?: string; skipped?: string; g?: string; here?: string };
+  params_: {
+    resumed?: string;
+    skipped?: string;
+    g?: string;
+    here?: string;
+    game?: string;
+  };
 }) {
   /*
    * The scan's game, when the code came off a tournament's own screen.
@@ -530,6 +540,19 @@ async function RoomBody({
   const offers = offersByFlare(roomOffers);
 
   /* The requester's side: offers standing on the viewer's own open Flares. */
+  /*
+   * The board opens on your games (lib/events/room-games.ts): "as a one
+   * piece player, i dont really care to see gundam cards in a room"
+   * (2026-11-29). `?game=` is a chip the player picked; All is a tap.
+   */
+  const boardGames = gamesOnBoard(flares);
+  const boardGame = defaultBoardGame(
+    accountPlayerId ? await yourGames(accountPlayerId) : [],
+    boardGames.map((entry) => entry.game),
+    params_.game ?? null,
+  );
+  const boardFlares = flares.filter((entry) => showsOnBoard(entry.game, boardGame));
+
   const myFlaresWithOffers = flares.filter(
     (entry) =>
       entry.playerSessionId === session?.id && (offers.get(entry.id) ?? []).length > 0,
@@ -823,7 +846,17 @@ async function RoomBody({
 
       {(readable || finished) && (
         <FlaresAtNight
-          board={boardFor(flares)}
+          board={
+            <>
+              <BoardGameChips
+                code={normalized}
+                games={boardGames}
+                total={flares.length}
+                selected={boardGame}
+              />
+              {boardFor(boardFlares)}
+            </>
+          }
           note={
             session && offersOnMine > 0 ? (
               <OffersNote

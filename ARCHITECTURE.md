@@ -1032,6 +1032,16 @@ binders you're bringing, "in reality that's too much work."
   phone to the store, or the camera read the counter's QR (`markArrival`,
   `mobile/src/open-room.ts`), or the banner's `?here=1` on the web. A
   remembered room reopened at home is only read.
+- **The board opens on your games** (`lib/events/room-games.ts`, twin in
+  the app): a game is yours at 20% or more of your posted Flares
+  (`lib/players/game-mix.ts`, falling back to your profile's games). A chip
+  row shows each game here with its count, then All; the app keeps the
+  choice on the phone, the website in `?game=`. The store banner's preview
+  leads with your games too.
+- **Your own Flares are managed from the open card**: Found it and Take
+  down behind a ⋯ (`ZoomManage` in the app, `ZoomManageMenu` on the web),
+  nothing under the tile. The rail's half-height edge fade is gone on both;
+  the next card peeking in says swipe.
 - **One banner.** "Room open at <store>" (any live room at a store you
   follow, shown from anywhere) is gone; the store banner is the way in.
 - **First in, +2 Embers** (`EMBERS_ROOM_STARTED`), paid only by a

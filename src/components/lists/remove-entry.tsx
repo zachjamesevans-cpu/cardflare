@@ -1,7 +1,8 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
-import { Loader2 } from "lucide-react";
+import { Loader2, MoreHorizontal } from "lucide-react";
 
 import { useTakeDown } from "@/components/feed/undo-toast";
 import { Button } from "@/components/ui/button";
@@ -249,5 +250,78 @@ export function RemoveEntry({
       {found}
       <TakeDownButton code={code} flareId={entryId} variant="row" cover={cover} />
     </div>
+  );
+}
+
+/**
+ * Your own Flare's two exits in the open card, behind a ⋯ beside its
+ * close: the founder (2026-11-29), "having a 'found it' then 'take
+ * down' below is just so trash." Nothing is drawn under the tile any
+ * more. The app's open card has the same menu (ZoomManage in ui.tsx).
+ */
+export function ZoomManageMenu({
+  code,
+  flareId,
+  onDone,
+}: {
+  code: string;
+  flareId: string;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [finding, startFinding] = useTransition();
+  const { takeDown, pending } = useTakeDown(code);
+  const busy = finding || pending;
+
+  const found = () =>
+    startFinding(async () => {
+      const form = new FormData();
+      form.set("code", code);
+      form.set("kind", "flare");
+      form.set("entryId", flareId);
+      await removeListEntryAction(form);
+      onDone();
+    });
+
+  return (
+    <span className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="Manage this Flare"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="-m-1 rounded-full p-1 text-text-muted hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      >
+        {busy ? (
+          <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+        ) : (
+          <MoreHorizontal className="size-5" aria-hidden="true" />
+        )}
+      </button>
+      {open && (
+        <span className="absolute top-8 right-0 z-40 flex min-w-40 flex-col overflow-hidden rounded-[var(--radius-control)] border border-border bg-elevated shadow-lg">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={found}
+            className="cursor-pointer px-4 py-3 text-left text-sm font-semibold text-text-primary hover:bg-surface disabled:cursor-wait"
+          >
+            Found it
+          </button>
+          <span className="h-px bg-border" aria-hidden="true" />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              takeDown(() => takeDownRoomFlareAction(code, flareId));
+              onDone();
+            }}
+            className="cursor-pointer px-4 py-3 text-left text-sm font-semibold text-danger hover:bg-danger/10 disabled:cursor-wait"
+          >
+            Take down
+          </button>
+        </span>
+      )}
+    </span>
   );
 }

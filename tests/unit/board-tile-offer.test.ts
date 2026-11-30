@@ -41,15 +41,15 @@ describe("the board tile", () => {
     expect(tile).toContain('!isYou && entry.intent !== "showcase"');
   });
 
-  it("reserves the rows under the art for Found it and Take down on your own tiles only", () => {
-    const from = tile.indexOf(
-      '{removable && !found && (\n        <div className="h-13">',
+  /* Found it and Take down moved behind the ⋯ in the open card
+     (2026-11-29): no row under any tile. */
+  it("reserves no rows under the art; your own card is managed from the open card", () => {
+    expect(tile).not.toContain('className="h-13"');
+    expect(tile).not.toContain('variant="tile"');
+    expect(tile).toMatch(/manage:\s*isYou && entry\.foundQuantity < entry\.quantity/);
+    expect(read("src/components/cards/card-image-zoom.tsx")).toContain(
+      "<ZoomManageMenu",
     );
-    expect(from).toBeGreaterThan(-1);
-    expect(tile.slice(from)).toContain('variant="tile"');
-    /* Exactly one two-line slot, and it is inside the removable branch. */
-    expect(tile.match(/className="h-13"/g)).toHaveLength(1);
-    expect(tile).not.toContain('className="h-7"');
   });
 
   it("says Offering, not Letting go, on the rail divider and headings", () => {

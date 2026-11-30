@@ -443,7 +443,8 @@ describe("the night page", () => {
     expect(web.flaresAtNight).toContain("FLARES_AT_THIS_NIGHT");
     expect(app.room).toContain("FLARES_AT_THIS_NIGHT");
     expect(code(app.room)).not.toContain("<FlareFilterRow");
-    expect(web.room).toContain("board={boardFor(flares)}");
+    /* Filtered by game now (room-games.ts), not by direction. */
+    expect(web.room).toContain("{boardFor(boardFlares)}");
     expect(web.room).not.toContain('entry.intent === "want"');
     expect(web.room).not.toContain('entry.intent === "showcase"');
     expect(web.room).toMatch(

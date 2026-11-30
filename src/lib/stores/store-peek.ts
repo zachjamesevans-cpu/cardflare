@@ -42,7 +42,12 @@ export interface StorePeek {
 
 export const EMPTY_PEEK: StorePeek = { flareCount: 0, cards: [], timers: [] };
 
-export async function storePeek(storeId: string, rawCode: string): Promise<StorePeek> {
+export async function storePeek(
+  storeId: string,
+  rawCode: string,
+  /** The viewer's games (room-games.ts): their cards lead the strip. */
+  yours: readonly string[] = [],
+): Promise<StorePeek> {
   const code = normalizeJoinCode(rawCode);
   if (!isValidJoinCode(code)) return EMPTY_PEEK;
 
@@ -56,17 +61,27 @@ export async function storePeek(storeId: string, rawCode: string): Promise<Store
   }
 
   const flares = await listRoomFlares(room.id);
-  const wanted = flares.filter((entry) => entry.intent !== "showcase");
-  const offered = flares.filter((entry) => entry.intent === "showcase");
+  /* Your games first, wants before offers within each. */
+  const mine = (entry: { game: string | null }) =>
+    yours.length === 0 || (entry.game !== null && yours.includes(entry.game));
+  const ordered = flares;
+  const yoursFirst = ordered.filter(mine);
+  const rest = ordered.filter((entry) => !mine(entry));
+  const byIntent = (list: typeof flares) => [
+    ...list.filter((entry) => entry.intent !== "showcase"),
+    ...list.filter((entry) => entry.intent === "showcase"),
+  ];
 
   return {
     flareCount: flares.length,
-    cards: [...wanted, ...offered].slice(0, PEEK_CARDS).map((entry) => ({
-      id: entry.id,
-      cardName: entry.cardName,
-      imageUrl: entry.imageUrl,
-      intent: entry.intent === "showcase" ? "showcase" : "want",
-    })),
+    cards: [...byIntent(yoursFirst), ...byIntent(rest)]
+      .slice(0, PEEK_CARDS)
+      .map((entry) => ({
+        id: entry.id,
+        cardName: entry.cardName,
+        imageUrl: entry.imageUrl,
+        intent: entry.intent === "showcase" ? "showcase" : "want",
+      })),
     timers,
   };
 }

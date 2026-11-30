@@ -198,7 +198,7 @@ describe("the board, in both views", () => {
       expect(code(flaresAtNight), gone).not.toContain(gone);
     }
     expect(flaresAtNight).toContain("{FLARES_AT_THIS_NIGHT}");
-    expect(pageCode).toContain("board={boardFor(flares)}");
+    expect(pageCode).toContain("{boardFor(boardFlares)}");
     expect(pageCode).not.toContain("boards={");
     expect(pageCode).not.toContain('entry.intent === "showcase"');
   });

@@ -94,7 +94,7 @@ describe("a look into the trade room", () => {
       expect(source).toContain("{OPEN_TRADE_ROOM}");
     }
     const peek = read("src/lib/stores/store-peek.ts");
-    expect(peek).toContain("[...wanted, ...offered]");
+    expect(peek).toContain("[...byIntent(yoursFirst), ...byIntent(rest)]");
     expect(peek).not.toContain("hereNow");
     expect(peek).not.toContain("enterRoomByCode");
   });

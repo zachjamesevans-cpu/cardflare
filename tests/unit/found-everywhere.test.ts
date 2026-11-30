@@ -179,6 +179,8 @@ describe("found, everywhere", () => {
       rows.match(/kind === "flare" && entry\.foundQuantity >= entry\.quantity/g)
         ?.length,
     ).toBe(2);
-    expect(rows.match(/removable && !found &&/g)?.length).toBe(2);
+    /* The stacked row's exits, and the tile's ⋯ only while not found. */
+    expect(rows.match(/removable && !found &&/g)?.length).toBe(1);
+    expect(rows).toContain("isYou && entry.foundQuantity < entry.quantity");
   });
 });

@@ -849,6 +849,8 @@ export interface RoomFlare {
   displayName: string | null;
   cardId: string;
   cardName: string;
+  /** The card's game slug, for the board's game chips. Absent from an older server. */
+  game?: string | null;
   cardNumber: string;
   printingId: string | null;
   printingLabel: string | null;
@@ -1020,6 +1022,8 @@ export interface RoomState {
    * an older server, which draws no chip.
    */
   following?: boolean;
+  /** The games this board opens on for this player (room-games.ts). Absent for a guest. */
+  yourGames?: string[];
   /**
    * The store's live tournament clocks, as instants the phone ticks on
    * its own — see `room-timer-wire.ts`. Present once joined.

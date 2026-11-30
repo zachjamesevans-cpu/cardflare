@@ -281,6 +281,13 @@ export interface ZoomCard {
    */
   slabEdit?: { save: (slab: Slab | null) => Promise<Slab | null> } | null;
   /**
+   * Your own Flare on a room's board: Found it and Take down, behind the
+   * ⋯ in the open card's corner. The founder (2026-11-29): "having a
+   * 'found it' then 'take down' below is just so trash." Nothing under
+   * the tile; the card view is where a card is managed.
+   */
+  manage?: { found: () => Promise<void>; takeDown: () => Promise<void> } | null;
+  /**
    * FOUND or OFFERED, so the open card says what its thumbnail said.
    * The founder: "when viewing a card in full view, it should still
    * show that the card was found, and with the green 'found' thing at
@@ -1656,6 +1663,13 @@ export function CardImage({
                 >
                   <Ionicons name="close" size={22} color={colors.textSecondary} />
                 </Tap>
+                {shown?.manage ? (
+                  <ZoomManage
+                    key={`manage-${at}`}
+                    manage={shown.manage}
+                    onDone={close}
+                  />
+                ) : null}
               </Animated.View>
             </KeyboardAvoidingView>
           </View>
@@ -2030,6 +2044,28 @@ const styles = StyleSheet.create({
   },
   /* The two lines over the button: small and muted, under the card. */
   zoomAsk: { color: colors.textMuted, fontSize: 12, textAlign: "center" },
+  zoomMore: {
+    position: "absolute",
+    top: spacing(1),
+    left: spacing(1),
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  zoomMoreMenu: {
+    position: "absolute",
+    top: spacing(1) + 44,
+    left: spacing(1),
+    minWidth: 160,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  zoomMoreItem: {
+    paddingHorizontal: spacing(4),
+    paddingVertical: spacing(3),
+  },
   zoomClose: {
     position: "absolute",
     top: spacing(1),
@@ -2359,5 +2395,73 @@ function ZoomArt({
       {art}
       <StateBand state={state} large />
     </View>
+  );
+}
+
+/**
+ * The ⋯ in an open card's corner, on your own Flare in a room: Found it
+ * and Take down, two rows with room between them, so a thumb in a busy
+ * shop never takes a card down when it meant Found it. Either one
+ * closes the card view; Take down keeps its undo toast on the board.
+ */
+function ZoomManage({
+  manage,
+  onDone,
+}: {
+  manage: { found: () => Promise<void>; takeDown: () => Promise<void> };
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await work();
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Tap
+        onPress={() => setOpen((value) => !value)}
+        accessibilityLabel="Manage this Flare"
+        style={styles.zoomMore}
+      >
+        <Ionicons name="ellipsis-horizontal" size={22} color={colors.textSecondary} />
+      </Tap>
+      {open ? (
+        <View
+          style={[
+            styles.zoomMoreMenu,
+            { borderColor: colors.border, backgroundColor: colors.elevated },
+          ]}
+        >
+          <Tap
+            onPress={() => void run(manage.found)}
+            disabled={busy}
+            accessibilityLabel="Found it"
+            style={styles.zoomMoreItem}
+          >
+            <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
+              Found it
+            </Text>
+          </Tap>
+          <View style={{ height: 1, backgroundColor: colors.border }} />
+          <Tap
+            onPress={() => void run(manage.takeDown)}
+            disabled={busy}
+            accessibilityLabel="Take down"
+            style={styles.zoomMoreItem}
+          >
+            <Text style={{ color: colors.danger, fontSize: 15, fontWeight: "600" }}>
+              Take down
+            </Text>
+          </Tap>
+        </View>
+      ) : null}
+    </>
   );
 }
