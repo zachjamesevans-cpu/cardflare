@@ -88,3 +88,21 @@ describe("the rail's edge", () => {
     expect(read("mobile/src/screens/room.tsx")).not.toContain("LinearGradient");
   });
 });
+
+/* "this dropdown is a bit redundant" (2026-11-29): a player's row of cards
+   is their section; only your own opens, while somebody has offered. */
+describe("a player's section", () => {
+  it("opens into the list only for your own Flares with an offer on one", () => {
+    const app = read("mobile/src/screens/room.tsx");
+    expect(app).toMatch(
+      /const canOpen =\s*mine && group\.flares\.some\(\(flare\) => flare\.offers\.length > 0\);/,
+    );
+    expect(app).toContain(
+      "const groupOpen = canOpen && Boolean(expandedGroups[sessionId]);",
+    );
+    expect(read("src/components/lists/list-entries.tsx")).toMatch(
+      /canOpen=\{\s*isYou && entries\.some\(\(entry\) => \(offers\.get\(entry\.id\) \?\? \[\]\)\.length > 0\)\s*\}/,
+    );
+    expect(read("src/components/lists/group-view.tsx")).toContain("{!canOpen ? (");
+  });
+});

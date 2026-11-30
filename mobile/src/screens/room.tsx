@@ -1565,7 +1565,17 @@ function RoomScreen({
                       />
                     ));
 
-                  const groupOpen = Boolean(expandedGroups[sessionId]);
+                  /*
+                   * No dropdown on anybody else's section (2026-11-29: "this
+                   * dropdown is a bit redundant"): their row of cards is the
+                   * section, and a card's own view carries the offer. Your
+                   * own section still opens into the list while somebody
+                   * has offered on one of yours: who raised a hand and
+                   * "we traded" live there.
+                   */
+                  const canOpen =
+                    mine && group.flares.some((flare) => flare.offers.length > 0);
+                  const groupOpen = canOpen && Boolean(expandedGroups[sessionId]);
 
                   return (
                     <View
@@ -1589,7 +1599,10 @@ function RoomScreen({
                        * the same gesture the roster taught.
                        */}
                       <Tap
+                        disabled={!canOpen}
+                        accessibilityRole={canOpen ? "button" : "none"}
                         onPress={() => {
+                          if (!canOpen) return;
                           LayoutAnimation.configureNext(
                             LayoutAnimation.Presets.easeInEaseOut,
                           );
@@ -1688,11 +1701,13 @@ function RoomScreen({
                           <Muted>
                             {`${group.flares.length} ${group.flares.length === 1 ? "card" : "cards"}`}
                           </Muted>
-                          <MaterialCommunityIcons
-                            name={groupOpen ? "chevron-up" : "chevron-down"}
-                            size={18}
-                            color={colors.textMuted}
-                          />
+                          {canOpen ? (
+                            <MaterialCommunityIcons
+                              name={groupOpen ? "chevron-up" : "chevron-down"}
+                              size={18}
+                              color={colors.textMuted}
+                            />
+                          ) : null}
                         </View>
                       </Tap>
 

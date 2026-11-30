@@ -31,7 +31,15 @@ export function GroupView({
   meta,
   rail,
   stacked,
+  canOpen = true,
 }: {
+  /**
+   * Whether the header opens into the stacked list. Only your own
+   * section while somebody has offered on one of yours (2026-11-29:
+   * "this dropdown is a bit redundant"): anybody else's row of cards is
+   * their section, and a card's own view carries the offer.
+   */
+  canOpen?: boolean;
   /** The avatar-and-name block, left side of the header. */
   identity: ReactNode;
   /** The badges-and-count block, beside the chevron. */
@@ -92,31 +100,35 @@ export function GroupView({
        */}
       <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border pb-1.5">
         {identity}
-        <button
-          type="button"
-          onClick={() => {
-            if (open) setClosing(true);
-            else setOpen(true);
-          }}
-          aria-expanded={expanded}
-          aria-label={expanded ? "Show fewer of their cards" : "Show all their cards"}
-          /*
-           * shrink-0 + ml-auto, NOT flex-1: this button must never be
-           * crushed. Squeezed on a phone it used to wrap its badge into
-           * a tall oval that painted over the name beside it; refusing
-           * to shrink makes the header wrap it onto its own line
-           * instead, and ml-auto keeps it right-aligned there.
-           */
-          className="ml-auto flex shrink-0 items-center gap-2 text-left"
-        >
-          {meta}
-          <ChevronDown
-            aria-hidden="true"
-            className={`size-4 shrink-0 text-text-muted transition-transform duration-300 ${
-              expanded ? "rotate-180" : ""
-            }`}
-          />
-        </button>
+        {!canOpen ? (
+          <span className="ml-auto flex shrink-0 items-center gap-2">{meta}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              if (open) setClosing(true);
+              else setOpen(true);
+            }}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Show fewer of their cards" : "Show all their cards"}
+            /*
+             * shrink-0 + ml-auto, NOT flex-1: this button must never be
+             * crushed. Squeezed on a phone it used to wrap its badge into
+             * a tall oval that painted over the name beside it; refusing
+             * to shrink makes the header wrap it onto its own line
+             * instead, and ml-auto keeps it right-aligned there.
+             */
+            className="ml-auto flex shrink-0 items-center gap-2 text-left"
+          >
+            {meta}
+            <ChevronDown
+              aria-hidden="true"
+              className={`size-4 shrink-0 text-text-muted transition-transform duration-300 ${
+                expanded ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        )}
       </div>
 
       {/*

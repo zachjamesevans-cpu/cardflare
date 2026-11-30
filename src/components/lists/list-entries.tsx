@@ -925,6 +925,9 @@ export function FlareBoard({
          */
         const groupView = (
           <GroupView
+            canOpen={
+              isYou && entries.some((entry) => (offers.get(entry.id) ?? []).length > 0)
+            }
             identity={
               /*
                * Picture on the left, name and status stacked beside
