@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { demoAllowed } from "../demo/demo-mode";
 import { toTab } from "../to-tab";
 import { PRO_ENABLED } from "../pro-enabled";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -597,16 +598,20 @@ export function SettingsScreen() {
         ))}
       </View>
 
-      {/* Tooling, for a development build only, under the menu. */}
-      {__DEV__ ? (
+      {/* Tooling under the menu: the Design lab in a development build
+          only; Demo mode there and for admins, to show the app off in
+          person on a TestFlight phone (2026-11-30). */}
+      {__DEV__ || demoAllowed() ? (
         <View style={{ flexDirection: "row", gap: spacing(2) }}>
-          <View style={{ flex: 1 }}>
-            <Button
-              label="Design lab"
-              variant="secondary"
-              onPress={() => navigation.navigate("Lab")}
-            />
-          </View>
+          {__DEV__ ? (
+            <View style={{ flex: 1 }}>
+              <Button
+                label="Design lab"
+                variant="secondary"
+                onPress={() => navigation.navigate("Lab")}
+              />
+            </View>
+          ) : null}
           <View style={{ flex: 1 }}>
             <Button
               label="Demo mode"

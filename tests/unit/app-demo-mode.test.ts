@@ -96,23 +96,38 @@ describe("demo mode never writes to the server", () => {
   });
 });
 
-describe("demo mode exists in development builds only", () => {
-  it("is off whatever is stored unless __DEV__", () => {
+describe("demo mode exists in development builds and for admins only", () => {
+  it("is off whatever is stored unless __DEV__ or the server said admin", () => {
     const mode = read("mobile/src/demo/demo-mode.ts");
     expect(mode).toContain('const DEV = typeof __DEV__ !== "undefined" && __DEV__;');
-    expect(mode).toContain("return DEV && on;");
+    expect(mode).toContain("return DEV || admin;");
+    expect(mode).toContain("return demoAllowed() && on;");
     expect(mode).toMatch(
-      /export async function setDemoMode[\s\S]*?if \(!DEV\) return;/,
+      /export async function setDemoMode[\s\S]*?if \(!demoAllowed\(\)\) return;/,
     );
   });
 
-  it("has no route or switch in a release build", () => {
-    const app = read("mobile/App.tsx");
-    expect(app).toMatch(/\{__DEV__ \? \(\s*<Stack\.Screen\s*name="DemoShots"/);
+  it("learns admin only from a real /me, and forgets it on sign-out", () => {
+    const api = read("mobile/src/api.ts");
+    /* After the demo answer has had its chance: a scripted /me never
+       reaches this line, so demo mode cannot grant itself. */
+    expect(api.indexOf("noteAdmin(player.isAdmin === true)")).toBeGreaterThan(
+      api.indexOf("const answer = demoAnswer(method, path, body);"),
+    );
+    expect(api).toMatch(
+      /async function forgetAccountLocals[\s\S]{0,200}await forgetDemo\(\);/,
+    );
+    expect(read("src/app/api/v1/me/route.ts")).toContain('.from("admin_users")');
+  });
+
+  it("puts the switch in Settings for a development build or an admin", () => {
     const settings = read("mobile/src/screens/settings.tsx");
-    /* Under the Settings menu, in a development build only. */
     expect(settings).toMatch(
-      /\{__DEV__ \? \([\s\S]*?label="Demo mode"[\s\S]*?\) : null\}/,
+      /\{__DEV__ \|\| demoAllowed\(\) \? \([\s\S]*?label="Demo mode"[\s\S]*?\) : null\}/,
+    );
+    /* The Design lab stays a development build's. */
+    expect(settings).toMatch(
+      /\{__DEV__ \? \(\s*<View style=\{\{ flex: 1 \}\}>\s*<Button\s*label="Design lab"/,
     );
   });
 });

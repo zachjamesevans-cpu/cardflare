@@ -19,39 +19,70 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  * profile, your binders, the card catalogue) still goes to the server,
  * because reading changes nothing.
  *
- * DEVELOPMENT BUILDS ONLY. `__DEV__` is false in every TestFlight and
- * App Store build, so `demoOn()` is false there whatever is stored, and
- * the switch that sets it lives in Settings behind the same check
- * (tests/unit/app-demo-mode.test.ts).
+ * DEVELOPMENT BUILDS AND ADMINS ONLY. In a TestFlight or App Store
+ * build `demoOn()` is false whatever is stored unless the server's /me
+ * said this account is a cardflare admin (the founder, 2026-11-30: "i
+ * should be able to show off our app in person on my phone just like
+ * demo mode works in the sim"). The switch in Settings sits behind the
+ * same check, and signing out forgets both (tests/unit/app-demo-mode.test.ts).
+ * It only ever changes what this phone shows: the server never trusts
+ * it, and every write in it stays on the phone.
  */
 
 const KEY = "cardflare.demoMode";
+/* "yes" once a real /me said this account is an admin; gone on sign-out. */
+const ADMIN_KEY = "cardflare.demoAdmin";
 
 let on = false;
+let admin = false;
 let loaded: Promise<void> | null = null;
 
 /* A development build. Read as false where there is no __DEV__ at all
    (the unit tests' Node), so nothing outside the app can switch it on. */
 const DEV = typeof __DEV__ !== "undefined" && __DEV__;
 
+/** May this phone run demo mode: a development build, or an admin. */
+export function demoAllowed(): boolean {
+  return DEV || admin;
+}
+
 /** Read the stored switch once; every call waits on the same read. */
 export function demoReady(): Promise<void> {
-  if (!DEV) return Promise.resolve();
   if (!loaded) {
-    loaded = AsyncStorage.getItem(KEY)
-      .then((value) => {
-        on = value === "on";
+    loaded = Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(ADMIN_KEY)])
+      .then(([stored, isAdmin]) => {
+        on = stored === "on";
+        admin = isAdmin === "yes";
       })
       .catch(() => {
         on = false;
+        admin = false;
       });
   }
   return loaded;
 }
 
-/** True only in a development build with the switch on. */
+/** True only where demo mode is allowed and the switch is on. */
 export function demoOn(): boolean {
-  return DEV && on;
+  return demoAllowed() && on;
+}
+
+/**
+ * What a real /me said about this account (api.ts). An account that is
+ * no longer an admin loses demo mode on the next redraw.
+ */
+export function noteAdmin(isAdmin: boolean): void {
+  if (isAdmin === admin) return;
+  admin = isAdmin;
+  if (isAdmin) void AsyncStorage.setItem(ADMIN_KEY, "yes").catch(() => {});
+  else void AsyncStorage.multiRemove([ADMIN_KEY, KEY]).catch(() => {});
+}
+
+/** Signing out: demo mode and the admin's right to it go with the account. */
+export async function forgetDemo(): Promise<void> {
+  on = false;
+  admin = false;
+  await AsyncStorage.multiRemove([KEY, ADMIN_KEY]).catch(() => {});
 }
 
 const SHOT_KEY = "cardflare.demoShot";
@@ -80,12 +111,21 @@ export async function takeQueuedShot(): Promise<number | null> {
  * side of the switch.
  */
 export async function setDemoMode(next: boolean): Promise<void> {
-  if (!DEV) return;
+  if (!demoAllowed()) return;
   await AsyncStorage.setItem(KEY, next ? "on" : "off");
   on = next;
-  /* Required here rather than at the top, so the modules that load
+  /* A development build reloads the bundle, which also empties every
+     module's memory. A TestFlight build cannot, so it redraws the whole
+     app from the root, the way a backdrop change does (index.ts). Both
+     are required here rather than at the top, so the modules that load
      api.ts in Node (the unit tests) never load React Native. */
+  if (DEV) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { DevSettings } = require("react-native") as typeof import("react-native");
+    DevSettings.reload();
+    return;
+  }
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { DevSettings } = require("react-native") as typeof import("react-native");
-  DevSettings.reload();
+  const { redrawApp } = require("../backdrop") as typeof import("../backdrop");
+  redrawApp();
 }

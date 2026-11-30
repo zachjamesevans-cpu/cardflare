@@ -40,12 +40,27 @@ const isDemoCode = (code: string) => code.toUpperCase() === DEMO_STORE.code;
 
 const YOU_SESSION = "demo-session-you";
 
+/*
+ * The clocks never run out in demo mode (2026-11-30): "maybe the timers
+ * for the games reset when they get to zero, but only in demo mode". Each
+ * one counts down its own round length and starts again at zero, so the
+ * banner and the room always show a live clock however long a demo runs.
+ */
+const loopEndsAt = (minutesLeft: number, roundMinutes: number) => {
+  const period = roundMinutes * 60_000;
+  const first = now + minutesLeft * 60_000;
+  const t = Date.now();
+  if (t < first) return new Date(first).toISOString();
+  return new Date(first + Math.ceil((t - first + 1) / period) * period).toISOString();
+};
+
 const timer = (
   id: string,
   game: string,
   gameName: string,
   round: number,
   minutesLeft: number,
+  roundMinutes: number,
 ): RoomTimerWire => ({
   id,
   game,
@@ -54,7 +69,7 @@ const timer = (
   round,
   phase: "running",
   headline: "",
-  endsAt: ahead(minutesLeft),
+  endsAt: loopEndsAt(minutesLeft, roundMinutes),
   overtimeSinceAt: null,
   overtimeCapMs: null,
   untimedSinceAt: null,
@@ -63,9 +78,10 @@ const timer = (
   nextRound: null,
 });
 
-const TIMERS = [
-  timer("demo-timer-op", "one-piece", "One Piece", 3, 32),
-  timer("demo-timer-pk", "pokemon", "Pokémon", 5, 3),
+/* Read fresh on every answer, so a clock past zero has already looped. */
+const timers = () => [
+  timer("demo-timer-op", "one-piece", "One Piece", 3, 32, 50),
+  timer("demo-timer-pk", "pokemon", "Pokémon", 5, 3, 5),
 ];
 
 const GAME_OF: Partial<Record<DemoCardKey, string>> = {
@@ -157,7 +173,7 @@ export function demoRoom(code: string): RoomState | null {
     },
     following: true,
     yourGames: ["one-piece"],
-    timers: TIMERS,
+    timers: timers(),
     account: { displayName: "You" },
     you: { sessionId: YOU_SESSION, displayName: "You" },
     participants: [
@@ -209,7 +225,7 @@ export function demoPeek(): StorePeek {
       imageUrl: f.imageUrl,
       intent: f.intent,
     })),
-    timers: TIMERS,
+    timers: timers(),
   };
 }
 
