@@ -2,6 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LocalScreen } from "@/components/local/local-screen";
+import { MySupportRows, QueueRows } from "@/components/support/support-rows";
+import { SupportTabs } from "@/components/support/support-tabs";
+import {
+  hasSupportAccess,
+  myConversations,
+  staffQueue,
+  supportUnread,
+} from "@/lib/support/support";
+import { RESOLVED, type InboxTab } from "@/lib/support/support-copy";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
@@ -37,7 +46,7 @@ export const dynamic = "force-dynamic";
 export default async function LocalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ thread?: string }>;
+  searchParams: Promise<{ thread?: string; box?: string; status?: string }>;
 }) {
   const viewer = await getViewer();
   const playerId =
@@ -69,12 +78,26 @@ export default async function LocalPage({
 
   /* With Local off this page is the Messages page: the conversations
      people already had, and nothing near-you at all. */
-  const [feed, threads, postalCode, games] = await Promise.all([
+  const params = await searchParams;
+  const [feed, threads, postalCode, games, access, mine, unread] = await Promise.all([
     LOCAL_ENABLED ? localFeed(playerId, null) : null,
     listThreads(playerId),
     postalCodeForPlayer(playerId),
     viewerGames(),
+    /* Inbox · Support · Suggestions (2026-11-29), for support access. */
+    hasSupportAccess(playerId),
+    myConversations(playerId),
+    supportUnread(playerId),
   ]);
+  const box: InboxTab =
+    access && (params.box === "support" || params.box === "suggestions")
+      ? params.box
+      : "inbox";
+  const resolvedView = params.status === "resolved";
+  const queueRows =
+    box === "inbox"
+      ? null
+      : await staffQueue(playerId, box, resolvedView ? "resolved" : "open");
 
   return (
     <Shell>
@@ -94,14 +117,52 @@ export default async function LocalPage({
         )}
       </div>
 
-      <LocalScreen
-        feed={feed}
-        threads={threads}
-        postalCode={postalCode}
-        initialThreadId={(await searchParams).thread ?? null}
-        imagesEnabled={cardImagesEnabled()}
-        playerGames={games}
-      />
+      {access && (
+        <SupportTabs
+          current={box}
+          unread={{ support: unread.support, suggestions: unread.suggestions }}
+        />
+      )}
+
+      {box === "inbox" ? (
+        <>
+          {/* Your own conversations with cardflare, above the rest. */}
+          <MySupportRows rows={mine} />
+          <LocalScreen
+            feed={feed}
+            threads={threads}
+            postalCode={postalCode}
+            initialThreadId={params.thread ?? null}
+            imagesEnabled={cardImagesEnabled()}
+            playerGames={games}
+          />
+        </>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex gap-3 text-sm">
+            <Link
+              href={`/local?box=${box}`}
+              className={
+                resolvedView ? "text-text-secondary" : "font-semibold text-text-primary"
+              }
+            >
+              Open
+            </Link>
+            <Link
+              href={`/local?box=${box}&status=resolved`}
+              className={
+                resolvedView ? "font-semibold text-text-primary" : "text-text-secondary"
+              }
+            >
+              {RESOLVED}
+            </Link>
+          </div>
+          <QueueRows
+            rows={queueRows ?? []}
+            empty={resolvedView ? "Nothing resolved yet." : "All caught up."}
+          />
+        </div>
+      )}
     </Shell>
   );
 }

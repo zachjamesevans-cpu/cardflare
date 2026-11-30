@@ -2,7 +2,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useTabReset } from "../tab-reset";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, RefreshControl, Text, View } from "react-native";
+import { FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
 import {
@@ -21,6 +21,8 @@ import { haveLocationPermission, requestCoords, type Coords } from "../location"
 import { NearbyLocationAsk } from "../nearby-location-ask";
 import { PlayerAvatar } from "../player-avatar";
 import { QuantityBadge } from "../quantity-badge";
+import { MySupportRows, SupportQueueView, SupportTabs, useSupport } from "../support";
+import type { InboxTab } from "../support-copy";
 import { colors, gutter, radius, spacing } from "../theme";
 import { useTabBarInset } from "../glass";
 import {
@@ -82,6 +84,10 @@ export function LocalScreen({
 
   const [feed, setFeed] = useState<LocalFeed | null>(null);
   const [threads, setThreads] = useState<LocalThread[]>([]);
+  /* Talking to cardflare (src/support.tsx): your conversations and, for
+     support access, the Support and Suggestions inboxes. */
+  const support = useSupport();
+  const [box, setBox] = useState<InboxTab>("inbox");
   /* True once the list is known - from the last visit's copy or a fresh
      read - so "no conversations yet" never flashes before the real list
      lands. */
@@ -237,6 +243,42 @@ export function LocalScreen({
     );
   }
 
+  /* Inbox · Support · Suggestions (2026-11-29): the switcher for an
+     account with support access, and everyone's own conversations with
+     cardflare above the rest. Messages only, never Local's near-you view. */
+  const showSupport = threadsOnly;
+  const supportHeader = showSupport ? (
+    <View style={{ gap: spacing(3), marginBottom: spacing(3) }}>
+      {support.state?.access ? (
+        <SupportTabs
+          current={box}
+          onChange={setBox}
+          unread={{
+            support: support.state.unread.support,
+            suggestions: support.state.unread.suggestions,
+          }}
+        />
+      ) : null}
+      {box === "inbox" ? <MySupportRows rows={support.state?.conversations ?? []} /> : null}
+    </View>
+  ) : null;
+
+  if (showSupport && box !== "inbox") {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.canvas }}
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingVertical: spacing(4),
+          paddingBottom: spacing(4) + tabInset,
+        }}
+      >
+        {supportHeader}
+        <SupportQueueView queue={box} />
+      </ScrollView>
+    );
+  }
+
   const rows: Row[] = [];
   if (feed) rows.push({ kind: "radius" });
   if (threads.length > 0) {
@@ -293,7 +335,12 @@ export function LocalScreen({
             ? row.flare.flareId
             : `${row.kind}-${index}`
       }
-      ListHeaderComponent={failure ? <ErrorLine message={failure} /> : null}
+      ListHeaderComponent={
+        <>
+          {supportHeader}
+          {failure ? <ErrorLine message={failure} /> : null}
+        </>
+      }
       renderItem={({ item }) => {
         switch (item.kind) {
           case "radius":

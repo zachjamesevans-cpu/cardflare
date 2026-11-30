@@ -5401,3 +5401,87 @@ export const sendLocalMessage = (threadId: string, body: string) =>
  * inside it.
  */
 export const apiCall = call;
+
+/* ------------------------------------------------------------------ */
+/* Talking to cardflare (src/lib/support/support.ts, 2026-11-29)       */
+/* ------------------------------------------------------------------ */
+
+export type SupportQueue = "support" | "suggestions";
+
+export interface SupportConversation {
+  threadId: string;
+  queue: SupportQueue;
+  /** "CardFlare Support" / "CardFlare Team". */
+  name: string;
+  status: "open" | "resolved";
+  lastMessageAt: string;
+  lastBody: string | null;
+  unread: number;
+}
+
+export interface SupportQueueRow extends SupportConversation {
+  player: { playerId: string; displayName: string; avatarUrl: string | null };
+}
+
+export interface SupportLine {
+  id: string;
+  createdAt: string;
+  fromStaff: boolean;
+  author: string;
+  body: string;
+  reason: string | null;
+  context: Record<string, unknown> | null;
+}
+
+export interface SupportThreadView {
+  conversation: SupportConversation;
+  player: SupportQueueRow["player"] | null;
+  lines: SupportLine[];
+}
+
+export interface SupportState {
+  conversations: SupportConversation[];
+  /** May read the Support and Suggestions inboxes. */
+  access: boolean;
+  unread: { mine: number; support: number; suggestions: number };
+}
+
+export const getSupport = () => call<SupportState>("GET", "/api/v1/support");
+
+export const contactSupport = (
+  reason: string,
+  body: string,
+  context: Record<string, unknown> | null,
+) =>
+  call<{ ok: true; threadId: string; queue: SupportQueue }>("POST", "/api/v1/support", {
+    reason,
+    body,
+    context,
+  });
+
+export const getMySupportThread = (queue: SupportQueue) =>
+  call<{ thread: SupportThreadView | null }>("GET", `/api/v1/support/${queue}`);
+
+export const replyMySupport = (queue: SupportQueue, body: string) =>
+  call<{ ok: true }>("POST", `/api/v1/support/${queue}`, { body });
+
+export const getSupportInbox = (queue: SupportQueue, status: "open" | "resolved") =>
+  call<{ rows: SupportQueueRow[] }>(
+    "GET",
+    `/api/v1/support/inbox?queue=${queue}&status=${status}`,
+  );
+
+export const getStaffSupportThread = (threadId: string) =>
+  call<{ thread: SupportThreadView }>("GET", `/api/v1/support/t/${encodeURIComponent(threadId)}`);
+
+export const staffSupportReply = (threadId: string, body: string) =>
+  call<{ ok: true }>("POST", `/api/v1/support/t/${encodeURIComponent(threadId)}`, {
+    action: "reply",
+    body,
+  });
+
+export const staffSupportResolve = (threadId: string, resolved: boolean) =>
+  call<{ ok: true }>("POST", `/api/v1/support/t/${encodeURIComponent(threadId)}`, {
+    action: "resolve",
+    resolved,
+  });

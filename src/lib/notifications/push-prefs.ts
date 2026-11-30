@@ -59,6 +59,8 @@ export function groupForKind(kind: string): PushGroup {
     case "nearby-match":
       return "offers";
     case "message-received":
+    case "support-reply":
+    case "support-new":
       return "messages";
     case "early-board":
     case "board-open":

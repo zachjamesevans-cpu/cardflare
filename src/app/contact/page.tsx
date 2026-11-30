@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 import { ContactForm } from "@/components/contact/contact-form";
@@ -41,6 +42,17 @@ export default function ContactPage() {
               reads it.
             </p>
           </div>
+
+          {/* Players message us inside cardflare, where the answer comes
+              back (2026-11-29); this form stays for stores, vendors and
+              anyone without an account. */}
+          <p className="pb-6 text-sm text-text-secondary">
+            Have a cardflare account?{" "}
+            <Link href="/support" className="font-semibold text-accent hover:underline">
+              Message us in cardflare
+            </Link>{" "}
+            and the answer comes back to your Messages.
+          </p>
 
           <ContactForm />
 

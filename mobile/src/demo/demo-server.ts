@@ -15,6 +15,16 @@ import {
   demoRoom,
   demoTakeDown,
 } from "./demo-events";
+import {
+  demoInbox,
+  demoIsSupportThread,
+  demoMyThread,
+  demoResolve,
+  demoStaffReply,
+  demoStaffThread,
+  demoSupportState,
+  demoWriteIn,
+} from "./demo-support";
 import { PEOPLE } from "./demo-people";
 import {
   demoAnswerTrade,
@@ -265,6 +275,20 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     }
     /* The store the phone is standing in, its room and the banner's look
        inside it (demo-events.ts). */
+    /* CardFlare Support (demo-support.ts): yours, and the two inboxes. */
+    if (route === "/api/v1/support") return { value: demoSupportState() };
+    if (route === "/api/v1/support/inbox") {
+      const queue = /[?&]queue=suggestions/.test(path) ? "suggestions" : "support";
+      const status = /[?&]status=resolved/.test(path) ? "resolved" : "open";
+      return { value: { rows: demoInbox(queue, status) } };
+    }
+    if (parts.length === 5 && parts[2] === "support" && parts[3] === "t") {
+      const thread = demoStaffThread(parts[4]);
+      return thread ? { value: { thread } } : null;
+    }
+    if (parts.length === 4 && parts[2] === "support" && (parts[3] === "support" || parts[3] === "suggestions")) {
+      return { value: { thread: demoMyThread(parts[3]) } };
+    }
     if (route === "/api/v1/stores/here") return { value: { store: DEMO_STORE } };
     if (route === "/api/v1/stores/peek") return { value: demoPeek() };
     if (parts.length === 4 && parts[2] === "rooms" && demoIsRoom(parts[3])) {
@@ -407,6 +431,22 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
 
   if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
+  /* CardFlare Support writes (demo-support.ts). */
+  if (route === "/api/v1/support") {
+    const reason = String(input.reason ?? "other");
+    const queue = reason === "suggestion" ? "suggestions" : "support";
+    demoWriteIn(queue, String(input.body ?? ""), reason);
+    return ok({ threadId: `demo-support-you-${queue}`, queue });
+  }
+  if (parts[2] === "support" && parts[3] === "t" && parts[4] && demoIsSupportThread(parts[4])) {
+    if (input.action === "reply") demoStaffReply(parts[4], String(input.body ?? ""));
+    if (input.action === "resolve") demoResolve(parts[4], input.resolved === true);
+    return ok();
+  }
+  if (parts.length === 4 && parts[2] === "support" && (parts[3] === "support" || parts[3] === "suggestions")) {
+    demoWriteIn(parts[3], String(input.body ?? ""), null);
+    return ok();
+  }
   if (parts[2] === "rooms" && parts[3] && demoIsRoom(parts[3])) {
     if (parts.length === 4) return ok({ joined: true, resumed: true });
     if (parts[4] === "flares" && method === "DELETE" && typeof input.flareId === "string") {

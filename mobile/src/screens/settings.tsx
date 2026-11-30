@@ -1212,7 +1212,9 @@ function HelpCard() {
           toTab(navigation, "Profile");
         }}
       />
-      <Row label="Contact us" onPress={() => void Linking.openURL(`${API_BASE}/contact`)} />
+      {/* In the app, not a browser (2026-11-29): the answer comes back to
+          Messages, from support. */}
+      <Row label="Contact us" onPress={() => navigation.navigate("ContactUs")} />
       <Row label="Terms of use" onPress={() => void Linking.openURL(`${API_BASE}/terms`)} />
       <Row
         label="Privacy policy"

@@ -141,7 +141,9 @@ async function record(entry: {
     | "store-post"
     | "night-match"
     | "night-reminder"
-    | "pages-ready";
+    | "pages-ready"
+    | "support-reply"
+    | "support-new";
   title: string;
   body: string | null;
   url: string;
@@ -1418,4 +1420,68 @@ export async function notifyStorePost(
   } catch (error) {
     console.error("Could not tell the followers about the store post", error);
   }
+}
+
+/**
+ * cardflare answered: "CardFlare Support" or "CardFlare Team", never the
+ * person who wrote it (src/lib/support/support.ts). A tap opens the
+ * conversation.
+ */
+export async function notifySupportReply(
+  playerId: string,
+  queue: "support" | "suggestions",
+  body: string,
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const title = queue === "suggestions" ? "CardFlare Team" : "CardFlare Support";
+    const preview = truncatePreview(body);
+    const path = `/support/${queue}`;
+    const id = await record({
+      playerId,
+      kind: "support-reply",
+      title,
+      body: preview,
+      url: path,
+      /* Every answer is its own notice. */
+      dedupeKey: `support-reply:${playerId}:${Date.now()}`,
+      actorId: null,
+    });
+    if (id) await deliverByPush(playerId, title, preview, path, "support-reply");
+  } catch (error) {
+    console.error("Could not announce the support reply", error);
+  }
+}
+
+/** Somebody wrote in: told to everyone with support access. */
+export async function notifySupportNew(
+  staffIds: string[],
+  queue: "support" | "suggestions",
+  playerName: string,
+  body: string,
+  threadId: string,
+): Promise<void> {
+  if (!isSupabaseConfigured() || staffIds.length === 0) return;
+  const title = `${queue === "suggestions" ? "Suggestion" : "Support"}: ${playerName}`;
+  const preview = truncatePreview(body);
+  const path = `/support/t/${threadId}`;
+  const stamp = Date.now();
+  await Promise.all(
+    staffIds.map(async (staffId) => {
+      try {
+        const id = await record({
+          playerId: staffId,
+          kind: "support-new",
+          title,
+          body: preview,
+          url: path,
+          dedupeKey: `support-new:${staffId}:${threadId}:${stamp}`,
+          actorId: null,
+        });
+        if (id) await deliverByPush(staffId, title, preview, path, "support-new");
+      } catch (error) {
+        console.error("Could not tell staff about a message", error);
+      }
+    }),
+  );
 }

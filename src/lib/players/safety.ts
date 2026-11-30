@@ -313,6 +313,23 @@ export async function reportTarget(
   }
 
   afterResponse(() => notifyReportFiled(kind, reason));
+  /* The report also lands in the Support inbox (2026-11-29), as a line in
+     the reporter's own conversation with CardFlare Support, so a report
+     and anything they say about it later are in one place. Imported
+     here, not at the top: support.ts reaches back into this module
+     through the notifier. */
+  afterResponse(async () => {
+    const { writeIn } = await import("@/lib/support/support");
+    const what = kind === "thread" ? "conversation" : kind;
+    const said = [
+      `Reported a ${what} for ${reason}.`,
+      excerpt ? `"${excerpt.slice(0, 200)}"` : null,
+      note ? `Note: ${note}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    await writeIn(reporterId, { queue: "support", reason: "report", body: said });
+  });
   return { ok: true };
 }
 
