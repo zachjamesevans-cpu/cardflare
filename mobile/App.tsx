@@ -58,6 +58,7 @@ import { SearchLabScreen } from "./src/screens/search-lab";
 import { TradersScreen } from "./src/screens/traders";
 import { UI_EXPERIMENT } from "./src/ui-experiment";
 import { StoreProfileScreen } from "./src/screens/store-profile";
+import { ContactUsScreen, SupportScreen } from "./src/screens/support";
 import { HomeScreen } from "./src/screens/home";
 import { HubScreen } from "./src/screens/hub";
 import { InboxScreen } from "./src/screens/inbox";
@@ -196,6 +197,12 @@ export type StackParams = {
   /** One conversation about one Flare, from Local, Messages or the Inbox. */
   /** `draft`: words already in the box, from a profile's "Ask what they're after". */
   LocalThread: { threadId: string; draft?: string };
+  /** A player's own conversation with cardflare, by queue (src/screens/support.tsx). */
+  Support: { queue: "support" | "suggestions" };
+  /** One conversation in the Support or Suggestions inbox, for staff. */
+  SupportThread: { threadId: string };
+  /** Settings → Help → Contact us: the reasons, then the message. */
+  ContactUs: undefined;
   /** The notices, from the bell at the Feed's top right. It was a tab. */
   Inbox: undefined;
   /** Everybody near you who wants a card you trade, by card. `cardId`
@@ -856,6 +863,9 @@ const linking: LinkingOptions<StackParams> = {
       Binder: "b/:binderId",
       /* A trade's handshake code read by the phone's own camera. */
       Handshake: "t/:token",
+      /* A support notice's path (src/lib/notifications/notify.ts). */
+      SupportThread: "support/t/:threadId",
+      Support: "support/:queue",
       /* A shared post's line (post-link.ts), when it is tapped
          somewhere other than a chat that draws it. */
       FlarePost: "post/:postId",
@@ -1152,6 +1162,17 @@ function AppGates() {
             name="LocalThread"
             component={ThreadScreen}
             options={{ title: "Conversation" }}
+          />
+          <Stack.Screen name="Support" options={{ title: "CardFlare Support" }}>
+            {({ route }) => <SupportScreen queue={route.params.queue} />}
+          </Stack.Screen>
+          <Stack.Screen name="SupportThread" options={{ title: "Conversation" }}>
+            {({ route }) => <SupportScreen threadId={route.params.threadId} />}
+          </Stack.Screen>
+          <Stack.Screen
+            name="ContactUs"
+            component={ContactUsScreen}
+            options={{ title: "Contact us" }}
           />
           <Stack.Screen
             name="WantedNearYou"

@@ -1043,6 +1043,8 @@ export type PlayerRow = {
   cover_image: string | null;
   /** Joining a room posts their open Flares to its board. On by default. */
   auto_post_flares: boolean;
+  /** May read and answer the Support and Suggestions queues (20261130090000). */
+  support_access?: boolean;
   /** Being at a store seats them in its room. On by default (20261129160000). */
   show_in_rooms?: boolean;
   /** The four push switches, on by default; the Inbox keeps every notice either way. */
@@ -1193,6 +1195,7 @@ export type PlayerInsert = Omit<
   | "cover_image"
   | "auto_post_flares"
   | "show_in_rooms"
+  | "support_access"
   | "push_offers"
   | "push_messages"
   | "push_nights"
@@ -1223,6 +1226,7 @@ export type PlayerInsert = Omit<
   cover_image?: string | null;
   auto_post_flares?: boolean;
   show_in_rooms?: boolean;
+  support_access?: boolean;
   push_offers?: boolean;
   push_messages?: boolean;
   push_nights?: boolean;
@@ -1651,6 +1655,29 @@ export type PlayerBinderInsert = Pick<PlayerBinderRow, "player_id"> &
  * friends can like and comment on. Written only by the database's own
  * triggers on binder_cards and player_cards (20261129140000).
  */
+export type SupportThreadRow = {
+  id: string;
+  player_id: string;
+  queue: "support" | "suggestions";
+  status: "open" | "resolved";
+  created_at: string;
+  last_message_at: string;
+  resolved_at: string | null;
+  resolved_by: string | null;
+};
+
+export type SupportMessageRow = {
+  id: string;
+  thread_id: string;
+  created_at: string;
+  from_staff: boolean;
+  sender_player_id: string | null;
+  body: string;
+  reason: string | null;
+  context: Record<string, unknown> | null;
+  read_at: string | null;
+};
+
 export type BinderPickupRow = {
   id: string;
   player_id: string;
@@ -2117,7 +2144,9 @@ export type NotificationRow = {
     | "store-post"
     | "night-match"
     | "night-reminder"
-    | "pages-ready";
+    | "pages-ready"
+    | "support-reply"
+    | "support-new";
   title: string;
   body: string | null;
   /** A site-relative path (the room to open), never an absolute URL. */
@@ -2307,6 +2336,19 @@ export type Database = {
       binders: Table<BinderRow, BinderInsert>;
       binder_cards: Table<BinderCardRow, BinderCardInsert>;
       binder_pickups: Table<BinderPickupRow, never>;
+      support_threads: Table<
+        SupportThreadRow,
+        Partial<SupportThreadRow> & {
+          player_id: string;
+          queue: SupportThreadRow["queue"];
+        },
+        Partial<SupportThreadRow>
+      >;
+      support_messages: Table<
+        SupportMessageRow,
+        Partial<SupportMessageRow> & { thread_id: string; body: string },
+        Partial<SupportMessageRow>
+      >;
       player_reports: Table<PlayerReportRow, PlayerReportInsert>;
       shows: Table<ShowRow, ShowInsert>;
       show_vendors: Table<ShowVendorRow, ShowVendorInsert>;

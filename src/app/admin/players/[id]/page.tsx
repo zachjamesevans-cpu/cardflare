@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { PlayerActivity } from "@/components/admin/player-activity";
+import { SupportAccessToggle } from "@/components/admin/support-access-toggle";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { playerTimeline } from "@/lib/admin/player-timeline";
 import { requireAdmin } from "@/lib/auth/session";
+import { hasSupportAccess } from "@/lib/support/support";
 
 export const metadata: Metadata = {
   title: "Player activity",
@@ -62,6 +64,12 @@ export default async function AdminPlayerPage({
           </h2>
         </div>
       </div>
+
+      {/* Who may answer for cardflare (2026-11-29). */}
+      <SupportAccessToggle
+        playerId={player.id}
+        current={await hasSupportAccess(player.id)}
+      />
 
       <PlayerActivity timeline={timeline} />
     </div>

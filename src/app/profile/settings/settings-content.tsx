@@ -408,7 +408,9 @@ export async function SettingsContent({
           /* The new player's thirty seconds again (welcome/intro). */
           { href: "/welcome/intro", label: REPLAY_LABEL },
           { href: "/profile?tour=all", label: REPLAY_TIPS_LABEL },
-          { href: "/contact", label: "Contact us" },
+          /* In cardflare, not a mail form (2026-11-29): the answer comes
+             back to Messages from CardFlare Support. */
+          { href: "/support", label: "Contact us" },
           { href: "/terms", label: "Terms of use" },
           { href: "/privacy", label: "Privacy policy" },
         ].map((link) => (
