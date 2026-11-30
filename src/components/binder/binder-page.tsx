@@ -263,7 +263,8 @@ export function BinderView({
   wanted?: Readonly<Record<string, number>>;
   /**
    * Opened from a friend's pickup (2026-11-29): the cards that just went
-   * in. They wear NEW, and the binder opens on the page of the first.
+   * in. They wear NEW; the binder still opens at its first page, since
+   * the pickup already showed them.
    */
   fresh?: readonly string[];
 }) {
@@ -279,13 +280,7 @@ export function BinderView({
     setCards(binder.cards);
   }
 
-  /* From a pickup: open on the page of the first card that just went in. */
-  const [at, setAt] = useState(() => {
-    const first = binder.cards
-      .filter((card) => fresh.includes(card.cardId))
-      .sort((a, b) => a.pocket - b.pocket)[0];
-    return first ? Math.floor(first.pocket / POCKETS_PER_PAGE) : 0;
-  });
+  const [at, setAt] = useState(0);
   const freshIds = useMemo(() => new Set(fresh), [fresh]);
   const [onHuntsOnly, setOnHuntsOnly] = useState(false);
   /** The Add cards sheet, open, and the pocket that opened it, or the page to retake. */

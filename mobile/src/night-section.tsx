@@ -63,14 +63,15 @@ export function NightSection({
   children,
   last = false,
 }: PropsWithChildren<{
-  label: string;
+  /** Null draws no label: the room's board starts at its chips (2026-11-29). */
+  label: string | null;
   right?: ReactNode;
   /** The last section has nothing under it to divide from. */
   last?: boolean;
 }>) {
   return (
     <View style={{ gap: spacing(2.5), paddingBottom: last ? 0 : spacing(4) }}>
-      <SectionLabel right={right}>{label}</SectionLabel>
+      {label !== null ? <SectionLabel right={right}>{label}</SectionLabel> : null}
       {children}
       {last ? null : <Hairline />}
     </View>

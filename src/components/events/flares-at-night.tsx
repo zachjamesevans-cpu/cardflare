@@ -39,16 +39,12 @@ export function FlaresAtNight({
   return (
     <section
       className="flex flex-col gap-3"
-      aria-labelledby="flares-at-this-night"
+      /* No visible heading (2026-11-29: "that whole line of text can be
+         removed"): the game chips start the board. Screen readers still
+         hear what the section is. */
+      aria-label={FLARES_AT_THIS_NIGHT}
       data-tour="room:board"
     >
-      <h2
-        id="flares-at-this-night"
-        className="text-xs font-semibold tracking-wide text-text-muted uppercase"
-      >
-        {FLARES_AT_THIS_NIGHT}
-      </h2>
-
       {note}
 
       {board}

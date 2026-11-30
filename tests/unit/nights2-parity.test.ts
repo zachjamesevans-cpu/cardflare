@@ -349,7 +349,7 @@ describe("the night page", () => {
     expectInOrder(
       app.room,
       HIERARCHY.map((marker) =>
-        marker === "<FlaresAtNight" ? "label={FLARES_AT_THIS_NIGHT}" : marker,
+        marker === "<FlaresAtNight" ? "<NightSection label={null}>" : marker,
       ),
       "the app's room screen",
     );
@@ -440,8 +440,11 @@ describe("the night page", () => {
     expect(web.flaresAtNight).not.toContain('"use client"');
     expect(code(web.flaresAtNight)).not.toContain("FLARE_FILTER");
     expect(code(web.flaresAtNight)).not.toContain('role="tablist"');
-    expect(web.flaresAtNight).toContain("FLARES_AT_THIS_NIGHT");
-    expect(app.room).toContain("FLARES_AT_THIS_NIGHT");
+    /* No visible heading (2026-11-29): the chips start the board; the
+       website keeps the words for screen readers. */
+    expect(web.flaresAtNight).toContain("aria-label={FLARES_AT_THIS_NIGHT}");
+    expect(web.flaresAtNight).not.toContain("<h2");
+    expect(app.room).toContain("<NightSection label={null}>");
     expect(code(app.room)).not.toContain("<FlareFilterRow");
     /* Filtered by game now (room-games.ts), not by direction. */
     expect(web.room).toContain("{boardFor(boardFlares)}");

@@ -121,3 +121,24 @@ describe("store nights", () => {
     );
   });
 });
+
+/* "if someone is adding cards to their binder, their really isn't a point
+   for it to say they have something im looking for, as that binder is not
+   up for trade anyways" (2026-11-29). */
+describe("you're looking for, on a pickup", () => {
+  it("only on a binder up for trade, and it opens the binder", () => {
+    const feed = read("src/lib/feed/pickups.ts");
+    expect(feed).toContain(
+      "const forTrade = row.binder_id ? Boolean(binder?.for_trade) : true;",
+    );
+    expect(feed).toContain(
+      "const yours = (cardId: string) => forTrade && wanted.has(cardId);",
+    );
+    expect(read("mobile/src/pickup-card.tsx")).toContain(
+      "`${lookingForLine(onYourListCount)} ›`",
+    );
+    expect(read("src/components/feed/feed-items.tsx")).toContain(
+      "{lookingForLine(item.onYourListCount)} ›",
+    );
+  });
+});

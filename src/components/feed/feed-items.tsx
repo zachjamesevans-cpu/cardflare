@@ -347,11 +347,21 @@ export function Item({
             ))}
         </div>
 
-        {item.onYourListCount > 0 && (
-          <p className="text-sm font-semibold text-accent">
-            {lookingForLine(item.onYourListCount)}
-          </p>
-        )}
+        {/* Only on a binder up for trade (the server's rule), and a door:
+            the binder, where the card wears ON YOUR HUNT. */}
+        {item.onYourListCount > 0 &&
+          (binderHref ? (
+            <Link
+              href={binderHref}
+              className="self-start text-sm font-semibold text-accent hover:underline"
+            >
+              {lookingForLine(item.onYourListCount)} ›
+            </Link>
+          ) : (
+            <p className="text-sm font-semibold text-accent">
+              {lookingForLine(item.onYourListCount)}
+            </p>
+          ))}
 
         {item.postId && (
           <PostSocial
