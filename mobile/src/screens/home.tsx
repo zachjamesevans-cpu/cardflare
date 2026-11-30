@@ -1194,7 +1194,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     ...entry,
                     cards: entry.cards.map((card) =>
                       card.flareId && taken.has(card.flareId)
-                        ? { ...card, state: "offered", youOffered: true }
+                        ? { ...card, state: "offered" as const, youOffered: true }
                         : card,
                     ),
                   }

@@ -1,0 +1,418 @@
+import type {
+  CheckIn,
+  FeedEntry,
+  PostComment,
+  PostDetail,
+  RoomFlare,
+  RoomState,
+  StoreHere,
+  StorePeek,
+} from "../api";
+import type { RoomTimerWire } from "../room-timer-wire";
+import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
+import { PEOPLE, type DemoPersonKey } from "./demo-people";
+
+/**
+ * Demo mode's store night (2026-11-29): the founder, "show me a good demo
+ * thing in demo mode with all these new features so i can see the ui on
+ * all of them." A store the phone is standing in, its trade room with
+ * clocks and Flares in three games, the check-in and first-in bonus, a
+ * friend's pickup with a thread, a store's post about Saturday, and a
+ * night that moved. All made up, all in memory, gone on the next launch.
+ */
+
+const now = Date.now();
+const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+const ahead = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+
+export const DEMO_STORE: StoreHere = {
+  storeId: "demo-store-lair",
+  storeName: "Dragon's Lair",
+  code: "DEMOLAIR",
+};
+
+const isDemoCode = (code: string) => code.toUpperCase() === DEMO_STORE.code;
+
+/* ------------------------------------------------------------------ */
+/* The room                                                            */
+/* ------------------------------------------------------------------ */
+
+const YOU_SESSION = "demo-session-you";
+
+const timer = (
+  id: string,
+  game: string,
+  gameName: string,
+  round: number,
+  minutesLeft: number,
+): RoomTimerWire => ({
+  id,
+  game,
+  gameName,
+  eventName: `${gameName} weekly`,
+  round,
+  phase: "running",
+  headline: "",
+  endsAt: ahead(minutesLeft),
+  overtimeSinceAt: null,
+  overtimeCapMs: null,
+  untimedSinceAt: null,
+  staticMs: null,
+  nextRoundAt: null,
+  nextRound: null,
+});
+
+const TIMERS = [
+  timer("demo-timer-op", "one-piece", "One Piece", 3, 32),
+  timer("demo-timer-pk", "pokemon", "Pokémon", 5, 3),
+];
+
+const GAME_OF: Partial<Record<DemoCardKey, string>> = {
+  charizardBase: "pokemon",
+  charizardBw: "pokemon",
+  pikachuBase: "pokemon",
+  umbreonCol: "pokemon",
+  umbreonBw: "pokemon",
+  mewtwoBase: "pokemon",
+  gengarBase: "pokemon",
+  rayquazaSl: "pokemon",
+  rayquazaDp: "pokemon",
+};
+
+let flareSeq = 0;
+const flare = (
+  who: DemoPersonKey | "you",
+  card: DemoCardKey,
+  extra: Partial<RoomFlare> = {},
+): RoomFlare => {
+  const c = DEMO_CARDS[card];
+  const person = who === "you" ? null : PEOPLE[who];
+  flareSeq += 1;
+  return {
+    id: `demo-room-flare-${flareSeq}`,
+    playerSessionId: person ? `demo-session-${who}` : YOU_SESSION,
+    displayName: person ? person.displayName : "You",
+    cardId: c.cardId,
+    cardName: c.cardName,
+    game: GAME_OF[card] ?? "one-piece",
+    cardNumber: c.cardNumber,
+    printingId: c.printingId,
+    printingLabel: c.printingLabel,
+    imageUrl: c.imageUrl,
+    quantity: 1,
+    note: null,
+    deckLabel: null,
+    postedBatch: null,
+    intent: "want",
+    acceptsTrade: true,
+    acceptsCash: false,
+    createdAt: ago(flareSeq * 3),
+    foundQuantity: 0,
+    match: null,
+    heldCount: 0,
+    counterMayHave: false,
+    offers: [],
+    ...extra,
+  };
+};
+
+const ROOM_FLARES: RoomFlare[] = [
+  flare("kaito", "shanksSec", { match: "exact", heldCount: 1 }),
+  flare("kaito", "zoroEb"),
+  flare("kaito", "yamatoSec"),
+  flare("maya", "hancockEb"),
+  flare("maya", "robinEb", { match: "other-printing", heldCount: 1 }),
+  flare("maya", "charizardBase"),
+  flare("jordan", "pikachuBase"),
+  flare("jordan", "umbreonCol"),
+  flare("jordan", "mewtwoBase"),
+  flare("priya", "sanjiSec"),
+  flare("priya", "gengarBase"),
+  flare("you", "luffySr"),
+  flare("you", "aceEb"),
+  flare("you", "zoroSec"),
+];
+
+const ROOM_PEOPLE: DemoPersonKey[] = ["kaito", "maya", "jordan", "priya"];
+
+export function demoRoom(code: string): RoomState | null {
+  if (!isDemoCode(code)) return null;
+  return {
+    state: "room",
+    joined: true,
+    room: {
+      name: "Walk-in trading",
+      status: "open",
+      storeName: DEMO_STORE.storeName,
+      storeId: DEMO_STORE.storeId,
+      verified: true,
+      kind: "walk_in",
+      startsAt: ago(90),
+      endsAt: null,
+      early: false,
+      phase: "live",
+      goingCount: ROOM_PEOPLE.length + 1,
+      youGoing: true,
+    },
+    following: true,
+    yourGames: ["one-piece"],
+    timers: TIMERS,
+    account: { displayName: "You" },
+    you: { sessionId: YOU_SESSION, displayName: "You" },
+    participants: [
+      { playerSessionId: YOU_SESSION, displayName: "You", present: true, openToTrades: true },
+      ...ROOM_PEOPLE.map((key) => ({
+        playerSessionId: `demo-session-${key}`,
+        displayName: PEOPLE[key].displayName,
+        present: true,
+        openToTrades: key !== "priya",
+        avatarUrl: PEOPLE[key].avatarUrl,
+        frame: PEOPLE[key].frame,
+        ring: PEOPLE[key].ring,
+        aura: PEOPLE[key].aura,
+        playerId: PEOPLE[key].playerId,
+      })),
+    ],
+    flares: ROOM_FLARES.filter((f) => !takenDown.has(f.id)),
+  };
+}
+
+const takenDown = new Set<string>();
+
+/** Found it / Take down on your own demo card: off the board until relaunch. */
+export function demoTakeDown(code: string, flareId: string): boolean {
+  if (!isDemoCode(code)) return false;
+  takenDown.add(flareId);
+  return true;
+}
+
+export function demoIsRoom(code: string): boolean {
+  return isDemoCode(code);
+}
+
+/* ------------------------------------------------------------------ */
+/* The banner                                                          */
+/* ------------------------------------------------------------------ */
+
+export function demoPeek(): StorePeek {
+  /* Your game first, wants before offers: the server's order. */
+  const ordered = [
+    ...ROOM_FLARES.filter((f) => f.game === "one-piece"),
+    ...ROOM_FLARES.filter((f) => f.game !== "one-piece"),
+  ].filter((f) => f.playerSessionId !== YOU_SESSION);
+  return {
+    flareCount: ROOM_FLARES.length,
+    cards: ordered.slice(0, 8).map((f) => ({
+      id: f.id,
+      cardName: f.cardName,
+      imageUrl: f.imageUrl,
+      intent: f.intent,
+    })),
+    timers: TIMERS,
+  };
+}
+
+let checkedIn = false;
+
+/** The first look of the day pays 1 and the first-in 2; after that, "Checked in". */
+export function demoCheckIn(): CheckIn {
+  const first = !checkedIn;
+  checkedIn = true;
+  return {
+    store: { id: DEMO_STORE.storeId, name: DEMO_STORE.storeName, code: DEMO_STORE.code },
+    earned: first ? 1 : 0,
+    alreadyToday: !first,
+    ultra: false,
+    started: first ? 2 : 0,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* The Feed                                                            */
+/* ------------------------------------------------------------------ */
+
+const PICKUP_ID = "demo-pickup-kaito";
+const PICKUP_CARDS: DemoCardKey[] = ["shanksSec", "yamatoEb", "luffySr", "hancockEb"];
+
+const comment = (who: DemoPersonKey, minutes: number, body: string): PostComment => ({
+  id: `demo-c-pickup-${who}-${minutes}`,
+  createdAt: ago(minutes),
+  playerId: PEOPLE[who].playerId,
+  displayName: PEOPLE[who].displayName,
+  avatarUrl: PEOPLE[who].avatarUrl,
+  frame: PEOPLE[who].frame,
+  ring: PEOPLE[who].ring,
+  kind: "comment",
+  body,
+  cardName: null,
+});
+
+const pickup = {
+  likes: 7,
+  liked: false,
+  thread: [
+    comment("maya", 40, "omg he finally got it"),
+    comment("jordan", 25, "that Shanks is unreal. trade me"),
+  ] as PostComment[],
+};
+
+export function demoIsPickup(id: string): boolean {
+  return id === PICKUP_ID;
+}
+
+export function demoPickupLike(liked: boolean): void {
+  if (pickup.liked === liked) return;
+  pickup.liked = liked;
+  pickup.likes += liked ? 1 : -1;
+}
+
+export function demoPickupComment(
+  body: string,
+  me: { playerId: string; displayName: string; avatarUrl: string | null },
+): PostComment {
+  const line: PostComment = {
+    id: `demo-c-pickup-mine-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    playerId: me.playerId,
+    displayName: me.displayName,
+    avatarUrl: me.avatarUrl,
+    frame: null,
+    ring: null,
+    kind: "comment",
+    body,
+    cardName: null,
+  };
+  pickup.thread.push(line);
+  return line;
+}
+
+const pickupCards = () =>
+  PICKUP_CARDS.map((key) => ({
+    cardId: DEMO_CARDS[key].cardId,
+    cardName: DEMO_CARDS[key].cardName,
+    cardNumber: DEMO_CARDS[key].cardNumber,
+    imageUrl: DEMO_CARDS[key].imageUrl,
+  }));
+
+export function demoPickupPost(): PostDetail {
+  const p = PEOPLE.kaito;
+  return {
+    postId: PICKUP_ID,
+    author: {
+      playerId: p.playerId,
+      displayName: p.displayName,
+      avatarUrl: p.avatarUrl,
+      frame: p.frame,
+      ring: p.ring,
+      aura: p.aura,
+    },
+    code: null,
+    storeName: null,
+    eventName: null,
+    deckLabel: null,
+    direction: "showcase",
+    caption: null,
+    hunt: null,
+    remainingCopies: 0,
+    completed: false,
+    cards: [],
+    yours: false,
+    thread: pickup.thread,
+    likes: pickup.likes,
+    comments: pickup.thread.length,
+    liked: pickup.liked,
+    store: null,
+    pickup: {
+      binderId: "demo-binder-pc",
+      binderName: "PC",
+      postedAt: ago(55),
+      cards: pickupCards(),
+    },
+  };
+}
+
+/** The new kinds, at the top of Following, newest first. */
+export function demoEventFeed(): FeedEntry[] {
+  const kaito = PEOPLE.kaito;
+  const saturday = new Date(now + 4 * 86_400_000);
+  saturday.setHours(19, 0, 0, 0);
+  const sunday = new Date(now + 5 * 86_400_000);
+  sunday.setHours(13, 0, 0, 0);
+  return [
+    {
+      kind: "added",
+      playerId: kaito.playerId,
+      displayName: kaito.displayName,
+      avatarUrl: kaito.avatarUrl,
+      frame: kaito.frame,
+      ring: kaito.ring,
+      total: PICKUP_CARDS.length,
+      onYourListCount: 1,
+      cards: pickupCards().map((card, index) => ({ ...card, onYourList: index === 0 })),
+      postId: PICKUP_ID,
+      binderName: "PC",
+      binderId: "demo-binder-pc",
+      postedAt: ago(55),
+      likes: pickup.likes,
+      comments: pickup.thread.length,
+      liked: pickup.liked,
+      section: "people",
+      tab: "following",
+    },
+    {
+      kind: "storePost",
+      postId: "demo-store-post-op12",
+      storeId: DEMO_STORE.storeId,
+      storeName: DEMO_STORE.storeName,
+      logoUrl: null,
+      verified: true,
+      title: "OP-12 Prerelease, Saturday",
+      body: "20 seats, 6 left. Sleeves on the house for anyone bringing a friend who's never played.",
+      imageUrl: null,
+      postedAt: ago(90),
+      event: {
+        code: "DEMOOP12",
+        name: "OP-12 Prerelease",
+        startsAt: saturday.toISOString(),
+        opensAt: ago(10),
+        timeZone: "America/Chicago",
+        playersIn: 14,
+        open: true,
+      },
+      likes: 12,
+      comments: 0,
+      liked: false,
+      going: false,
+      section: "people",
+      tab: "following",
+    },
+    {
+      kind: "eventUpdate",
+      eventId: "demo-event-league",
+      storeId: DEMO_STORE.storeId,
+      storeName: DEMO_STORE.storeName,
+      eventName: "Pokémon League",
+      code: "DEMOLEAG",
+      startsAt: sunday.toISOString(),
+      timeZone: "America/Chicago",
+      cancelled: false,
+      postedAt: ago(120),
+      section: "people",
+      tab: "following",
+    },
+    {
+      kind: "eventUpdate",
+      eventId: "demo-event-lorcana",
+      storeId: DEMO_STORE.storeId,
+      storeName: DEMO_STORE.storeName,
+      eventName: "Lorcana Thursday",
+      code: null,
+      startsAt: sunday.toISOString(),
+      timeZone: "America/Chicago",
+      cancelled: true,
+      postedAt: ago(200),
+      section: "people",
+      tab: "following",
+    },
+  ];
+}
