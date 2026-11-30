@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { apiSession, badRequest, unauthorized } from "@/lib/api/auth";
 import { boardWritable, roomPhase } from "@/lib/events/schema";
-import { notifyEarlyBoardFlares, notifyRoomFlare } from "@/lib/notifications/notify";
+
 import { readJsonPayload } from "@/lib/api/payload";
 import { isValidJoinCode, normalizeJoinCode } from "@/lib/events/join-code";
 import { findParticipation } from "@/lib/events/participants";
@@ -13,7 +13,6 @@ import { announceShowcase } from "@/lib/lists/showcase";
 import { keepShowcaseAsHave } from "@/lib/nearby/showcase";
 import { acceptsSchema, addEntrySchema } from "@/lib/lists/schema";
 import { saveWant } from "@/lib/players/wants";
-import { afterResponse } from "@/lib/after-response";
 
 export const dynamic = "force-dynamic";
 
@@ -77,23 +76,9 @@ export async function POST(
     return Response.json({ error: result.reason }, { status: 409 });
   }
 
-  // The first Flares on an early board wake the store's regulars. A
-  // showcase is not a hunt, so it does not count towards that.
-  if (flarePhase === "early" && intent === "want") {
-    afterResponse(() => notifyEarlyBoardFlares(resolved.room.id));
-  }
-
-  // Everyone in the room hears about it, exactly as the website's
-  // Server Action does - one helper, so the surfaces cannot drift.
-  afterResponse(() =>
-    notifyRoomFlare(
-      resolved.room.id,
-      session.id,
-      session.display_name ?? "A player",
-      [parsed.data.cardId],
-      intent,
-    ),
-  );
+  /* No push for a post to the room (2026-11-29): "they should only be
+     notified if someone messages them or makes an offer on a card
+     they're looking for. otherwise that's wayy too many notifications." */
 
   // The payoff for offering a card up: everyone already hunting it is
   // told. Same helper the website uses, so the two cannot drift.
