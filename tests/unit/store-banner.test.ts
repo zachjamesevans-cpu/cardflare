@@ -91,7 +91,11 @@ describe("a look into the trade room", () => {
     for (const source of [app, web]) {
       expect(source).toContain("readRoomTimer(wire, now)");
       expect(source).toContain("roomPeekLine(");
-      expect(source).toContain("{OPEN_TRADE_ROOM}");
+      /* Open, or Join when "Automatically join trade rooms" is off. */
+      expect(source).toContain("{door}");
+      expect(source).toMatch(
+        /const door =\s*\w+ && !\w+\.inRoom \? JOIN_TRADE_ROOM : OPEN_TRADE_ROOM;/,
+      );
     }
     const peek = read("src/lib/stores/store-peek.ts");
     expect(peek).toContain("[...byIntent(yoursFirst), ...byIntent(rest)]");

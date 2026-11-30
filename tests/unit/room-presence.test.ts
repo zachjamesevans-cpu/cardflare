@@ -36,7 +36,7 @@ describe("no push for a post to a room", () => {
   });
 });
 
-describe("show me in rooms when I'm at a store", () => {
+describe("automatically join trade rooms", () => {
   it("is an account switch, on by default, that the room entry obeys", () => {
     expect(read("supabase/migrations/20261129160000_show_in_rooms.sql")).toContain(
       "add column if not exists show_in_rooms boolean not null default true",
@@ -60,6 +60,23 @@ describe("show me in rooms when I'm at a store", () => {
     );
     expect(read("src/app/api/v1/profile/route.ts")).toContain(
       'action: z.literal("set-show-in-rooms")',
+    );
+  });
+});
+
+/* "there should still be a way to join a room. it'll still show up, but
+   it'll say 'join trade room' instead of 'open trade room'" (2026-11-29). */
+describe("with automatic joining off", () => {
+  it("names the switch for what it does", async () => {
+    const copy = await import("@/lib/stores/room-presence-copy");
+    expect(copy.SHOW_IN_ROOMS).toBe("Automatically join trade rooms");
+    expect(copy.SHOW_IN_ROOMS_HINT).toContain("When you arrive at a store");
+  });
+
+  it("still shows the banner, and its door says Join", () => {
+    expect(read("src/lib/stores/check-in.ts")).toContain("inRoom: room !== null,");
+    expect(read("src/lib/events/store-day-rules.ts")).toContain(
+      'export const JOIN_TRADE_ROOM = "Join trade room";',
     );
   });
 });

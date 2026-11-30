@@ -5352,6 +5352,8 @@ export type CheckIn =
       ultra: boolean;
       /** Paid for starting the store's empty room (2026-11-29): 0 or 2. */
       started?: number;
+      /** Seated by being here; false with "Automatically join trade rooms" off. */
+      inRoom?: boolean;
     };
 
 export const checkInHere = (latitude: number, longitude: number) =>

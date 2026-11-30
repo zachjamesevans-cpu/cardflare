@@ -247,7 +247,7 @@ describe("you're here", () => {
     expect(handler).toContain("await rememberRoomGame(null);");
     expect(handler).toContain("openRoom(navigation);");
     expect(banner).toContain("onPress={() => void joinTheRoom()}");
-    expect(banner).toContain("{OPEN_TRADE_ROOM}");
+    expect(banner).toContain("{door}");
     expect(banner).toContain("{youreAtLine(store.storeName)}");
     expect(body(src.here, "export async function checkStoreHere(")).not.toContain(
       "rememberRoom",

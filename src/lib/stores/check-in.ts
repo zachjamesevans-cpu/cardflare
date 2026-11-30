@@ -43,5 +43,8 @@ export async function checkInHere(
     store: { id: store.storeId, name: store.storeName, code: store.code },
     ...result,
     started,
+    /* Seated by being here; false with "Automatically join trade rooms"
+       off, when the banner says Join trade room instead of Open. */
+    inRoom: room !== null,
   };
 }
