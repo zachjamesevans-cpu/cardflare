@@ -72,6 +72,9 @@ import { NightsCodeButton } from "./nights";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { SharePostSheet, type SharedPost } from "../share-post-sheet";
 import { PostSocialRow, haveFor, type PostRef } from "../post-social";
+import { PickupCards } from "../pickup-card";
+import { pickupLine } from "../pickup-copy";
+import { SEE_EVENT, eventUpdateTitle, eventUpdateWhen } from "../event-update-copy";
 import { StorePostCard } from "../store-post-card";
 import {
   Body,
@@ -1554,6 +1557,43 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     }
                     onRsvp={rsvpToCode}
                   />
+                ) : item.kind === "eventUpdate" ? (
+                  /* A night a store you follow just changed: back up in
+                     the stream, saying what is true now. The website's
+                     card, natively. */
+                  <Card key={`event-update-${item.eventId}-${item.postedAt}`}>
+                    <Tap
+                      onPress={() =>
+                        navigation.navigate("StoreProfile", { storeId: item.storeId })
+                      }
+                      accessibilityRole="link"
+                    >
+                      <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
+                        {item.storeName}
+                      </Text>
+                    </Tap>
+                    <Text
+                      style={{
+                        color: item.cancelled ? colors.danger : colors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {eventUpdateTitle(item.cancelled, item.eventName)}
+                    </Text>
+                    {eventUpdateWhen(item.cancelled, item.startsAt, item.timeZone) ? (
+                      <Muted>
+                        {eventUpdateWhen(item.cancelled, item.startsAt, item.timeZone)}
+                      </Muted>
+                    ) : null}
+                    {!item.cancelled && item.code ? (
+                      <Button
+                        label={SEE_EVENT}
+                        variant="secondary"
+                        onPress={() => void enter(item.code ?? "")}
+                      />
+                    ) : null}
+                  </Card>
                 ) : item.kind === "announcement" ? (
                   <Card key={`announcement-${index}`}>
                     <View
@@ -1677,36 +1717,31 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                         avatarUrl={item.avatarUrl}
                         frame={item.frame}
                         ring={item.ring}
-                        detail={`added ${item.total} ${
-                          item.total === 1 ? "card" : "cards"
-                        } to their binder`}
+                        detail={pickupLine(item.total, item.binderName)}
                         onOpen={(id) =>
                           navigation.navigate("PlayerProfile", { playerId: id })
                         }
                       />
                     </View>
 
-                    <View style={{ flexDirection: "row", gap: spacing(2) }}>
-                      {item.cards.map((card) => (
-                        <CardImage
-                          key={card.cardId}
-                          imageUrl={card.imageUrl}
-                          width={48}
-                          name={card.cardName}
-                          cardNumber={card.cardNumber}
-                          /* Ringed only when it is on YOUR list, same as the web. */
-                          youHave={card.onYourList ? { kind: "exact", count: 0 } : null}
-                        />
-                      ))}
-                    </View>
-
-                    {item.onYourListCount > 0 && (
-                      <Text style={{ color: colors.accent, fontWeight: "600" }}>
-                        {item.onYourListCount === 1
-                          ? "One of these is on your Flares"
-                          : `${item.onYourListCount} of these are on your Flares`}
-                      </Text>
-                    )}
+                    {/* A pickup: the art, then its hearts and thread
+                        (2026-11-29, "omg he finally got it"). */}
+                    <PickupCards
+                      cards={item.cards}
+                      total={item.total}
+                      onYourListCount={item.onYourListCount}
+                      social={
+                        item.postId
+                          ? {
+                              likes: item.likes ?? 0,
+                              liked: item.liked ?? false,
+                              comments: item.comments ?? 0,
+                              onLike: (liked) => likePost(item.postId ?? "", liked),
+                              onOpenThread: () => setCommentsFor(item.postId ?? null),
+                            }
+                          : null
+                      }
+                    />
                   </Card>
                 ) : item.kind === "suggest" ? (
                   <Card key={`suggest-${index}`}>

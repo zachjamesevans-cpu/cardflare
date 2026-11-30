@@ -1055,6 +1055,29 @@ binders you're bringing, "in reality that's too much work."
 - The Rooms page is **Events**. Matches for a night (`nightMatches`) and
   the same-day reminder already read Flares and binders on their own.
 
+### Pickups and changed nights in the Feed (2026-11-29)
+
+The founder: friends' pickups you can comment on ("omg he finally got
+it"), and "the feed should show stores events updated".
+
+- **A pickup is a post.** `binder_pickups` holds one row per player, binder
+  and day; triggers on `binder_cards` and `player_cards` fill it whatever
+  path added the card, and never fail the write. Its id is what hearts and
+  comments key on (`flare_post_likes`/`comments`, bare post ids), so
+  `postContext` resolves it after a store post (`pickupPostContext`), and a
+  comment tells the owner "commented on your pickup". Only public binders
+  appear (`lib/feed/pickups.ts`). Before the migration the Feed falls back
+  to the old "added to their binder" read.
+- **Changed nights resurface.** `events.changed_at`, set by a trigger when a
+  scheduled night is moved, renamed or cancelled, puts an `eventUpdate` item
+  ("Updated: ...", "Cancelled: ...") back in the Following stream for three
+  days (`lib/feed/event-updates.ts`).
+- **One card per night.** A store's newest post about a night carries it;
+  older posts about the same night and the separate upcoming card for it
+  are dropped.
+- Pickups and night updates sit in the Following stream by when they
+  happened, with the Flares and store posts.
+
 ### Milestones, the daily shop, packs and the pity rule (2026-10-11)
 
 From the founder's Embers review: earning came almost only from trades, the

@@ -41,7 +41,11 @@ describe("the Feed shows a post once (audit B1)", () => {
 
   it("is applied before the posts are sorted", () => {
     const source = read("src/lib/feed/repository.ts");
-    expect(source).toMatch(/byPostedAt<HuntItem \| StorePostItem>\(\s*dedupeHunts\(\[/);
+    /* Pickups and changed nights join the stream (2026-11-29); the
+       posts are still deduped before anything is sorted. */
+    expect(source).toMatch(
+      /byPostedAt<HuntItem \| StorePostItem \| EventUpdateItem \| Timed<AddedItem>>\(\[\s*\.\.\.dedupeHunts\(\[/,
+    );
   });
 });
 

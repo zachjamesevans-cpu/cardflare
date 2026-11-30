@@ -3677,6 +3677,17 @@ export interface PostDetail {
     imageUrl: string | null;
     postedAt: string;
   } | null;
+  /**
+   * A friend's PICKUP: the cards they put in one binder that day
+   * (2026-11-29). Null on every Flare and store post; absent from an
+   * older server.
+   */
+  pickup?: {
+    binderId: string | null;
+    binderName: string;
+    postedAt: string;
+    cards: { cardId: string; cardName: string; cardNumber: string; imageUrl: string | null }[];
+  } | null;
 }
 
 /** A hunt on its own screen: the list plus who owns it. */
@@ -4167,6 +4178,15 @@ export type FeedItem =
       ring: string | null;
       total: number;
       onYourListCount: number;
+      /** The pickup's own id, for its hearts and thread. Absent from an older server. */
+      postId?: string;
+      /** "PC binder"; "Trade" for the Trade binder. */
+      binderName?: string;
+      binderId?: string | null;
+      postedAt?: string;
+      likes?: number;
+      comments?: number;
+      liked?: boolean;
       cards: {
         cardId: string;
         cardName: string;
@@ -4329,6 +4349,19 @@ export type FeedItem =
    * prerelease Saturday, 20 seats". Drawn as the post a Flare is, with
    * the logo for a face and "I'll be there" when it is about a night.
    */
+  /** A night a store you follow just moved, renamed or cancelled. Absent from an older server. */
+  | {
+      kind: "eventUpdate";
+      eventId: string;
+      storeId: string;
+      storeName: string;
+      eventName: string;
+      code: string | null;
+      startsAt: string;
+      timeZone: string;
+      cancelled: boolean;
+      postedAt: string;
+    }
   | {
       kind: "storePost";
       postId: string;

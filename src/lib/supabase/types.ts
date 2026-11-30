@@ -535,6 +535,8 @@ export type EventRow = {
   repeat_weekly: boolean;
   /** Set alongside status "closed" when the store cancelled the night. */
   cancelled_at: string | null;
+  /** When the store last moved, renamed or cancelled it (20261129140000). */
+  changed_at?: string | null;
   /** A day room's store-local date ("2026-10-16"); null for every other kind. */
   plan_day: string | null;
 };
@@ -1640,6 +1642,22 @@ export type PlayerBinderInsert = Pick<PlayerBinderRow, "player_id"> &
  * Trade binder, which is player_cards; these cards take no part in
  * matching.
  */
+/**
+ * A pickup: the cards a player put in one binder on one day, a Feed post
+ * friends can like and comment on. Written only by the database's own
+ * triggers on binder_cards and player_cards (20261129140000).
+ */
+export type BinderPickupRow = {
+  id: string;
+  player_id: string;
+  /** Null is the Trade binder (player_cards). */
+  binder_id: string | null;
+  day: string;
+  card_ids: string[];
+  created_at: string;
+  updated_at: string;
+};
+
 export type BinderRow = {
   id: string;
   player_id: string;
@@ -2284,6 +2302,7 @@ export type Database = {
       player_binders: Table<PlayerBinderRow, PlayerBinderInsert>;
       binders: Table<BinderRow, BinderInsert>;
       binder_cards: Table<BinderCardRow, BinderCardInsert>;
+      binder_pickups: Table<BinderPickupRow, never>;
       player_reports: Table<PlayerReportRow, PlayerReportInsert>;
       shows: Table<ShowRow, ShowInsert>;
       show_vendors: Table<ShowVendorRow, ShowVendorInsert>;

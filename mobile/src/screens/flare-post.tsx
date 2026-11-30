@@ -41,6 +41,8 @@ import { CommentLine } from "../comment-line";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { PostSocialRow, type PostRef } from "../post-social";
 import { StorePostBody, StorePostHeader } from "../store-post-card";
+import { PickupCards } from "../pickup-card";
+import { pickupLine } from "../pickup-copy";
 import { colors, gutter, spacing } from "../theme";
 import {
   AsyncButton,
@@ -416,6 +418,27 @@ export function FlarePostScreen({ postId }: { postId: string }) {
               title={post.store.title}
               body={post.store.body}
               imageUrl={post.store.imageUrl}
+            />
+          </>
+        ) : post.pickup ? (
+          /* A friend's PICKUP: who, which binder, and the cards. Then the
+             same heart and thread every post has (2026-11-29). */
+          <>
+            <FeedPerson
+              playerId={post.author.playerId}
+              displayName={post.author.displayName}
+              avatarUrl={post.author.avatarUrl}
+              frame={post.author.frame}
+              ring={post.author.ring}
+              aura={post.author.aura ?? null}
+              detail={pickupLine(post.pickup.cards.length, post.pickup.binderName)}
+              onOpen={(id) => navigation.navigate("PlayerProfile", { playerId: id })}
+            />
+            <PickupCards
+              cards={post.pickup.cards.map((card) => ({ ...card, onYourList: false }))}
+              total={post.pickup.cards.length}
+              onYourListCount={0}
+              social={null}
             />
           </>
         ) : (

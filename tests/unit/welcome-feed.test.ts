@@ -48,7 +48,7 @@ describe("a new player's Feed is topped up with real posts", () => {
 
   it("below everything they follow, under its own heading", () => {
     expect(repo).toMatch(
-      /dedupeHunts\(\[[\s\S]*?\]\),\s*\),\s*\/\*[\s\S]*?\*\/\s*\.\.\.byPostedAt<HuntItem>\(popularHunts\)/,
+      /\.\.\.eventUpdates,\s*\]\),\s*\/\*[\s\S]*?\*\/\s*\.\.\.byPostedAt<HuntItem>\(popularHunts\)/,
     );
     expect(repo).toContain('popular: "Popular in your games",');
   });

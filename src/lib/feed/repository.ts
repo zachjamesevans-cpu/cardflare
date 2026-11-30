@@ -50,6 +50,13 @@ import { blockedSet } from "@/lib/players/safety";
 import { withFeedSnapshot } from "./snapshot";
 import { dropBlockedItems } from "./blocks";
 import { answersFor, foundInPosts, socialForPosts } from "./post-queries";
+import { pickupItems } from "./pickups";
+import { eventUpdateItems, type EventUpdateItem } from "./event-updates";
+
+export type { EventUpdateItem };
+
+/** An item with the time it happened, for the Following stream. */
+type Timed<T> = T & { postedAt: string };
 import { wornFrame } from "@/lib/players/worn-frame";
 
 /**
@@ -452,7 +459,12 @@ export interface TradedItem {
   confirmedAt: string;
 }
 
-/** Somebody you follow put cards in their binder. */
+/**
+ * Somebody you follow put cards in their binder: a pickup, a post their
+ * friends can like and comment on (2026-11-29, "omg he finally got it").
+ * The social fields are absent before binder_pickups exists, when the
+ * item is read the old way and has no thread to open.
+ */
 export interface AddedItem {
   kind: "added";
   playerId: string;
@@ -464,6 +476,16 @@ export interface AddedItem {
   cards: (CardFacts & { cardId: string; onYourList: boolean })[];
   /** How many of them you are hunting. The reason to read the item. */
   onYourListCount: number;
+  /** The pickup's own id: what its hearts and comments key on. */
+  postId?: string;
+  /** "their PC binder"; "their Trade binder" for player_cards. */
+  binderName?: string;
+  /** The binder to open, null for the Trade binder. */
+  binderId?: string | null;
+  postedAt?: string;
+  likes?: number;
+  comments?: number;
+  liked?: boolean;
 }
 
 /**
@@ -841,6 +863,7 @@ export interface StorePostItem {
 export type FeedItem =
   | AnnouncementItem
   | StorePostItem
+  | EventUpdateItem
   | NearbyMatchItem
   | WantedItem
   | BoardItem
@@ -948,6 +971,7 @@ function sectionFor(item: FeedItem): FeedSection {
        point was that following a store should read like following a
        person. */
     case "storePost":
+    case "eventUpdate":
       return "people";
     case "recent":
     case "added":
@@ -993,6 +1017,8 @@ function reasonFor(item: FeedItem): string {
       return item.yours ? "Your Flare" : "Because you follow them";
     case "added":
       return "Because you follow them";
+    case "eventUpdate":
+      return `Because you follow ${item.storeName}`;
     case "storePost":
       return `Because you follow ${item.storeName}`;
     case "recent":
@@ -3021,7 +3047,20 @@ async function storePostItems(
     for (const row of data ?? []) seated.add(row.event_id);
   }
 
-  return posts.map((post) => ({
+  /* One card per night (2026-11-29): a store that posts three times about
+     Saturday shows its newest post, with the night under it, once. */
+  const newestFirst = [...posts].sort(
+    (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt),
+  );
+  const nights = new Set<string>();
+  const onePerNight = newestFirst.filter((post) => {
+    if (!post.event) return true;
+    if (nights.has(post.event.id)) return false;
+    nights.add(post.event.id);
+    return true;
+  });
+
+  return onePerNight.map((post) => ({
     kind: "storePost",
     postId: post.postId,
     storeId: post.storeId,
@@ -3270,7 +3309,7 @@ async function buildFeed(
    * Stage three: the boards, and the three kinds that wait on the bridge
    * from sessions to accounts or on the open rooms.
    */
-  const [boardLists, added, recent, upcoming] = await Promise.all([
+  const [boardLists, added, recent, upcoming, eventUpdates] = await Promise.all([
     Promise.all([
       ...live.map((local) =>
         boardWithHunts(local, true, held, authors, playerBySession, playerId),
@@ -3279,10 +3318,18 @@ async function buildFeed(
         boardWithHunts(local, false, held, authors, playerBySession, playerId),
       ),
     ]),
-    addedItems(followed, playerBySession, wanted),
+    /* Pickups, from binder_pickups; the old read before it exists. */
+    pickupItems(followed, wanted, playerId, cardFacts).then(
+      (pickups) => pickups ?? addedItems(followed, playerBySession, wanted),
+    ),
     recentItems(sessionId, held, stores, new Set(playerBySession.keys())),
     withGoing(upcomingItems(locals, shown, wanted.size), playerId),
+    eventUpdateItems(locals),
   ]);
+  /* Nights a store has posted about: their post is the night's card. */
+  const postedNights = new Set(
+    storePosts.flatMap((post) => (post.event ? [post.event.code] : [])),
+  );
   const boards = boardLists.flat();
 
   /* Nobody answers their wants yet - a new player's usual case - so the
@@ -3358,24 +3405,34 @@ async function buildFeed(
      * the Flare from yesterday and under the one from ten minutes ago,
      * whoever posted it. Neither client draws a heading on this tab.
      */
-    ...byPostedAt<HuntItem | StorePostItem>(
-      dedupeHunts([
+    /* Friends' pickups and store nights that just changed are in this
+       stream too (2026-11-29): they are news, by when they happened. */
+    ...byPostedAt<HuntItem | StorePostItem | EventUpdateItem | Timed<AddedItem>>([
+      ...dedupeHunts([
         ...boards.filter((item): item is HuntItem => item.kind === "hunt"),
         ...areaHunts,
         ...storePosts,
         ...recent.map(asPost).filter((item): item is HuntItem => item.kind === "hunt"),
       ]),
-    ),
+      ...added.filter((item): item is Timed<AddedItem> => Boolean(item.postedAt)),
+      ...eventUpdates,
+    ]),
     /* Then, for a new player, the suggested posts: below everything they
        follow, so a real follow always leads. */
     ...byPostedAt<HuntItem>(popularHunts),
     ...boards.filter((item) => item.kind === "board" && item.yours),
-    ...upcoming.filter((item) => item.nextEventAt !== null),
+    /* One card per night: a night a store has posted about is that
+       post's card, with its Going, and not a second card here. */
+    ...upcoming.filter(
+      (item) =>
+        item.nextEventAt !== null &&
+        !(item.nextEventCode && postedNights.has(item.nextEventCode)),
+    ),
     ...starters,
     ...boards.filter((item) => item.kind === "board" && !item.yours),
     /* Guest posts that could not become a post stay as the older row. */
     ...recent.map(asPost).filter((item) => item.kind !== "hunt"),
-    ...added,
+    ...added.filter((item) => !item.postedAt),
     ...traded,
     ...suggested,
     /* The walk-in-only stores, down here with the other places rather
