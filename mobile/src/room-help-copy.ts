@@ -1,13 +1,12 @@
 /**
- * Everything a trade room has to explain, in one place: behind the ?
- * at the top of the room. The founder (2026-11-29): "delete all that
- * text under '1 player' ... try to consolidate all of the information
- * of a trade room into that question mark thing at the top." The room
- * itself says only what is happening; how it works lives here.
+ * Everything a trade room has to explain, behind the ? at its top. The
+ * founder (2026-11-29): "consolidate all of the information of a trade
+ * room into that question mark thing", then of the first try, a long
+ * scroll through every game: "this needs to go down to like 20% of
+ * this." So: the room in four lines, a first tournament in three.
  *
  * Free of imports so the app carries a word-for-word twin
- * (mobile/src/room-help-copy.ts). The board's cap is MAX_FLARES
- * (lib/lists/schema.ts); tests/unit/room-help.test.ts holds them equal.
+ * (mobile/src/room-help-copy.ts).
  */
 
 export const ROOM_HELP_LABEL = "How the trade room works";
@@ -15,13 +14,16 @@ export const ROOM_HELP_LABEL = "How the trade room works";
 export const ROOM_HELP_TITLE = "How the trade room works";
 
 export const ROOM_HELP_LINES: readonly string[] = [
-  "Being at the store puts you in its room. Open cardflare inside and you are in, with your Flares up on the board.",
-  "The board is what everyone here is looking for and has to trade. Tap a card to offer yours.",
-  "Your account is one seat here however you got in, so nothing is ever posted twice.",
-  "The board holds 100 Flares per player. The rest stay on your list, and the Feed still shows them.",
-  "Traded? Confirm it in your chat with the QR code and you both earn Embers.",
-  "Checking in pays 1 Ember a day, 5 at CardFlare Ultra stores, and 2 more for starting an empty room.",
-  "When the store runs a tournament, its round clocks show at the top of the room.",
+  "Open cardflare in the store and you're in, with your Flares on the board.",
+  "Tap a card on the board to offer a trade.",
+  "Confirm a trade with the QR code in your chat. You both earn Embers.",
+  "1 Ember a day for showing up, 5 at Ultra stores, and 2 more if you start the room.",
 ];
 
-export const TOURNAMENT_HELP_LINK = "New to tournaments? Read the guide";
+export const TOURNAMENT_HELP_TITLE = "First tournament?";
+
+export const TOURNAMENT_HELP_LINES: readonly string[] = [
+  "Tell the counter you're playing and pay the entry.",
+  "Each round you play someone new, on a clock. It isn't a knockout.",
+  "The round clocks show at the top of this room.",
+];

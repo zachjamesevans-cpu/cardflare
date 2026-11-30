@@ -55,9 +55,11 @@ describe("the door card", () => {
   });
 
   it("puts the remote and the help page on the title line as round icon buttons", () => {
-    expect(door).toContain('import { CalendarClock, MapPin, Timer } from "lucide-react"');
+    expect(door).toContain(
+      'import { CalendarClock, MapPin, Timer } from "lucide-react"',
+    );
     expect(door).toContain('label="Timer remote"');
-    expect(door).toContain("<RoomHelpButton from={helpFrom} />");
+    expect(door).toContain("<RoomHelpButton />");
     expect(door).toContain("aria-label={label}");
     expect(door).toContain("rounded-full border");
     /* The remote is an icon, not a card: no heading, no description. */
@@ -86,7 +88,9 @@ describe("the door card", () => {
   it("puts the ? on every room, the way the text link did", () => {
     /* The scheduled night's header carries it; the walk-in door does not. */
     /* Every room has the ? now: it explains the room (2026-11-29). */
-    expect(page.match(/helpFrom=\{`\/e\/\$\{normalized\}`\}/g)).toHaveLength(2);
+    expect(read("src/components/events/night-header.tsx")).toContain(
+      "<RoomHelpButton />",
+    );
     expect(page).toContain('const scheduled = event.kind !== "walk_in";');
     /* The text link and the two badges are gone from the door. */
     expect(page).not.toContain("Here&rsquo;s how a night works");

@@ -654,7 +654,6 @@ async function RoomBody({
           : nightWhenLine(event.startsAt, event.endsAt, event.storeTimeZone)
       }
       remoteHref={remoteHref}
-      helpFrom={`/e/${normalized}`}
       line={
         readable && night
           ? {
@@ -695,7 +694,6 @@ async function RoomBody({
       }
       location={location}
       remoteHref={remoteHref}
-      helpFrom={`/e/${normalized}`}
       people={
         inRoom && session
           ? {

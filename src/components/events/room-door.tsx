@@ -81,7 +81,6 @@ export function RoomDoor({
   when,
   location,
   remoteHref,
-  helpFrom,
   people,
 }: {
   storeId: string;
@@ -107,8 +106,6 @@ export function RoomDoor({
    */
   remoteHref: string | null;
   /** The "how a night works" page, for a scheduled event; null for walk-in. */
-  /** Where the ? sheet's tournament guide returns to. */
-  helpFrom: string;
   /**
    * The room's pulse and its people list, once the viewer is in the
    * room. Null before they have joined: a join form has no roster.
@@ -149,7 +146,7 @@ export function RoomDoor({
                   <Timer className="size-4" aria-hidden="true" />
                 </RoundLink>
               )}
-              <RoomHelpButton from={helpFrom} />
+              <RoomHelpButton />
             </div>
           }
         </div>

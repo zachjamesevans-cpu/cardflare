@@ -89,7 +89,6 @@ export function NightHeader({
   name,
   when,
   remoteHref,
-  helpFrom,
   line,
   roomCount = null,
 }: {
@@ -106,8 +105,6 @@ export function NightHeader({
   /** The timer remote, for an organizer of this store; null draws no icon. */
   remoteHref: string | null;
   /** The "how a night works" page; null draws no icon. */
-  /** Where the ? sheet's tournament guide returns to. */
-  helpFrom: string;
   /**
    * The RSVP and the count, while the night can be joined; null on a
    * night that is over or never opened, which has nothing to RSVP to.
@@ -150,7 +147,7 @@ export function NightHeader({
                 <Timer className="size-4" aria-hidden="true" />
               </RoundLink>
             )}
-            <RoomHelpButton from={helpFrom} />
+            <RoomHelpButton />
           </div>
         }
       </div>
