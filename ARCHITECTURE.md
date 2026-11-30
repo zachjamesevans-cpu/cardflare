@@ -1023,6 +1023,17 @@ binders you're bringing, "in reality that's too much work."
   (`autoJoin` in the app's room screen, `AutoJoin` on the website). A
   guest is still asked for a name, the one thing a board needs. Before a
   night starts, Going is the way in, as before.
+- **Walking away takes you out** (`lib/stores/leave-away.ts`). The same
+  look that checks in, anywhere, leaves live rooms the account is in that
+  have started and whose store is over `LEAVE_RADIUS_METERS` (500 m, over
+  three times the radius that puts you in, because a fix indoors wanders),
+  and cancels the open Flares it had on those boards.
+- **Joining by itself needs an arrival**: the store banner matched the
+  phone to the store, or the camera read the counter's QR (`markArrival`,
+  `mobile/src/open-room.ts`), or the banner's `?here=1` on the web. A
+  remembered room reopened at home is only read.
+- **One banner.** "Room open at <store>" (any live room at a store you
+  follow, shown from anywhere) is gone; the store banner is the way in.
 - **First in, +2 Embers** (`EMBERS_ROOM_STARTED`), paid only by a
   check-in that found the room empty, once a day wherever
   (`room-start:<player>:<day>`), under `attendance` but not counted as a

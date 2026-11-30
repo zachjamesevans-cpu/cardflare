@@ -66,7 +66,7 @@ describe("being there is the check-in", () => {
   it("checks in from the same look that found the store", () => {
     const check = app.slice(app.indexOf("export async function checkStoreHere("));
     expect(check.slice(0, check.indexOf("\n}\n"))).toContain(
-      "if (store) await checkInAt(position);",
+      "await checkInAt(position);",
     );
     expect(web).toContain("checkInAction(found.latitude, found.longitude)");
   });

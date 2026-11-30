@@ -80,6 +80,44 @@ describe("only where you are", () => {
   });
 });
 
+/* "if i walk away from that location and open up cardflare again it
+   should have me leave the room automatically" (2026-11-29). */
+describe("walking away", () => {
+  const away = read("src/lib/stores/leave-away.ts");
+
+  it("takes you out from the same look that checks you in, on both", () => {
+    expect(read("src/lib/stores/check-in.ts")).toContain(
+      "leaveRoomsAway(playerId, latitude, longitude)",
+    );
+    const check = read("mobile/src/youre-here.tsx");
+    const look = check.slice(check.indexOf("export async function checkStoreHere("));
+    expect(look.slice(0, look.indexOf("\n}\n"))).toMatch(
+      /publish\(await offerFor\(store\)\);[\s\S]*?\n\s*await checkInAt\(position\);/,
+    );
+    expect(read("src/components/stores/store-banner.tsx")).toMatch(
+      /else if \(!store && signedIn\) \{[\s\S]{0,200}checkInAction\(latitude, longitude\)/,
+    );
+  });
+
+  it("is generous: well past the store, only a room that has started", () => {
+    expect(away).toContain("export const LEAVE_RADIUS_METERS = 500;");
+    expect(away).toContain("if (meters <= LEAVE_RADIUS_METERS) continue;");
+    expect(away).toContain(
+      "if (room.starts_at && Date.parse(room.starts_at) > now) continue;",
+    );
+    /* Only rooms the account is actually in, and only live ones. */
+    expect(away).toContain('.eq("player_session_id", session.id);');
+    expect(away).toContain("await liveEventIds(");
+  });
+
+  it("takes your open Flares off that board with you", () => {
+    expect(away).toContain("await leaveEvent(room.id, session.id);");
+    expect(away).toMatch(
+      /\.update\(\{ status: "cancelled"[\s\S]*?\.eq\("event_id", room\.id\)\s*\.eq\("player_session_id", session\.id\)\s*\.eq\("status", "open"\)/,
+    );
+  });
+});
+
 describe("the first-in bonus", () => {
   it("is 2 Embers, once a day wherever", () => {
     expect(EMBERS_ROOM_STARTED).toBe(2);

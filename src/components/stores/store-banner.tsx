@@ -65,6 +65,10 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
             void storeHereAction(latitude, longitude).then((store) => {
               if (live && store && !dismissedToday(store.storeId)) {
                 setFound({ store, latitude, longitude });
+              } else if (!store && signedIn) {
+                /* Not at a store: the same call takes you out of any
+                   room you have walked away from (leave-away.ts). */
+                void checkInAction(latitude, longitude).catch(() => {});
               }
             });
           },
@@ -76,7 +80,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [signedIn]);
 
   const storeId = found?.store.storeId ?? null;
   const code = found?.store.code ?? null;

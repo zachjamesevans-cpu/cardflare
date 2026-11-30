@@ -7,6 +7,7 @@ import {
   type CheckInResult,
 } from "@/lib/players/embers";
 import { enterStoreRoom } from "@/lib/stores/enter-store-room";
+import { leaveRoomsAway } from "@/lib/stores/leave-away";
 
 /**
  * Checking in at the game store the phone is standing in: the founder
@@ -24,7 +25,12 @@ export async function checkInHere(
   latitude: number,
   longitude: number,
 ): Promise<CheckIn> {
-  const store = await storeHere(latitude, longitude);
+  /* The same look takes you out of rooms you have walked away from
+     (leave-away.ts), whether or not you are at another store now. */
+  const [store] = await Promise.all([
+    storeHere(latitude, longitude),
+    leaveRoomsAway(playerId, latitude, longitude),
+  ]);
   if (!store) return { store: null };
   /* Being there also puts you in the store's trade room (2026-11-29),
      and the one who walks into an empty room gets the first-in bonus. */

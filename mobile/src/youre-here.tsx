@@ -214,7 +214,9 @@ export async function checkStoreHere(): Promise<void> {
   try {
     const { store } = await getStoreHere(position.latitude, position.longitude);
     publish(await offerFor(store));
-    if (store) await checkInAt(position);
+    /* At a store this checks in; anywhere, it takes you out of rooms
+       you have walked away from (src/lib/stores/leave-away.ts). */
+    await checkInAt(position);
   } catch {
     /* Throttled or offline: the next opening tries again. */
     lastCheck = 0;
