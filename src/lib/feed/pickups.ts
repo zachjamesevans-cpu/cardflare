@@ -66,9 +66,9 @@ export async function pickupItems(
 
   const [binders, trade, facts, social] = await Promise.all([
     binderIds.length > 0
-      ? admin.from("binders").select("id, name, is_public").in("id", binderIds)
+      ? admin.from("binders").select("id, name, is_public, cover").in("id", binderIds)
       : Promise.resolve({
-          data: [] as { id: string; name: string; is_public: boolean }[],
+          data: [] as { id: string; name: string; is_public: boolean; cover: string }[],
         }),
     tradeOwners.length > 0
       ? admin
@@ -116,6 +116,8 @@ export async function pickupItems(
         postId: row.id,
         binderName: binder?.name ?? "Trade",
         binderId: row.binder_id,
+        binderCover: binder?.cover ?? "charcoal",
+        cardIds,
         postedAt: row.updated_at,
         likes: hearts?.likes ?? 0,
         comments: hearts?.comments ?? 0,

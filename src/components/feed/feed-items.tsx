@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { FirstFlareCard } from "@/components/feed/first-flare-card";
 import { PostSocial } from "@/components/feed/post-social";
-import { lookingForLine, pickupLine, PICKUP_SHOWN } from "@/lib/feed/pickup-copy";
+import {
+  binderPhrase,
+  lookingForLine,
+  OPEN_BINDER,
+  pickupLead,
+  PICKUP_SHOWN,
+} from "@/lib/feed/pickup-copy";
+import { BinderCover } from "@/components/binder/binder-cover";
+import type { ZoomCard } from "@/components/cards/card-image-zoom";
+import { isBinderCover } from "@/lib/binder/covers";
 import {
   SEE_EVENT,
   eventUpdateTitle,
   eventUpdateWhen,
 } from "@/lib/feed/event-update-copy";
 import {
+  ChevronRight,
   CalendarClock,
   ClipboardList,
   Flame,
@@ -20,7 +30,7 @@ import { agoFrom, FlareFeedCard } from "@/components/feed/flare-feed-card";
 import { FlareFeedCardCompact } from "@/components/feed/flare-feed-card-compact";
 import { StorePostCard } from "@/components/feed/store-post-card";
 import type { FeedView } from "@/lib/feed/views";
-import { CardRail, FeedTile, tileWidth } from "@/components/feed/feed-tile";
+import { CardRail, FeedTile, TILE_CLASS, tileWidth } from "@/components/feed/feed-tile";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { GoingButton } from "@/components/nights/going-button";
 import { PlayerAvatar } from "@/components/players/player-avatar";
@@ -240,12 +250,25 @@ export function Item({
     );
   }
 
-  /* A pickup: a friend's new cards, art first, with its own hearts and
-     thread (2026-11-29, "omg he finally got it"). */
+  /* A pickup: a friend's new cards in one binder, with its own hearts
+     and thread (2026-11-29, "omg he finally got it"). The Feed's own card
+     row, led by the binder's cover, which opens it with the new cards
+     marked NEW; the binder's name in the line is the same door. */
   if (item.kind === "added") {
     const shown = item.cards.slice(0, PICKUP_SHOWN);
     const more = item.total - shown.length;
-    const single = item.total === 1 && shown.length === 1;
+    const size = tileWidth(shown.length);
+    const binderHref = item.binderId
+      ? `/p/${item.playerId}/binders/${item.binderId}?fresh=${(
+          item.cardIds ?? shown.map((card) => card.cardId)
+        ).join(",")}`
+      : null;
+    const shelf: ZoomCard[] = shown.map((card) => ({
+      imageUrl: card.imageUrl,
+      exactName: card.cardName,
+      cardNumber: card.cardNumber,
+      youHave: card.onYourList ? { kind: "exact", count: 0 } : null,
+    }));
     return (
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex items-center gap-3">
@@ -255,44 +278,73 @@ export function Item({
             avatarUrl={item.avatarUrl}
             frame={item.frame}
             ring={item.ring}
-            detail={pickupLine(item.total, item.binderName)}
+            detail={
+              <>
+                {`${pickupLead(item.total)} `}
+                {binderHref ? (
+                  <Link
+                    href={binderHref}
+                    className="font-bold text-accent hover:underline"
+                  >
+                    {binderPhrase(item.binderName)} ›
+                  </Link>
+                ) : (
+                  binderPhrase(item.binderName)
+                )}
+              </>
+            }
           />
         </div>
 
-        <div className={single ? "flex" : "grid grid-cols-3 gap-2"}>
-          {shown.map((card) => (
-            <span
-              key={card.cardId}
-              title={card.cardName}
-              /* Ringed only when it is on YOUR list: the same green the
-                 board uses, for the same "this one concerns you". */
-              className={`block overflow-hidden rounded-[8px] border border-border bg-elevated ${
-                single ? "w-44" : "w-full"
-              } ${
-                card.onYourList
-                  ? "shadow-[0_0_14px_rgba(206,252,132,0.5)] ring-[3px] ring-accent"
-                  : ""
-              }`}
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {binderHref && (
+            <Link
+              href={binderHref}
+              aria-label={`Open ${binderPhrase(item.binderName)}`}
+              className={`relative flex aspect-[63/88] shrink-0 ${TILE_CLASS[size]}`}
             >
-              <span className="block aspect-[63/88] w-full">
-                {card.imageUrl && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={card.imageUrl}
-                    alt={card.cardName}
-                    loading="lazy"
-                    decoding="async"
-                    className="size-full object-contain"
-                  />
-                )}
+              <BinderCover
+                cover={isBinderCover(item.binderCover) ? item.binderCover : "charcoal"}
+                label={item.binderName ?? null}
+                size="fill"
+              />
+              {/* The door, so the cover reads as a thing to tap. */}
+              <span className="absolute inset-0 flex items-center justify-center">
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-accent px-2.5 py-1 text-xs font-extrabold text-accent-contrast">
+                  {OPEN_BINDER}
+                  <ChevronRight className="size-3" aria-hidden="true" />
+                </span>
               </span>
-            </span>
-          ))}
-          {more > 0 && (
-            <span className="flex aspect-[63/88] w-full items-center justify-center rounded-[8px] border border-border bg-elevated text-lg font-extrabold text-text-primary">
-              +{more}
-            </span>
+            </Link>
           )}
+          {shown.map((card, index) => (
+            <div key={card.cardId} className="flex shrink-0">
+              <FeedTile
+                imageUrl={card.imageUrl}
+                name={card.cardName}
+                cardNumber={card.cardNumber}
+                match={card.onYourList ? "exact" : null}
+                size={size}
+                siblings={shelf}
+                position={index}
+              />
+            </div>
+          ))}
+          {more > 0 &&
+            (binderHref ? (
+              <Link
+                href={binderHref}
+                className={`flex aspect-[63/88] shrink-0 items-center justify-center rounded-[8px] border border-border bg-elevated text-lg font-extrabold text-text-primary ${TILE_CLASS[size]}`}
+              >
+                +{more}
+              </Link>
+            ) : (
+              <span
+                className={`flex aspect-[63/88] shrink-0 items-center justify-center rounded-[8px] border border-border bg-elevated text-lg font-extrabold text-text-primary ${TILE_CLASS[size]}`}
+              >
+                +{more}
+              </span>
+            ))}
         </div>
 
         {item.onYourListCount > 0 && (

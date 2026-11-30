@@ -235,6 +235,7 @@ export function BinderView({
   pageQueues = null,
   openScan = null,
   wanted = {},
+  fresh = [],
 }: {
   binder: Binder;
   imagesEnabled: boolean;
@@ -260,6 +261,11 @@ export function BinderView({
   openScan?: string | null;
   /** Your binder up for trade: card id to how many people nearby want it. */
   wanted?: Readonly<Record<string, number>>;
+  /**
+   * Opened from a friend's pickup (2026-11-29): the cards that just went
+   * in. They wear NEW, and the binder opens on the page of the first.
+   */
+  fresh?: readonly string[];
 }) {
   const router = useRouter();
   const [settings, setSettings] = useState(() => settingsOf(binder));
@@ -273,7 +279,14 @@ export function BinderView({
     setCards(binder.cards);
   }
 
-  const [at, setAt] = useState(0);
+  /* From a pickup: open on the page of the first card that just went in. */
+  const [at, setAt] = useState(() => {
+    const first = binder.cards
+      .filter((card) => fresh.includes(card.cardId))
+      .sort((a, b) => a.pocket - b.pocket)[0];
+    return first ? Math.floor(first.pocket / POCKETS_PER_PAGE) : 0;
+  });
+  const freshIds = useMemo(() => new Set(fresh), [fresh]);
   const [onHuntsOnly, setOnHuntsOnly] = useState(false);
   /** The Add cards sheet, open, and the pocket that opened it, or the page to retake. */
   const [adding, setAdding] = useState<{
@@ -715,6 +728,7 @@ export function BinderView({
                           card={card}
                           imagesEnabled={imagesEnabled}
                           wanted={settings.forTrade && wantedIds.has(card.cardId)}
+                          fresh={freshIds.has(card.cardId)}
                         />
                       }
                     />

@@ -36,7 +36,8 @@ export function FeedPerson({
   ring: string | null;
   aura?: string | null;
   /** The quiet line under the name. */
-  detail: string;
+  /** A line, or a line with a link in it (a pickup's binder). */
+  detail: React.ReactNode;
   size?: "sm" | "md";
 }) {
   /* A guest who never typed a name is still a person in the room. */

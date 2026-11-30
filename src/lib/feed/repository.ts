@@ -482,6 +482,10 @@ export interface AddedItem {
   binderName?: string;
   /** The binder to open, null for the Trade binder. */
   binderId?: string | null;
+  /** The binder's cover (binder-covers), for its tile at the head of the row. */
+  binderCover?: string;
+  /** Every card that went in, for NEW on the binder's pockets when opened. */
+  cardIds?: string[];
   postedAt?: string;
   likes?: number;
   comments?: number;

@@ -60,6 +60,7 @@ export function BinderCover({
   label,
   size = "sm",
   plain = false,
+  box: boxOverride,
 }: {
   cover: BinderCoverId;
   /** The binder's name, embossed; nothing on a swatch. */
@@ -67,9 +68,17 @@ export function BinderCover({
   size?: BinderCoverSize;
   /** A swatch: the body, the spine and the zipper, no name. */
   plain?: boolean;
+  /**
+   * An exact box instead of a named size: a pickup's binder tile stands
+   * as tall as the cards beside it (2026-11-29). The name scales with it.
+   */
+  box?: { width: number; height: number };
 }) {
   const { edge, spine } = binderCover(cover);
-  const box = BOX[size];
+  const box = boxOverride ?? BOX[size];
+  const labelSize = boxOverride
+    ? Math.max(6, Math.round(boxOverride.width * 0.08))
+    : LABEL[size];
   const rightRadius = Math.round(box.width * 0.1);
   const inset = Math.round(box.width * 0.04);
   const pull = {
@@ -176,7 +185,7 @@ export function BinderCover({
             right: "8%",
             color: colors[spine],
             opacity: 0.85,
-            fontSize: LABEL[size],
+            fontSize: labelSize,
             fontWeight: "700",
             letterSpacing: 0.3,
             textShadowColor: "rgba(255,255,255,0.12)",

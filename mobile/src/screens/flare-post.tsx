@@ -41,8 +41,7 @@ import { CommentLine } from "../comment-line";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { PostSocialRow, type PostRef } from "../post-social";
 import { StorePostBody, StorePostHeader } from "../store-post-card";
-import { PickupCards } from "../pickup-card";
-import { pickupLine } from "../pickup-copy";
+import { PickupCards, PickupLine } from "../pickup-card";
 import { colors, gutter, spacing } from "../theme";
 import {
   AsyncButton,
@@ -311,6 +310,18 @@ export function FlarePostScreen({ postId }: { postId: string }) {
     );
   }
 
+  /* A pickup's binder, opened with its new cards marked NEW. */
+  const pickup = post.pickup;
+  const openBinder =
+    pickup?.binderId && post.author.playerId
+      ? () =>
+          navigation.navigate("Binder", {
+            playerId: post.author.playerId ?? undefined,
+            binderId: pickup.binderId ?? "",
+            fresh: pickup.cards.map((card) => card.cardId).join(","),
+          })
+      : null;
+
   /* The server's answer first, the re-read behind it: the review's
      "Sending…" follows the server, not the rebuild of this screen. The
      cards it took are patched on the post at once, so the row, the
@@ -431,13 +442,22 @@ export function FlarePostScreen({ postId }: { postId: string }) {
               frame={post.author.frame}
               ring={post.author.ring}
               aura={post.author.aura ?? null}
-              detail={pickupLine(post.pickup.cards.length, post.pickup.binderName)}
+              detail={
+                <PickupLine
+                  total={post.pickup.cards.length}
+                  binderName={post.pickup.binderName}
+                  onOpenBinder={openBinder}
+                />
+              }
               onOpen={(id) => navigation.navigate("PlayerProfile", { playerId: id })}
             />
             <PickupCards
               cards={post.pickup.cards.map((card) => ({ ...card, onYourList: false }))}
               total={post.pickup.cards.length}
               onYourListCount={0}
+              binderName={post.pickup.binderName}
+              binderCover={post.pickup.binderCover}
+              onOpenBinder={openBinder}
               social={null}
             />
           </>

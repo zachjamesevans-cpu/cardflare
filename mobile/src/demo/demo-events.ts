@@ -1,4 +1,5 @@
 import type {
+  Binder,
   CheckIn,
   FeedEntry,
   PostComment,
@@ -232,6 +233,7 @@ export function demoCheckIn(): CheckIn {
 /* ------------------------------------------------------------------ */
 
 const PICKUP_ID = "demo-pickup-kaito";
+const PICKUP_BINDER = "demo-binder-pc";
 const PICKUP_CARDS: DemoCardKey[] = ["shanksSec", "yamatoEb", "luffySr", "hancockEb"];
 
 const comment = (who: DemoPersonKey, minutes: number, body: string): PostComment => ({
@@ -323,8 +325,9 @@ export function demoPickupPost(): PostDetail {
     liked: pickup.liked,
     store: null,
     pickup: {
-      binderId: "demo-binder-pc",
+      binderId: PICKUP_BINDER,
       binderName: "PC",
+      binderCover: "gold",
       postedAt: ago(55),
       cards: pickupCards(),
     },
@@ -351,7 +354,9 @@ export function demoEventFeed(): FeedEntry[] {
       cards: pickupCards().map((card, index) => ({ ...card, onYourList: index === 0 })),
       postId: PICKUP_ID,
       binderName: "PC",
-      binderId: "demo-binder-pc",
+      binderId: PICKUP_BINDER,
+      binderCover: "gold",
+      cardIds: PICKUP_CARDS.map((key) => DEMO_CARDS[key].cardId),
       postedAt: ago(55),
       likes: pickup.likes,
       comments: pickup.thread.length,
@@ -415,4 +420,56 @@ export function demoEventFeed(): FeedEntry[] {
       tab: "following",
     },
   ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Kaito's PC binder, opened from the pickup                           */
+/* ------------------------------------------------------------------ */
+
+/** The binder the pickup's tile opens: older cards first, the new four
+    on page two, so it opens there with them marked NEW. */
+const PC_OLDER: DemoCardKey[] = [
+  "zoroSec",
+  "zoroEb",
+  "shanksSt",
+  "yamatoSec",
+  "sanjiSec",
+  "robinEb",
+  "aceEb",
+  "charizardBase",
+  "umbreonCol",
+  "rayquazaSl",
+];
+
+export function demoIsPickupBinder(playerId: string, binderId: string): boolean {
+  return playerId === PEOPLE.kaito.playerId && binderId === PICKUP_BINDER;
+}
+
+export function demoPickupBinder(): Binder {
+  const keys = [...PC_OLDER, ...PICKUP_CARDS];
+  return {
+    id: PICKUP_BINDER,
+    name: "PC",
+    forTrade: false,
+    ownerId: PEOPLE.kaito.playerId,
+    ownerName: PEOPLE.kaito.displayName,
+    yours: false,
+    isPublic: true,
+    layout: 3,
+    cover: "gold",
+    count: keys.length,
+    onYourHunts: 0,
+    cards: keys.map((key, pocket) => ({
+      entryId: `demo-pc-${key}`,
+      pocket,
+      cardId: DEMO_CARDS[key].cardId,
+      name: DEMO_CARDS[key].cardName,
+      number: DEMO_CARDS[key].cardNumber,
+      imageUrl: DEMO_CARDS[key].imageUrl,
+      printingLabel: DEMO_CARDS[key].printingLabel,
+      quantity: 1,
+      note: null,
+      onYourHunt: false,
+    })),
+  };
 }

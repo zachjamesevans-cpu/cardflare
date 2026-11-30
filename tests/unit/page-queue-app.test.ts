@@ -449,7 +449,7 @@ describe("the notice's link", () => {
     expect(src.follow.indexOf('href.startsWith("/profile/binders/")')).toBeLessThan(
       src.follow.indexOf('href === "/profile"'),
     );
-    expect(src.stack).toContain("scan?: string }");
+    expect(src.stack).toMatch(/scan\?: string;[\s\S]{0,160}fresh\?: string;\s*\}/);
     expect(src.stack).toContain("scan={route.params?.scan}");
   });
 

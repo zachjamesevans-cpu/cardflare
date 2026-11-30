@@ -72,8 +72,7 @@ import { NightsCodeButton } from "./nights";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { SharePostSheet, type SharedPost } from "../share-post-sheet";
 import { PostSocialRow, haveFor, type PostRef } from "../post-social";
-import { PickupCards } from "../pickup-card";
-import { pickupLine } from "../pickup-copy";
+import { PickupCards, PickupLine } from "../pickup-card";
 import { SEE_EVENT, eventUpdateTitle, eventUpdateWhen } from "../event-update-copy";
 import { StorePostCard } from "../store-post-card";
 import {
@@ -704,6 +703,23 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   const shown = shownFor(tab);
   /* The post whose comments are open in the sheet (comments-sheet.tsx). */
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  /* A friend's pickup opens its binder, its new cards marked NEW
+     (2026-11-29). Null with no binder to open: the Trade binder of an
+     older server, or no binder at all. */
+  const openPickupBinder = (item: {
+    playerId: string;
+    binderId?: string | null;
+    cardIds?: string[];
+    cards: { cardId: string }[];
+  }): (() => void) | null =>
+    item.binderId
+      ? () =>
+          navigation.navigate("Binder", {
+            playerId: item.playerId,
+            binderId: item.binderId ?? "",
+            fresh: (item.cardIds ?? item.cards.map((card) => card.cardId)).join(","),
+          })
+      : null;
   /* The threads of the first posts with comments, fetched quietly, so
      the comments sheet opens already full (comment-cache.ts). */
   const threadsAhead = shown
@@ -1717,7 +1733,13 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                         avatarUrl={item.avatarUrl}
                         frame={item.frame}
                         ring={item.ring}
-                        detail={pickupLine(item.total, item.binderName)}
+                        detail={
+                          <PickupLine
+                            total={item.total}
+                            binderName={item.binderName}
+                            onOpenBinder={openPickupBinder(item)}
+                          />
+                        }
                         onOpen={(id) =>
                           navigation.navigate("PlayerProfile", { playerId: id })
                         }
@@ -1730,6 +1752,9 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                       cards={item.cards}
                       total={item.total}
                       onYourListCount={item.onYourListCount}
+                      binderName={item.binderName}
+                      binderCover={item.binderCover}
+                      onOpenBinder={openPickupBinder(item)}
                       social={
                         item.postId
                           ? {

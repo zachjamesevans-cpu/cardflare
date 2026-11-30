@@ -32,7 +32,8 @@ import { cn } from "@/lib/cn";
  * the black page.
  */
 
-export type BinderCoverSize = "lg" | "sm" | "xs";
+/* fill: as big as its box, a pickup's tile beside the cards (2026-11-29). */
+export type BinderCoverSize = "lg" | "sm" | "xs" | "fill";
 
 /* lg 232x300: the binder page. sm 100x130: the Binders list.
    xs 58x76: swatches. The right corners are 10% of the width, so
@@ -41,6 +42,7 @@ const BOX: Record<BinderCoverSize, string> = {
   lg: "h-[300px] w-[232px] rounded-r-[23px]",
   sm: "h-[130px] w-[100px] rounded-r-[10px]",
   xs: "h-[76px] w-[58px] rounded-r-[6px]",
+  fill: "h-full w-full rounded-r-[10px]",
 };
 
 /* The zipper's track follows the body's corner, a little inside it. */
@@ -48,12 +50,14 @@ const TRACK: Record<BinderCoverSize, string> = {
   lg: "rounded-r-[18px]",
   sm: "rounded-r-[8px]",
   xs: "rounded-r-[4px]",
+  fill: "rounded-r-[8px]",
 };
 
 const LABEL: Record<BinderCoverSize, string> = {
   lg: "text-[12px]",
   sm: "text-[8px]",
   xs: "text-[5px]",
+  fill: "text-[9px]",
 };
 
 export function BinderCover({

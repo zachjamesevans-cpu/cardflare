@@ -83,9 +83,12 @@ describe("wanted nearby", () => {
   });
 
   it("marks the wanted pockets with ON YOUR HUNT's strip", () => {
-    expect(web.pockets).toContain('{card.onYourHunt ? "ON YOUR HUNT" : WANTED_STRIP}');
-    expect(app.binder).toContain(
-      'const strip = card.onYourHunt ? "ON YOUR HUNT" : wanted ? WANTED_STRIP : null;',
+    /* NEW, from a friend's pickup, sits between the two (2026-11-29). */
+    expect(web.pockets).toContain(
+      '{card.onYourHunt ? "ON YOUR HUNT" : fresh ? "NEW" : WANTED_STRIP}',
+    );
+    expect(app.binder).toMatch(
+      /const strip = card\.onYourHunt\s*\?\s*"ON YOUR HUNT"\s*:\s*fresh\s*\?\s*"NEW"\s*:\s*wanted\s*\?\s*WANTED_STRIP\s*:\s*null;/,
     );
   });
 });

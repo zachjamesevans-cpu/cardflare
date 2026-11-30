@@ -127,6 +127,8 @@ export interface PickupHeader {
   binderId: string | null;
   /** The binder's name; "Trade" for the Trade binder. */
   binderName: string;
+  /** The binder's cover, for its tile at the head of the row. */
+  binderCover: string;
   postedAt: string;
   cards: {
     cardId: string;
@@ -238,7 +240,7 @@ async function pickupPostContext(postId: string): Promise<PostContext | null> {
     row.binder_id
       ? admin
           .from("binders")
-          .select("name, is_public")
+          .select("name, is_public, cover")
           .eq("id", row.binder_id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
@@ -269,6 +271,7 @@ async function pickupPostContext(postId: string): Promise<PostContext | null> {
     pickup: {
       binderId: row.binder_id,
       binderName: binder.data?.name ?? "Trade",
+      binderCover: binder.data?.cover ?? "charcoal",
       postedAt: row.updated_at,
       cards: (row.card_ids ?? []).flatMap((cardId) => {
         const card = cards.get(cardId);

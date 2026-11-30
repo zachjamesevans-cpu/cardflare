@@ -5,6 +5,8 @@ import {
   demoCheckIn,
   demoEventFeed,
   demoIsPickup,
+  demoIsPickupBinder,
+  demoPickupBinder,
   demoIsRoom,
   demoPeek,
   demoPickupComment,
@@ -369,6 +371,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       if (parts.length === 3) {
         const profile = demoProfile(parts[2]);
         if (profile) return { value: profile };
+      }
+      /* Kaito's PC binder, the pickup's tile's door (demo-events.ts). */
+      if (parts[3] === "binders" && parts[4] && demoIsPickupBinder(parts[2], parts[4])) {
+        return { value: { binder: demoPickupBinder() } };
       }
       if (parts[3] === "people") return { value: demoPeople(parts[2]) };
       if (parts[3] === "binders") return { value: { binders: [] } };
