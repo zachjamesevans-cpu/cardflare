@@ -1,11 +1,13 @@
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
+import { ROOM_HELP_LINES, ROOM_HELP_TITLE } from "./room-help-copy";
 import { GAME_TLDRS, NIGHT_BASICS } from "./tournament-tldr";
 import { Tap } from "./ui";
 import { colors, radius, spacing } from "./theme";
 
 /**
- * A first tournament, explained - the app's copy of /tournaments.
+ * The room, explained, then a first tournament - behind the ? at the
+ * top of the room. The tournament half is the app's copy of /tournaments.
  *
  * A modal rather than a screen, because the person reading it is
  * standing in a shop deciding whether to sit down, one tap from the
@@ -34,9 +36,29 @@ export function TournamentHelpModal({
           }}
         >
           <ScrollView contentContainerStyle={{ padding: spacing(4), gap: spacing(4) }}>
-            <View style={{ gap: spacing(1) }}>
+            {/* The room first: everything it has to explain lives here
+                (src/room-help-copy.ts), the website's words. */}
+            <View style={{ gap: spacing(2) }}>
               <Text
                 style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800" }}
+              >
+                {ROOM_HELP_TITLE}
+              </Text>
+              {ROOM_HELP_LINES.map((line, index) => (
+                <View key={index} style={{ flexDirection: "row", gap: spacing(2) }}>
+                  <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 14 }}>
+                    •
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 14, flex: 1 }}>
+                    {line}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={{ gap: spacing(1) }}>
+              <Text
+                style={{ color: colors.textPrimary, fontSize: 18, fontWeight: "800" }}
               >
                 New to tournaments?
               </Text>

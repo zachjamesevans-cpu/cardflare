@@ -94,8 +94,6 @@ describe("which view the page draws", () => {
 
   it("keeps the notes, the closed and pending lines, the ticker and the tour in both", () => {
     for (const marker of [
-      "did not fit",
-      "You were already in this room",
       '{phase === "early" && <EarlyBanner />}',
       '"Not open yet"',
       "<RoomTicker",

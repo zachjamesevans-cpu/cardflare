@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { CircleHelp, Timer } from "lucide-react";
+import { Timer } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
+import { RoomHelpButton } from "@/components/events/room-help";
 import { GoingButton } from "@/components/nights/going-button";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import { FollowStoreButton } from "@/components/stores/follow-store-button";
@@ -88,7 +89,7 @@ export function NightHeader({
   name,
   when,
   remoteHref,
-  helpHref,
+  helpFrom,
   line,
   roomCount = null,
 }: {
@@ -105,7 +106,8 @@ export function NightHeader({
   /** The timer remote, for an organizer of this store; null draws no icon. */
   remoteHref: string | null;
   /** The "how a night works" page; null draws no icon. */
-  helpHref: string | null;
+  /** Where the ? sheet's tournament guide returns to. */
+  helpFrom: string;
   /**
    * The RSVP and the count, while the night can be joined; null on a
    * night that is over or never opened, which has nothing to RSVP to.
@@ -141,20 +143,16 @@ export function NightHeader({
         <h1 className="min-w-0 text-xl font-bold tracking-tight text-text-primary uppercase">
           {name}
         </h1>
-        {(remoteHref || helpHref) && (
+        {
           <div className="flex shrink-0 items-center gap-2">
             {remoteHref && (
               <RoundLink href={remoteHref} label="Timer remote" tone="accent">
                 <Timer className="size-4" aria-hidden="true" />
               </RoundLink>
             )}
-            {helpHref && (
-              <RoundLink href={helpHref} label="How a night works" tone="muted">
-                <CircleHelp className="size-4" aria-hidden="true" />
-              </RoundLink>
-            )}
+            <RoomHelpButton from={helpFrom} />
           </div>
-        )}
+        }
       </div>
 
       {when && <p className="text-sm text-text-secondary">{when}</p>}

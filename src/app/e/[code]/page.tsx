@@ -49,7 +49,6 @@ import { isGameSlug, type GameSlug } from "@/lib/players/games-catalog";
 import { getViewer } from "@/lib/auth/session";
 import { accountIdentity } from "@/lib/players/account-identity";
 import { postFlaresOnJoin } from "@/lib/events/auto-post";
-import { MAX_FLARES } from "@/lib/lists/schema";
 import { linkSessionToPlayer } from "@/lib/players/accounts";
 import { hasLocal, saveLocal } from "@/lib/players/locals";
 import { huntsFor } from "@/lib/players/hunts";
@@ -97,16 +96,6 @@ function Unavailable() {
   );
 }
 
-/** A short note under the header, in the accent's tint: not a card. */
-function Note({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-[var(--radius-control)] border border-accent/30 bg-accent/[0.07] px-3 py-2 text-sm">
-      <p className="font-semibold text-text-primary">{title}</p>
-      <p className="text-text-secondary">{children}</p>
-    </div>
-  );
-}
-
 /**
  * Where the printed QR code points.
  *
@@ -142,17 +131,6 @@ async function RoomBody({
   normalized: string;
   params_: { resumed?: string; skipped?: string; g?: string };
 }) {
-  /*
-   * Set by the join action when the tap picked up a seat this account
-   * already had: from the app, or from this browser earlier. Saying so is
-   * the point: a join that appears to do nothing is exactly what a duplicate
-   * used to look like from the inside.
-   */
-  const resumed = params_.resumed === "1";
-  /* Set by the join when the player's list was longer than the board
-     holds. Said once, on arrival, rather than going quiet. */
-  const skipped = Math.max(0, Math.min(999, Number(params_.skipped) || 0));
-
   /*
    * The scan's game, when the code came off a tournament's own screen.
    * `?g=one-piece` puts that TCG first for this room's card search, so
@@ -676,7 +654,7 @@ async function RoomBody({
           : nightWhenLine(event.startsAt, event.endsAt, event.storeTimeZone)
       }
       remoteHref={remoteHref}
-      helpHref={`/tournaments?from=${encodeURIComponent(`/e/${normalized}`)}`}
+      helpFrom={`/e/${normalized}`}
       line={
         readable && night
           ? {
@@ -717,7 +695,7 @@ async function RoomBody({
       }
       location={location}
       remoteHref={remoteHref}
-      helpHref={null}
+      helpFrom={`/e/${normalized}`}
       people={
         inRoom && session
           ? {
@@ -740,20 +718,9 @@ async function RoomBody({
           there are no timers. */}
       {live && <RoomTimers initial={roomTimers} code={normalized} />}
 
-      {inRoom && skipped > 0 && (
-        <Note title={`${skipped} of your Flares did not fit`}>
-          The board holds {MAX_FLARES} per player. The rest stay on your list, and the
-          Feed still shows them.
-        </Note>
-      )}
-
-      {inRoom && resumed && (
-        <Note title="You were already in this room">
-          Same seat, same Flares, same binder. Your account is one player here however
-          you got in, so nothing was posted twice.
-        </Note>
-      )}
-
+      {/* A resumed seat and a board that held fewer Flares than you
+          have are explained behind the ? (RoomHelpButton), not said in
+          the room (2026-11-29). */}
       {phase === "early" && <EarlyBanner />}
 
       {/* "Not open yet" and "This room has closed" keep their lines,

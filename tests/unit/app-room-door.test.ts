@@ -38,7 +38,7 @@ describe("the header", () => {
   it("is the one NightHeader, with the remote and the help door at the name's end", () => {
     const top = joined.slice(0, joined.indexOf("THE BOARD:"));
     expect(top).toMatch(
-      /<NightHeader[\s\S]*?right=\{[\s\S]*?<RemoteEntry \/>[\s\S]*?<DoorIconButton[\s\S]*?icon="help-circle-outline"[\s\S]*?label="How a night works"/,
+      /<NightHeader[\s\S]*?right=\{[\s\S]*?<RemoteEntry \/>[\s\S]*?<DoorIconButton[\s\S]*?icon="help-circle-outline"[\s\S]*?label=\{ROOM_HELP_LABEL\}/,
     );
     expect(top).toContain("setTournamentHelp(true)");
     /* Both come from one place, so they cannot drift apart. */

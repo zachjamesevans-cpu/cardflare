@@ -83,6 +83,7 @@ import { inRailOrder } from "../rail-order";
 import { AccountPitch } from "../account-pitch";
 import { RoomTimersCard } from "../room-timers";
 import { OpenToTradesTag } from "../open-to-trades-tag";
+import { ROOM_HELP_LABEL } from "../room-help-copy";
 import { TournamentHelpModal } from "../tournament-help";
 import { PlayerAvatar } from "../player-avatar";
 import { PlayerPeekModal } from "../player-peek";
@@ -459,15 +460,6 @@ function RoomScreen({
   /* The first-tournament guide, folded behind its link. */
   const [tournamentHelp, setTournamentHelp] = useState(false);
 
-  /*
-   * The join resumed a seat this account already had. Kept for the visit
-   * rather than the session: it answers "did my tap do anything", and once
-   * the player is reading the board the answer has been given.
-   */
-  const [resumed, setResumed] = useState(false);
-  /* How many of the account's Flares did not fit on the board at the
-     join, and what the board holds. Said once, like `resumed`. */
-  const [skipped, setSkipped] = useState<{ count: number; cap: number } | null>(null);
 
   /*
    * The viewer's matches at this night: who has what they want, who
@@ -682,8 +674,6 @@ function RoomScreen({
 
   useEffect(() => {
     setState(null);
-    setResumed(false);
-    setSkipped(null);
     setExpandedGroups({});
     setMatches(null);
     matchesAt.current = 0;
@@ -754,19 +744,10 @@ function RoomScreen({
     setBusy(true);
     setError(null);
     try {
-      const result = await joinRoom(code, name.trim() || undefined);
-      /*
-       * The account was already in here from the website or an earlier
-       * install, and this tap picked that seat up. Said out loud because
-       * silence is what the duplicate looked like: two of you on the board
-       * and no sign anything had gone wrong.
-       */
-      setResumed(Boolean(result.resumed));
-      setSkipped(
-        result.skipped && result.skipped > 0
-          ? { count: result.skipped, cap: result.boardCap ?? 100 }
-          : null,
-      );
+      /* A resumed seat and a board that held fewer Flares than you
+         have are explained behind the ? (src/room-help-copy.ts), not
+         said in the room (2026-11-29). */
+      await joinRoom(code, name.trim() || undefined);
       await refresh();
     } catch (caught) {
       // The reason is named so a field report can say what actually failed.
@@ -1179,7 +1160,7 @@ function RoomScreen({
                   event page. */}
               <DoorIconButton
                 icon="help-circle-outline"
-                label="How a night works"
+                label={ROOM_HELP_LABEL}
                 onPress={() => setTournamentHelp(true)}
               />
             </>
@@ -1271,20 +1252,6 @@ function RoomScreen({
         {/* The wall's clocks, for a seat that cannot see the wall, or
             somebody who stepped out with the room in their pocket. */}
         <RoomTimersCard timers={state.timers} />
-
-        {/* The same words the website uses, for the same moment. */}
-        {skipped && (
-          <Muted>
-            {`${skipped.count} of your Flares did not fit. The board holds ${skipped.cap} per player. The rest stay on your list, and the Feed still shows them.`}
-          </Muted>
-        )}
-
-        {resumed && (
-          <Muted>
-            You were already in this room. Same seat, same Flares, same binder: your
-            account is one player here however you got in, so nothing was posted twice.
-          </Muted>
-        )}
 
         {/*
          * THE BOARD: every Flare at this Night, grouped under whoever
