@@ -476,3 +476,18 @@ export async function supportUnread(playerId: string): Promise<{
     (rows ?? []).reduce((total, row) => total + row.unread, 0);
   return { mine, support: sum(support), suggestions: sum(suggestions) };
 }
+
+/** Admin list: which of these players have support access. */
+export async function supportAccessFor(playerIds: string[]): Promise<Set<string>> {
+  if (!isSupabaseConfigured() || playerIds.length === 0) return new Set();
+  const { data, error } = await getSupabaseAdmin()
+    .from("players")
+    .select("id")
+    .in("id", playerIds)
+    .eq("support_access", true);
+  if (error) {
+    if (error.code !== "42703") console.error("Could not read support access", error);
+    return new Set();
+  }
+  return new Set((data ?? []).map((row) => row.id));
+}

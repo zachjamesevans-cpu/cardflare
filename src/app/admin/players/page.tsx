@@ -12,6 +12,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { avatarDiagnostics } from "@/lib/admin/avatar-check";
 import { searchPlayers } from "@/lib/admin/grants";
 import { listPlayersForAdmin, playerForUser } from "@/lib/players/accounts";
+import { supportAccessFor } from "@/lib/support/support";
 
 export const metadata: Metadata = {
   title: "Players",
@@ -79,6 +80,8 @@ export default async function AdminPlayersPage({
   ]);
 
   const facts = new Map(players.map((player) => [player.id, player]));
+  /* Who answers for cardflare, for the checkbox in each row (2026-11-29). */
+  const supportStaff = await supportAccessFor(found.map((player) => player.id));
 
   /* Newest first is what the search returns; the other two orders are
      the audit's: who has actually been in a room lately, and a name to
@@ -195,6 +198,7 @@ export default async function AdminPlayersPage({
                   tier={player.tier}
                   joinedAt={player.createdAt}
                   lastActiveAt={facts.get(player.id)?.lastActiveAt ?? null}
+                  supportAccess={supportStaff.has(player.id)}
                 />
               ))}
               {/* Invitations are not search results: they have no

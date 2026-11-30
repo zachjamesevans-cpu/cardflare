@@ -17,6 +17,7 @@ import {
 
 import { EditPlayerTier } from "@/components/admin/edit-player-form";
 import { PlayerAccountControls } from "@/components/admin/player-account-controls";
+import { SupportAccessToggle } from "@/components/admin/support-access-toggle";
 import { DeletePanel } from "@/components/admin/delete-panel";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { Badge } from "@/components/ui/card";
@@ -84,6 +85,7 @@ export function AdminPlayerRow({
   tier,
   joinedAt,
   lastActiveAt,
+  supportAccess = false,
 }: {
   playerId: string;
   displayName: string;
@@ -103,6 +105,8 @@ export function AdminPlayerRow({
   joinedAt: string;
   /** Last seen in a room, or null for an account that never joined one. */
   lastActiveAt: string | null;
+  /** May answer the Support and Suggestions inboxes (2026-11-29). */
+  supportAccess?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -231,6 +235,10 @@ export function AdminPlayerRow({
           />
 
           <EditPlayerTier playerId={playerId} tier={tier} />
+
+          {/* Who answers for cardflare (2026-11-29): the founder looked for
+              it here, under the player's name. */}
+          <SupportAccessToggle playerId={playerId} current={supportAccess} />
 
           <form action={grant} className="flex flex-col gap-2">
             <input type="hidden" name="playerId" value={playerId} />
