@@ -3685,6 +3685,8 @@ export interface PostDetail {
   pickup?: {
     binderId: string | null;
     binderName: string;
+    /** The binder's cover, for its tile. Absent from an older server. */
+    binderCover?: string;
     postedAt: string;
     cards: { cardId: string; cardName: string; cardNumber: string; imageUrl: string | null }[];
   } | null;
@@ -4183,6 +4185,10 @@ export type FeedItem =
       /** "PC binder"; "Trade" for the Trade binder. */
       binderName?: string;
       binderId?: string | null;
+      /** The binder's cover, for its tile at the head of the row. */
+      binderCover?: string;
+      /** Every card that went in, for NEW on the binder's pockets. */
+      cardIds?: string[];
       postedAt?: string;
       likes?: number;
       comments?: number;

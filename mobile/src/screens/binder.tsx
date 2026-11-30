@@ -245,6 +245,7 @@ export function BinderScreen({
   binderId,
   nightId,
   scan,
+  fresh,
 }: {
   playerId?: string;
   /** The binder's uuid. */
@@ -253,6 +254,12 @@ export function BinderScreen({
   nightId?: string;
   /** Opened from a "pages ready" notice: the queue whose check opens. */
   scan?: string;
+  /**
+   * Opened from a friend's pickup in the Feed (2026-11-29): the card ids
+   * that just went in, comma-separated. Those pockets wear NEW and the
+   * binder opens on the page of the first, for this visit only.
+   */
+  fresh?: string;
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const id = binderId || "";
@@ -512,6 +519,11 @@ export function BinderScreen({
     () => [...(binder?.cards ?? [])].sort((a, b) => a.pocket - b.pocket),
     [binder?.cards],
   );
+  /* The pickup's cards, from the Feed: NEW on their pockets. */
+  const freshIds = useMemo(
+    () => new Set((fresh ?? "").split(",").filter(Boolean)),
+    [fresh],
+  );
   /* A visitor's "On your hunts" packs the matches page by page from
      the first pocket: gaps are the owner's, not a filter's. */
   /* Memoised: the filtered list is new objects, and a page that is
@@ -590,6 +602,19 @@ export function BinderScreen({
     reach(next);
     pager.current?.scrollTo({ x: next * pageWidthRef.current, animated: true });
   };
+
+  /* From a pickup: open on the page of the first card that just went
+     in, once, as soon as the binder and the pager's width are known. */
+  const freshTurned = useRef(false);
+  useEffect(() => {
+    if (freshTurned.current || freshIds.size === 0 || pageWidth <= 0) return;
+    const first = allCards.find((card) => freshIds.has(card.cardId));
+    if (!first) return;
+    freshTurned.current = true;
+    const target = Math.floor(first.pocket / POCKETS_PER_PAGE);
+    if (target > 0) setTimeout(() => turnTo(target), 250);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allCards, freshIds, pageWidth]);
 
   const drag = useDragToPocket({
     /* Only the owner, and only once the fresh read has landed: a card
@@ -1062,6 +1087,7 @@ export function BinderScreen({
                       onAdd={onAdd}
                       offer={offer}
                       wanted={wantedIds}
+                      fresh={freshIds}
                     />
                   );
                 })}
@@ -1792,6 +1818,7 @@ const BinderPage = memo(function BinderPage({
   onAdd,
   offer,
   wanted,
+  fresh,
 }: {
   page: number;
   geometry: Geometry;
@@ -1811,6 +1838,8 @@ const BinderPage = memo(function BinderPage({
   offer: BinderOffer | null;
   /** Card ids somebody nearby wants: those pockets wear the strip. */
   wanted: ReadonlySet<string>;
+  /** Card ids that just went in, from a pickup: NEW on their pockets. */
+  fresh: ReadonlySet<string>;
 }) {
   const { pocketWidth, pocketHeight } = geometry;
   /* The page's first empty pocket says "+ Add"; the rest stay quiet. */
@@ -1850,6 +1879,7 @@ const BinderPage = memo(function BinderPage({
               targeted={placeholder && landing}
               offer={offer}
               wanted={wanted.has(card.cardId)}
+              fresh={fresh.has(card.cardId)}
             />
           </Animated.View>
         );
@@ -1879,12 +1909,14 @@ function samePage(
     onAdd: (pocket: number) => void;
     offer: BinderOffer | null;
     wanted: ReadonlySet<string>;
+    fresh: ReadonlySet<string>;
   },
   after: typeof before,
 ): boolean {
   return (
     before.page === after.page &&
     before.wanted === after.wanted &&
+    before.fresh === after.fresh &&
     before.geometry === after.geometry &&
     before.shelf === after.shelf &&
     before.shelfAt === after.shelfAt &&
@@ -1921,6 +1953,7 @@ const BinderPocket = memo(function BinderPocket({
   targeted,
   offer,
   wanted,
+  fresh,
 }: {
   card: BinderCard;
   /** This pocket's place on its page. */
@@ -1936,11 +1969,19 @@ const BinderPocket = memo(function BinderPocket({
   offer: BinderOffer | null;
   /** Somebody nearby wants it: the owner's strip at the foot. */
   wanted: boolean;
+  /** Just went in, from a friend's pickup: NEW at the foot. */
+  fresh: boolean;
 }) {
   const { pocketWidth: width } = geometry;
   /* The strip at the foot: the visitor's ON YOUR HUNT, or the owner's
      WANTED NEARBY. Never both; the owner has no hunts on their own. */
-  const strip = card.onYourHunt ? "ON YOUR HUNT" : wanted ? WANTED_STRIP : null;
+  const strip = card.onYourHunt
+    ? "ON YOUR HUNT"
+    : fresh
+      ? "NEW"
+      : wanted
+        ? WANTED_STRIP
+        : null;
 
   return (
     <Pocket
@@ -2013,12 +2054,14 @@ function samePocket(
     targeted: boolean;
     offer: BinderOffer | null;
     wanted: boolean;
+    fresh: boolean;
   },
   after: typeof before,
 ): boolean {
   return (
     sameShallow(before.card, after.card) &&
     before.wanted === after.wanted &&
+    before.fresh === after.fresh &&
     before.index === after.index &&
     before.geometry === after.geometry &&
     before.shelf === after.shelf &&

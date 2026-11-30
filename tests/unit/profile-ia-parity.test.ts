@@ -385,7 +385,7 @@ describe("the binder page, by id", () => {
     expect(web.oldPlayerBinder).toContain("redirect(`/p/${playerId}?tab=binders`)");
     /* The app's Binder screen takes the id, always. */
     expect(app.stack).toMatch(
-      /Binder:\s+\|? ?\{ playerId\?: string; binderId: string; nightId\?: string; scan\?: string \}/,
+      /Binder:\s+\|? ?\{\s*playerId\?: string;\s*binderId: string;\s*nightId\?: string;\s*scan\?: string;/,
     );
     expect(app.stack).toMatch(/name="Hunts"/);
     expect(app.stack).toContain("<HuntsScreen");

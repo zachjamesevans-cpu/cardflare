@@ -17,13 +17,21 @@ export function binderPhrase(name: string | null | undefined): string {
   return /binder$/i.test(trimmed) ? `their ${trimmed}` : `their ${trimmed} binder`;
 }
 
+/** "added 3 cards to", before the binder's name, which is a link. */
+export function pickupLead(total: number): string {
+  return `added ${total === 1 ? "a card" : `${total} cards`} to`;
+}
+
 /** "added 3 cards to their PC binder". */
 export function pickupLine(
   total: number,
   binderName: string | null | undefined,
 ): string {
-  return `added ${total === 1 ? "a card" : `${total} cards`} to ${binderPhrase(binderName)}`;
+  return `${pickupLead(total)} ${binderPhrase(binderName)}`;
 }
+
+/** The binder tile's door, at the head of a pickup's row. */
+export const OPEN_BINDER = "Open";
 
 /** "2 you're looking for", in the accent. */
 export function lookingForLine(count: number): string {

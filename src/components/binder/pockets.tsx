@@ -44,12 +44,15 @@ export function PocketTile({
   imagesEnabled,
   dim = false,
   wanted = false,
+  fresh = false,
   children,
 }: {
   card: PocketCard;
   imagesEnabled: boolean;
   /** The owner's card somebody nearby wants: the WANTED NEARBY strip. */
   wanted?: boolean;
+  /** Just went in, opened from a friend's pickup: the NEW strip. */
+  fresh?: boolean;
   /** Faded: a hunt's card with every copy found. */
   dim?: boolean;
   /** Anything else drawn over the art: a hunt's check or count chip. */
@@ -96,9 +99,9 @@ export function PocketTile({
       {card.quantity !== undefined && (
         <QuantityBadge quantity={card.quantity} className="absolute top-1 left-1" />
       )}
-      {(card.onYourHunt || wanted) && (
+      {(card.onYourHunt || fresh || wanted) && (
         <span className="absolute inset-x-0 bottom-0 bg-accent py-0.5 text-center text-[8px] font-bold tracking-wider text-accent-contrast uppercase">
-          {card.onYourHunt ? "ON YOUR HUNT" : WANTED_STRIP}
+          {card.onYourHunt ? "ON YOUR HUNT" : fresh ? "NEW" : WANTED_STRIP}
         </span>
       )}
       {children}

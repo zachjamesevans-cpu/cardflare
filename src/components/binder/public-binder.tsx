@@ -32,9 +32,12 @@ export async function PublicBinder({
   playerId,
   binderId,
   nightId = null,
+  fresh = [],
 }: {
   playerId: string;
   binderId: string;
+  /** Opened from a friend's pickup: the card ids that just went in. */
+  fresh?: readonly string[];
   /**
    * Opened from a night's attendee page: a binder the owner is bringing
    * there, which may be private and shown to that night's attendees by
@@ -103,6 +106,7 @@ export async function PublicBinder({
         offerAs={offerAs}
         nightId={nightId}
         scanRights={rights}
+        fresh={fresh}
         footer={
           other ? (
             /* The message door, under the same block rule as the

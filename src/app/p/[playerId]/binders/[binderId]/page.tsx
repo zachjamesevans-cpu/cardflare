@@ -29,9 +29,17 @@ export default async function PlayerBinderPage({
   searchParams,
 }: {
   params: Promise<{ playerId: string; binderId: string }>;
-  searchParams: Promise<{ night?: string | string[] }>;
+  searchParams: Promise<{ night?: string | string[]; fresh?: string | string[] }>;
 }) {
-  const [{ playerId, binderId }, { night }] = await Promise.all([params, searchParams]);
+  const [{ playerId, binderId }, { night, fresh }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  /* ?fresh=<card ids>: opened from a friend's pickup in the Feed. */
+  const freshIds = (typeof fresh === "string" ? fresh : "")
+    .split(",")
+    .filter((id) => z.guid().safeParse(id).success)
+    .slice(0, 60);
   /* ?night=<event id>: opened from a night's "Binders they're bringing". */
   const nightId = nightSchema.safeParse(night);
   return (
@@ -39,6 +47,7 @@ export default async function PlayerBinderPage({
       playerId={playerId}
       binderId={binderId}
       nightId={nightId.success ? nightId.data : null}
+      fresh={freshIds}
     />
   );
 }

@@ -255,7 +255,14 @@ export type StackParams = {
    * notice, the website's ?scan=: its check opens over the binder.
    */
   Binder:
-    | { playerId?: string; binderId: string; nightId?: string; scan?: string }
+    | {
+        playerId?: string;
+        binderId: string;
+        nightId?: string;
+        scan?: string;
+        /** From a friend's pickup: the new card ids, comma-separated. */
+        fresh?: string;
+      }
     | undefined;
   /** Every shape a Feed post can take, drawn with made-up data. See
       src/screens/lab.tsx - it reaches nothing and posts nothing. */
@@ -1262,6 +1269,7 @@ function AppGates() {
                 binderId={route.params?.binderId}
                 nightId={route.params?.nightId}
                 scan={route.params?.scan}
+                fresh={route.params?.fresh}
               />
             )}
           </Stack.Screen>

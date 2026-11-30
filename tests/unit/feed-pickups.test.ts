@@ -69,10 +69,15 @@ describe("a pickup is a post", () => {
 
   it("is drawn with its art and its thread, on both platforms", () => {
     const web = read("src/components/feed/feed-items.tsx");
-    expect(web).toContain("pickupLine(item.total, item.binderName)");
+    /* The binder leads the row and its name is a link (2026-11-29). */
+    expect(web).toContain("{`${pickupLead(item.total)} `}");
+    expect(web).toContain('size="fill"');
+    expect(web).toContain("/binders/${item.binderId}?fresh=");
     expect(web).toMatch(/item\.postId && \(\s*<PostSocial/);
     const app = read("mobile/src/screens/home.tsx");
-    expect(app).toContain("pickupLine(item.total, item.binderName)");
+    expect(app).toContain("<PickupLine");
+    expect(app).toContain("onOpenBinder={openPickupBinder(item)}");
+    expect(read("mobile/src/pickup-card.tsx")).toContain("<BinderCover");
     expect(app).toContain("<PickupCards");
     expect(read("mobile/src/screens/flare-post.tsx")).toContain(") : post.pickup ? (");
   });

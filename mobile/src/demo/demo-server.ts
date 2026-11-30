@@ -1,5 +1,20 @@
 import type { FeedCard } from "../api";
 import type { WantedSort } from "../nearby-shared";
+import {
+  DEMO_STORE,
+  demoCheckIn,
+  demoEventFeed,
+  demoIsPickup,
+  demoIsPickupBinder,
+  demoPickupBinder,
+  demoIsRoom,
+  demoPeek,
+  demoPickupComment,
+  demoPickupLike,
+  demoPickupPost,
+  demoRoom,
+  demoTakeDown,
+} from "./demo-events";
 import { PEOPLE } from "./demo-people";
 import {
   demoAnswerTrade,
@@ -233,7 +248,52 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
 
   /* --- Reads ------------------------------------------------------ */
   if (method === "GET") {
-    if (route === "/api/v1/feed") return { value: demoFeed() };
+    if (route === "/api/v1/feed") {
+      /* The store night's kinds lead Following (demo-events.ts), under
+         your own posts, which a new one still lands on top of. */
+      const feed = demoFeed();
+      const own = feed.items.findIndex(
+        (item) => !(item.kind === "hunt" && "yours" in item && item.yours),
+      );
+      const at = own === -1 ? feed.items.length : own;
+      return {
+        value: {
+          ...feed,
+          items: [...feed.items.slice(0, at), ...demoEventFeed(), ...feed.items.slice(at)],
+        },
+      };
+    }
+    /* The store the phone is standing in, its room and the banner's look
+       inside it (demo-events.ts). */
+    if (route === "/api/v1/stores/here") return { value: { store: DEMO_STORE } };
+    if (route === "/api/v1/stores/peek") return { value: demoPeek() };
+    if (parts.length === 4 && parts[2] === "rooms" && demoIsRoom(parts[3])) {
+      return { value: demoRoom(parts[3]) };
+    }
+    if (parts.length === 4 && parts[2] === "posts" && demoIsPickup(parts[3])) {
+      return { value: { post: demoPickupPost() } };
+    }
+    /* /api/v1/posts/:id/comments: the comments sheet's own read, for any
+       made-up post, so the thread opens in demo mode as it does for real. */
+    if (
+      parts.length === 5 &&
+      parts[2] === "posts" &&
+      parts[4] === "comments" &&
+      (demoIsPickup(parts[3]) || isDemoId(parts[3]))
+    ) {
+      const thread = demoIsPickup(parts[3])
+        ? demoPickupPost().thread
+        : (demoPost(parts[3])?.thread ?? []);
+      return {
+        value: {
+          comments: thread.map((line) => ({
+            ...line,
+            mine: line.playerId === me.playerId,
+            deletable: line.playerId === me.playerId,
+          })),
+        },
+      };
+    }
     if (route === "/api/v1/nearby/wanted") {
       const sort = /[?&]sort=(most|closest|newest)/.exec(path)?.[1] ?? "most";
       return { value: demoWanted(sort as WantedSort) };
@@ -312,6 +372,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         const profile = demoProfile(parts[2]);
         if (profile) return { value: profile };
       }
+      /* Kaito's PC binder, the pickup's tile's door (demo-events.ts). */
+      if (parts[3] === "binders" && parts[4] && demoIsPickupBinder(parts[2], parts[4])) {
+        return { value: { binder: demoPickupBinder() } };
+      }
       if (parts[3] === "people") return { value: demoPeople(parts[2]) };
       if (parts[3] === "binders") return { value: { binders: [] } };
     }
@@ -339,6 +403,26 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
 
   if (route === "/api/v1/notifications") {
     demoMarkRead(Array.isArray(input.ids) ? (input.ids as string[]) : []);
+    return ok();
+  }
+
+  if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
+  if (parts[2] === "rooms" && parts[3] && demoIsRoom(parts[3])) {
+    if (parts.length === 4) return ok({ joined: true, resumed: true });
+    if (parts[4] === "flares" && method === "DELETE" && typeof input.flareId === "string") {
+      demoTakeDown(parts[3], input.flareId);
+      return ok({ flareIds: [input.flareId] });
+    }
+    return ok();
+  }
+  if (parts[2] === "posts" && parts[3] && demoIsPickup(parts[3])) {
+    if (input.action === "like" || input.action === "unlike") {
+      demoPickupLike(input.action === "like");
+      return ok();
+    }
+    if (input.action === "comment") {
+      return ok({ comment: demoPickupComment(String(input.body ?? ""), me) });
+    }
     return ok();
   }
 
