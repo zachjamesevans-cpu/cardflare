@@ -308,7 +308,7 @@ export function YoureHereBanner() {
   const checkIn = useCheckIn();
   const peek = useStorePeek(store);
   const now = useTick((peek?.timers.length ?? 0) > 0);
-  const [busy, setBusy] = useState(false);
+  const opening = useRef(false);
   const [stripWidth, setStripWidth] = useState(0);
   const dx = useRef(new Animated.Value(0)).current;
 
@@ -348,9 +348,12 @@ export function YoureHereBanner() {
 
   /* The scanner's door: remember the counter code, clear any game
      scope (the counter code is universal), then the Room joins it. */
+  /* A ref, not state: opening the room takes milliseconds, and a
+     dimmed button with a spinner for that long read as the words
+     flashing (2026-11-29). The guard only stops a double tap. */
   const joinTheRoom = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (opening.current) return;
+    opening.current = true;
     try {
       await rememberRoom(store.code);
       await rememberRoomGame(null);
@@ -360,7 +363,7 @@ export function YoureHereBanner() {
     } catch {
       /* The keychain refused; the banner stays for another tap. */
     } finally {
-      setBusy(false);
+      opening.current = false;
     }
   };
 
@@ -542,10 +545,8 @@ export function YoureHereBanner() {
             borderRadius: 999,
             backgroundColor: colors.accent,
             paddingVertical: spacing(2),
-            opacity: busy ? 0.7 : 1,
           }}
         >
-          {busy ? <ActivityIndicator size="small" color={colors.accentContrast} /> : null}
           <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "800" }}>
             {OPEN_TRADE_ROOM}
           </Text>
