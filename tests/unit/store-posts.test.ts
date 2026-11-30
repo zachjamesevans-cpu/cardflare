@@ -130,7 +130,7 @@ describe("a store post in the Feed", () => {
     expect(repo).toContain('kind: "storePost";');
     expect(repo).toContain("| StorePostItem");
     /* Filed with the people you follow, and said so. */
-    expect(repo).toMatch(/case "storePost":\s*return "people";/);
+    expect(repo).toMatch(/case "storePost":\s*case "eventUpdate":\s*return "people";/);
     expect(repo).toContain("`Because you follow ${item.storeName}`");
     expect(repo).toMatch(
       /item\.kind === "storePost"[\s\S]{0,40}\)\s*\{\s*return "following"/,
@@ -156,7 +156,7 @@ describe("a store post in the Feed", () => {
   it("lands among the followed Flares and your own in one time order", () => {
     /* The founder: "Following tab needs to be sorted in chronological
        order, with most recent." One list, own posts included. */
-    const merged = repo.indexOf("byPostedAt<HuntItem | StorePostItem>");
+    const merged = repo.indexOf("byPostedAt<HuntItem | StorePostItem");
     const boardsOfOthers = repo.indexOf(
       'boards.filter((item) => item.kind === "board" && item.yours)',
     );

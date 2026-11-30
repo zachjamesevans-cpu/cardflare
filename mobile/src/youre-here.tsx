@@ -23,10 +23,10 @@ import {
   type StoreHere,
   type StorePeek,
 } from "./api";
-import { checkedInChip } from "./check-in-copy";
+import { checkedInChip, roomStartedLine } from "./check-in-copy";
 import { EmberChip } from "./ember-burst";
 import { requestCoords, type Coords } from "./location";
-import { openRoom } from "./open-room";
+import { markArrival, openRoom } from "./open-room";
 import { RemoteImage } from "./remote-image";
 import { readRoomTimer } from "./room-timer-wire";
 import {
@@ -84,7 +84,7 @@ function publish(store: StoreHere | null) {
 
 /** Today's check-in at the store on offer: what it paid, and whether
     the chip should still play its pop (once, the moment it pays). */
-type CheckedIn = { storeId: string; earned: number; fresh: boolean };
+type CheckedIn = { storeId: string; earned: number; started: number; fresh: boolean };
 let checkedIn: CheckedIn | null = null;
 const checkInListeners = new Set<(value: CheckedIn | null) => void>();
 
@@ -92,7 +92,11 @@ function publishCheckIn(value: CheckedIn) {
   /* A later look the same day answers "already", which must not undo
      the +1 the chip is showing. */
   if (checkedIn && checkedIn.storeId === value.storeId && value.earned === 0) {
-    value = { ...checkedIn, fresh: false };
+    value = {
+      ...checkedIn,
+      started: Math.max(checkedIn.started, value.started),
+      fresh: value.started > checkedIn.started,
+    };
   }
   checkedIn = value;
   for (const listener of checkInListeners) listener(value);
@@ -187,7 +191,8 @@ async function checkInAt(position: Coords): Promise<void> {
     publishCheckIn({
       storeId: result.store.id,
       earned: result.earned,
-      fresh: result.earned > 0,
+      started: result.started ?? 0,
+      fresh: result.earned > 0 || (result.started ?? 0) > 0,
     });
   } catch {
     /* Signed out, offline or throttled: nothing to show. */
@@ -209,7 +214,9 @@ export async function checkStoreHere(): Promise<void> {
   try {
     const { store } = await getStoreHere(position.latitude, position.longitude);
     publish(await offerFor(store));
-    if (store) await checkInAt(position);
+    /* At a store this checks in; anywhere, it takes you out of rooms
+       you have walked away from (src/lib/stores/leave-away.ts). */
+    await checkInAt(position);
   } catch {
     /* Throttled or offline: the next opening tries again. */
     lastCheck = 0;
@@ -347,6 +354,8 @@ export function YoureHereBanner() {
     try {
       await rememberRoom(store.code);
       await rememberRoomGame(null);
+      /* Matched to the store's pin: the phone is in the shop. */
+      markArrival(store.code);
       openRoom(navigation);
     } catch {
       /* The keychain refused; the banner stays for another tap. */
@@ -404,13 +413,18 @@ export function YoureHereBanner() {
           </Text>
           {paid ? (
             <EmberChip
-              key={`${paid.storeId}:${paid.earned}:${paid.fresh}`}
-              earned={paid.earned}
+              key={`${paid.storeId}:${paid.earned}:${paid.started}:${paid.fresh}`}
+              earned={paid.earned + paid.started}
               fresh={paid.fresh}
-              label={checkedInChip(paid.earned)}
+              label={checkedInChip(paid.earned + paid.started)}
             />
           ) : null}
         </View>
+        {paid && paid.started > 0 ? (
+          <Text style={{ color: colors.ember, fontSize: 12, fontWeight: "700" }}>
+            {roomStartedLine(paid.started)}
+          </Text>
+        ) : null}
 
         {/* The wall's clocks, for whoever stepped away from it. */}
         {timers.map((wire) => {

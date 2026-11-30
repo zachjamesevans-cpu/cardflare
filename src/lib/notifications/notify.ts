@@ -1123,6 +1123,8 @@ export async function notifyPostComment(
   commenterId: string,
   commenterName: string,
   body: string,
+  /** What was commented on: "Flare", or "pickup" for a binder pickup. */
+  noun: "Flare" | "pickup" = "Flare",
 ): Promise<void> {
   if (!isSupabaseConfigured() || authorId === commenterId) return;
   /* Never across a block: the comment was refused anyway, and a notice
@@ -1130,7 +1132,7 @@ export async function notifyPostComment(
   if (await blockedBetween(authorId, commenterId)) return;
 
   try {
-    const title = `${commenterName} commented on your Flare`;
+    const title = `${commenterName} commented on your ${noun}`;
     const preview = truncatePreview(body);
     /* The post itself, not the Feed: a tap lands on what was said. */
     const path = postHref(postId);

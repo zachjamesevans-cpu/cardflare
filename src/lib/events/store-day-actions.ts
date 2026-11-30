@@ -19,6 +19,7 @@ import { getPlayerSession, setPlayerCookie } from "@/lib/players/session";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientKey } from "@/lib/request-context";
 import { EMPTY_PEEK, storePeek, type StorePeek } from "@/lib/stores/store-peek";
+import { yourGames } from "@/lib/players/game-mix";
 
 /**
  * Store days, the website's server half. A Server Action is a public
@@ -111,5 +112,6 @@ export async function storePeekAction(
   if (!id.success || typeof code !== "string" || code.length > 32) return EMPTY_PEEK;
   const rate = checkRateLimit(`store-peek:${await clientKey()}`, 120, 10 * 60 * 1000);
   if (!rate.allowed) return EMPTY_PEEK;
-  return storePeek(id.data, code);
+  const account = await accountIdentity(await getViewer());
+  return storePeek(id.data, code, account ? await yourGames(account.playerId) : []);
 }

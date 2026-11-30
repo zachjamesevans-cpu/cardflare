@@ -39,9 +39,7 @@ import {
 } from "../night-copy";
 import { haveLocationPermission } from "../location";
 import { openRoom } from "../open-room";
-import { openPlanVisit } from "../plan-visit-sheet";
 import { refreshTick } from "../refresh-tick";
-import { PLAN_VISIT, PLAN_VISIT_HINT } from "../store-day-copy";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Body, Button, Card, Loading, Tap, Title } from "../ui";
 import { VerifiedMark } from "../verified-mark";
@@ -395,12 +393,9 @@ export function NightsScreen() {
       >
         <YoureHereBanner />
 
-        {/* Plan a visit: a store and a day, and that is the room. */}
-        <Card>
-          <Body>{PLAN_VISIT_HINT}</Body>
-          <Button label={PLAN_VISIT} onPress={() => openPlanVisit()} />
-          {located === false ? <FindMyStore /> : null}
-        </Card>
+        {/* For a phone that never shared its position: the tap that
+            asks, and then the banner above. */}
+        {located === false ? <FindMyStore /> : null}
 
         <NightTabs value={tab} onChange={setTab} />
 

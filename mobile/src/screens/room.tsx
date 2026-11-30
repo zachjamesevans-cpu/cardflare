@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { LinearGradient } from "expo-linear-gradient";
-import { useCallback, useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -65,8 +65,6 @@ import { FLARES_AT_THIS_NIGHT } from "../night-copy";
 import { NightHeader } from "../night-header";
 import { NightSection } from "../night-section";
 import { PlayersGoing } from "../players-going";
-import { WhatToBring } from "../what-to-bring";
-import { YourBinders } from "../your-binders";
 import {
   AsyncButton,
   Body,
@@ -85,6 +83,11 @@ import { inRailOrder } from "../rail-order";
 import { AccountPitch } from "../account-pitch";
 import { RoomTimersCard } from "../room-timers";
 import { OpenToTradesTag } from "../open-to-trades-tag";
+import { ROOM_HELP_LABEL } from "../room-help-copy";
+import { takeArrival } from "../open-room";
+import { BoardGameChips } from "../board-game-chips";
+import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "../room-games";
+import { gameShortName } from "../games";
 import { TournamentHelpModal } from "../tournament-help";
 import { PlayerAvatar } from "../player-avatar";
 import { PlayerPeekModal } from "../player-peek";
@@ -423,6 +426,9 @@ export function RoomTab() {
   );
 }
 
+/** The game chip a player picked, kept on the phone (room-games.ts). */
+const BOARD_GAME_KEY = "cf_room_board_game";
+
 function RoomScreen({
   code,
   onSwitch,
@@ -460,16 +466,18 @@ function RoomScreen({
   const [refreshing, setRefreshing] = useState(false);
   /* The first-tournament guide, folded behind its link. */
   const [tournamentHelp, setTournamentHelp] = useState(false);
+  /* The game chip the player picked on this phone, if any (room-games.ts). */
+  const [boardChoice, setBoardChoice] = useState<string | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(BOARD_GAME_KEY)
+      .then((value) => setBoardChoice(value))
+      .catch(() => {});
+  }, []);
+  const chooseBoardGame = (game: string) => {
+    setBoardChoice(game);
+    AsyncStorage.setItem(BOARD_GAME_KEY, game).catch(() => {});
+  };
 
-  /*
-   * The join resumed a seat this account already had. Kept for the visit
-   * rather than the session: it answers "did my tap do anything", and once
-   * the player is reading the board the answer has been given.
-   */
-  const [resumed, setResumed] = useState(false);
-  /* How many of the account's Flares did not fit on the board at the
-     join, and what the board holds. Said once, like `resumed`. */
-  const [skipped, setSkipped] = useState<{ count: number; cap: number } | null>(null);
 
   /*
    * The viewer's matches at this night: who has what they want, who
@@ -501,16 +509,6 @@ function RoomScreen({
      while somebody has offered on one), a tap decides from then on. */
   const [yoursOpen, setYoursOpen] = useState<boolean | null>(null);
 
-  /*
-   * Which player's rail has nothing further to scroll, so the trailing
-   * fade can get out of the way. The two widths live in refs rather
-   * than state because they are inputs to that decision, not something
-   * the screen renders, writing them through state would re-render the
-   * whole board on every layout pass.
-   */
-  const [railsAtEnd, setRailsAtEnd] = useState<Record<string, boolean>>({});
-  const railContent = useRef<Record<string, number>>({});
-  const railLayout = useRef<Record<string, number>>({});
 
   /*
    * Reads in flight, and the number of the newest one started. The
@@ -684,8 +682,6 @@ function RoomScreen({
 
   useEffect(() => {
     setState(null);
-    setResumed(false);
-    setSkipped(null);
     setExpandedGroups({});
     setMatches(null);
     matchesAt.current = 0;
@@ -756,19 +752,10 @@ function RoomScreen({
     setBusy(true);
     setError(null);
     try {
-      const result = await joinRoom(code, name.trim() || undefined);
-      /*
-       * The account was already in here from the website or an earlier
-       * install, and this tap picked that seat up. Said out loud because
-       * silence is what the duplicate looked like: two of you on the board
-       * and no sign anything had gone wrong.
-       */
-      setResumed(Boolean(result.resumed));
-      setSkipped(
-        result.skipped && result.skipped > 0
-          ? { count: result.skipped, cap: result.boardCap ?? 100 }
-          : null,
-      );
+      /* A resumed seat and a board that held fewer Flares than you
+         have are explained behind the ? (src/room-help-copy.ts), not
+         said in the room (2026-11-29). */
+      await joinRoom(code, name.trim() || undefined);
       await refresh();
     } catch (caught) {
       // The reason is named so a field report can say what actually failed.
@@ -845,6 +832,34 @@ function RoomScreen({
     if (offer) setUndo(offer);
   };
 
+  /*
+   * NO JOIN STEP for a signed-in player. The founder (2026-11-29): "if
+   * you're at the store, you're already in the trade room automatically
+   * - it's redundant to have a join thing." Opening a store's room that
+   * is running now (or nothing yet, which this opens) is the join: the
+   * same POST the old Join button sent, once per code. A night that has
+   * not started is joined by saying Going on its header, as before.
+   */
+  const autoJoined = useRef<string | null>(null);
+  /* Only where the phone just arrived (open-room.ts): the store banner
+     or the counter's QR. A room reopened from memory is only read. */
+  const arrived = useMemo(() => takeArrival(code), [code]);
+  const autoJoin =
+    arrived &&
+    !guest &&
+    Boolean(state?.account) &&
+    (state?.state === "lobby" ||
+      (state?.state === "room" &&
+        !state.joined &&
+        (state.room?.phase === "live" ||
+          (state.room?.phase === undefined && state.room?.status === "open"))));
+  useEffect(() => {
+    if (!autoJoin || autoJoined.current === code) return;
+    autoJoined.current = code;
+    void join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoJoin, code]);
+
   if (!state) {
     if (!error) {
       return <Loading label="Opening the room" />;
@@ -881,8 +896,36 @@ function RoomScreen({
     );
   }
 
-  /* A sleeping counter code: joining is what opens the walk-in room. */
+  /* A sleeping counter code: joining is what opens the walk-in room.
+     Signed in, that happened on arrival (autoJoin above); a guest still
+     needs a name for the board, and that is all this asks. */
   if (state.state === "lobby") {
+    if (state.account && !autoJoin && !busy && !error) {
+      /* Not standing in the store: nothing to join from here. Being
+         there, or scanning the counter, opens it. */
+      return (
+        <View style={{ paddingHorizontal: gutter, paddingVertical: spacing(4) }}>
+          <Card>
+            {state.store && <Muted>{state.store.name}</Muted>}
+            <Title>No room open right now</Title>
+            <Body>It opens when someone is in the store.</Body>
+          </Card>
+        </View>
+      );
+    }
+    if (state.account) {
+      return error ? (
+        <View style={{ paddingHorizontal: gutter, paddingVertical: spacing(4) }}>
+          <Card>
+            {state.store && <Muted>{state.store.name}</Muted>}
+            <ErrorLine message={error} />
+            <Button label="Try again" onPress={() => void join()} busy={busy} />
+          </Card>
+        </View>
+      ) : (
+        <Loading label="Opening the room" />
+      );
+    }
     return (
       <ScrollView
         contentContainerStyle={{
@@ -893,60 +936,21 @@ function RoomScreen({
       >
         <Card>
           {state.store && <Muted>{state.store.name}</Muted>}
-          <Title>Nothing on yet. Start the room</Title>
-          <Body>
-            Trading is open here. Pick a name and you&rsquo;re in; the room opens with
-            you.
-          </Body>
+          <Title>Pick a name to trade here</Title>
           <ErrorLine message={error} />
-          {state.account ? (
-            <JoiningAs name={state.account.displayName} />
-          ) : (
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder="Display name"
-              autoCapitalize="words"
-            />
-          )}
+          <Input
+            value={name}
+            onChangeText={setName}
+            placeholder="Display name"
+            autoCapitalize="words"
+          />
           <Button
             label={busy ? "Joining…" : "Join"}
             onPress={() => void join()}
             busy={busy}
           />
         </Card>
-
-        {guest && <AccountPitch variant="join" />}
-
-        {/* Nothing at the counter, but a board may already be taking
-            Flares, which is exactly what someone checking from home wants. */}
-        {state.earlyBoard && (
-          <Card>
-            <Title>{`${state.earlyBoard.name} is taking Flares early`}</Title>
-            <Body>
-              {`The board for ${new Date(state.earlyBoard.startsAt).toLocaleDateString(
-                "en-US",
-                { weekday: "long", month: "short", day: "numeric" },
-              )} is already open.${
-                state.earlyBoard.playersIn > 0
-                  ? ` ${state.earlyBoard.playersIn} ${
-                      state.earlyBoard.playersIn === 1 ? "player is" : "players are"
-                    } already on it.`
-                  : ""
-              } Post now so people know what to bring.`}
-            </Body>
-            <AsyncButton
-              label="Open the early board"
-              pendingLabel="Opening…"
-              onPress={async () => {
-                const early = state.earlyBoard;
-                if (!early) return;
-                await rememberRoom(early.code);
-                onSwitch(early.code);
-              }}
-            />
-          </Card>
-        )}
+        <AccountPitch variant="join" />
       </ScrollView>
     );
   }
@@ -1035,7 +1039,7 @@ function RoomScreen({
    * server too old to say Going, in a room that is taking people.
    */
   const needsJoinForm =
-    !joined && (guest || !going || !eventId) && (room.status === "open" || room.early);
+    !joined && guest && (room.status === "open" || room.early);
 
   /* The viewer's seat, once they have one; the board reads without it. */
   const youId = state.you?.sessionId ?? null;
@@ -1045,44 +1049,24 @@ function RoomScreen({
   const playerBySession = new Map(
     participants.map((p) => [p.playerSessionId, p.playerId ?? null]),
   );
-  /* The whole board: no filter since Offering went (2026-10-15). */
-  const flares = state.flares ?? [];
+  /*
+   * The board opens on your games (2026-11-29): "as a one piece player,
+   * i dont really care to see gundam cards in a room." The chip row
+   * says what else is here, with All a tap away. An older server sends
+   * no games and the board stays whole.
+   */
+  const allFlares = state.flares ?? [];
+  const boardGames = gamesOnBoard(allFlares);
+  const boardGame = defaultBoardGame(
+    state.yourGames ?? [],
+    boardGames.map((entry) => entry.game),
+    boardChoice,
+  );
+  const flares = allFlares.filter((flare) => showsOnBoard(flare.game ?? null, boardGame));
   const youOpen = participants.some(
     (p) => p.playerSessionId === youId && p.openToTrades,
   );
 
-  /*
-   * Which rails have nothing further to scroll, keyed by player.
-   *
-   * Measured rather than assumed, the same rule the website uses: a
-   * rail that was never long enough to scroll, or has been scrolled to
-   * its end, drops the trailing fade instead of going on promising
-   * cards that are not there.
-   */
-  const setRailEnd = (sessionId: string, atEnd: boolean) =>
-    setRailsAtEnd((current) =>
-      current[sessionId] === atEnd ? current : { ...current, [sessionId]: atEnd },
-    );
-
-  /*
-   * A rail is at its end when there is no room left, or when the offset
-   * has reached it. One point of tolerance, because fractional layout
-   * means the offset rarely lands exactly on the maximum, and a fade
-   * surviving at 0.4px left is the bug this fixes.
-   *
-   * Both halves matter: `onScroll` covers reaching the end, and the
-   * content-and-layout pair covers a rail that was never long enough to
-   * scroll at all, which never fires a scroll event.
-   */
-  const railMeasure = (
-    sessionId: string,
-    content: number,
-    layout: number,
-    offset: number,
-  ) => {
-    const room = content - layout;
-    setRailEnd(sessionId, room <= 1 || offset >= room - 1);
-  };
 
   /* Being open to trades is a fact about the person, so the board says
      it on their name rather than as a card in their rail. */
@@ -1124,7 +1108,6 @@ function RoomScreen({
   const roster = rosterOf(state);
   const playersCount = going?.goingCount ?? roster.length;
   const matchesByPlayer = matches?.perPlayer ?? {};
-  const bring = matches?.bring ?? [];
   const openPlayer = (playerId: string) =>
     navigation.navigate("NightPlayer", { code, playerId });
   return (
@@ -1182,7 +1165,7 @@ function RoomScreen({
                   event page. */}
               <DoorIconButton
                 icon="help-circle-outline"
-                label="How a night works"
+                label={ROOM_HELP_LABEL}
                 onPress={() => setTournamentHelp(true)}
               />
             </>
@@ -1244,21 +1227,6 @@ function RoomScreen({
         ) : null}
 
         {/*
-         * YOUR BINDERS FOR TONIGHT: what the viewer said they are
-         * bringing, just above their matches, for a player who is
-         * going. The row itself steps aside once the night takes no
-         * changes. A save re-reads the matches, which take the
-         * binders in.
-         */}
-        {!guest && eventId && going?.youGoing && !finished && !inRoom ? (
-          <YourBinders
-            eventId={eventId}
-            reloadOn={matches}
-            onChanged={() => void refresh({ matches: true })}
-          />
-        ) : null}
-
-        {/*
          * MATCHES FOR YOU: the first section under the header, for a
          * signed-in viewer. A guest sees the sign-in pitch in its
          * place, because matching is between accounts and their
@@ -1286,28 +1254,9 @@ function RoomScreen({
           )
         ) : null}
 
-        {/* What to bring, only when there is something to pack. */}
-        {!guest && eventId && !finished && !inRoom && bring.length > 0 ? (
-          <WhatToBring eventId={eventId} bring={bring} />
-        ) : null}
-
         {/* The wall's clocks, for a seat that cannot see the wall, or
             somebody who stepped out with the room in their pocket. */}
         <RoomTimersCard timers={state.timers} />
-
-        {/* The same words the website uses, for the same moment. */}
-        {skipped && (
-          <Muted>
-            {`${skipped.count} of your Flares did not fit. The board holds ${skipped.cap} per player. The rest stay on your list, and the Feed still shows them.`}
-          </Muted>
-        )}
-
-        {resumed && (
-          <Muted>
-            You were already in this room. Same seat, same Flares, same binder: your
-            account is one player here however you got in, so nothing was posted twice.
-          </Muted>
-        )}
 
         {/*
          * THE BOARD: every Flare at this Night, grouped under whoever
@@ -1324,12 +1273,21 @@ function RoomScreen({
           <NightSection
             label={FLARES_AT_THIS_NIGHT}
           >
+            <BoardGameChips
+              games={boardGames}
+              total={allFlares.length}
+              selected={boardGame}
+              onPick={chooseBoardGame}
+            />
             {joined ? (
               <>
-                {groups.size === 0 && (
+                {groups.size === 0 && allFlares.length === 0 && (
                   <Body>
                     Nothing posted yet. Yours would be the first one on the board tonight.
                   </Body>
+                )}
+                {groups.size === 0 && allFlares.length > 0 && (
+                  <Body>{`No ${gameShortName(boardGame)} Flares here yet.`}</Body>
                 )}
 
                 {[...groups.entries()].map(([sessionId, group], index) => {
@@ -1505,6 +1463,14 @@ function RoomScreen({
                               act(() => offerOnFlare(code, f.id, message, quantity)),
                             onWithdraw: () => act(() => withdrawOffer(code, f.id)),
                           },
+                    /* Your own: Found it and Take down, behind the ⋯ in
+               the open card (2026-11-29), never under the tile. */
+                    manage: mine
+                      ? {
+                          found: () => act(() => removeFlare(code, f.id)),
+                          takeDown: () => takeDown(f.id),
+                        }
+                      : null,
                   }));
                   const shelfAt = new Map(orderedRail.map((f, index) => [f.id, index]));
 
@@ -1740,34 +1706,6 @@ function RoomScreen({
                           <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
-                            scrollEventThrottle={16}
-                            onScroll={(event) =>
-                              railMeasure(
-                                sessionId,
-                                event.nativeEvent.contentSize.width,
-                                event.nativeEvent.layoutMeasurement.width,
-                                event.nativeEvent.contentOffset.x,
-                              )
-                            }
-                            onLayout={(event) => {
-                              railLayout.current[sessionId] =
-                                event.nativeEvent.layout.width;
-                              const content = railContent.current[sessionId];
-                              if (content != null) {
-                                railMeasure(
-                                  sessionId,
-                                  content,
-                                  event.nativeEvent.layout.width,
-                                  0,
-                                );
-                              }
-                            }}
-                            onContentSizeChange={(width) => {
-                              railContent.current[sessionId] = width;
-                              const layout = railLayout.current[sessionId];
-                              if (layout != null)
-                                railMeasure(sessionId, width, layout, 0);
-                            }}
                             /*
                              * Pulled back by exactly the padding below, so the
                              * first card's edge lands on the same line as the
@@ -1817,22 +1755,11 @@ function RoomScreen({
                               </Tap>
                             )}
                           </ScrollView>
-                          {/*
-                           * The edge fades so the rail visibly continues instead
-                           * of the last card looking cut off, and stops fading
-                           * once there is nothing left to continue to, which is
-                           * the founder's correction: a fade that never leaves
-                           * keeps promising cards that are not there.
-                           */}
-                          {!railsAtEnd[sessionId] && (
-                            <LinearGradient
-                              pointerEvents="none"
-                              colors={[`${colors.surface}00`, colors.surface]}
-                              start={{ x: 0, y: 0 }}
-                              end={{ x: 1, y: 0 }}
-                              style={styles.railFade}
-                            />
-                          )}
+                          {/* No fade at the edge (2026-11-29: "the faded
+                              carousel thing on the right doesn't look
+                              right"): it was drawn half the rail's height.
+                              The next card peeks in cut off, which says
+                              swipe on its own, as the composer does. */}
                         </View>
                       ) : (
                         <>
@@ -2504,30 +2431,9 @@ function CarouselFlare({
             Two separate 44pt targets with 12pt words, stacked: a thumb
             in a busy room should never take a card down when it meant
             Found it. */}
-        {mine && (
-          <View style={{ gap: 4 }}>
-            <Tap
-              onPress={() => void run(onRemove)}
-              disabled={removing}
-              accessibilityLabel={`Found it: ${flare.cardName}`}
-              style={styles.removeButton}
-            >
-              <Text maxFontSizeMultiplier={1.3} style={[styles.tileAction, { color: colors.textSecondary }]}>
-                Found it
-              </Text>
-            </Tap>
-            <Tap
-              onPress={() => void run(onTakeDown)}
-              disabled={removing}
-              accessibilityLabel={`Take down: ${flare.cardName}`}
-              style={styles.takeDownButton}
-            >
-              <Text maxFontSizeMultiplier={1.3} style={[styles.tileAction, { color: colors.danger }]}>
-                Take down
-              </Text>
-            </Tap>
-          </View>
-        )}
+        {/* Nothing under your own tiles any more: Found it and Take
+            down live behind the ⋯ in the open card (2026-11-29, "having
+            a 'found it' then 'take down' below is just so trash"). */}
       </View>
 
       {/* Over the front card only, not the fan: "dead centre of the
@@ -2601,6 +2507,28 @@ function FlareRow({
             <CardImage
               imageUrl={flare.imageUrl}
               width={40}
+              /* Your own row's card view carries the ⋯; anybody else's
+                 opens from its own props, offer and all. */
+              siblings={
+                mine
+                  ? [
+                      {
+                        imageUrl: flare.imageUrl,
+                        name: flare.cardName,
+                        cardNumber: flare.cardNumber,
+                        caption: flare.printingLabel ?? "Any printing",
+                        note: flare.note,
+                        lookingFor: flare.quantity,
+                        direction: flare.intent,
+                        manage: {
+                          found: () => run(onRemove),
+                          takeDown: () => run(onTakeDown),
+                        },
+                      },
+                    ]
+                  : undefined
+              }
+              position={mine ? 0 : undefined}
               name={flare.cardName}
               cardNumber={flare.cardNumber}
               caption={flare.printingLabel ?? "Any printing"}
@@ -2637,26 +2565,7 @@ function FlareRow({
               {`${flare.cardNumber} · ${flare.printingLabel ?? "Any printing"}`}
             </Muted>
           </View>
-          {mine && (
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}
-            >
-              <Tap
-                onPress={() => void run(onRemove)}
-                disabled={removing}
-                style={styles.linkTarget}
-              >
-                <Text style={styles.removeLink}>Found it</Text>
-              </Tap>
-              <Tap
-                onPress={() => void run(onTakeDown)}
-                disabled={removing}
-                style={styles.linkTarget}
-              >
-                <Text style={styles.takeDownLink}>Take down</Text>
-              </Tap>
-            </View>
-          )}
+          {/* Found it and Take down: behind the ⋯ in the open card. */}
         </View>
 
         {flare.note && <Body>{flare.note}</Body>}
@@ -2806,19 +2715,6 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
     fontSize: 14,
   },
-  /* A whole 44pt box per link, so the two never share a thumb. */
-  linkTarget: {
-    minHeight: 44,
-    minWidth: 44,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  /* Take down, in the danger colour: the exit that says nothing. */
-  takeDownLink: {
-    color: colors.danger,
-    textDecorationLine: "underline",
-    fontSize: 14,
-  },
   folderLabel: {
     color: colors.textSecondary,
     fontSize: 13,
@@ -2853,13 +2749,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     textAlign: "center",
-  },
-  railFade: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    width: 28,
-    height: "50%",
   },
   noteBadge: {
     position: "absolute",
@@ -2929,33 +2818,6 @@ const styles = StyleSheet.create({
     left: 0,
     alignItems: "center",
     justifyContent: "center",
-  },
-  removeButton: {
-    minHeight: 44,
-    minWidth: 44,
-    borderWidth: 1,
-    get borderColor() {
-      return colors.border;
-    },
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  /* The ghost of the pair: no border, the danger colour on the word. */
-  takeDownButton: {
-    minHeight: 44,
-    minWidth: 44,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  /* 12pt, the floor for words a thumb has to aim at. Two lines fit in
-     the 44pt target when the tile is narrower than the word. */
-  tileAction: {
-    fontSize: 12,
-    lineHeight: 15,
-    fontWeight: "600",
-    textAlign: "center",
   },
 });
 

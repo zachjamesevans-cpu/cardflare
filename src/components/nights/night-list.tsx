@@ -3,7 +3,7 @@ import { CalendarClock } from "lucide-react";
 
 import { CodeSheet } from "@/components/nights/code-sheet";
 import { NightCard } from "@/components/nights/night-card";
-import { PlanVisitCard } from "@/components/nights/plan-visit-card";
+import { FindMyStore } from "@/components/nights/find-my-store";
 import { NightsTabs } from "@/components/nights/nights-tabs";
 import { buttonStyles } from "@/components/ui/button";
 import { NO_NIGHTS } from "@/lib/events/going-copy";
@@ -80,11 +80,13 @@ export function NightList({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-bold text-text-primary">Rooms</h2>
+        <h2 className="text-xl font-bold text-text-primary">Events</h2>
         <CodeSheet />
       </div>
 
-      <PlanVisitCard signedIn={signedIn} />
+      {/* For somebody standing in a store whose browser has not said
+          where it is: the tap that asks, and then the banner above. */}
+      <FindMyStore />
 
       <NightsTabs
         /* Remounted on a new ?tab=, so "See what's nearby" lands there. */

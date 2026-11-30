@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cardFacts } from "./repository";
+
 import { binderOfferBody } from "@/lib/binder/offer-copy";
 import { slabOf, type Slab } from "@/lib/flares/slab";
 import { sendCardsMessage } from "@/lib/local/threads";
@@ -112,6 +114,26 @@ export interface PostDetail extends PostSocial {
    * store's header from this and the same thread under it.
    */
   store: StorePostHeader | null;
+  /**
+   * A PICKUP rather than a Flare: the cards a friend put in one binder
+   * that day (2026-11-29). Null on every Flare and store post. The post
+   * screen draws the binder line and the cards, then the same thread.
+   */
+  pickup: PickupHeader | null;
+}
+
+/** A pickup's own fields, for the post screen (binder_pickups). */
+export interface PickupHeader {
+  binderId: string | null;
+  /** The binder's name; "Trade" for the Trade binder. */
+  binderName: string;
+  postedAt: string;
+  cards: {
+    cardId: string;
+    cardName: string;
+    cardNumber: string;
+    imageUrl: string | null;
+  }[];
 }
 
 export interface StorePostHeader {
@@ -146,6 +168,8 @@ interface PostContext {
   }[];
   /** Set when the id names a store's post; see storePostContext. */
   store: StorePostHeader | null;
+  /** Set when the id names a pickup; see pickupPostContext. */
+  pickup: PickupHeader | null;
 }
 
 /**
@@ -192,6 +216,65 @@ async function storePostContext(postId: string): Promise<PostContext | null> {
       imageUrl: avatarSrc(post.image),
       postedAt: post.published_at,
     },
+    pickup: null,
+  };
+}
+
+/**
+ * A pickup behind an id, or null: the cards a player put in one binder on
+ * one day. Its owner is the player, so a comment notifies them, and a
+ * private binder's pickup answers nothing at all.
+ */
+async function pickupPostContext(postId: string): Promise<PostContext | null> {
+  const admin = getSupabaseAdmin();
+  const { data: row, error } = await admin
+    .from("binder_pickups")
+    .select("id, player_id, binder_id, card_ids, updated_at")
+    .eq("id", postId)
+    .maybeSingle();
+  if (error || !row) return null;
+
+  const [binder, trade, cards] = await Promise.all([
+    row.binder_id
+      ? admin
+          .from("binders")
+          .select("name, is_public")
+          .eq("id", row.binder_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    row.binder_id
+      ? Promise.resolve({ data: null })
+      : admin
+          .from("player_binders")
+          .select("is_public")
+          .eq("player_id", row.player_id)
+          .maybeSingle(),
+    cardFacts(row.card_ids ?? []),
+  ]);
+  const isPublic = row.binder_id
+    ? Boolean(binder.data?.is_public)
+    : Boolean(trade.data?.is_public);
+  if (!isPublic) return null;
+
+  return {
+    ownerSessionId: null,
+    ownerPlayerId: row.player_id,
+    eventId: null,
+    deckLabel: null,
+    direction: "showcase",
+    caption: null,
+    huntId: null,
+    flares: [],
+    store: null,
+    pickup: {
+      binderId: row.binder_id,
+      binderName: binder.data?.name ?? "Trade",
+      postedAt: row.updated_at,
+      cards: (row.card_ids ?? []).flatMap((cardId) => {
+        const card = cards.get(cardId);
+        return card ? [{ cardId, ...card }] : [];
+      }),
+    },
   };
 }
 
@@ -230,7 +313,7 @@ async function postContext(postId: string): Promise<PostContext | null> {
   const rows = data ?? [];
   const first = rows[0];
   /* No Flares under this id: it may be a store's post. */
-  if (!first) return storePostContext(postId);
+  if (!first) return (await storePostContext(postId)) ?? pickupPostContext(postId);
 
   const ownerSessionId = first.player_session_id;
   /* An area Flare names its account directly and has no room session;
@@ -258,6 +341,7 @@ async function postContext(postId: string): Promise<PostContext | null> {
     caption: post?.caption ?? first.note ?? null,
     huntId: post?.hunt_id ?? null,
     store: null,
+    pickup: null,
     flares: rows.map((row) => ({
       id: row.id,
       cardId: row.card_id,
@@ -461,6 +545,7 @@ export async function addComment(
       playerId,
       displayName,
       cleanBody(body, POST_COMMENT_MAX),
+      context.pickup ? "pickup" : "Flare",
     );
   }
 
@@ -797,6 +882,7 @@ export async function postDetail(
     yours: context.ownerPlayerId === viewerId,
     thread,
     store: context.store,
+    pickup: context.pickup,
     ...counts,
   };
 }

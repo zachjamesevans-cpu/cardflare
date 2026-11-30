@@ -1,0 +1,118 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { eventUpdateTitle, eventUpdateWhen } from "@/lib/feed/event-update-copy";
+import { binderPhrase, lookingForLine, pickupLine } from "@/lib/feed/pickup-copy";
+
+/**
+ * The Feed's pickups and store nights (2026-11-29). The founder: "i want
+ * people to be able to comment on their friends pickups. like 'chunc
+ * added eb05 manga shirahoshi (wont actually say this text itll have a
+ * pic of the card) to their PC binder'. then friends can comment like
+ * 'omg he finally got it'", and "the feed should show stores events
+ * updated (stores can attach a post to it)".
+ */
+
+const read = (path: string) =>
+  readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");
+const migration = read(
+  "supabase/migrations/20261129140000_pickups_and_event_changes.sql",
+);
+
+describe("a pickup's words", () => {
+  it("names the binder once, and counts rather than names the cards", () => {
+    expect(pickupLine(1, "PC binder")).toBe("added a card to their PC binder");
+    expect(pickupLine(3, "PC")).toBe("added 3 cards to their PC binder");
+    expect(pickupLine(2, "Trade")).toBe("added 2 cards to their Trade binder");
+    expect(binderPhrase(undefined)).toBe("their binder");
+    expect(lookingForLine(2)).toBe("2 you're looking for");
+  });
+
+  it("is word for word the same in the app", () => {
+    expect(read("mobile/src/pickup-copy.ts")).toBe(read("src/lib/feed/pickup-copy.ts"));
+    expect(read("mobile/src/event-update-copy.ts")).toBe(
+      read("src/lib/feed/event-update-copy.ts"),
+    );
+  });
+});
+
+describe("a pickup is a post", () => {
+  it("is one row per player, binder and day, written by the database itself", () => {
+    expect(migration).toContain("create table if not exists public.binder_pickups");
+    expect(migration).toContain("binder_pickups_one_a_day");
+    expect(migration).toContain("after insert on public.binder_cards");
+    expect(migration).toContain("after insert on public.player_cards");
+    /* A binder write never fails because the Feed could not note it. */
+    expect(migration).toMatch(/exception when others then\s*return;/);
+    expect(migration).not.toMatch(/\b(drop table|delete from|truncate)\b/i);
+  });
+
+  it("only ever shows a public binder's pickup", () => {
+    const feed = read("src/lib/feed/pickups.ts");
+    expect(feed).toContain("if (!isPublic) return [];");
+    const post = read("src/lib/feed/posts.ts");
+    expect(post).toContain("if (!isPublic) return null;");
+  });
+
+  it("takes hearts and comments by its own id, and the owner hears about it", () => {
+    const post = read("src/lib/feed/posts.ts");
+    expect(post).toContain(
+      "(await storePostContext(postId)) ?? pickupPostContext(postId)",
+    );
+    expect(post).toContain('context.pickup ? "pickup" : "Flare"');
+    expect(read("src/lib/notifications/notify.ts")).toContain(
+      "commented on your ${noun}",
+    );
+  });
+
+  it("is drawn with its art and its thread, on both platforms", () => {
+    const web = read("src/components/feed/feed-items.tsx");
+    expect(web).toContain("pickupLine(item.total, item.binderName)");
+    expect(web).toMatch(/item\.postId && \(\s*<PostSocial/);
+    const app = read("mobile/src/screens/home.tsx");
+    expect(app).toContain("pickupLine(item.total, item.binderName)");
+    expect(app).toContain("<PickupCards");
+    expect(read("mobile/src/screens/flare-post.tsx")).toContain(") : post.pickup ? (");
+  });
+
+  it("sits in the Following stream by when it happened", () => {
+    const feed = read("src/lib/feed/repository.ts");
+    expect(feed).toContain(
+      "...added.filter((item): item is Timed<AddedItem> => Boolean(item.postedAt)),",
+    );
+    expect(feed).toContain("...eventUpdates,");
+  });
+});
+
+describe("store nights", () => {
+  it("note their own changes, scheduled nights only", () => {
+    expect(migration).toContain("add column if not exists changed_at timestamptz");
+    expect(migration).toContain("before update on public.events");
+    expect(migration).toContain("new.kind = 'scheduled'");
+  });
+
+  it("say what is true now", () => {
+    expect(eventUpdateTitle(true, "OP-12 Prerelease")).toBe(
+      "Cancelled: OP-12 Prerelease",
+    );
+    expect(eventUpdateTitle(false, "OP-12 Prerelease")).toBe(
+      "Updated: OP-12 Prerelease",
+    );
+    expect(eventUpdateWhen(true, "2026-12-06T01:00:00Z", "America/Chicago")).toBeNull();
+    /* The phone's and the server's date formatters differ on "at" and
+       the space before PM, so the words are pinned, not the glue. */
+    expect(eventUpdateWhen(false, "2026-12-06T01:00:00Z", "America/Chicago")).toMatch(
+      /^Now Saturday, Dec 5(,| at) 7:00\s?PM$/,
+    );
+  });
+
+  it("are one card each: the store's newest post carries its night", () => {
+    const feed = read("src/lib/feed/repository.ts");
+    expect(feed).toContain("if (nights.has(post.event.id)) return false;");
+    expect(feed).toContain(
+      "!(item.nextEventCode && postedNights.has(item.nextEventCode)),",
+    );
+  });
+});

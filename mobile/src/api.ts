@@ -849,6 +849,8 @@ export interface RoomFlare {
   displayName: string | null;
   cardId: string;
   cardName: string;
+  /** The card's game slug, for the board's game chips. Absent from an older server. */
+  game?: string | null;
   cardNumber: string;
   printingId: string | null;
   printingLabel: string | null;
@@ -1020,6 +1022,8 @@ export interface RoomState {
    * an older server, which draws no chip.
    */
   following?: boolean;
+  /** The games this board opens on for this player (room-games.ts). Absent for a guest. */
+  yourGames?: string[];
   /**
    * The store's live tournament clocks, as instants the phone ticks on
    * its own — see `room-timer-wire.ts`. Present once joined.
@@ -3673,6 +3677,17 @@ export interface PostDetail {
     imageUrl: string | null;
     postedAt: string;
   } | null;
+  /**
+   * A friend's PICKUP: the cards they put in one binder that day
+   * (2026-11-29). Null on every Flare and store post; absent from an
+   * older server.
+   */
+  pickup?: {
+    binderId: string | null;
+    binderName: string;
+    postedAt: string;
+    cards: { cardId: string; cardName: string; cardNumber: string; imageUrl: string | null }[];
+  } | null;
 }
 
 /** A hunt on its own screen: the list plus who owns it. */
@@ -4163,6 +4178,15 @@ export type FeedItem =
       ring: string | null;
       total: number;
       onYourListCount: number;
+      /** The pickup's own id, for its hearts and thread. Absent from an older server. */
+      postId?: string;
+      /** "PC binder"; "Trade" for the Trade binder. */
+      binderName?: string;
+      binderId?: string | null;
+      postedAt?: string;
+      likes?: number;
+      comments?: number;
+      liked?: boolean;
       cards: {
         cardId: string;
         cardName: string;
@@ -4325,6 +4349,19 @@ export type FeedItem =
    * prerelease Saturday, 20 seats". Drawn as the post a Flare is, with
    * the logo for a face and "I'll be there" when it is about a night.
    */
+  /** A night a store you follow just moved, renamed or cancelled. Absent from an older server. */
+  | {
+      kind: "eventUpdate";
+      eventId: string;
+      storeId: string;
+      storeName: string;
+      eventName: string;
+      code: string | null;
+      startsAt: string;
+      timeZone: string;
+      cancelled: boolean;
+      postedAt: string;
+    }
   | {
       kind: "storePost";
       postId: string;
@@ -5298,6 +5335,8 @@ export type CheckIn =
       earned: number;
       alreadyToday: boolean;
       ultra: boolean;
+      /** Paid for starting the store's empty room (2026-11-29): 0 or 2. */
+      started?: number;
     };
 
 export const checkInHere = (latitude: number, longitude: number) =>

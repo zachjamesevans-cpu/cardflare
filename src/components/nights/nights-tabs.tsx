@@ -56,7 +56,7 @@ export function NightsTabs({
     <div className="flex flex-col gap-3">
       <div
         role="tablist"
-        aria-label="Rooms"
+        aria-label="Events"
         onKeyDown={onKeyDown}
         className="flex w-full rounded-full border border-border bg-surface p-0.5"
       >

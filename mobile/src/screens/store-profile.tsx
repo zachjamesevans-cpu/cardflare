@@ -24,8 +24,6 @@ import { GoingButton } from "../going-button";
 import { RemoteImage } from "../remote-image";
 import { CoverBanner } from "../showcase-zoom";
 import { openRoom } from "../open-room";
-import { openPlanVisit } from "../plan-visit-sheet";
-import { PLAN_VISIT } from "../store-day-copy";
 import { refreshTick } from "../refresh-tick";
 import { hoursLines } from "../store-hours";
 import { colors, gutter, radius, spacing } from "../theme";
@@ -375,17 +373,8 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
         ) : (
           <Button label="Follow" onPress={() => navigation.navigate("CreateAccount")} />
         )}
-        {/* Plan a visit beside Follow: the sheet straight at this
-            store's days, the website's button in the same place. */}
-        <Button
-          label={PLAN_VISIT}
-          variant="secondary"
-          onPress={() =>
-            openPlanVisit({ storeId: store.storeId, storeName: store.name })
-          }
-        />
         <Muted>
-          Following puts this store&rsquo;s nights in your Feed and on your Following
+          Following puts this store&rsquo;s events in your Feed and on your Following
           list.
         </Muted>
 
@@ -422,12 +411,12 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             and an unclaimed listing (which cannot book anything) says
             nothing. The website's "Upcoming nights" card, after its
             hours. */}
-        {store.upcoming ? (
+        {store.upcoming && (store.upcoming.length > 0 || !store.unclaimed) ? (
           <View style={{ gap: spacing(1.5) }}>
             <Text
               style={{ color: colors.textPrimary, fontWeight: "600", fontSize: 14 }}
             >
-              Upcoming nights
+              Events
             </Text>
             {store.upcoming.length === 0 ? (
               store.unclaimed ? null : (
@@ -464,8 +453,8 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                   ) : null}
                   {night.live && night.joinCode ? (
                     <AsyncButton
-                      label="Join the room"
-                      pendingLabel="Joining…"
+                      label="Open trade room"
+                      pendingLabel="Opening…"
                       onPress={async () => {
                         const code = night.joinCode;
                         if (!code) return;

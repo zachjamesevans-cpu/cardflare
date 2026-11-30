@@ -73,6 +73,14 @@ export const EMBERS_LATE_ACKNOWLEDGE = 0;
 export const EMBERS_CHECK_IN = 1;
 export const EMBERS_CHECK_IN_ULTRA = 5;
 
+/**
+ * Starting a store's trade room: the founder (2026-11-29), "a small
+ * ember boost for being the first person in an empty room". Paid only
+ * to a check-in, so the phone was matched to the store's pin, and once
+ * a day in all, so nobody hops stores for it.
+ */
+export const EMBERS_ROOM_STARTED = 2;
+
 /** What a check-in at this store pays. */
 export function embersForCheckIn(storeTier: string | null | undefined): number {
   return storeTier === "ultra" || storeTier === "max"
@@ -171,6 +179,11 @@ export function tradeReversalRef(tradeId: string, playerId: string): string {
  */
 export function checkInRef(playerId: string, day: string): string {
   return `checkin:${playerId}:${day}`;
+}
+
+/** Once a day, wherever: the first-in bonus's idempotency key. */
+export function roomStartedRef(playerId: string, day: string): string {
+  return `room-start:${playerId}:${day}`;
 }
 
 /** The idempotency key for buying one cosmetic once. */

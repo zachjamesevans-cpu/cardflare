@@ -2,12 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeftRight, ChevronRight, Search, MapPin } from "lucide-react";
 
-import {
-  FeedList,
-  GuestDoor,
-  HowItWorks,
-  LiveRoomBanner,
-} from "@/components/feed/feed-list";
+import { FeedList, GuestDoor, HowItWorks } from "@/components/feed/feed-list";
+import { StoreBanner } from "@/components/stores/store-banner";
 import { NotificationBell } from "@/components/feed/notification-bell";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { CodeSheet } from "@/components/nights/code-sheet";
@@ -23,7 +19,6 @@ import { belongsToTab, feedRadiusFor, listFeed } from "@/lib/feed/repository";
 import { feedViewFor } from "@/lib/feed/view-settings";
 import { unreadCount } from "@/lib/notifications/inbox";
 import { playerForUser, sessionForPlayer } from "@/lib/players/accounts";
-import { listLocals } from "@/lib/players/locals";
 import { isSupabaseConfigured } from "@/lib/supabase/admin";
 
 import { saveNearbyPostalAction } from "./actions";
@@ -129,12 +124,10 @@ export default async function NearbyPage() {
   }
 
   const session = await sessionForPlayer(playerId);
-  const [items, locals, unread, miles, view, binders] = await Promise.all([
+  const [items, unread, miles, view, binders] = await Promise.all([
     /* The Feed's own list, remembered for half a minute, so a tap from
        one tab to the other does not rebuild it. See memo.ts. */
     rememberFeed(playerId, () => listFeed(playerId, session?.id ?? null)),
-    /* For the live-room banner. */
-    listLocals(playerId),
     /* The bell's dot. */
     unreadCount(playerId),
     /* The reach, for the "Near you · 50 mi" line. Null says "Distance"
@@ -145,8 +138,6 @@ export default async function NearbyPage() {
     /* Your binders up for trade, under Yours. */
     listBinders(playerId, playerId).catch(() => []),
   ]);
-
-  const liveLocal = locals.find((local) => local.liveNow) ?? null;
 
   /* Nearby is a trade room, not the whole of what the server files
      under it: see nearby-plan.ts. */
@@ -175,9 +166,9 @@ export default async function NearbyPage() {
           passed over. See onboarding/tour.tsx. */}
       <Tour id="nearby" />
 
-      {liveLocal && (
-        <LiveRoomBanner name={liveLocal.name} joinCode={liveLocal.joinCode} />
-      )}
+      {/* The store you are standing in, and nothing for a store you
+          only follow (2026-11-29): one banner, the app's. */}
+      <StoreBanner signedIn />
 
       <NearbyHeader miles={miles} />
 

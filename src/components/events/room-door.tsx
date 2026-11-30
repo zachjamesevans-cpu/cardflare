@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { CalendarClock, CircleHelp, MapPin, Timer } from "lucide-react";
+import { CalendarClock, MapPin, Timer } from "lucide-react";
 
 import { EventLobby } from "@/components/events/event-lobby";
+import { RoomHelpButton } from "@/components/events/room-help";
 import { FollowStoreButton } from "@/components/stores/follow-store-button";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { Card } from "@/components/ui/card";
@@ -80,7 +81,6 @@ export function RoomDoor({
   when,
   location,
   remoteHref,
-  helpHref,
   people,
 }: {
   storeId: string;
@@ -106,7 +106,6 @@ export function RoomDoor({
    */
   remoteHref: string | null;
   /** The "how a night works" page, for a scheduled event; null for walk-in. */
-  helpHref: string | null;
   /**
    * The room's pulse and its people list, once the viewer is in the
    * room. Null before they have joined: a join form has no roster.
@@ -140,20 +139,16 @@ export function RoomDoor({
             {name}
           </h1>
 
-          {(remoteHref || helpHref) && (
+          {
             <div className="flex shrink-0 items-center gap-2 pt-0.5">
               {remoteHref && (
                 <RoundLink href={remoteHref} label="Timer remote" tone="accent">
                   <Timer className="size-4" aria-hidden="true" />
                 </RoundLink>
               )}
-              {helpHref && (
-                <RoundLink href={helpHref} label="How a night works" tone="muted">
-                  <CircleHelp className="size-4" aria-hidden="true" />
-                </RoundLink>
-              )}
+              <RoomHelpButton />
             </div>
-          )}
+          }
         </div>
       </div>
 

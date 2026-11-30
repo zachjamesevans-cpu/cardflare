@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { FirstFlareCard } from "@/components/feed/first-flare-card";
+import { PostSocial } from "@/components/feed/post-social";
+import { lookingForLine, pickupLine, PICKUP_SHOWN } from "@/lib/feed/pickup-copy";
+import {
+  SEE_EVENT,
+  eventUpdateTitle,
+  eventUpdateWhen,
+} from "@/lib/feed/event-update-copy";
 import {
   CalendarClock,
   ClipboardList,
@@ -16,7 +23,6 @@ import type { FeedView } from "@/lib/feed/views";
 import { CardRail, FeedTile, tileWidth } from "@/components/feed/feed-tile";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { GoingButton } from "@/components/nights/going-button";
-import { PlanVisitButton } from "@/components/nights/plan-visit-sheet";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { FeedPerson, PersonLink } from "@/components/feed/feed-person";
@@ -86,11 +92,11 @@ const STARTERS = {
     icon: MapPin,
     variant: "primary",
     headline: "Where do you play?",
-    body: "Join your store's room once and it saves itself here, with its next board and who is looking for what. The code is on the counter.",
-    /* The plan-a-visit sheet at its first step, not the code door: a
-       store picked there is a day away from its room (2026-10-09). */
+    body: "Follow the store you play at and its events show up here, with who is going and who has the cards you want.",
+    /* The Events page: the stores near you and their events, and the
+       store you are standing in (2026-11-29, Plan a visit gone). */
     label: "Find your store",
-    href: null,
+    href: "/nights?tab=nearby",
   },
   deck: {
     icon: ClipboardList,
@@ -157,14 +163,9 @@ export function Item({
 
         <p className="text-sm text-text-secondary">{starter.body}</p>
 
-        {starter.href ? (
-          <Link href={starter.href} className={buttonStyles(starter.variant, "sm")}>
-            {starter.label}
-          </Link>
-        ) : (
-          /* The Feed is a signed-in page, so the sheet's Going is live. */
-          <PlanVisitButton label={starter.label} variant={starter.variant} signedIn />
-        )}
+        <Link href={starter.href} className={buttonStyles(starter.variant, "sm")}>
+          {starter.label}
+        </Link>
       </Card>
     );
   }
@@ -212,7 +213,39 @@ export function Item({
     );
   }
 
+  /* A night a store you follow just changed: moved, renamed or
+     cancelled. Back up in the stream, saying what is true now. */
+  if (item.kind === "eventUpdate") {
+    const when = eventUpdateWhen(item.cancelled, item.startsAt, item.timeZone);
+    return (
+      <Card className="flex flex-col gap-2 p-4">
+        <Link
+          href={`/s/${item.storeId}`}
+          className="text-sm font-semibold text-accent hover:underline"
+        >
+          {item.storeName}
+        </Link>
+        <p
+          className={`font-bold ${item.cancelled ? "text-danger" : "text-text-primary"}`}
+        >
+          {eventUpdateTitle(item.cancelled, item.eventName)}
+        </p>
+        {when && <p className="text-sm text-text-secondary">{when}</p>}
+        {!item.cancelled && item.code && (
+          <Link href={`/e/${item.code}`} className={buttonStyles("secondary", "sm")}>
+            {SEE_EVENT}
+          </Link>
+        )}
+      </Card>
+    );
+  }
+
+  /* A pickup: a friend's new cards, art first, with its own hearts and
+     thread (2026-11-29, "omg he finally got it"). */
   if (item.kind === "added") {
+    const shown = item.cards.slice(0, PICKUP_SHOWN);
+    const more = item.total - shown.length;
+    const single = item.total === 1 && shown.length === 1;
     return (
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex items-center gap-3">
@@ -222,47 +255,59 @@ export function Item({
             avatarUrl={item.avatarUrl}
             frame={item.frame}
             ring={item.ring}
-            detail={`added ${item.total} ${
-              item.total === 1 ? "card" : "cards"
-            } to their binder`}
+            detail={pickupLine(item.total, item.binderName)}
           />
         </div>
 
-        <div className="flex gap-2">
-          {item.cards.map((card) => (
+        <div className={single ? "flex" : "grid grid-cols-3 gap-2"}>
+          {shown.map((card) => (
             <span
               key={card.cardId}
               title={card.cardName}
-              /* Ringed only when it is on YOUR list — the same green the
+              /* Ringed only when it is on YOUR list: the same green the
                  board uses, for the same "this one concerns you". */
-              className={`block w-14 shrink-0 overflow-hidden rounded-[6px] border border-border bg-elevated ${
+              className={`block overflow-hidden rounded-[8px] border border-border bg-elevated ${
+                single ? "w-44" : "w-full"
+              } ${
                 card.onYourList
                   ? "shadow-[0_0_14px_rgba(206,252,132,0.5)] ring-[3px] ring-accent"
                   : ""
               }`}
             >
-              <span className="block aspect-[60/84] w-full">
+              <span className="block aspect-[63/88] w-full">
                 {card.imageUrl && (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={card.imageUrl}
-                    alt=""
+                    alt={card.cardName}
                     loading="lazy"
                     decoding="async"
-                    className="size-full object-cover"
+                    className="size-full object-contain"
                   />
                 )}
               </span>
             </span>
           ))}
+          {more > 0 && (
+            <span className="flex aspect-[63/88] w-full items-center justify-center rounded-[8px] border border-border bg-elevated text-lg font-extrabold text-text-primary">
+              +{more}
+            </span>
+          )}
         </div>
 
         {item.onYourListCount > 0 && (
-          <p className="text-sm font-medium text-accent">
-            {item.onYourListCount === 1
-              ? "One of these is on your Flares"
-              : `${item.onYourListCount} of these are on your Flares`}
+          <p className="text-sm font-semibold text-accent">
+            {lookingForLine(item.onYourListCount)}
           </p>
+        )}
+
+        {item.postId && (
+          <PostSocial
+            postId={item.postId}
+            likes={item.likes ?? 0}
+            liked={item.liked ?? false}
+            comments={item.comments ?? 0}
+          />
         )}
       </Card>
     );

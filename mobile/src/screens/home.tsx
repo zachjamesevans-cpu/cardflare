@@ -35,7 +35,6 @@ import type { StackParams, TabParams } from "../../App";
 import { LOCAL_ENABLED } from "../local-enabled";
 import { GoingButton } from "../going-button";
 import { openRoom } from "../open-room";
-import { openPlanVisit } from "../plan-visit-sheet";
 import { followHref } from "../follow-href";
 import {
   belongsToTab,
@@ -73,6 +72,9 @@ import { NightsCodeButton } from "./nights";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { SharePostSheet, type SharedPost } from "../share-post-sheet";
 import { PostSocialRow, haveFor, type PostRef } from "../post-social";
+import { PickupCards } from "../pickup-card";
+import { pickupLine } from "../pickup-copy";
+import { SEE_EVENT, eventUpdateTitle, eventUpdateWhen } from "../event-update-copy";
 import { StorePostCard } from "../store-post-card";
 import {
   Body,
@@ -159,7 +161,7 @@ const STARTERS = {
   store: {
     icon: "map-marker-outline",
     headline: "Where do you play?",
-    body: "Join your store's room once and it saves itself here, with its next board and who is looking for what. The code is on the counter.",
+    body: "Follow the store you play at and its events show up here, with who is going and who has the cards you want.",
     label: "Find your store",
   },
   deck: {
@@ -642,9 +644,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     if (arrival) toTop(false);
   }, [arrival]);
   const [me, setMe] = useState<Me | null>(null);
-  /* Whether `me` came from the server this visit, not from last
-     open's saved copy: the "Room open" banner trusts nothing older. */
-  const [meFresh, setMeFresh] = useState(false);
   /* The Nearby tour's stops (tour.tsx): Wanted near you, the ZIP ask. */
   const tourWanted = useTourTarget("nearby", "wanted");
   const tourLocation = useTourTarget("nearby", "location");
@@ -973,7 +972,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
         const fresh = await meRequest;
         if (alive()) {
           setMe(fresh);
-          setMeFresh(true);
         }
         /* The signed-in account's own id: the one place the cache's
            pointer is set (cache.ts). */
@@ -1559,6 +1557,43 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     }
                     onRsvp={rsvpToCode}
                   />
+                ) : item.kind === "eventUpdate" ? (
+                  /* A night a store you follow just changed: back up in
+                     the stream, saying what is true now. The website's
+                     card, natively. */
+                  <Card key={`event-update-${item.eventId}-${item.postedAt}`}>
+                    <Tap
+                      onPress={() =>
+                        navigation.navigate("StoreProfile", { storeId: item.storeId })
+                      }
+                      accessibilityRole="link"
+                    >
+                      <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
+                        {item.storeName}
+                      </Text>
+                    </Tap>
+                    <Text
+                      style={{
+                        color: item.cancelled ? colors.danger : colors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {eventUpdateTitle(item.cancelled, item.eventName)}
+                    </Text>
+                    {eventUpdateWhen(item.cancelled, item.startsAt, item.timeZone) ? (
+                      <Muted>
+                        {eventUpdateWhen(item.cancelled, item.startsAt, item.timeZone)}
+                      </Muted>
+                    ) : null}
+                    {!item.cancelled && item.code ? (
+                      <Button
+                        label={SEE_EVENT}
+                        variant="secondary"
+                        onPress={() => void enter(item.code ?? "")}
+                      />
+                    ) : null}
+                  </Card>
                 ) : item.kind === "announcement" ? (
                   <Card key={`announcement-${index}`}>
                     <View
@@ -1651,10 +1686,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     <Button
                       label={STARTERS[item.topic].label}
                       onPress={() =>
-                        /* The store starter opens Plan a visit at its first
-                           step: a store picked there is a day from its room. */
+                        /* The store starter opens Events: the stores near
+                           you and their events (2026-11-29). */
                         item.topic === "store"
-                          ? openPlanVisit()
+                          ? navigation.navigate("Tabs", { screen: "Nights" })
                           : navigation.navigate("DeckPaste")
                       }
                     />
@@ -1682,36 +1717,31 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                         avatarUrl={item.avatarUrl}
                         frame={item.frame}
                         ring={item.ring}
-                        detail={`added ${item.total} ${
-                          item.total === 1 ? "card" : "cards"
-                        } to their binder`}
+                        detail={pickupLine(item.total, item.binderName)}
                         onOpen={(id) =>
                           navigation.navigate("PlayerProfile", { playerId: id })
                         }
                       />
                     </View>
 
-                    <View style={{ flexDirection: "row", gap: spacing(2) }}>
-                      {item.cards.map((card) => (
-                        <CardImage
-                          key={card.cardId}
-                          imageUrl={card.imageUrl}
-                          width={48}
-                          name={card.cardName}
-                          cardNumber={card.cardNumber}
-                          /* Ringed only when it is on YOUR list, same as the web. */
-                          youHave={card.onYourList ? { kind: "exact", count: 0 } : null}
-                        />
-                      ))}
-                    </View>
-
-                    {item.onYourListCount > 0 && (
-                      <Text style={{ color: colors.accent, fontWeight: "600" }}>
-                        {item.onYourListCount === 1
-                          ? "One of these is on your Flares"
-                          : `${item.onYourListCount} of these are on your Flares`}
-                      </Text>
-                    )}
+                    {/* A pickup: the art, then its hearts and thread
+                        (2026-11-29, "omg he finally got it"). */}
+                    <PickupCards
+                      cards={item.cards}
+                      total={item.total}
+                      onYourListCount={item.onYourListCount}
+                      social={
+                        item.postId
+                          ? {
+                              likes: item.likes ?? 0,
+                              liked: item.liked ?? false,
+                              comments: item.comments ?? 0,
+                              onLike: (liked) => likePost(item.postId ?? "", liked),
+                              onOpenThread: () => setCommentsFor(item.postId ?? null),
+                            }
+                          : null
+                      }
+                    />
                   </Card>
                 ) : item.kind === "suggest" ? (
                   <Card key={`suggest-${index}`}>
@@ -2319,55 +2349,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           </Card>
         ) : null}
 
-        {/*
-         * The Room tab's job, as a banner: gone from the bar, never gone
-         * from reach. The moment a room is open at one of your stores it
-         * pins here, above everything derived, and one tap lands on the
-         * board. The website's Feed wears the same banner.
-         */}
-        {/*
-         * Only from a fresh answer. The founder (2026-11-17): "EVERYTIME
-         * I open the app... it says room open at Mox... If I give it a
-         * few seconds it goes way on its own." The saved copy painted
-         * last visit's room as open; "right now" is the one thing a
-         * saved copy cannot know, so the banner waits for the server.
-         */}
-        {meFresh && me?.locals.some((local) => local.liveNow) && (
-          <Tap
-            onPress={() => {
-              const live = me.locals.find((local) => local.liveNow);
-              if (live) void enter(live.code);
-            }}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing(3),
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: colors.accent,
-              backgroundColor: colors.elevated,
-              padding: spacing(3),
-            }}
-          >
-            <View
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: 5,
-                backgroundColor: colors.accent,
-              }}
-            />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                numberOfLines={1}
-                style={{ color: colors.textPrimary, fontWeight: "700" }}
-              >
-                Room open at {me.locals.find((local) => local.liveNow)?.name}
-              </Text>
-              <Muted>Tap to jump onto the board.</Muted>
-            </View>
-          </Tap>
-        )}
         {/* This screen's half of the feed; a guest reads the one sample
             list on either. */}
         {tabContent(guest ? "following" : tab)}

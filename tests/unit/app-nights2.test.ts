@@ -30,7 +30,6 @@ const header = read("mobile/src/night-header.tsx");
 const banner = read("mobile/src/early-banner.tsx");
 const matchesForYou = read("mobile/src/matches-for-you.tsx");
 const mutual = read("mobile/src/mutual-match.tsx");
-const bring = read("mobile/src/what-to-bring.tsx");
 const players = read("mobile/src/players-going.tsx");
 const details = read("mobile/src/event-details.tsx");
 const fab = read("mobile/src/flare-fab.tsx");
@@ -47,7 +46,6 @@ const NEW_FILES = {
   banner,
   matchesForYou,
   mutual,
-  bring,
   players,
   details,
   fab,
@@ -207,7 +205,6 @@ describe("the night's page", () => {
       "<NightHeader",
       "<EarlyBanner />",
       "<MatchesForYou",
-      "<WhatToBring",
       "label={FLARES_AT_THIS_NIGHT}",
       "<PlayersGoing",
       "<EventDetails",
@@ -305,23 +302,6 @@ describe("the night's page", () => {
       'navigation.navigate("LocalThread", { threadId: result.threadId });',
     );
     expect(mutual).toContain('navigation.navigate("SignIn");');
-  });
-
-  it("draws What to bring only with something to pack, three inline, Packed persisted optimistically", () => {
-    /* Packing is planning: not drawn in the room while the night is on. */
-    expect(room).toContain(
-      "{!guest && eventId && !finished && !inRoom && bring.length > 0 ? (",
-    );
-    expect(bring).toContain("export const BRING_INLINE = 3;");
-    expect(bring).toContain("rows(bring.slice(0, BRING_INLINE))");
-    expect(bring).toContain("{VIEW_LIST}");
-    expect(bring).toContain("<SheetBackdrop />");
-    expect(bring).toContain("{bringLine(bring.length)}");
-    expect(bring).toContain("{wantedByLine(row.wantedBy)}");
-    /* Painted at once, written to the server, painted back on a refusal. */
-    expect(bring).toMatch(
-      /setPackedState\(\(current\) => \(\{ \.\.\.current, \[cardId\]: next \}\)\);\s*try \{\s*await setPacked\(eventId, cardId, next\);\s*\} catch \{\s*setPackedState\(\(current\) => \(\{ \.\.\.current, \[cardId\]: before \}\)\);/,
-    );
   });
 
   it("draws the whole board with no filter, and keeps the board as it was", () => {

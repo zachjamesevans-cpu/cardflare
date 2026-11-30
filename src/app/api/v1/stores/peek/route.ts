@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { apiPlayer } from "@/lib/api/auth";
 import { tooMany } from "@/lib/api/throttle";
+import { yourGames } from "@/lib/players/game-mix";
 import { clientKey } from "@/lib/request-context";
 import { storePeek } from "@/lib/stores/store-peek";
 
@@ -29,5 +31,7 @@ export async function GET(request: Request): Promise<Response> {
   });
   if (!parsed.success) return Response.json({ error: "bad-store" }, { status: 400 });
 
-  return Response.json(await storePeek(parsed.data.store, parsed.data.code));
+  const viewer = await apiPlayer(request);
+  const yours = viewer ? await yourGames(viewer.playerId) : [];
+  return Response.json(await storePeek(parsed.data.store, parsed.data.code, yours));
 }

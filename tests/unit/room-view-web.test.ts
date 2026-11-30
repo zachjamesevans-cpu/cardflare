@@ -71,23 +71,16 @@ describe("which view the page draws", () => {
   });
 
   it("keeps the planning blocks out of the room", () => {
-    expect(pageCode).toMatch(
-      /\{!roomView && accountPlayerId && night\?\.youGoing && binderState\?\.editable && \(\s*<YourBinders/,
-    );
-    expect(pageCode).toMatch(
-      /\{!roomView && accountPlayerId && matches\.bring\.length > 0 && \(\s*<WhatToBring/,
-    );
+    /* The binders you're bringing and What to bring went (2026-11-29):
+       "in reality that's too much work". */
+    expect(pageCode).not.toContain("<YourBinders");
+    expect(pageCode).not.toContain("<WhatToBring");
     expect(pageCode).toMatch(
       /\{!roomView && readable && scheduled && \(\s*<PlayersGoing/,
     );
     expect(pageCode).toMatch(/\{!roomView && scheduled && \(\s*<EventDetails/);
     /* Every one of them still drawn somewhere: in planning. */
-    for (const block of [
-      "<YourBinders",
-      "<WhatToBring",
-      "<PlayersGoing",
-      "<EventDetails",
-    ]) {
+    for (const block of ["<PlayersGoing", "<EventDetails"]) {
       expect(pageCode.match(new RegExp(block, "g")), block).toHaveLength(1);
     }
   });
@@ -101,8 +94,6 @@ describe("which view the page draws", () => {
 
   it("keeps the notes, the closed and pending lines, the ticker and the tour in both", () => {
     for (const marker of [
-      "did not fit",
-      "You were already in this room",
       '{phase === "early" && <EarlyBanner />}',
       '"Not open yet"',
       "<RoomTicker",
@@ -113,9 +104,14 @@ describe("which view the page draws", () => {
     }
   });
 
-  it("removes no way in: the join form keeps its rule", () => {
+  /* "if you're at the store, you're already in the trade room
+     automatically - it's redundant to have a join thing" (2026-11-29). */
+  it("removes no way in: a guest names themselves, a signed-in player is in", () => {
     expect(pageCode).toMatch(
-      /\{browsing && readable && \(!accountName \|\| phase === "live"\) && \(\s*<Card className="p-4">\s*<JoinEventForm/,
+      /\{browsing && readable && !accountName && \(\s*<Card className="p-4">\s*<JoinEventForm/,
+    );
+    expect(pageCode).toMatch(
+      /\{browsing && accountName && phase === "live" && \(\s*<Card className="p-4">\s*\{here \? \(\s*<AutoJoin/,
     );
   });
 });
@@ -202,7 +198,7 @@ describe("the board, in both views", () => {
       expect(code(flaresAtNight), gone).not.toContain(gone);
     }
     expect(flaresAtNight).toContain("{FLARES_AT_THIS_NIGHT}");
-    expect(pageCode).toContain("board={boardFor(flares)}");
+    expect(pageCode).toContain("{boardFor(boardFlares)}");
     expect(pageCode).not.toContain("boards={");
     expect(pageCode).not.toContain('entry.intent === "showcase"');
   });

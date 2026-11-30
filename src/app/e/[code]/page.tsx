@@ -10,6 +10,8 @@ import { FlareBoard } from "@/components/lists/list-entries";
 import { EarlyBanner } from "@/components/events/early-banner";
 import { EventDetails } from "@/components/events/event-details";
 import { FlaresAtNight, OffersNote } from "@/components/events/flares-at-night";
+import { AutoJoin } from "@/components/events/auto-join";
+import { BoardGameChips } from "@/components/events/board-game-chips";
 import { JoinEventForm } from "@/components/events/join-event-form";
 import { MatchesForYou, RoomMatchLine } from "@/components/events/matches-for-you";
 import {
@@ -25,8 +27,6 @@ import { RoomComposerDoor } from "@/components/events/room-composer-door";
 import { RoomDoor } from "@/components/events/room-door";
 import { RoomTicker } from "@/components/events/room-ticker";
 import { RoomTimers } from "@/components/event-hub/room-timers";
-import { WhatToBring } from "@/components/events/what-to-bring";
-import { YourBinders } from "@/components/nights/your-binders";
 import { ShowSearch } from "@/components/shows/show-search";
 import { RoomLoading } from "@/components/events/room-loading";
 import { StoreLobby, StoreQuiet } from "@/components/events/store-code-screens";
@@ -34,6 +34,8 @@ import { TradedTonight } from "@/components/trades/traded-tonight";
 import { Card } from "@/components/ui/card";
 import { formatEventWindow } from "@/lib/events/format";
 import { isValidJoinCode, normalizeJoinCode } from "@/lib/events/join-code";
+import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "@/lib/events/room-games";
+import { yourGames } from "@/lib/players/game-mix";
 import {
   findParticipation,
   listParticipants,
@@ -50,7 +52,6 @@ import { isGameSlug, type GameSlug } from "@/lib/players/games-catalog";
 import { getViewer } from "@/lib/auth/session";
 import { accountIdentity } from "@/lib/players/account-identity";
 import { postFlaresOnJoin } from "@/lib/events/auto-post";
-import { MAX_FLARES } from "@/lib/lists/schema";
 import { linkSessionToPlayer } from "@/lib/players/accounts";
 import { hasLocal, saveLocal } from "@/lib/players/locals";
 import { huntsFor } from "@/lib/players/hunts";
@@ -67,7 +68,6 @@ import { boardReadable, boardWritable, roomPhase } from "@/lib/events/schema";
 import { roomViewFor } from "@/lib/events/room-view";
 import { goingState, nightRoster } from "@/lib/events/going";
 import { EMPTY_MATCHES, nightMatches } from "@/lib/events/night-matches";
-import { nightBinderState } from "@/lib/events/night-binders";
 import { roomTimersForStore } from "@/lib/event-hub/room-timers";
 import { organizerStoresFor } from "@/lib/stores/staff";
 import { publicStore } from "@/lib/stores/public-profile";
@@ -99,16 +99,6 @@ function Unavailable() {
   );
 }
 
-/** A short note under the header, in the accent's tint: not a card. */
-function Note({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-[var(--radius-control)] border border-accent/30 bg-accent/[0.07] px-3 py-2 text-sm">
-      <p className="font-semibold text-text-primary">{title}</p>
-      <p className="text-text-secondary">{children}</p>
-    </div>
-  );
-}
-
 /**
  * Where the printed QR code points.
  *
@@ -121,7 +111,13 @@ export default async function JoinByCodePage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ resumed?: string; skipped?: string; g?: string }>;
+  searchParams: Promise<{
+    resumed?: string;
+    skipped?: string;
+    g?: string;
+    here?: string;
+    game?: string;
+  }>;
 }) {
   const { code } = await params;
   const params_ = await searchParams;
@@ -142,19 +138,14 @@ async function RoomBody({
   params_,
 }: {
   normalized: string;
-  params_: { resumed?: string; skipped?: string; g?: string };
+  params_: {
+    resumed?: string;
+    skipped?: string;
+    g?: string;
+    here?: string;
+    game?: string;
+  };
 }) {
-  /*
-   * Set by the join action when the tap picked up a seat this account
-   * already had: from the app, or from this browser earlier. Saying so is
-   * the point: a join that appears to do nothing is exactly what a duplicate
-   * used to look like from the inside.
-   */
-  const resumed = params_.resumed === "1";
-  /* Set by the join when the player's list was longer than the board
-     holds. Said once, on arrival, rather than going quiet. */
-  const skipped = Math.max(0, Math.min(999, Number(params_.skipped) || 0));
-
   /*
    * The scan's game, when the code came off a tournament's own screen.
    * `?g=one-piece` puts that TCG first for this room's card search, so
@@ -167,6 +158,10 @@ async function RoomBody({
    * URL degrades the same way.
    */
   const scannedGame = isGameSlug(params_.g ?? "") ? (params_.g as GameSlug) : null;
+  /* Arrived from the store banner, whose position matched the store:
+     the one case the room joins by itself (AutoJoin). A link or a
+     typed code opened at home is only read, or joined with a tap. */
+  const here = params_.here === "1";
 
   /*
    * A well-formed code that cannot be looked up is not the same as one that
@@ -309,7 +304,7 @@ async function RoomBody({
           code={normalized}
           knownAs={waiting?.display_name}
           accountName={accountName}
-          earlyBoard={resolved.earlyBoard}
+          here={here}
         />
       </NightShell>
     );
@@ -448,11 +443,6 @@ async function RoomBody({
       ? nightMatches(event.id, accountPlayerId)
       : Promise.resolve(EMPTY_MATCHES),
     scheduled ? publicStore(event.storeId, accountPlayerId) : Promise.resolve(null),
-    accountPlayerId
-      ? goingRead.then((going) =>
-          going?.youGoing ? nightBinderState(event.id, accountPlayerId) : null,
-        )
-      : Promise.resolve(null),
     /* The hunts a post from this room can join (the composer, below). */
     inRoom && accountPlayerId ? huntsFor(accountPlayerId, accountPlayerId) : [],
     /*
@@ -490,7 +480,6 @@ async function RoomBody({
       rawRoster,
       matches,
       store,
-      binderState,
       hunts,
       followingStore,
       organizerStores,
@@ -551,6 +540,19 @@ async function RoomBody({
   const offers = offersByFlare(roomOffers);
 
   /* The requester's side: offers standing on the viewer's own open Flares. */
+  /*
+   * The board opens on your games (lib/events/room-games.ts): "as a one
+   * piece player, i dont really care to see gundam cards in a room"
+   * (2026-11-29). `?game=` is a chip the player picked; All is a tap.
+   */
+  const boardGames = gamesOnBoard(flares);
+  const boardGame = defaultBoardGame(
+    accountPlayerId ? await yourGames(accountPlayerId) : [],
+    boardGames.map((entry) => entry.game),
+    params_.game ?? null,
+  );
+  const boardFlares = flares.filter((entry) => showsOnBoard(entry.game, boardGame));
+
   const myFlaresWithOffers = flares.filter(
     (entry) =>
       entry.playerSessionId === session?.id && (offers.get(entry.id) ?? []).length > 0,
@@ -685,7 +687,6 @@ async function RoomBody({
           : nightWhenLine(event.startsAt, event.endsAt, event.storeTimeZone)
       }
       remoteHref={remoteHref}
-      helpHref={`/tournaments?from=${encodeURIComponent(`/e/${normalized}`)}`}
       line={
         readable && night
           ? {
@@ -726,7 +727,6 @@ async function RoomBody({
       }
       location={location}
       remoteHref={remoteHref}
-      helpHref={null}
       people={
         inRoom && session
           ? {
@@ -749,20 +749,9 @@ async function RoomBody({
           there are no timers. */}
       {live && <RoomTimers initial={roomTimers} code={normalized} />}
 
-      {inRoom && skipped > 0 && (
-        <Note title={`${skipped} of your Flares did not fit`}>
-          The board holds {MAX_FLARES} per player. The rest stay on your list, and the
-          Feed still shows them.
-        </Note>
-      )}
-
-      {inRoom && resumed && (
-        <Note title="You were already in this room">
-          Same seat, same Flares, same binder. Your account is one player here however
-          you got in, so nothing was posted twice.
-        </Note>
-      )}
-
+      {/* A resumed seat and a board that held fewer Flares than you
+          have are explained behind the ? (RoomHelpButton), not said in
+          the room (2026-11-29). */}
       {phase === "early" && <EarlyBanner />}
 
       {/* "Not open yet" and "This room has closed" keep their lines,
@@ -783,16 +772,22 @@ async function RoomBody({
         </div>
       )}
 
-      {/* The way in, for whoever the Going chip cannot seat: a guest,
-          who has no account to say Going with; and anyone on a live
-          night, where the door is what pays attendance. */}
-      {browsing && readable && (!accountName || phase === "live") && (
+      {/* The way in. A guest names themselves. A signed-in player who
+          arrived from the store banner is simply in (AutoJoin,
+          2026-11-29); one who opened the link anywhere else has one
+          tap. Before a night starts, the Going chip is the way in. */}
+      {browsing && readable && !accountName && (
         <Card className="p-4">
-          <JoinEventForm
-            code={normalized}
-            knownAs={session?.display_name}
-            accountName={phase === "live" ? accountName : undefined}
-          />
+          <JoinEventForm code={normalized} knownAs={session?.display_name} />
+        </Card>
+      )}
+      {browsing && accountName && phase === "live" && (
+        <Card className="p-4">
+          {here ? (
+            <AutoJoin code={normalized} />
+          ) : (
+            <JoinEventForm code={normalized} accountName={accountName} />
+          )}
         </Card>
       )}
 
@@ -824,13 +819,6 @@ async function RoomBody({
             />
           )}
 
-          {/* The binders they are bringing, just above the matches
-              those binders feed, while the night takes changes. Planning
-              only: in the room the binders are on the table already. */}
-          {!roomView && accountPlayerId && night?.youGoing && binderState?.editable && (
-            <YourBinders eventId={event.id} code={normalized} state={binderState} />
-          )}
-
           {/* Matches for you: the first section, for an account. A
               guest sees here the one thing they lose without one. In
               the room it is one line, or nothing (2026-11-15). */}
@@ -850,11 +838,6 @@ async function RoomBody({
               variant={inRoom ? "room" : "join"}
             />
           )}
-
-          {/* What to pack is a question for home, not for the counter. */}
-          {!roomView && accountPlayerId && matches.bring.length > 0 && (
-            <WhatToBring eventId={event.id} bring={matches.bring} />
-          )}
         </>
       )}
 
@@ -863,7 +846,17 @@ async function RoomBody({
 
       {(readable || finished) && (
         <FlaresAtNight
-          board={boardFor(flares)}
+          board={
+            <>
+              <BoardGameChips
+                code={normalized}
+                games={boardGames}
+                total={flares.length}
+                selected={boardGame}
+              />
+              {boardFor(boardFlares)}
+            </>
+          }
           note={
             session && offersOnMine > 0 ? (
               <OffersNote

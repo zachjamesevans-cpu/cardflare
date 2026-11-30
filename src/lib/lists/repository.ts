@@ -39,6 +39,8 @@ export interface ListEntry {
   cardId: string;
   cardNumber: string;
   cardName: string;
+  /** The card's game slug ("one-piece"), for the room's game chips. */
+  game: string | null;
   /** Null when the player will take any printing. */
   printingId: string | null;
   printingLabel: string | null;
@@ -116,7 +118,7 @@ interface EntryRow {
 }
 
 interface Lookups {
-  cards: Map<string, { number: string; name: string }>;
+  cards: Map<string, { number: string; name: string; game: string | null }>;
   printings: Map<string, CardPrinting>;
   /** Per card, every printing: the art to borrow when the entry's has none. */
   siblings: Map<string, CardPrinting[]>;
@@ -184,7 +186,7 @@ async function lookupsFor(rows: EntryRow[], withNames: boolean): Promise<Lookups
   const [cardRows, printingRows, openPrintingRows, sessionRows] = await Promise.all([
     admin
       .from("cards")
-      .select("id, canonical_card_number, exact_name")
+      .select("id, canonical_card_number, exact_name, game")
       .in("id", cardIds),
     printingIds.length > 0
       ? admin.from("card_printings").select(PRINTING_COLUMNS).in("id", printingIds)
@@ -209,7 +211,7 @@ async function lookupsFor(rows: EntryRow[], withNames: boolean): Promise<Lookups
   const cards = new Map(
     (cardRows.data ?? []).map((row) => [
       row.id,
-      { number: row.canonical_card_number, name: row.exact_name },
+      { number: row.canonical_card_number, name: row.exact_name, game: row.game ?? null },
     ]),
   );
 
@@ -255,6 +257,7 @@ function toEntry(row: EntryRow, lookups: Lookups): ListEntry {
     cardId: row.card_id,
     cardNumber: card?.number ?? "",
     cardName,
+    game: card?.game ?? null,
     printingId: row.printing_id,
     printingLabel: printing ? printingLabel(printing, cardName) : null,
     imageUrl: cardArt(

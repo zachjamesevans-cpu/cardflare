@@ -18,7 +18,7 @@ import {
   roomPeekLine,
   youreAtLine,
 } from "@/lib/events/store-day-rules";
-import { checkedInChip } from "@/lib/stores/check-in-copy";
+import { checkedInChip, roomStartedLine } from "@/lib/stores/check-in-copy";
 import type { StorePeek } from "@/lib/stores/store-peek";
 import { checkInAction } from "@/lib/trades/handshake-actions";
 
@@ -40,7 +40,7 @@ const PEEK_EVERY_MS = 20_000;
 const SHOWN_CARDS = 7;
 const CHIP_SPARKS = 8;
 
-type Paid = { storeId: string; earned: number; fresh: boolean };
+type Paid = { storeId: string; earned: number; started: number; fresh: boolean };
 
 export function StoreBanner({ signedIn }: { signedIn: boolean }) {
   const found = useFound();
@@ -65,6 +65,10 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
             void storeHereAction(latitude, longitude).then((store) => {
               if (live && store && !dismissedToday(store.storeId)) {
                 setFound({ store, latitude, longitude });
+              } else if (!store && signedIn) {
+                /* Not at a store: the same call takes you out of any
+                   room you have walked away from (leave-away.ts). */
+                void checkInAction(latitude, longitude).catch(() => {});
               }
             });
           },
@@ -76,7 +80,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [signedIn]);
 
   const storeId = found?.store.storeId ?? null;
   const code = found?.store.code ?? null;
@@ -89,7 +93,13 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
       .then((result) => {
         if (!live || !result.ok || !result.checkIn.store) return;
         const earned = result.checkIn.earned;
-        setPaid({ storeId: result.checkIn.store.id, earned, fresh: earned > 0 });
+        const started = result.checkIn.started ?? 0;
+        setPaid({
+          storeId: result.checkIn.store.id,
+          earned,
+          started,
+          fresh: earned + started > 0,
+        });
       })
       .catch(() => {});
     return () => {
@@ -144,7 +154,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
         <p className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-text-primary">
           {youreAtLine(store.storeName)}
         </p>
-        {chip && <EmberChip earned={chip.earned} fresh={chip.fresh} />}
+        {chip && <EmberChip earned={chip.earned + chip.started} fresh={chip.fresh} />}
         <button
           type="button"
           aria-label={NOT_NOW}
@@ -158,6 +168,12 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
+
+      {chip && chip.started > 0 && (
+        <p className="-mt-1.5 text-xs font-bold text-ember">
+          {roomStartedLine(chip.started)}
+        </p>
+      )}
 
       {/* The wall's clocks, for whoever stepped away from it. */}
       {timers.map((wire) => {
@@ -225,7 +241,7 @@ export function StoreBanner({ signedIn }: { signedIn: boolean }) {
       </div>
 
       <Link
-        href={`/e/${store.code}`}
+        href={`/e/${store.code}?here=1`}
         className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-accent text-sm font-extrabold text-accent-contrast hover:opacity-90"
       >
         {OPEN_TRADE_ROOM}

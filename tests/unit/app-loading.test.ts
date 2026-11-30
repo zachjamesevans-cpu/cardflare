@@ -83,17 +83,18 @@ describe("the Room tile answers a card through the zoom sheet only", () => {
     expect(room).not.toMatch(/\n  pledgeButton\w*: \{/);
   });
 
-  it("reserves the action rows only under the viewer's own tiles", () => {
-    /* Two exits now, stacked: "Found it" (the old Remove) and "Take
-       down" (withdrawn, nothing announced, undo for a minute). */
-    expect(tile).toMatch(/\{mine && \(\s*<View style=\{\{ gap: 4 \}\}>/);
-    /* Each exit its own 44pt target, with words of 12pt or more. */
-    expect(room).toMatch(/removeButton: \{\s*minHeight: 44,/);
-    expect(room).toMatch(/takeDownButton: \{\s*minHeight: 44,/);
-    expect(room).toMatch(/tileAction: \{\s*fontSize: 12,/);
-    expect(tile).toContain("Found it");
-    expect(tile).toContain("Take down");
-    expect(tile).not.toContain(">Remove<");
+  /* "having a 'found it' then 'take down' below is just so trash"
+     (2026-11-29): nothing under the tile; both behind the ⋯ in the
+     open card, on your own Flares only. */
+  it("draws nothing under a tile, and manages your own from the open card", () => {
+    expect(tile).not.toMatch(/>\s*Found it\s*</);
+    expect(tile).not.toMatch(/>\s*Take down\s*</);
+    expect(room).toMatch(
+      /manage: mine\s*\?\s*\{\s*found: \(\) => act\(\(\) => removeFlare\(code, f\.id\)\),\s*takeDown: \(\) => takeDown\(f\.id\),/,
+    );
+    const ui = read("ui.tsx");
+    expect(ui).toContain("function ZoomManage(");
+    expect(ui).toContain('accessibilityLabel="Manage this Flare"');
   });
 
   it("still hands the sheet the offer on somebody else's want", () => {

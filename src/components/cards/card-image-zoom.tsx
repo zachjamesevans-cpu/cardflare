@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import type { OfferLine, OfferOutcome } from "@/components/flares/offer-review";
+import { ZoomManageMenu } from "@/components/lists/remove-entry";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { CardNoteField } from "@/components/flares/card-note-field";
 import { setCardNoteAction, setCardSlabAction } from "@/lib/feed/post-actions";
@@ -124,6 +125,11 @@ export interface ZoomCard {
    * clear it back to raw. Null on a want and on anybody else's card.
    */
   slabEdit?: { flareId: string } | null;
+  /**
+   * Your own Flare on a room's board: Found it and Take down behind a ⋯
+   * beside the close (2026-11-29), never under the tile.
+   */
+  manage?: { code: string; flareId: string } | null;
   /**
    * FOUND or OFFERED, so the open card says what its thumbnail said.
    * The founder: "when viewing a card in full view, it should still
@@ -926,6 +932,7 @@ export function CardImageZoom({
   const noteEdit = shown ? (shown.noteEdit ?? null) : null;
   const slab = shown ? (shown.slab ?? null) : null;
   const slabEdit = shown ? (shown.slabEdit ?? null) : null;
+  const manage = shown ? (shown.manage ?? null) : null;
   const cardState = shown ? (shown.state ?? "open") : "open";
   /* Found: black and white, the thumbnail's own rule. Offered, opened:
      the card whole and bright, with no band over its name and type line
@@ -1436,6 +1443,14 @@ export function CardImageZoom({
               )}
             </div>
 
+            {manage && (
+              <ZoomManageMenu
+                key={`manage-${at}`}
+                code={manage.code}
+                flareId={manage.flareId}
+                onDone={close}
+              />
+            )}
             <button
               type="button"
               onClick={close}

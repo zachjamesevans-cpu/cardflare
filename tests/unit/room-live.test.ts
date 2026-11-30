@@ -87,11 +87,18 @@ describe("the Room open banner", () => {
     expect(locals).not.toMatch(/if \(event\.status === "open"\) live\.add/);
   });
 
-  it("waits for a fresh answer in the app, never last visit's saved copy", () => {
+  /* "theres two blocks here that do the exact same thing ... there
+     should never be both of them" (2026-11-29). The store banner, from
+     where the phone is, is the only one; a store you merely follow
+     never pins a room to the Feed. */
+  it("is gone: the store banner is the one way in, on both", () => {
     const home = read("mobile/src/screens/home.tsx");
-    expect(home).toContain(
-      "{meFresh && me?.locals.some((local) => local.liveNow) && (",
-    );
-    expect(home).toMatch(/setMe\(fresh\);\s*setMeFresh\(true\);/);
+    expect(home).not.toContain("Room open at");
+    expect(home).toContain("<YoureHereBanner />");
+    for (const path of ["src/app/feed/page.tsx", "src/app/nearby/page.tsx"]) {
+      const page = read(path);
+      expect(page, path).not.toContain("LiveRoomBanner");
+      expect(page, path).toContain("<StoreBanner signedIn />");
+    }
   });
 });

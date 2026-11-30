@@ -1007,6 +1007,77 @@ public, the same board the room shows anyone; no head count, since "here now"
 left player screens in 2026-10. A sideways swipe (the X on the web) puts it
 away for the day.
 
+### Events, made passive (2026-11-29)
+
+The founder: "if you're at the store, you're already in the trade room
+automatically - it's redundant to have a join thing", and of picking the
+binders you're bringing, "in reality that's too much work."
+
+- **Being there is being in.** The check-in that matched the phone to a
+  store's pin also seats the account in that store's room
+  (`lib/stores/enter-store-room.ts`): the same steps as the room's join,
+  by the counter code, which opens today's walk-in room if nothing runs.
+  It reuses the account's seat (`sessionForPlayer`) rather than minting a
+  token per check-in.
+- **No join step for a signed-in player.** Opening a live room joins it
+  (`autoJoin` in the app's room screen, `AutoJoin` on the website). A
+  guest is still asked for a name, the one thing a board needs. Before a
+  night starts, Going is the way in, as before.
+- **Walking away takes you out** (`lib/stores/leave-away.ts`). The same
+  look that checks in, anywhere, leaves live rooms the account is in that
+  have started and whose store is over `LEAVE_RADIUS_METERS` (500 m, over
+  three times the radius that puts you in, because a fix indoors wanders),
+  and cancels the open Flares it had on those boards.
+- **Joining by itself needs an arrival**: the store banner matched the
+  phone to the store, or the camera read the counter's QR (`markArrival`,
+  `mobile/src/open-room.ts`), or the banner's `?here=1` on the web. A
+  remembered room reopened at home is only read.
+- **The board opens on your games** (`lib/events/room-games.ts`, twin in
+  the app): a game is yours at 20% or more of your posted Flares
+  (`lib/players/game-mix.ts`, falling back to your profile's games). A chip
+  row shows each game here with its count, then All; the app keeps the
+  choice on the phone, the website in `?game=`. The store banner's preview
+  leads with your games too.
+- **Your own Flares are managed from the open card**: Found it and Take
+  down behind a ⋯ (`ZoomManage` in the app, `ZoomManageMenu` on the web),
+  nothing under the tile. The rail's half-height edge fade is gone on both;
+  the next card peeking in says swipe.
+- **One banner.** "Room open at <store>" (any live room at a store you
+  follow, shown from anywhere) is gone; the store banner is the way in.
+- **First in, +2 Embers** (`EMBERS_ROOM_STARTED`), paid only by a
+  check-in that found the room empty, once a day wherever
+  (`room-start:<player>:<day>`), under `attendance` but not counted as a
+  store visit by the milestone.
+- **Gone:** Plan a visit (the sheet, the Rooms card, the store page
+  button, the Feed starter's door), the binders-you're-bringing picker and
+  row, and What to bring. Their tables and API routes stay, for builds
+  already on phones; nothing writes them from the UI now.
+- The Rooms page is **Events**. Matches for a night (`nightMatches`) and
+  the same-day reminder already read Flares and binders on their own.
+
+### Pickups and changed nights in the Feed (2026-11-29)
+
+The founder: friends' pickups you can comment on ("omg he finally got
+it"), and "the feed should show stores events updated".
+
+- **A pickup is a post.** `binder_pickups` holds one row per player, binder
+  and day; triggers on `binder_cards` and `player_cards` fill it whatever
+  path added the card, and never fail the write. Its id is what hearts and
+  comments key on (`flare_post_likes`/`comments`, bare post ids), so
+  `postContext` resolves it after a store post (`pickupPostContext`), and a
+  comment tells the owner "commented on your pickup". Only public binders
+  appear (`lib/feed/pickups.ts`). Before the migration the Feed falls back
+  to the old "added to their binder" read.
+- **Changed nights resurface.** `events.changed_at`, set by a trigger when a
+  scheduled night is moved, renamed or cancelled, puts an `eventUpdate` item
+  ("Updated: ...", "Cancelled: ...") back in the Following stream for three
+  days (`lib/feed/event-updates.ts`).
+- **One card per night.** A store's newest post about a night carries it;
+  older posts about the same night and the separate upcoming card for it
+  are dropped.
+- Pickups and night updates sit in the Following stream by when they
+  happened, with the Flares and store posts.
+
 ### Milestones, the daily shop, packs and the pity rule (2026-10-11)
 
 From the founder's Embers review: earning came almost only from trades, the

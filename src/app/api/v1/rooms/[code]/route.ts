@@ -34,6 +34,7 @@ import {
 import { hasLocal, saveLocal } from "@/lib/players/locals";
 import { awardRoomCheckIn } from "@/lib/players/embers";
 import { collectionAvailability } from "@/lib/players/collection";
+import { yourGames } from "@/lib/players/game-mix";
 import {
   createPlayerSession,
   deletePlayerSession,
@@ -179,10 +180,12 @@ export async function GET(request: Request, { params }: Params): Promise<Respons
      first paint, on the joined and the not-joined answer alike. Beside
      it, who is here now and the store's contact lines, for the compact
      header and the Event details disclosure. */
-  const [going, attendance, store] = await Promise.all([
+  const [going, attendance, store, games] = await Promise.all([
     goingState(room.id, account?.playerId ?? null),
     countParticipants([room.id]),
     storeContact(room.storeId),
+    /* The games the board opens on for this player (room-games.ts). */
+    account ? yourGames(account.playerId) : Promise.resolve([] as string[]),
   ]);
 
   const base = {
@@ -213,6 +216,7 @@ export async function GET(request: Request, { params }: Params): Promise<Respons
       store,
     },
     following,
+    yourGames: games,
   };
 
   if (!session || !participation || !boardReadable(phase)) {

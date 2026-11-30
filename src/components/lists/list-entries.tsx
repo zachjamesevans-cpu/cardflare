@@ -302,15 +302,6 @@ function Empty({ icon: Icon, children }: { icon: typeof Flame; children: string 
  * somebody new enough that they cannot yet name what they want.
  */
 /**
- * The carousel tile's art box, in pixels: `w-14` at the card's 60:84
- * ratio. Tailwind resolves the same two numbers from the classes; they
- * are written out here because the pending veil has to land on the card
- * exactly, and "roughly the card" is what the founder sent back.
- */
-const TILE_ART_WIDTH = 56;
-const TILE_ART_HEIGHT = (TILE_ART_WIDTH * 84) / 60;
-
-/**
  * How many cards a player's section shows before it folds.
  *
  * The founder asked what a hundred Flares does to the room, and the
@@ -340,17 +331,15 @@ const SECTION_FOLD = 6;
  * stepper opened over the art; the founder cut it: "the small
  * contextual menu that opens up over the tiny card needs to go... just
  * have people tap the card to open full menu to say they have it or
- * not." What is left under the art is the pair of exits, Found it and
- * Take down, on your own tiles.
+ * not." Your own tiles' exits, Found it and Take down, are behind the
+ * ⋯ in the open card (2026-11-29).
  */
 function CarouselEntry({
   entry,
-  code,
   kind,
   imagesEnabled,
   match,
   heldCount = 0,
-  removable,
   pledgeLine = null,
   pledges = [],
   covered = false,
@@ -361,13 +350,11 @@ function CarouselEntry({
   offer = null,
 }: {
   entry: ListEntry;
-  code: string;
   kind: ListKind;
   imagesEnabled: boolean;
   match?: MatchKind | null;
   /** Copies of this card the viewer's own binder claims. */
   heldCount?: number;
-  removable: boolean;
   /** The hunt's coverage, one short line: "Needs 1 more" and kin. */
   pledgeLine?: string | null;
   /** Who has raised a hand, shown by name in the large view. */
@@ -553,26 +540,9 @@ function CarouselEntry({
         </p>
       )}
 
-      {/* Found it and Take down, under your own tiles only. Nobody
-          else's tile draws a row here at all: offering happens in the
-          zoom, so a row held open for a control that no longer exists
-          would be a hole under every card on the board. Two lines
-          tall, because a 56px tile holds one word per line. */}
-      {removable && !found && (
-        <div className="h-13">
-          <RemoveEntry
-            code={code}
-            kind={kind}
-            entryId={entry.id}
-            variant="tile"
-            cover={{
-              width: TILE_ART_WIDTH + ghosts * 4,
-              height: TILE_ART_HEIGHT,
-              cardWidth: TILE_ART_WIDTH,
-            }}
-          />
-        </div>
-      )}
+      {/* Nothing under your own tiles: Found it and Take down live
+          behind the ⋯ in the open card (2026-11-29, "having a 'found
+          it' then 'take down' below is just so trash"). */}
     </li>
   );
 }
@@ -764,6 +734,12 @@ export function FlareBoard({
                       : null,
                   }
                 : null,
+            /* Your own: Found it and Take down behind the ⋯ in the open
+               card (2026-11-29), never under the tile. */
+            manage:
+              isYou && entry.foundQuantity < entry.quantity
+                ? { code, flareId: entry.id }
+                : null,
           };
         };
 
@@ -792,12 +768,10 @@ export function FlareBoard({
             <CarouselEntry
               key={entry.id}
               entry={entry}
-              code={code}
               kind="flare"
               imagesEnabled={imagesEnabled}
               match={match}
               heldCount={heldCounts?.get(entry.cardId) ?? 0}
-              removable={isYou}
               pledgeLine={pledgeLine}
               pledges={pledges}
               covered={covered}

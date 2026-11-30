@@ -18,7 +18,7 @@ import {
 } from "../api";
 import { EmberBurst, tradeBurst } from "../ember-burst";
 import { readHandshake } from "../handshake-link";
-import { openRoom } from "../open-room";
+import { markArrival, openRoom } from "../open-room";
 import { FOREIGN_CODE, readScannedCode } from "../scan-code";
 
 import { AsyncButton, Body, Button, Card, Title } from "../ui";
@@ -143,6 +143,8 @@ export function ScanScreen({
           setForeign(false);
           fired.current = true;
           // Remembered before navigating so the Room tab finds it.
+          /* Read off the counter: the phone is in the shop. */
+          markArrival(scanned.code);
           void Promise.all([rememberRoom(scanned.code), rememberRoomGame(scanned.game)])
             .then(() => onCode(scanned.code))
             .catch(() => {

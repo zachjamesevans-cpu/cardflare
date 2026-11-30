@@ -49,7 +49,10 @@ export async function milestoneFacts(playerId: string): Promise<MilestoneFacts> 
         .from("ember_ledger")
         .select("id", { count: "exact", head: true })
         .eq("player_id", playerId)
-        .eq("reason", "attendance"),
+        .eq("reason", "attendance")
+        /* A visit is a check-in; starting the room that day is not a
+           second visit (ember-rules.ts, EMBERS_ROOM_STARTED). */
+        .not("ref", "like", "room-start:%"),
       huntsFor(playerId, playerId),
     ]);
 

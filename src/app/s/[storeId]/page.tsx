@@ -6,7 +6,6 @@ import { CalendarClock, CalendarDays, Clock, Globe, MapPin, Phone } from "lucide
 
 import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
 import { GoingButton } from "@/components/nights/going-button";
-import { PlanVisitButton } from "@/components/nights/plan-visit-sheet";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { FollowStoreButton } from "@/components/stores/follow-store-button";
 import { StorePageHeader } from "@/components/stores/store-page-header";
@@ -17,7 +16,6 @@ import { playerForUser } from "@/lib/players/accounts";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "@/lib/copy/empty-copy";
 import { goingLine } from "@/lib/events/going-copy";
-import { PLAN_VISIT } from "@/lib/events/store-day-rules";
 import { gameShortName } from "@/lib/players/games-catalog";
 import { hasLocal, storeBoard } from "@/lib/players/locals";
 import { hoursLines, openNow } from "@/lib/stores/hours";
@@ -184,14 +182,8 @@ export default async function StoreProfilePage({
               Follow
             </Link>
           )}
-          <PlanVisitButton
-            label={PLAN_VISIT}
-            signedIn={Boolean(playerId)}
-            storeId={store.storeId}
-            variant="secondary"
-          />
           <p className="text-xs text-text-muted">
-            Following puts this store&rsquo;s nights in your Feed and on your Following
+            Following puts this store&rsquo;s events in your Feed and on your Following
             list.
           </p>
         </div>
@@ -245,7 +237,7 @@ export default async function StoreProfilePage({
             <div className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-elevated/40 p-3">
               <p className="flex items-center gap-2 font-semibold text-text-primary">
                 <CalendarDays className="size-4 shrink-0 text-accent" aria-hidden />
-                Upcoming nights
+                Events
               </p>
               {store.upcoming.length === 0 ? (
                 <div className="flex flex-col gap-0.5 text-text-muted">
@@ -288,7 +280,7 @@ export default async function StoreProfilePage({
                             href={`/e/${night.joinCode}`}
                             className={buttonStyles("primary", "sm")}
                           >
-                            Join the room
+                            Open trade room
                           </Link>
                         </span>
                       ) : (
