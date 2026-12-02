@@ -1655,6 +1655,24 @@ export type PlayerBinderInsert = Pick<PlayerBinderRow, "player_id"> &
  * friends can like and comment on. Written only by the database's own
  * triggers on binder_cards and player_cards (20261129140000).
  */
+/** A two-way trade offer inside a conversation (2026-12-02). */
+export type TradeOfferRow = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  thread_id: string;
+  proposer_id: string;
+  receiver_id: string;
+  turn_player_id: string;
+  status: "open" | "countered" | "agreed" | "declined";
+  proposer_gets: { entryId: string; quantity: number }[];
+  receiver_gets: { entryId: string; quantity: number }[];
+  proposer_binder_ids: string[];
+  receiver_binder_ids: string[];
+  note: string | null;
+  round: number;
+};
+
 export type SupportThreadRow = {
   id: string;
   player_id: string;
@@ -2336,6 +2354,16 @@ export type Database = {
       binders: Table<BinderRow, BinderInsert>;
       binder_cards: Table<BinderCardRow, BinderCardInsert>;
       binder_pickups: Table<BinderPickupRow, never>;
+      trade_offers: Table<
+        TradeOfferRow,
+        Partial<TradeOfferRow> & {
+          thread_id: string;
+          proposer_id: string;
+          receiver_id: string;
+          turn_player_id: string;
+        },
+        Partial<TradeOfferRow>
+      >;
       support_threads: Table<
         SupportThreadRow,
         Partial<SupportThreadRow> & {

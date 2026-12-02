@@ -124,7 +124,7 @@ describe("the offer stack on somebody's trade binder", () => {
     /* Every Flare still says what it said. */
     expect(ui).toContain('? "Added to your offer" : "I have this card"');
     expect(binder).toContain('verb: "want",');
-    expect(binder).toContain("onSent: afterSend,");
+    expect(binder).toContain("onSent: () => afterSend(),");
   });
 
   it("reviews with the binder's words, and a Flare's review is untouched", () => {
@@ -136,22 +136,22 @@ describe("the offer stack on somebody's trade binder", () => {
     expect(ui).toContain(
       'sendLabel={door.verb === "want" ? BINDER_OFFER_COPY.send : undefined}',
     );
-    expect(binder).toContain("sendLabel={BINDER_OFFER_COPY.send}");
-    expect(binder).toContain("notePlaceholder={BINDER_OFFER_COPY.notePlaceholder}");
+    /* The binder's own send is the two-way trade offer's sheet now
+       (2026-12-02): your binders to trade from, and a note. */
+    expect(binder).toContain("<SendOfferSheet");
   });
 
-  it("keeps the picks in sight under the pockets", () => {
-    expect(binder).toContain("{inYourOfferLine(inOffer)}");
-    expect(binder).toContain("offering && inOffer > 0");
+  it("keeps the picks in sight in a bar at the foot", () => {
+    expect(binder).toContain("<OfferBar");
+    expect(binder).toContain("offering && (inOffer > 0 || sentTo)");
   });
 
-  it("says where it went, with the way to the conversation", () => {
-    expect(binder).toContain(
-      "Alert.alert(binderOfferSentLine(ownerName), undefined, [",
-    );
-    expect(binder).toContain('text: "Open chat",');
-    expect(binder).toContain('navigation.navigate("LocalThread", { threadId })');
-    expect(binder).toContain('{ text: "OK", style: "cancel" as const }');
+  it("says where it went in the bar, not a pop-up, with the way to the chat", () => {
+    /* 2026-12-02: "having a pop up after saying 'you messaged this
+       person' is kinda weird". */
+    expect(binder).not.toContain("Alert.alert(binderOfferSentLine");
+    expect(binder).toContain("setSentTo({ name: ownerName, threadId: thread });");
+    expect(binder).toContain('navigation.navigate("LocalThread", { threadId: sentTo.threadId })');
   });
 });
 

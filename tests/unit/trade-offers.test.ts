@@ -1,0 +1,125 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { cardList, offerLine, offerStatusLine } from "@/lib/trades/trade-offer-copy";
+
+/**
+ * Two-way trade offers (2026-12-02). The founder: "attach one of my
+ * binders to that offer so they can select things, then choose things
+ * they want and send an offer back", any binder (PC included), feedback
+ * other than a pop-up, a smoother pick in somebody's binder, and History
+ * gone from the profile's foot.
+ */
+
+const read = (path: string) =>
+  readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");
+
+describe("the words", () => {
+  it("say each step in the chat", () => {
+    expect(offerLine("sent", "Kaito", ["Shanks", "Yamato"], null)).toBe(
+      "Kaito sent a trade offer for Shanks and Yamato.",
+    );
+    expect(offerLine("changed", "Maya", ["Charizard"], null)).toBe(
+      "Maya changed the offer: wants Charizard.",
+    );
+    expect(offerLine("agreed", "Maya", [], null)).toBe("Maya accepted the trade.");
+    expect(cardList(["a", "b", "c", "d", "e"])).toBe("a, b and 3 more");
+    expect(offerStatusLine("countered", true, "Maya")).toBe("Your move.");
+    expect(offerStatusLine("open", false, "Maya")).toBe("Waiting on Maya.");
+  });
+
+  it("are word for word the same on both platforms", () => {
+    expect(read("mobile/src/trade-offer-copy.ts")).toBe(
+      read("src/lib/trades/trade-offer-copy.ts"),
+    );
+  });
+});
+
+describe("the rules on the server", () => {
+  const server = read("src/lib/trades/trade-offers.ts");
+
+  it("starts only from a binder the viewer may see, never their own, never across a block", () => {
+    expect(server).toContain(
+      'if (ownerId === viewerId) return { ok: false, reason: "yours" };',
+    );
+    expect(server).toContain("if (await blockedBetween(viewerId, ownerId))");
+    expect(server).toContain("if (!(open?.forTrade ? open : brought))");
+  });
+
+  it("attaches only the viewer's own binders, any of them", () => {
+    expect(server).toContain('.eq("player_id", playerId)');
+    expect(server).toMatch(/const mine = await ownedBy\(\s*viewerId/);
+  });
+
+  it("lets only the side whose turn it is move, and only while it is open", () => {
+    expect(server).toContain(
+      'if (row.turn_player_id !== viewerId) return { ok: false, reason: "not-your-turn" };',
+    );
+    expect(server).toContain(
+      'if (row.status === "agreed" || row.status === "declined")',
+    );
+  });
+
+  it("shows attached binders only while the offer is live", () => {
+    expect(server).toContain("theirBinders: live ? theirBinders : [],");
+  });
+
+  it("keeps chats working before the SQL is run", () => {
+    expect(server).toContain('error?.code === "42P01"');
+    expect(read("supabase/migrations/20261202090000_trade_offers.sql")).toContain(
+      "alter table public.trade_offers enable row level security;",
+    );
+  });
+});
+
+describe("both platforms", () => {
+  it("pick with one tap and say Sent in the bar, not a pop-up", () => {
+    const binder = read("mobile/src/screens/binder.tsx");
+    expect(binder).toContain("onTap={");
+    expect(binder).toContain("<OfferBar");
+    expect(read("mobile/src/send-offer.tsx")).toContain("sentToLine(sentTo.name)");
+    expect(read("src/components/binder/binder-page.tsx")).toContain("<AttachBinders");
+  });
+
+  it("show the offer in the chat and open both binders", () => {
+    expect(read("mobile/src/screens/thread.tsx")).toContain("<TradeOfferCard");
+    expect(read("src/components/local/local-screen.tsx")).toContain("<TradeOfferCard");
+    expect(read("mobile/App.tsx")).toContain('name="TradeOffer"');
+    expect(read("src/app/offers/[offerId]/page.tsx")).toContain("<TradeOfferEditor");
+  });
+});
+
+describe("We traded, one line (2026-12-02)", () => {
+  it("is a single strip with ✓, ✕ and the QR, and no hint", () => {
+    const strip = read("mobile/src/trade-strip.tsx");
+    expect(strip).toContain('icon="checkmark"');
+    expect(strip).toContain('icon="close"');
+    expect(strip).toContain('icon="scan-outline"');
+    expect(strip).toContain('icon="qr-code-outline"');
+    expect(read("mobile/src/screens/thread.tsx")).toContain("<TradeStrip");
+    expect(read("src/components/local/thread-trade-block.tsx")).toContain(
+      "<TradeLine waiting",
+    );
+  });
+
+  it("leaves its line in the chat once confirmed", async () => {
+    const { tradeDoneLine } = await import("@/lib/trades/thread-trade-copy");
+    expect(tradeDoneLine("Luffy", 1)).toBe("✓ Traded Luffy");
+    expect(tradeDoneLine("Luffy", 3)).toBe("✓ Traded Luffy ×3");
+    expect(read("src/lib/trades/thread-trades.ts")).toContain("tradeDoneLine(");
+  });
+
+  it("turns an agreed offer into the swap: one row, We swapped, one claim", () => {
+    for (const path of [
+      "mobile/src/trade-offer-card.tsx",
+      "src/components/trades/trade-offer-card.tsx",
+    ]) {
+      expect(read(path)).toMatch(/WE_SWAPPED\}/);
+    }
+    expect(read("mobile/src/screens/thread.tsx")).toContain(
+      "quantity: offer.youGet.length + offer.youGive.length,",
+    );
+  });
+});

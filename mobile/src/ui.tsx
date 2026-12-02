@@ -911,6 +911,7 @@ export function CardImage({
   siblings,
   position = 0,
   onLongPress,
+  onTap,
   picks: givenPicks,
   onPicks,
 }: {
@@ -918,6 +919,12 @@ export function CardImage({
   width: number;
   name: string;
   cardNumber: string;
+  /**
+   * A tap does this instead of opening the viewer, and a hold opens the
+   * viewer: a binder you are picking from (2026-12-02), "should be a
+   * little smoother to make offers on cards in someones binder".
+   */
+  onTap?: () => void;
   /**
    * Held rather than tapped: how the binder picks a pocket up to move
    * it. A tap still opens the viewer; a hold hands the touch to the
@@ -1210,11 +1217,23 @@ export function CardImage({
     <>
       <Tap
         onPress={() => {
+          if (onTap) {
+            onTap();
+            return;
+          }
           setAt(position);
           setOpen(true);
         }}
-        onLongPress={onLongPress}
-        accessibilityLabel={`View ${ownName}`}
+        onLongPress={
+          onLongPress ??
+          (onTap
+            ? () => {
+                setAt(position);
+                setOpen(true);
+              }
+            : undefined)
+        }
+        accessibilityLabel={onTap ? `Pick ${ownName}` : `View ${ownName}`}
       >
         {/* The card's own box, clipped to its corners, so the band below
             covers the whole foot. It used to sit on the Tap with corners

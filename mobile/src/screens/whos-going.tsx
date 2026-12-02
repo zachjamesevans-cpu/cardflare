@@ -78,7 +78,18 @@ export function WhosGoingScreen({ code }: { code: string }) {
             <Muted>{NOBODY_GOING_YET}</Muted>
           ) : null}
           {list.people.map((person) => (
-            <GoingRow key={person.playerId} person={person} navigation={navigation} />
+            <GoingRow
+              key={person.playerId}
+              person={person}
+              navigation={navigation}
+              queue={list.people
+                .filter((entry) => entry.binder && !entry.you)
+                .map(
+                  (entry) =>
+                    `${entry.playerId}:${entry.binder?.id}:${encodeURIComponent(entry.displayName)}`,
+                )
+                .join(",")}
+            />
           ))}
         </>
       ) : null}
@@ -88,7 +99,15 @@ export function WhosGoingScreen({ code }: { code: string }) {
 
 const THUMB = { width: 30, height: 42 };
 
-function GoingRow({ person, navigation }: { person: GoingPerson; navigation: Nav }) {
+function GoingRow({
+  person,
+  navigation,
+  queue,
+}: {
+  person: GoingPerson;
+  navigation: Nav;
+  queue: string;
+}) {
   const has = hasLine(person.has);
   const more = moreBindersLine(person.moreBinders);
   const binder = person.binder;
@@ -130,7 +149,14 @@ function GoingRow({ person, navigation }: { person: GoingPerson; navigation: Nav
       {binder ? (
         <Tap
           onPress={() =>
-            navigation.navigate("Binder", { playerId: person.playerId, binderId: binder.id })
+            navigation.navigate("Binder", {
+              playerId: person.playerId,
+              binderId: binder.id,
+              /* Cards you are hunting first, and the next person's
+                 binder a tap away (2026-12-02). */
+              matches: person.has > 0,
+              queue,
+            })
           }
           accessibilityLabel={`${binder.name}, ${binder.count} cards`}
           style={{

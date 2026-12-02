@@ -145,7 +145,9 @@ describe("an offer on a trade binder's cards: the Flare viewer's stack", () => {
     expect(sheet).toContain("noteMax={BINDER_OFFER_NOTE_MAX}");
     expect(sheet).toContain("closeOnSent");
     const send = flat(view.slice(view.indexOf("const sendOffer: OfferSend")));
-    expect(send).toContain("await offerOnBinderAction( binder.id, {");
+    /* A two-way trade offer now (2026-12-02), your binders attached. */
+    expect(send).toContain("await createTradeOfferAction( binder.id, {");
+    expect(send).toContain("attachBinderIds: attach ?? undefined,");
     expect(send).toContain("}, nightId, );");
     expect(send).toContain(
       "items: lines.map((line) => ({ entryId: line.key, quantity: line.quantity })),",

@@ -13,6 +13,9 @@ import { Tour } from "@/components/onboarding/tour";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+
+import { AttachBinders } from "@/components/trades/attach-binders";
+import { createTradeOfferAction } from "@/lib/trades/trade-offer-actions";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
@@ -60,11 +63,7 @@ import { InYourOffer } from "@/components/feed/post-actions";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { useOpened } from "@/components/ui/use-opened";
-import {
-  offerOnBinderAction,
-  placeBinderCardAction,
-  removeBinderCardAction,
-} from "@/lib/binder/actions";
+import { placeBinderCardAction, removeBinderCardAction } from "@/lib/binder/actions";
 import { nightSharedLine } from "@/lib/events/night-binder-rules";
 import {
   MOVE_HINT,
@@ -414,12 +413,16 @@ export function BinderView({
   );
   /** What the last send said, and the conversation it went to. */
   const [sent, setSent] = useState<{ message: string; threadId: string } | null>(null);
+  /* Your binders that go with the offer, for them to pick back from
+     (2026-12-02): null until the list arrives, then your trade ones. */
+  const [attach, setAttach] = useState<string[] | null>(null);
   const sendOffer: OfferSend = async (lines, message) => {
-    const result = await offerOnBinderAction(
+    const result = await createTradeOfferAction(
       binder.id,
       {
         items: lines.map((line) => ({ entryId: line.key, quantity: line.quantity })),
         note: message.trim() || null,
+        attachBinderIds: attach ?? undefined,
       },
       nightId,
     );
@@ -786,6 +789,7 @@ export function BinderView({
       {picking && (
         <div className="flex flex-col items-center gap-1 text-center">
           <InYourOffer />
+          {offers.count > 0 && <AttachBinders value={attach} onChange={setAttach} />}
           {sent && chat && offers.count === 0 && (
             <p role="status" className="text-sm text-text-secondary">
               <span className="font-semibold text-accent">{sent.message}</span>{" "}

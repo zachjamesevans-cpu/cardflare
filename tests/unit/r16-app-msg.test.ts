@@ -67,7 +67,11 @@ describe("the chat header", () => {
     /* Never the full-width Button: a chip-sized pill under the composer
        (tests/unit/we-traded-visible.test.ts has the rest). */
     expect(thread).not.toMatch(/<Button\s+label=(\{WE_TRADED\}|"We traded")/);
-    expect(thread).toMatch(/\{canSayTraded \? \(\s*<Tap\s+onPress=\{openTradeForm\}/);
+    /* No pill under the box any more (2026-12-02): "We traded" is in the
+       "⋯" until there is something to answer. */
+    expect(thread).not.toMatch(
+      /\{canSayTraded \? \(\s*<Tap\s+onPress=\{openTradeForm\}/,
+    );
     /* The flows behind them are unchanged. */
     expect(thread).toContain("blockPlayer(withPlayerId)");
     expect(thread).toContain('setReport({ kind: "thread", targetId: threadId })');
@@ -154,13 +158,10 @@ describe("the Flare tab's list", () => {
     expect(read("mobile/src/my-flares.ts")).toContain("!want.found");
   });
 
-  it("points at History from the Profile's Flares", () => {
-    const flares = read("mobile/src/profile-flares.tsx");
-    expect(flares).toContain('name="time-outline"');
-    expect(flares).toMatch(/>\s*History\s*</);
-    expect(read("mobile/src/screens/profile.tsx")).toContain(
-      'onHistory={() => navigation.navigate("TradeHistory")}',
-    );
+  /* Gone from the foot of the profile (2026-12-02). */
+  it("no longer points at History from the Profile's Flares", () => {
+    expect(read("mobile/src/profile-flares.tsx")).not.toMatch(/>\s*History\s*</);
+    expect(read("mobile/src/screens/profile.tsx")).not.toContain("onHistory=");
   });
 });
 

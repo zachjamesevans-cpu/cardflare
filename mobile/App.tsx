@@ -60,6 +60,7 @@ import { UI_EXPERIMENT } from "./src/ui-experiment";
 import { StoreProfileScreen } from "./src/screens/store-profile";
 import { ContactUsScreen, SupportScreen } from "./src/screens/support";
 import { WhosGoingScreen } from "./src/screens/whos-going";
+import { TradeOfferScreen } from "./src/screens/trade-offer";
 import { HomeScreen } from "./src/screens/home";
 import { HubScreen } from "./src/screens/hub";
 import { InboxScreen } from "./src/screens/inbox";
@@ -270,6 +271,10 @@ export type StackParams = {
         scan?: string;
         /** From a friend's pickup: the new card ids, comma-separated. */
         fresh?: string;
+        /** From Who's going: cards you are hunting first (2026-12-02). */
+        matches?: boolean;
+        /** Who's going's binders, "playerId:binderId:name" comma separated. */
+        queue?: string;
       }
     | undefined;
   /** Every shape a Feed post can take, drawn with made-up data. See
@@ -305,6 +310,8 @@ export type StackParams = {
   NightPlayer: { code: string; playerId: string };
   /** Who's going to a night, with the binder each is bringing (whos-going.tsx). */
   WhosGoing: { code: string };
+  /** One two-way trade offer, both sides' binders (trade-offer.tsx). */
+  TradeOffer: { offerId: string };
   /** A Flare post's thread: likes, comments, "I have this" on a card. */
   FlarePost: { postId: string };
   /** One hunt, whole: the website's /hunts/[huntId]. */
@@ -1174,6 +1181,9 @@ function AppGates() {
           <Stack.Screen name="SupportThread" options={{ title: "Conversation" }}>
             {({ route }) => <SupportScreen threadId={route.params.threadId} />}
           </Stack.Screen>
+          <Stack.Screen name="TradeOffer" options={{ title: "Trade" }}>
+            {({ route }) => <TradeOfferScreen offerId={route.params.offerId} />}
+          </Stack.Screen>
           <Stack.Screen name="WhosGoing" options={{ title: "Who's going" }}>
             {({ route }) => <WhosGoingScreen code={route.params.code} />}
           </Stack.Screen>
@@ -1299,6 +1309,8 @@ function AppGates() {
                 nightId={route.params?.nightId}
                 scan={route.params?.scan}
                 fresh={route.params?.fresh}
+                matches={route.params?.matches}
+                queue={route.params?.queue}
               />
             )}
           </Stack.Screen>

@@ -88,7 +88,7 @@ describe("reading the conversation", () => {
   it("hands the app absolute faces", () => {
     expect(read("src/lib/api/absolute.ts")).toContain('key === "withAvatarUrl"');
     expect(read("src/app/api/v1/local/threads/[threadId]/route.ts")).toContain(
-      "Response.json(absoluteImageUrls(thread))",
+      "Response.json(absoluteImageUrls({ ...thread, offers }))",
     );
   });
 });

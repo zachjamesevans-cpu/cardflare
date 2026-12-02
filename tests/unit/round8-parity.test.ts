@@ -42,33 +42,25 @@ describe("We traded, in a conversation", () => {
   const CONFIRM_LINE =
     "Next you show them a code to scan. That confirms it and pays you both.";
 
-  it("offers the same four words on both platforms", () => {
+  it("offers the same words on both platforms", () => {
     for (const source of [web.tradeBlock, app.thread]) {
-      expect(source).toContain("We traded");
       expect(source).toContain("Mark as traded");
       expect(source).toContain("Marking…");
-      expect(source).toContain("Yes, we did");
-      expect(source).toContain("Confirming…");
       expect(source).toContain(CONFIRM_LINE);
-      /* The handshake (2026-11-29): a tap still confirms, and pays 2;
-         scanning the other side's code pays the full amount. */
-      expect(source).toContain("Show code");
+    }
+    /* One line now (2026-12-02): ✓, ✕ and the QR, no hint under it. */
+    for (const source of [web.tradeBlock, read("mobile/src/trade-strip.tsx")]) {
+      expect(source).toContain("Yes, we traded");
+      expect(source).toContain("No, we didn't");
       expect(source).toContain("Scan their code");
-      expect(source).toContain(
-        "Scanning their code pays you both full Embers. A tap pays 2.",
-      );
-      expect(source).toContain("They scan it and you both earn full Embers.");
+      expect(source).not.toContain("A tap pays 2.");
     }
   });
 
-  it("says the three states in the same sentences", () => {
+  it("says the waiting states in the same sentences", () => {
     for (const source of [web.tradeBlock, app.thread]) {
-      expect(source).toContain("You said you traded");
-      expect(source).toContain("says you traded");
-      expect(source).toContain("Both confirmed.");
-      expect(source).toContain("never confirmed.");
-      expect(source).toContain("said that trade did not happen.");
-      expect(source).toContain("You said that trade did not happen.");
+      expect(source).toContain("Waiting on");
+      expect(source).toContain("says you");
     }
   });
 

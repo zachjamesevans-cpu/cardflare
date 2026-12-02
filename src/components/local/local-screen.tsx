@@ -21,6 +21,9 @@ import { CardImageZoom } from "@/components/cards/card-image-zoom";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { MessageComposer } from "@/components/local/message-composer";
 import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
+import { TradeOfferCard } from "@/components/trades/trade-offer-card";
+import type { OfferView } from "@/lib/trades/trade-offers";
+import { cardList } from "@/lib/trades/trade-offer-copy";
 import { threadTimeLabel } from "@/components/local/thread-time";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { ReportSheet } from "@/components/players/report-sheet";
@@ -628,6 +631,8 @@ function ThreadView({
   const [withName, setWithName] = useState<string | null>(null);
   const [kind, setKind] = useState<ThreadRead["kind"]>("direct");
   const [trade, setTrade] = useState<ThreadTrade | null>(null);
+  /* The newest two-way trade offer here (2026-12-02). */
+  const [offer, setOffer] = useState<OfferView | null>(null);
   const [withPlayerId, setWithPlayerId] = useState<string | null>(null);
   const [withAvatarUrl, setWithAvatarUrl] = useState<string | null>(null);
   const [withHandle, setWithHandle] = useState<string | null>(null);
@@ -661,6 +666,7 @@ function ThreadView({
       setWithName(thread.withName);
       setKind(thread.kind);
       setTrade(thread.trade);
+      setOffer(thread.offers?.[0] ?? null);
       setWithPlayerId(thread.withPlayerId ?? null);
       setWithAvatarUrl(thread.withAvatarUrl ?? null);
       setWithHandle(thread.withHandle ?? null);
@@ -673,6 +679,18 @@ function ThreadView({
 
   /* The handshake code, opened by saying "We traded". */
   const [showingCode, setShowingCode] = useState(false);
+
+  /* A swap started from an agreed offer: the claim came after the offer
+     was agreed, so the line names the whole swap (2026-12-02). */
+  const swapStarted = Boolean(
+    offer?.status === "agreed" &&
+    trade &&
+    Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt),
+  );
+  const swapLabel =
+    swapStarted && offer
+      ? `${cardList(offer.youGet.map((card) => card.name))} ⇄ ${cardList(offer.youGive.map((card) => card.name))}`
+      : null;
 
   function propose(input: ProposeInput) {
     setTradeError(null);
@@ -967,6 +985,23 @@ function ThreadView({
               </div>
             </div>
           )}
+          {/* A two-way trade offer: both sides, whose move, the move. */}
+          {offer && (
+            <TradeOfferCard
+              key={`${offer.id}:${offer.updatedAt}`}
+              offer={offer}
+              swapStarted={swapStarted}
+              onSwapped={() => {
+                const first = offer.youGet[0] ?? offer.youGive[0];
+                if (!first) return;
+                propose({
+                  cardId: first.cardId,
+                  quantity: offer.youGet.length + offer.youGive.length,
+                  got: offer.youGet.length > 0,
+                });
+              }}
+            />
+          )}
           {/* The trade, between the messages and the composer: what was
               settled last, a claim waiting on one side, or the form the
               ⋯'s "We traded" opens. */}
@@ -979,6 +1014,7 @@ function ThreadView({
               imagesEnabled={imagesEnabled}
               playerGames={playerGames}
               onPropose={propose}
+              swapLabel={swapLabel}
               onAnswer={answer}
               pending={tradePending}
               error={tradeError}

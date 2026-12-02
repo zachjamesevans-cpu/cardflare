@@ -5289,6 +5289,8 @@ export const readLocalThread = (threadId: string, before?: string) =>
     meet?: MeetSuggestion | null;
     /** The newest "We traded" in this conversation. Optional, as above. */
     trade?: ThreadTrade | null;
+    /** Two-way trade offers here, newest first (2026-12-02). Absent from an older server. */
+    offers?: TradeOfferView[];
   }>(
     "GET",
     `/api/v1/local/threads/${encodeURIComponent(threadId)}${
@@ -5546,3 +5548,77 @@ export interface GoingList {
 /** Everyone going to a night. Signed in only: a guest gets a 401. */
 export const getWhosGoing = (code: string) =>
   call<GoingList>("GET", `/api/v1/rooms/${encodeURIComponent(code)}/going`);
+
+
+/* ------------------------------------------------------------------ */
+/* Two-way trade offers (2026-12-02): src/lib/trades/trade-offers.ts    */
+/* ------------------------------------------------------------------ */
+
+export type TradeOfferStatus = "open" | "countered" | "agreed" | "declined";
+
+export interface TradeOfferCard {
+  entryId: string;
+  binderId: string;
+  cardId: string;
+  name: string;
+  number: string;
+  imageUrl: string | null;
+  available: number;
+  quantity: number;
+}
+
+export interface TradeOfferBinder {
+  id: string;
+  name: string;
+  cover: string;
+  cards: TradeOfferCard[];
+}
+
+export interface TradeOfferView {
+  id: string;
+  threadId: string;
+  status: TradeOfferStatus;
+  yourTurn: boolean;
+  round: number;
+  note: string | null;
+  updatedAt: string;
+  them: { playerId: string; displayName: string; avatarUrl: string | null };
+  youGet: TradeOfferCard[];
+  youGive: TradeOfferCard[];
+  theirBinders: TradeOfferBinder[];
+  yourBinders: TradeOfferBinder[];
+}
+
+export interface TradeOfferLine {
+  entryId: string;
+  quantity: number;
+}
+
+export const createTradeOffer = (input: {
+  binderId: string;
+  items: TradeOfferLine[];
+  attachBinderIds: string[];
+  note: string | null;
+  nightId: string | null;
+}) =>
+  call<{ ok: true; offerId: string; threadId: string; ownerName: string }>(
+    "POST",
+    "/api/v1/offers",
+    input,
+  );
+
+export const getTradeOffer = (offerId: string) =>
+  call<{ offer: TradeOfferView }>("GET", `/api/v1/offers/${encodeURIComponent(offerId)}`);
+
+export const answerTradeOffer = (
+  offerId: string,
+  answer:
+    | { action: "change"; get: TradeOfferLine[]; give: TradeOfferLine[] }
+    | { action: "accept" }
+    | { action: "decline" },
+) =>
+  call<{ offer: TradeOfferView }>(
+    "POST",
+    `/api/v1/offers/${encodeURIComponent(offerId)}`,
+    answer,
+  );

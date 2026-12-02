@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Handshake, QrCode, ScanLine } from "lucide-react";
+import { ArrowLeftRight, Check, Handshake, QrCode, ScanLine, X } from "lucide-react";
 
 import { CardSearch } from "@/components/cards/card-search";
 import { HandshakeCodeSheet, HandshakeScanSheet } from "@/components/trades/handshake";
@@ -44,9 +44,7 @@ const LABEL = "text-sm font-medium text-text-secondary";
 
 /* The handshake's words, the app's too (mobile/src/screens/thread.tsx). */
 const SHOW_CODE = "Show code";
-const SHOW_CODE_HINT = "They scan it and you both earn full Embers.";
 const SCAN_CODE = "Scan their code";
-const SCAN_CODE_HINT = "Scanning their code pays you both full Embers. A tap pays 2.";
 
 type Direction = "got" | "gave";
 
@@ -66,6 +64,7 @@ export function ThreadTradeBlock({
   showCode = false,
   onShowCodeChange,
   onSettled,
+  swapLabel = null,
 }: {
   trade: ThreadTrade | null;
   kind: "flare" | "want" | "direct";
@@ -93,6 +92,8 @@ export function ThreadTradeBlock({
   onShowCodeChange?: (open: boolean) => void;
   /** A scan confirmed the trade: the thread reloads. */
   onSettled?: () => void;
+  /** A swap from an agreed offer: the whole swap, named (2026-12-02). */
+  swapLabel?: string | null;
 }) {
   const [ownShowCode, setOwnShowCode] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -111,25 +112,22 @@ export function ThreadTradeBlock({
 
   const they = withName ?? "They";
 
+  /* "We traded", one line, only while there is something to do
+     (2026-12-02): "so much dead space in that block ... simple and
+     contextual", and no hint under it. The app's trade-strip.tsx. */
+
   /* b) The viewer's own word, waiting on the other side's. */
   if (trade && trade.status === "pending" && trade.saidByYou) {
     return (
-      <TradeCard>
-        <p className="text-sm font-semibold text-text-primary">
-          You said you traded {trade.cardName}.
-        </p>
-        {/* Face to face: they scan your code and it is done, at full
-            Embers. Otherwise it waits for their tap. */}
-        <Button
-          type="button"
-          size="sm"
-          className="self-start"
-          onClick={() => setCodeOpen(true)}
-        >
-          <QrCode className="size-4" aria-hidden="true" />
-          {SHOW_CODE}
-        </Button>
-        <p className="text-xs text-text-muted">{SHOW_CODE_HINT}</p>
+      <>
+        <TradeLine waiting={false}>
+          <span className="min-w-0 flex-1 text-sm text-text-secondary">
+            Waiting on {they} to confirm {swapLabel ?? tradeName(trade)}
+          </span>
+          <RoundButton label={SHOW_CODE} onClick={() => setCodeOpen(true)}>
+            <QrCode className="size-4" aria-hidden="true" />
+          </RoundButton>
+        </TradeLine>
         {error && <ErrorLine>{error}</ErrorLine>}
         <HandshakeCodeSheet
           tradeId={trade.id}
@@ -141,53 +139,42 @@ export function ThreadTradeBlock({
             onSettled?.();
           }}
         />
-      </TradeCard>
+      </>
     );
   }
 
   /* c) The other side's word, and the viewer's answer is what it waits for. */
   if (trade && trade.status === "pending" && trade.awaitingYou) {
     return (
-      <TradeCard>
-        <p className="text-sm font-semibold text-text-primary">
-          {they} says you traded {trade.cardName}.
-        </p>
-        {trade.quantity > 1 && (
-          <p className="text-sm text-text-secondary tabular-nums">
-            {trade.quantity} copies
-          </p>
-        )}
-        <Button
-          type="button"
-          size="sm"
-          className="self-start"
-          onClick={() => setScanning(true)}
-          disabled={pending}
-        >
-          <ScanLine className="size-4" aria-hidden="true" />
-          {SCAN_CODE}
-        </Button>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
+      <>
+        <TradeLine waiting>
+          <span className="min-w-0 flex-1 text-sm font-bold text-text-primary">
+            {they} says you {swapLabel ? "swapped" : "traded"}{" "}
+            {swapLabel ?? tradeName(trade)}
+          </span>
+          <RoundButton
+            label="Yes, we traded"
+            primary
+            disabled={pending}
             onClick={() => onAnswer(trade.id, true)}
-            disabled={pending}
           >
-            {pending ? "Confirming…" : "Yes, we did"}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
+            <Check className="size-4" aria-hidden="true" />
+          </RoundButton>
+          <RoundButton
+            label="No, we didn't"
+            disabled={pending}
             onClick={() => onAnswer(trade.id, false)}
-            disabled={pending}
           >
-            No
-          </Button>
-        </div>
-        <p className="text-xs text-text-muted">{SCAN_CODE_HINT}</p>
+            <X className="size-4" aria-hidden="true" />
+          </RoundButton>
+          <RoundButton
+            label={SCAN_CODE}
+            disabled={pending}
+            onClick={() => setScanning(true)}
+          >
+            <ScanLine className="size-4" aria-hidden="true" />
+          </RoundButton>
+        </TradeLine>
         {error && <ErrorLine>{error}</ErrorLine>}
         <HandshakeScanSheet
           open={scanning}
@@ -197,18 +184,17 @@ export function ThreadTradeBlock({
             onSettled?.();
           }}
         />
-      </TradeCard>
+      </>
     );
   }
 
   /* a) Nothing pending: what was settled last, and the form on request. */
-  const settled = trade && trade.status !== "pending" ? trade : null;
 
+  /* No settled line and no pill (2026-12-02): a confirmed trade leaves
+     its line in the chat, and "We traded" is in the "⋯" until there is
+     something to answer. The form opens from there. */
   return (
     <div className="flex flex-col gap-2">
-      {settled && (
-        <p className="text-xs text-text-muted">{settledLine(settled, they)}</p>
-      )}
       {open ? (
         <ProposeForm
           kind={kind}
@@ -220,9 +206,7 @@ export function ThreadTradeBlock({
           pending={pending}
           error={error}
         />
-      ) : (
-        <TradeTrigger onClick={() => setOpen(true)} className="self-start" />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -259,21 +243,6 @@ export function TradeTrigger({
       {WE_TRADED}
     </button>
   );
-}
-
-function settledLine(trade: ThreadTrade, they: string): string {
-  switch (trade.status) {
-    case "confirmed":
-      return `Traded ${trade.cardName}. Both confirmed.`;
-    case "late":
-      return `Traded ${trade.cardName}. ${they} never confirmed.`;
-    case "declined":
-      return trade.saidByYou
-        ? `${they} said that trade did not happen.`
-        : "You said that trade did not happen.";
-    default:
-      return "";
-  }
 }
 
 /**
@@ -462,14 +431,64 @@ function ChosenCard({
 }
 
 /** The pending states' card: an accent handshake beside the words. */
-function TradeCard({ children }: { children: React.ReactNode }) {
+/** "Luffy", or "Luffy ×2". */
+function tradeName(trade: ThreadTrade): string {
+  return trade.quantity > 1 ? `${trade.cardName} ×${trade.quantity}` : trade.cardName;
+}
+
+/** The one line: a pill the height of a chip row. */
+function TradeLine({
+  waiting,
+  children,
+}: {
+  waiting: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-border bg-elevated/60 p-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent/30 bg-accent/10">
-        <Handshake className="size-4 text-accent" aria-hidden="true" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
+    <div
+      className={cn(
+        "flex min-h-12 items-center gap-2 rounded-full border bg-elevated py-1 pr-1.5 pl-4",
+        waiting ? "border-accent" : "border-border",
+      )}
+    >
+      <ArrowLeftRight
+        className={cn("size-4 shrink-0", waiting ? "text-accent" : "text-text-muted")}
+        aria-hidden="true"
+      />
+      {children}
     </div>
+  );
+}
+
+function RoundButton({
+  label,
+  primary = false,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  primary?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-60",
+        primary
+          ? "bg-accent text-accent-contrast hover:bg-accent-hover"
+          : "border border-border text-text-primary hover:bg-surface",
+      )}
+    >
+      {children}
+    </button>
   );
 }
 

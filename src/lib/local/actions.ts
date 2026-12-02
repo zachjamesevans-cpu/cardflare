@@ -1,5 +1,6 @@
 "use server";
 
+import { offersForThread, type OfferView } from "@/lib/trades/trade-offers";
 import { pointFromCoords } from "@/lib/geo/zip";
 import { getViewer } from "@/lib/auth/session";
 import { playerForUser } from "@/lib/players/accounts";
@@ -167,7 +168,8 @@ export async function closeThreadAction(threadId: string): Promise<LocalActionRe
   return outcome.ok ? { ok: true } : { ok: false, message: GENERIC };
 }
 
-export type ThreadReadResult = ThreadRead;
+/* With the two-way trade offers in it (2026-12-02). */
+export type ThreadReadResult = ThreadRead & { offers?: OfferView[] };
 
 /** One conversation, read fresh — reading is what marks it read. */
 export async function readThreadAction(threadId: string): Promise<ThreadReadResult> {
@@ -191,7 +193,10 @@ export async function readThreadAction(threadId: string): Promise<ThreadReadResu
     };
   }
 
-  return readThread(threadId, playerId);
+  const read = await readThread(threadId, playerId);
+  const offers =
+    read.ok && read.threadId ? await offersForThread(read.threadId, playerId) : [];
+  return { ...read, offers };
 }
 
 /** "We traded": one side's word, waiting on the other's. */
