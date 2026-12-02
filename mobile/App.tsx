@@ -1,6 +1,7 @@
 import { LaunchView } from "./src/launch-view";
 import { gameShortName } from "./src/games";
 import { AddCardsScreen } from "./src/screens/add-cards";
+import { ShowcaseSearchScreen } from "./src/add-to-showcase";
 import { GameHubScreen } from "./src/screens/game-hub";
 import { navigationRef } from "./src/navigation-ref";
 import { Ionicons } from "@expo/vector-icons";
@@ -330,13 +331,17 @@ export type StackParams = {
   /** Writing down a trade made off CardFlare, the website's sheet. */
   LogTrade: undefined;
   /** One card, whole: the website's /cards/[cardId]. Reached from a search result. */
-  Card: { cardId: string };
+  /** `showcase`: opened from the Showcase's Add a card, so the card
+      offers "Add to showcase" for the art on show (showcase-pick.ts). */
+  Card: { cardId: string; showcase?: boolean };
   /** A game's hub: most hunted, price moves, most searched (game-hub.tsx). */
   GameHub: { game: string };
   /* The composer, pushed over wherever it was opened (src/open-composer.ts). */
   Compose: TabParams["Flare"];
   /* The composer's "Add cards": the Search screen (screens/add-cards.tsx). */
   AddCards: undefined;
+  /* The Showcase's "Add a card": the Search screen (add-to-showcase.tsx). */
+  ShowcaseSearch: undefined;
   /* Traders near you: the UI experiment's list (src/ui-experiment.ts). */
   Traders: undefined;
   /**
@@ -1427,7 +1432,9 @@ function AppGates() {
               gestureEnabled: false,
             }}
           >
-            {({ route }) => <CardScreen cardId={route.params.cardId} />}
+            {({ route }) => (
+              <CardScreen cardId={route.params.cardId} showcase={route.params.showcase} />
+            )}
           </Stack.Screen>
           {/* The composer is a sheet over wherever it was opened - over a
               card's sheet it stacks on it - so a swipe down or back lands
@@ -1451,6 +1458,13 @@ function AppGates() {
               contentStyle: { backgroundColor: "transparent" },
               gestureEnabled: false,
             }}
+          />
+          <Stack.Screen
+            name="ShowcaseSearch"
+            component={ShowcaseSearchScreen}
+            /* The Search screen, whole, as AddCards is: a result opens the
+               real Card screen over it. */
+            options={{ title: "Add to showcase", headerShown: false, presentation: "modal" }}
           />
           <Stack.Screen
             name="AddCards"

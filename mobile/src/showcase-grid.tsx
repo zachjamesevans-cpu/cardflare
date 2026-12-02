@@ -1,11 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 
-import { AddToShowcase } from "./add-to-showcase";
+import type { StackParams } from "../App";
+
 import {
-  addToShowcase,
   dressShowcaseKind,
   dressWholeShowcase,
   getCustomize,
@@ -21,6 +23,7 @@ import { CosmeticCard } from "./cosmetic-card";
 import { WornBackground } from "./cosmetic-paint";
 import { PROFILE_INSET } from "./profile-tabs";
 import { DressSheet, type DressOptions } from "./showcase-dress-sheet";
+import { takeShowcaseAdded } from "./showcase-pick";
 import {
   DRESS_ROWS,
   SHOWCASE_WORDS,
@@ -250,8 +253,15 @@ export function OwnShowcase({
   useEffect(() => setEquips(givenEquips ?? {}), [givenEquips]);
 
   const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [addBusy, setAddBusy] = useState(false);
+  /* Add a card: the Search screen, whose card view puts the art on show
+     up (add-to-showcase.tsx). Back in front after an add, read again. */
+  const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  const startAdding = () => navigation.navigate("ShowcaseSearch");
+  useFocusEffect(
+    useCallback(() => {
+      if (takeShowcaseAdded()) onChanged();
+    }, [onChanged]),
+  );
   const [failed, setFailed] = useState<string | null>(null);
   const [options, setOptions] = useState<DressOptions>(EMPTY_OPTIONS);
   const [balance, setBalance] = useState(0);
@@ -387,18 +397,6 @@ export function OwnShowcase({
     );
   };
 
-  const add = (cardId: string, printingId: string | null) => {
-    setAddBusy(true);
-    setFailed(null);
-    addToShowcase(cardId, printingId)
-      .then(() => {
-        setAdding(false);
-        onChanged();
-      })
-      .catch(() => setFailed(SHOWCASE_WORDS.failed))
-      .finally(() => setAddBusy(false));
-  };
-
   const room = cards.length < limit;
 
   return (
@@ -432,7 +430,7 @@ export function OwnShowcase({
           >
             {SHOWCASE_WORDS.emptyOwnBody}
           </Text>
-          <Button label={SHOWCASE_WORDS.emptyOwnButton} onPress={() => setAdding(true)} />
+          <Button label={SHOWCASE_WORDS.emptyOwnButton} onPress={startAdding} />
         </View>
       ) : cards.length > 0 ? (
         <>
@@ -462,7 +460,7 @@ export function OwnShowcase({
                   a card. Gone when the showcase is full. */}
               {room ? (
                 <Tap
-                  onPress={() => setAdding(true)}
+                  onPress={startAdding}
                   accessibilityLabel={SHOWCASE_WORDS.addCard}
                   style={{
                     width: tile,
@@ -490,21 +488,10 @@ export function OwnShowcase({
         </>
       ) : null}
 
-      {failed && !open && !adding ? (
+      {failed && !open ? (
         <Text style={{ color: colors.danger, fontSize: 13 }}>{failed}</Text>
       ) : null}
 
-      {adding && room ? (
-        <AddToShowcase
-          busy={addBusy}
-          failed={failed}
-          onPick={add}
-          onClose={() => {
-            setFailed(null);
-            setAdding(false);
-          }}
-        />
-      ) : null}
 
       <DressSheet
         card={open}

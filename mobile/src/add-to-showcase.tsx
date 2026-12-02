@@ -1,4 +1,5 @@
-import { ActivityIndicator, Modal, Text, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SearchLabScreen } from "./screens/search-lab";
@@ -7,106 +8,55 @@ import { Tap } from "./ui";
 
 /**
  * Putting a card on the Showcase, from the phone: the app's own Search,
- * over the profile, picking a card instead of opening it.
+ * exactly, over the profile.
  *
  * The founder (2026-12-02): "the showcase search feature is god awful.
- * needs to pull up the usual search we have to make it simple." So
- * this is not a search of its own any more: it is SearchLabScreen, the
- * Search tab's screen - the same field, game chips, art-first results -
- * in its `onPickCard` mode, cards only. A tap on a result puts that card
- * up, with the printing whose art was on show, and the sheet folds away
- * back onto the profile. Dressing it is the Dress view's job, one tap
- * on the card once it is on the grid.
+ * needs to pull up the usual search we have to make it simple", then
+ * "i cant click on their alt arts. it just does the base art. copy the
+ * search function exactly please." So this is SearchLabScreen, the
+ * Search tab's screen, cards only. A result opens the same Card screen
+ * the Search tab opens - every art to swipe - with one more button,
+ * "Add to showcase", which puts up the art on show and comes back to
+ * the profile (screens/card.tsx, showcase-pick.ts).
  *
  * The website's AddShowcaseForm is the same: the Search tab's
- * EverythingSearch, with `onPickCard`, in a sheet titled the same.
+ * EverythingSearch, whose results open the card's own view with the
+ * same button.
  */
-export function AddToShowcase({
-  busy,
-  failed,
-  onPick,
-  onClose,
-}: {
-  busy: boolean;
-  /** Why the last pick did not land, said inside the sheet. */
-  failed?: string | null;
-  onPick: (cardId: string, printingId: string | null) => void;
-  /** Cancel: back to the profile, nothing added. */
-  onClose: () => void;
-}) {
+export function ShowcaseSearchScreen() {
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            paddingTop: spacing(4),
-            paddingBottom: spacing(2),
-            paddingHorizontal: gutter,
-          }}
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          paddingTop: spacing(4),
+          paddingBottom: spacing(2),
+          paddingHorizontal: gutter,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}
         >
-          <Text
-            accessibilityRole="header"
-            style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}
-          >
-            Add to showcase
+          Add to showcase
+        </Text>
+        <Tap
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          accessibilityLabel="Cancel"
+          style={{ position: "absolute", left: gutter, top: spacing(4) }}
+        >
+          <Text style={{ color: colors.accent, fontSize: 16, fontWeight: "600" }}>
+            Cancel
           </Text>
-          <Tap
-            onPress={onClose}
-            hitSlop={10}
-            accessibilityLabel="Cancel"
-            style={{ position: "absolute", left: gutter, top: spacing(4) }}
-          >
-            <Text style={{ color: colors.accent, fontSize: 16, fontWeight: "600" }}>
-              Cancel
-            </Text>
-          </Tap>
-        </View>
-        {failed ? (
-          <Text
-            style={{
-              color: colors.danger,
-              fontSize: 13,
-              textAlign: "center",
-              paddingHorizontal: gutter,
-            }}
-          >
-            {failed}
-          </Text>
-        ) : null}
-        <SearchLabScreen
-          bottomInset={insets.bottom}
-          onPickCard={(cardId, printingId) => {
-            if (!busy) onPick(cardId, printingId);
-          }}
-        />
-        {busy ? (
-          <View
-            pointerEvents="auto"
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: 0,
-              bottom: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: "rgba(0,0,0,0.45)",
-            }}
-          >
-            <ActivityIndicator color={colors.accent} size="large" />
-          </View>
-        ) : null}
+        </Tap>
       </View>
-    </Modal>
+      <SearchLabScreen showcase bottomInset={insets.bottom} />
+    </View>
   );
 }

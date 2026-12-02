@@ -220,6 +220,32 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   if (method !== "GET" || !value || typeof value !== "object") return value;
   const body = value as Record<string, unknown>;
 
+  /* A card's own page: every art's printings, so a printing picked
+     there for the showcase goes up with that art (showcase-add below). */
+  const pageMatch = /^\/api\/v1\/cards\/([^/]+)\/page$/.exec(route);
+  if (pageMatch && body.page && typeof body.page === "object") {
+    const card = (body.page as {
+      card?: {
+        cardId: string;
+        name: string;
+        number: string;
+        arts?: { imageUrl: string; label: string; printingIds?: string[] }[];
+      };
+    }).card;
+    for (const art of card?.arts ?? []) {
+      for (const printingId of art.printingIds ?? []) {
+        cardsSeen.set(`${card?.cardId}:${printingId}`, {
+          cardId: card?.cardId ?? "",
+          cardName: card?.name ?? "",
+          cardNumber: card?.number ?? "",
+          imageUrl: art.imageUrl,
+          printingId,
+          printingLabel: art.label || null,
+        });
+      }
+    }
+  }
+
   /* A card's page in demo mode: a few made-up players who have it and
      are after it, so "Maya and 2 others near you have it" shows on the
      composer (2026-12-01). Real lists are kept when they say anything. */

@@ -78,22 +78,22 @@ type Answer<T> =
 export function SearchLabScreen({
   adding = false,
   bottomInset,
-  onPickCard,
+  showcase = false,
 }: {
   /** As "Add cards" in the composer (add-cards.tsx): cards only. */
   adding?: boolean;
   /** Room to keep clear at the foot, where the tab bar would be. */
   bottomInset?: number;
   /**
-   * Pick a card rather than open it: the Showcase's "Add a card"
-   * (add-to-showcase.tsx). Cards only, a tap on a result hands back the
-   * card and the printing on show, and a game's tile chooses that game
-   * here instead of leaving for its hub. The website's EverythingSearch
-   * takes the same `onPickCard`.
+   * The Showcase's "Add a card" (add-to-showcase.tsx): cards only, and a
+   * result opens the same Card screen as ever, with its "Add to
+   * showcase" for the art on show - so every alt art can be chosen. A
+   * game's tile chooses that game here instead of leaving for its hub.
+   * The website's EverythingSearch takes the same `showcase`.
    */
-  onPickCard?: (cardId: string, printingId: string | null) => void;
+  showcase?: boolean;
 } = {}) {
-  const picking = onPickCard !== undefined;
+  const picking = showcase;
   /* Players and stores are not something a Flare or a showcase holds. */
   const cardsOnly = adding || picking;
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
@@ -205,13 +205,12 @@ export function SearchLabScreen({
     setGame(null);
   };
 
-  const open = (card: RecentCard, printingId: string | null = null) => {
-    if (onPickCard) {
-      onPickCard(card.cardId, printingId);
-      return;
-    }
+  const open = (card: RecentCard) => {
     void rememberCard(card).then(setRecent);
-    navigation.navigate("Card", { cardId: card.cardId });
+    navigation.navigate(
+      "Card",
+      picking ? { cardId: card.cardId, showcase: true } : { cardId: card.cardId },
+    );
   };
 
 
@@ -316,10 +315,7 @@ export function SearchLabScreen({
         />
       ) : (
         <>
-          {/* Picking for the showcase: a recent card is kept without its
-              printing, and a card put up with none shows no picture, so
-              the list waits for a search. */}
-          {recent.length > 0 && !picking ? (
+          {recent.length > 0 ? (
             <View style={{ gap: spacing(3) }}>
               <Heading
                 title="Recently viewed"
@@ -577,8 +573,7 @@ function Results({
   only: "people" | "stores" | null;
   players: FoundPlayer[];
   stores: FoundStore[];
-  /** A result tapped, with the printing whose art it showed. */
-  onOpen: (card: RecentCard, printingId: string | null) => void;
+  onOpen: (card: RecentCard) => void;
   onAllGames: () => void;
   onSeeAll: (kind: "people" | "stores") => void;
   onRetry: () => void;
@@ -674,7 +669,7 @@ function Results({
                   <View key={hit.id} style={{ width: tile, gap: spacing(1) }}>
                     <View>
                       <Tap
-                        onPress={() => onOpen(card, lead?.id ?? null)}
+                        onPress={() => onOpen(card)}
                         accessibilityLabel={`Open ${hit.name}`}
                       >
                         <Art uri={card.imageUrl} width={tile} name={hit.name} />

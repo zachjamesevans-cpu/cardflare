@@ -1,4 +1,4 @@
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { CartToast } from "../cart-toast";
 import { addToCart, cartCount, copiesInCart, useFlareCart } from "../flare-cart";
@@ -19,6 +19,7 @@ import { ScrollView, Text, useWindowDimensions, View, Pressable } from "react-na
 import type { StackParams } from "../../App";
 import {
   ApiError,
+  addToShowcase,
   friendlyError,
   getCardPage,
   openDirectThread,
@@ -31,6 +32,8 @@ import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { displayCardName } from "../card-name";
 import { gameShortName } from "../games";
 import { HUNTS_ENABLED } from "../hunts-enabled";
+import { SHOWCASE_WORDS } from "../showcase-dress";
+import { markShowcaseAdded } from "../showcase-pick";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, radius, spacing } from "../theme";
 import {
@@ -60,7 +63,15 @@ export function aboutMiles(miles: number): string {
   return `About ${Math.max(1, Math.round(miles))} mi`;
 }
 
-export function CardScreen({ cardId }: { cardId: string }) {
+export function CardScreen({
+  cardId,
+  showcase = false,
+}: {
+  cardId: string;
+  /** Opened from the Showcase's Add a card: "Add to showcase" for the
+      art on show, then back to the profile (showcase-pick.ts). */
+  showcase?: boolean;
+}) {
   /* Prices are asked for the moment the card is opened, beside the card
      itself, not after it has drawn (src/price-cache.ts). */
   useEffect(() => {
@@ -80,6 +91,7 @@ export function CardScreen({ cardId }: { cardId: string }) {
   const [added, setAdded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  const [showcaseFailed, setShowcaseFailed] = useState<string | null>(null);
   /* The first card a new player opens: the + and the arts (tour.tsx).
      Up here with every other hook, above the loading return: below it,
      the first render after loading had two hooks more than the one
@@ -272,6 +284,42 @@ export function CardScreen({ cardId }: { cardId: string }) {
           ) : null}
         </View>
       </View>
+
+      {/* From the Showcase's Add a card: the art on show goes up - swipe
+          to an alt art first to put that one up - and the card closes
+          back onto the profile, past the search. The website's card
+          view has the same button in the same place. */}
+      {showcase ? (
+        <View style={{ gap: spacing(2) }}>
+          <AsyncButton
+            label={SHOWCASE_WORDS.addThis}
+            pendingLabel="Adding…"
+            onPress={async () => {
+              setShowcaseFailed(null);
+              try {
+                await addToShowcase(card.cardId, shownPrinting);
+              } catch (caught) {
+                const code = caught instanceof ApiError ? caught.code : "";
+                setShowcaseFailed(
+                  code === "full"
+                    ? SHOWCASE_WORDS.full
+                    : code === "duplicate"
+                      ? SHOWCASE_WORDS.already
+                      : SHOWCASE_WORDS.failed,
+                );
+                return;
+              }
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+                () => {},
+              );
+              markShowcaseAdded();
+              /* The card, then the search under it. */
+              navigation.dispatch(StackActions.pop(2));
+            }}
+          />
+          <ErrorLine message={showcaseFailed} />
+        </View>
+      ) : null}
 
       {/* Market prices from Scrydex, loaded after the card: the
           website's panel, the same spot (src/card-prices.tsx). */}

@@ -16,11 +16,7 @@ import { VerifiedMark } from "@/components/stores/verified-mark";
 import { TextInput } from "@/components/ui/controls";
 import { searchCardsAction } from "@/lib/cards/actions";
 import { isRenderableImageUrl } from "@/lib/cards/images";
-import {
-  pickBasePrinting,
-  type CardPrinting,
-  type CardResult,
-} from "@/lib/cards/schema";
+import { pickBasePrinting, type CardResult } from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
 import { searchEmpty } from "@/lib/copy/empty-copy";
 import { gameShortName, TCG_GAMES, type GameSlug } from "@/lib/players/games-catalog";
@@ -134,25 +130,28 @@ export function EverythingSearch({
   flaredCardIds = [],
   game: hubGame = null,
   adding: composerAdding = false,
-  onPickCard,
+  showcaseReturn,
+  onOpenCard,
 }: {
   /** As "Add cards" from the composer (/search?adding=1): cards only. */
   adding?: boolean;
   /**
-   * Pick a card rather than open it: the Showcase's "Add a card"
-   * (add-showcase-form.tsx). Cards only; a tap on a result hands back
-   * the card and the printing whose art it showed, and a game's tile
-   * chooses that game here instead of leaving for its hub. The app's
-   * SearchLabScreen takes the same `onPickCard`.
+   * The Showcase's Add a card (add-showcase-form.tsx): cards only, and a
+   * result opens the card's own view as ever, with ?showcase=<this path>
+   * so it offers "Add to showcase" for the art on show - every alt art
+   * can be chosen. A game's tile chooses that game here instead of
+   * leaving for its hub. The app's SearchLabScreen takes `showcase`.
    */
-  onPickCard?: (card: CardResult, printing: CardPrinting | null) => void;
+  showcaseReturn?: string;
+  /** A result was opened: the sheet around this search steps aside. */
+  onOpenCard?: () => void;
   account?: string | null;
   /** Cards on your open Flares: a "Flared" tag on the result. */
   flaredCardIds?: string[];
   /** Cards from one game only, from its hub's "Search Lorcana". */
   game?: GameSlug | null;
 }) {
-  const picking = onPickCard !== undefined;
+  const picking = showcaseReturn !== undefined;
   /* Players and stores are not something a Flare or a showcase holds. */
   const adding = composerAdding || picking;
   /* Picking: a game chosen from its tile, here, until it is cleared. */
@@ -264,76 +263,62 @@ export function EverythingSearch({
             <Section key={kind} heading="Cards" visible={top} onSeeAll={more}>
               {cards.map((card) => {
                 const art = pickBasePrinting(card.printings, card.exactName)?.imageUrl;
-                const row = (
-                  <>
-                    {/* The art thumb: the row's shape held whether or not
-                          a picture exists, so the list never reflows. */}
-                    <span className="block h-14 w-10 shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated">
-                      {isRenderableImageUrl(art) && (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={art}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          className="size-full object-cover"
-                        />
-                      )}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-semibold text-text-primary">
-                          {card.exactName}
-                        </span>
-                        {/* Already on your Flares, any art of it: the
-                              founder, "maybe just a small rounded rectangle
-                              instead". A marker, not a button. */}
-                        {flaredCardIds.includes(card.id) && (
-                          <span
-                            aria-label="On your Flares"
-                            className="shrink-0 rounded-[6px] bg-accent px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-accent-contrast"
-                          >
-                            Flared
-                          </span>
-                        )}
-                      </span>
-                      <span className="truncate text-xs text-text-muted">
-                        {card.canonicalCardNumber}
-                        {card.game && (
-                          <>
-                            <span aria-hidden="true"> · </span>
-                            {gameShortName(card.game)}
-                          </>
-                        )}
-                      </span>
-                    </span>
-                  </>
-                );
                 return (
                   <li key={card.id} className="border-t border-border first:border-t-0">
-                    {onPickCard ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onPickCard(
-                            card,
-                            pickBasePrinting(card.printings, card.exactName) ?? null,
-                          )
-                        }
-                        aria-label={`Add ${card.exactName}`}
-                        className="flex w-full cursor-pointer items-center gap-3 py-2.5 text-left underline-offset-4 hover:underline"
-                      >
-                        {row}
-                      </button>
-                    ) : (
-                      <Link
-                        href={`/cards/${card.id}`}
-                        onClick={opened}
-                        className="flex items-center gap-3 py-2.5 underline-offset-4 hover:underline"
-                      >
-                        {row}
-                      </Link>
-                    )}
+                    <Link
+                      href={
+                        picking
+                          ? `/cards/${card.id}?showcase=${encodeURIComponent(showcaseReturn ?? "/profile")}`
+                          : `/cards/${card.id}`
+                      }
+                      onClick={() => {
+                        opened();
+                        onOpenCard?.();
+                      }}
+                      className="flex items-center gap-3 py-2.5 underline-offset-4 hover:underline"
+                    >
+                      {/* The art thumb: the row's shape held whether or not
+                          a picture exists, so the list never reflows. */}
+                      <span className="block h-14 w-10 shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated">
+                        {isRenderableImageUrl(art) && (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={art}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="size-full object-cover"
+                          />
+                        )}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="truncate font-semibold text-text-primary">
+                            {card.exactName}
+                          </span>
+                          {/* Already on your Flares, any art of it: the
+                              founder, "maybe just a small rounded rectangle
+                              instead". A marker, not a button. */}
+                          {flaredCardIds.includes(card.id) && (
+                            <span
+                              aria-label="On your Flares"
+                              className="shrink-0 rounded-[6px] bg-accent px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-accent-contrast"
+                            >
+                              Flared
+                            </span>
+                          )}
+                        </span>
+                        <span className="truncate text-xs text-text-muted">
+                          {card.canonicalCardNumber}
+                          {card.game && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              {gameShortName(card.game)}
+                            </>
+                          )}
+                        </span>
+                      </span>
+                    </Link>
                   </li>
                 );
               })}
@@ -423,7 +408,7 @@ export function EverythingSearch({
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!picking && readQuery(query).text.length >= MIN_CHARS) remember(query);
+          if (readQuery(query).text.length >= MIN_CHARS) remember(query);
         }}
       >
         <label className="relative block">
@@ -445,9 +430,8 @@ export function EverythingSearch({
         </label>
       </form>
 
-      {/* Before typing: what this device searched for last. Not while
-          picking for the showcase, as the app's pick leaves it out. */}
-      {!typing && !picking && recent.length > 0 && (
+      {/* Before typing: what this device searched for last. */}
+      {!typing && recent.length > 0 && (
         <section className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xs font-semibold tracking-[0.14em] text-text-muted uppercase">

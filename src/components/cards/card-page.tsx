@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddToShowcaseButton } from "@/components/cards/add-to-showcase-button";
 import { CardArtCarousel } from "@/components/cards/card-art-carousel";
 import { FlaredArtPill } from "@/components/cards/flared-art-pill";
 import type { ReactNode } from "react";
@@ -49,8 +50,15 @@ export function CardPageView({
   viewerId,
   imagesEnabled,
   prices,
+  showcaseReturn = null,
 }: {
   page: CardPage;
+  /**
+   * Opened from the Showcase's Add a card (?showcase=<path>): "Add to
+   * showcase" for the art on show, then back to that path. The app's
+   * Card screen takes the same `showcase`.
+   */
+  showcaseReturn?: string | null;
   /** Market prices, streamed in under the card (card-prices-section.tsx). */
   prices?: ReactNode;
   /** Null signed out: the You block becomes the way in. */
@@ -98,6 +106,13 @@ export function CardPageView({
           )}
         </div>
       </div>
+
+      {/* From the Showcase's Add a card: the art on show goes up - swipe
+          to an alt art first to put that one up. The app's card view has
+          the same button in the same place. */}
+      {showcaseReturn && viewerId && (
+        <AddToShowcaseButton cardId={card.cardId} returnTo={showcaseReturn} />
+      )}
 
       {prices}
 

@@ -115,7 +115,7 @@ describe("search, from the Feed", () => {
 
   it("every website row is a door to its page, drawn as asked", () => {
     const cards = between(web.search, 'heading="Cards"', 'heading="Players"');
-    expect(cards).toContain("href={`/cards/${card.id}`}");
+    expect(cards).toContain(": `/cards/${card.id}`");
     expect(cards).toContain("{card.exactName}");
     expect(cards).toContain("{card.canonicalCardNumber}");
     expect(cards).toContain("gameShortName(card.game)");
@@ -135,7 +135,7 @@ describe("search, from the Feed", () => {
   it("the app's Search tab is the Search screen, the same three asks", () => {
     expect(app.App).toContain('name="Search"');
     expect(app.App).toContain('title: "Search"');
-    expect(app.App).toContain("Card: { cardId: string }");
+    expect(app.App).toContain("Card: { cardId: string; showcase?: boolean }");
     expect(app.home).toContain('toTab(navigation, "Search")');
     expect(app.search).toContain("searchCards(");
     expect(app.search).toContain("searchPlayersByName(");

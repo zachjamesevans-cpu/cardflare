@@ -96,6 +96,10 @@ export const SHOWCASE_WORDS = {
   emptyTheirs: "Nothing in the showcase yet.",
   hint: "Tap a card to dress it.",
   addCard: "Add a card",
+  /* On a card's own view, opened from Add a card's search: the art on
+     show goes up, alt arts included. */
+  addThis: "Add to showcase",
+  already: "That card is already on your showcase.",
   full: "Your showcase is full. Remove one to make room.",
   dressTitle: "Dress",
   rows: {

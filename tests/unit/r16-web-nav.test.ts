@@ -174,16 +174,13 @@ describe("search", () => {
   });
 
   it("shows the recent searches before typing, with a Clear", () => {
-    inOrder(web.search, [
-      "{!typing && !picking && recent.length > 0 && (",
-      ">",
-      "Recent",
-      "Clear",
-    ]);
+    inOrder(web.search, ["{!typing && recent.length > 0 && (", ">", "Recent", "Clear"]);
     expect(web.search).toContain("onClick={clearRecent}");
     expect(web.search).toContain("onClick={() => search(item)}");
     /* Remembered when a result is opened or the field submitted. */
-    expect(web.search.match(/onClick=\{opened\}/g)).toHaveLength(3);
+    expect(web.search.match(/onClick=\{opened\}/g)).toHaveLength(2);
+    /* A card row also lets the showcase's sheet step aside. */
+    expect(web.search).toContain("opened();\n                        onOpenCard?.();");
     expect(web.search).toContain("remember(query)");
     /* Per account. */
     expect(web.search).toContain("recentKey(account)");

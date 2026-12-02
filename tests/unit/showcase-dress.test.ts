@@ -230,36 +230,61 @@ describe("the pickers put what is in the shop first", () => {
   });
 });
 
-describe("Add a card is the usual search", () => {
+describe("Add a card is the usual search, exactly", () => {
   /* The founder (2026-12-02): "the showcase search feature is god awful.
-     needs to pull up the usual search we have to make it simple." */
-  it("is the Search tab's own search on the web, picking instead of opening", () => {
+     needs to pull up the usual search we have to make it simple", then
+     "i cant click on their alt arts. it just does the base art. copy the
+     search function exactly please." */
+  it("on the web, opens the real card view, whose button adds the art on show", () => {
     const form = read("src/components/players/add-showcase-form.tsx");
     expect(form).toContain('import("@/components/feed/everything-search")');
-    expect(form).toContain("<EverythingSearch");
-    expect(form).toContain("onPickCard={");
+    expect(form).toContain("<EverythingSearch showcaseReturn={back}");
     expect(form).not.toContain("CardSearch");
+    expect(form).not.toContain("addShowcaseAction");
+
     const search = read("src/components/feed/everything-search.tsx");
-    expect(search).toContain(
-      "onPickCard?: (card: CardResult, printing: CardPrinting | null) => void;",
+    expect(search).toContain("`/cards/${card.id}?showcase=${encodeURIComponent(");
+    expect(search).not.toContain("onPickCard");
+
+    for (const path of [
+      "src/app/cards/[cardId]/page.tsx",
+      "src/app/@modal/(.)cards/[cardId]/page.tsx",
+    ]) {
+      expect(read(path), path).toContain("showcaseReturn={showcaseReturn}");
+    }
+    expect(read("src/components/cards/card-page.tsx")).toContain(
+      "<AddToShowcaseButton cardId={card.cardId} returnTo={showcaseReturn} />",
     );
-    expect(search).toContain("const adding = composerAdding || picking;");
+    const button = read("src/components/cards/add-to-showcase-button.tsx");
+    expect(button).toContain("const printingId = shownArtPrinting;");
+    expect(button).toContain("addShowcaseCardAction(cardId, printingId)");
+    expect(button).toContain("SHOWCASE_WORDS.addThis");
   });
 
-  it("is the Search tab's own screen in the app, picking instead of opening", () => {
+  it("in the app, opens the real Card screen, whose button adds the art on show", () => {
     const sheet = read("mobile/src/add-to-showcase.tsx");
-    expect(sheet).toContain("<SearchLabScreen");
-    expect(sheet).toContain("onPickCard={");
-    expect(sheet).not.toContain("searchCards(");
+    expect(sheet).toContain("<SearchLabScreen showcase");
     const search = read("mobile/src/screens/search-lab.tsx");
-    expect(search).toContain(
-      "onPickCard?: (cardId: string, printingId: string | null) => void;",
+    expect(search).toContain("picking ? { cardId: card.cardId, showcase: true }");
+    const card = read("mobile/src/screens/card.tsx");
+    expect(card).toContain("label={SHOWCASE_WORDS.addThis}");
+    expect(card).toContain("await addToShowcase(card.cardId, shownPrinting);");
+    expect(read("mobile/App.tsx")).toContain(
+      "<CardScreen cardId={route.params.cardId} showcase={route.params.showcase} />",
     );
-    expect(search).toContain("const cardsOnly = adding || picking;");
-    expect(search).toContain("onOpen(card, lead?.id ?? null)");
+    expect(read("mobile/src/showcase-grid.tsx")).toContain(
+      'navigation.navigate("ShowcaseSearch")',
+    );
   });
 
-  it("titles the sheet the same on both", () => {
+  it("stores the printing picked, on both servers", () => {
+    const actions = read("src/lib/players/showcase-actions.ts");
+    expect(actions).toContain("await addToShowcase(playerId, cardId, printingId)");
+    const route = read("src/app/api/v1/profile/route.ts");
+    expect(route).toContain("body.printingId ?? null");
+  });
+
+  it("titles the search the same on both", () => {
     expect(read("src/components/players/add-showcase-form.tsx")).toContain(
       'title="Add to showcase"',
     );

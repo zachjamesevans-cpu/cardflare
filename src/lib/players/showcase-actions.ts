@@ -6,6 +6,7 @@ import { getViewer } from "@/lib/auth/session";
 import { playerForUser } from "@/lib/players/accounts";
 import { setEquip } from "@/lib/players/equips";
 import {
+  addToShowcase,
   dressShowcaseKind,
   dressWholeShowcase,
   moveShowcaseCard,
@@ -100,6 +101,34 @@ export async function dressAllCardsAction(look: {
   );
   if (done) repaint();
   return done;
+}
+
+/**
+ * Add a card's art on show to the showcase, from the card's own view
+ * opened by Add a card's search (add-to-showcase-button.tsx): the
+ * printing the player swiped to, alt arts included.
+ */
+export async function addShowcaseCardAction(
+  cardId: string,
+  printingId: string | null,
+): Promise<"ok" | "full" | "duplicate" | "failed"> {
+  const playerId = await viewerPlayerId();
+  if (!playerId || typeof cardId !== "string" || !ENTRY.test(cardId)) return "failed";
+  if (
+    printingId !== null &&
+    (typeof printingId !== "string" || !ENTRY.test(printingId))
+  ) {
+    return "failed";
+  }
+
+  const outcome = await addToShowcase(playerId, cardId, printingId);
+  if (outcome.ok) {
+    repaint();
+    return "ok";
+  }
+  return outcome.reason === "full" || outcome.reason === "duplicate"
+    ? outcome.reason
+    : "failed";
 }
 
 /** One place earlier (-1) or later (+1). */
