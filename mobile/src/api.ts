@@ -5769,6 +5769,11 @@ export interface ShopFront {
   locker: ShopItem[];
   /** Gifts not yet seen, newest first. */
   gifts: ShopGift[];
+  /**
+   * The welcome gift's Embers, shown as one line until the first Embers
+   * are spent; null otherwise. Optional: an older server leaves it out.
+   */
+  welcome?: number | null;
 }
 
 export type ShopBuyOutcome =

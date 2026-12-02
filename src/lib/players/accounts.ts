@@ -1,6 +1,7 @@
 import "server-only";
 
 import { followWelcomeAccount } from "./welcome-follow";
+import { grantWelcomeGift } from "./welcome-gift";
 import type { User } from "@supabase/supabase-js";
 
 import { ensureAuthUser } from "@/lib/auth/provision";
@@ -88,6 +89,14 @@ export async function claimPendingPlayerInvite(user: User): Promise<void> {
   }
   if (!invite) return;
 
+  /* Whether the account had a player before this claim: the welcome
+     gift is for new accounts only, never a backfill. */
+  const { data: existing } = await admin
+    .from("players")
+    .select("id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
   /*
    * Names are unique now, and an invitation carries whatever the admin
    * typed months ago. If somebody has taken it since, the account still
@@ -115,6 +124,7 @@ export async function claimPendingPlayerInvite(user: User): Promise<void> {
   /* Once per account: the invite is accepted now, so this never runs
      again for it (welcome-follow.ts). */
   await followWelcomeAccount(user.id);
+  if (!existing) await grantWelcomeGift(user.id);
 }
 
 /**

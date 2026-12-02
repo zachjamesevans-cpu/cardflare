@@ -291,6 +291,15 @@ export function onItsWayLine(name: string): string {
 
 export const REFRESH = "Refresh";
 
+/**
+ * The welcome gift's line (2026-12-05): every new account starts with
+ * enough Embers for its first card border. Shown at the top of the shop
+ * until the first Embers are spent, same words on both platforms.
+ */
+export function welcomeGiftLine(amount: number): string {
+  return `+${amount} Embers · Welcome gift — enough for your first border.`;
+}
+
 /* Words the shop's screens share, added with the website's /shop. */
 
 export const TO_SPEND = "to spend";

@@ -60,6 +60,7 @@ import {
   savingLabel,
   sortItems,
   toSpendLabel,
+  welcomeGiftLine,
   type ShopKind,
   type ShopSort,
 } from "../shop-rules";
@@ -355,6 +356,29 @@ export function ShopScreen() {
     <MoneyLabel.Provider value={moneyLabel}>
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView contentContainerStyle={{ paddingTop: spacing(2), paddingBottom: spacing(12), gap: spacing(5) }}>
+        {/* The welcome gift, until the first Embers are spent: the
+            website's line, same words (shop-rules.ts). */}
+        {shop.welcome ? (
+          <View
+            style={{
+              marginHorizontal: gutter,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing(2),
+              borderRadius: radius.card,
+              borderWidth: 1,
+              borderColor: `${colors.accent}40`,
+              backgroundColor: colors.accentTint,
+              paddingHorizontal: spacing(3),
+              paddingVertical: spacing(2),
+            }}
+          >
+            <Ionicons name="flame" size={15} color={colors.accent} />
+            <Text style={{ flex: 1, color: colors.accent, fontSize: 14, fontWeight: "600" }}>
+              {welcomeGiftLine(shop.welcome)}
+            </Text>
+          </View>
+        ) : null}
         {shop.gifts[0] && !giftGone ? (
           <GiftBanner
             line={giftedLine(shop.gifts[0].fromName, shop.gifts[0].name)}

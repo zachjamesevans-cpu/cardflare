@@ -1,6 +1,7 @@
 import "server-only";
 
 import { followWelcomeAccount } from "@/lib/players/welcome-follow";
+import { grantWelcomeGift } from "@/lib/players/welcome-gift";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { createPlayerWithFreeName } from "@/lib/players/accounts";
 
@@ -83,6 +84,8 @@ export async function openSignup(
 
   /* Somebody in their Feed on day one: the founder (welcome-follow.ts). */
   await followWelcomeAccount(created.user.id);
+  /* Enough for a first card border, once (welcome-gift.ts). */
+  await grantWelcomeGift(created.user.id);
 
   return { ok: true };
 }

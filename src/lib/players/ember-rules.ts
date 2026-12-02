@@ -186,6 +186,21 @@ export function roomStartedRef(playerId: string, day: string): string {
   return `room-start:${playerId}:${day}`;
 }
 
+/**
+ * The welcome gift (2026-12-05): every new account starts with enough
+ * Embers for its first card border, once. Granted with `grant_embers`,
+ * so it moves the spendable balance only: `earned_delta` is 0, the
+ * badge and its tiers never see it, and the weekly ceiling (which
+ * counts trade awards) is untouched by it. Existing accounts get
+ * nothing; it is paid where an account is made.
+ */
+export const WELCOME_GIFT_EMBERS = 150;
+
+/** One welcome gift per player, ever: the ledger's unique ref. */
+export function welcomeGiftRef(playerId: string): string {
+  return `welcome:${playerId}`;
+}
+
 /** The idempotency key for buying one cosmetic once. */
 export function purchaseRef(playerId: string, slug: string): string {
   return `purchase:${playerId}:${slug}`;

@@ -22,6 +22,7 @@ import {
   SHOP_KINDS,
   SHOP_TITLE,
   toSpendLabel,
+  welcomeGiftLine,
   type ShopKind,
 } from "@/lib/shop/shop-rules";
 
@@ -143,6 +144,15 @@ export default async function ShopPage({
           </div>
 
           {bought && <BoughtBanner bought={bought} />}
+
+          {/* The welcome gift, until the first Embers are spent
+              (welcome-gift.ts). The app shows the same line. */}
+          {front.welcome ? (
+            <p className="flex items-center gap-2 rounded-xl border border-accent/25 bg-accent/10 px-3 py-2 text-sm font-semibold text-accent">
+              <Flame className="size-4 shrink-0" aria-hidden="true" />
+              {welcomeGiftLine(front.welcome)}
+            </p>
+          ) : null}
 
           <ShopFloor
             items={front.items}

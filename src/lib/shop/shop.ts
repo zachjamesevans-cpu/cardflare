@@ -1,7 +1,7 @@
 import "server-only";
 
 import { artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
-import { purchaseRef } from "@/lib/players/ember-rules";
+import { purchaseRef, welcomeGiftRef } from "@/lib/players/ember-rules";
 import { spendEmbers } from "@/lib/players/embers";
 import { EQUIP_KINDS, getEquips, setEquip, type EquipKind } from "@/lib/players/equips";
 import { ownedCosmetics, ownsCosmetic } from "@/lib/players/cosmetics";
@@ -106,6 +106,11 @@ export interface ShopFront {
   locker: ShopItem[];
   /** Gifts not yet seen, newest first. */
   gifts: ShopGift[];
+  /**
+   * The welcome gift's Embers, shown as one line until the player first
+   * spends Embers on anything; null for everybody else, and after.
+   */
+  welcome: number | null;
 }
 
 const EMPTY: ShopFront = {
@@ -116,6 +121,7 @@ const EMPTY: ShopFront = {
   items: [],
   locker: [],
   gifts: [],
+  welcome: null,
 };
 
 function isShopKind(kind: string): kind is ShopKind {
@@ -128,32 +134,54 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
   const admin = getSupabaseAdmin();
   const now = new Date().toISOString();
 
-  const [player, catalog, owned, wishlist, equips, drops, bundles, gifts] =
-    await Promise.all([
-      admin
-        .from("players")
-        .select("embers_balance, embers_earned")
-        .eq("id", playerId)
-        .maybeSingle(),
-      admin.from("cosmetics").select("*").eq("status", "live").order("sort_order"),
-      ownedCosmetics(playerId),
-      admin.from("player_wishlist").select("cosmetic_slug").eq("player_id", playerId),
-      getEquips(playerId),
-      admin
-        .from("shop_drops")
-        .select("*")
-        .lte("starts_at", now)
-        .order("position")
-        .order("starts_at", { ascending: false }),
-      admin.from("shop_bundles").select("*").eq("status", "live").order("position"),
-      admin
-        .from("cosmetic_gifts")
-        .select("id, from_player_id, cosmetic_slug, note, created_at")
-        .eq("to_player_id", playerId)
-        .is("seen_at", null)
-        .order("created_at", { ascending: false })
-        .limit(10),
-    ]);
+  const [
+    player,
+    catalog,
+    owned,
+    wishlist,
+    equips,
+    drops,
+    bundles,
+    gifts,
+    welcomed,
+    spent,
+  ] = await Promise.all([
+    admin
+      .from("players")
+      .select("embers_balance, embers_earned")
+      .eq("id", playerId)
+      .maybeSingle(),
+    admin.from("cosmetics").select("*").eq("status", "live").order("sort_order"),
+    ownedCosmetics(playerId),
+    admin.from("player_wishlist").select("cosmetic_slug").eq("player_id", playerId),
+    getEquips(playerId),
+    admin
+      .from("shop_drops")
+      .select("*")
+      .lte("starts_at", now)
+      .order("position")
+      .order("starts_at", { ascending: false }),
+    admin.from("shop_bundles").select("*").eq("status", "live").order("position"),
+    admin
+      .from("cosmetic_gifts")
+      .select("id, from_player_id, cosmetic_slug, note, created_at")
+      .eq("to_player_id", playerId)
+      .is("seen_at", null)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    /* The welcome gift (welcome-gift.ts), and whether any Embers have
+         been spent since: the line goes once the first thing is bought. */
+    admin
+      .from("ember_ledger")
+      .select("balance_delta")
+      .eq("ref", welcomeGiftRef(playerId))
+      .maybeSingle(),
+    admin
+      .from("ember_ledger")
+      .select("id", { count: "exact", head: true })
+      .eq("player_id", playerId)
+      .eq("reason", "purchase"),
+  ]);
 
   const wished = new Set(
     missing(wishlist.error)
@@ -280,6 +308,10 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
     items,
     locker,
     gifts: shapedGifts,
+    welcome:
+      welcomed.data && !spent.error && (spent.count ?? 0) === 0
+        ? welcomed.data.balance_delta
+        : null,
   };
 }
 
