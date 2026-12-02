@@ -394,7 +394,7 @@ export function EverythingSearch({
             value={query}
             onChange={(event) => search(event.target.value)}
             placeholder={
-              adding ? "Find a card to add" : "Search cards, players and stores"
+              adding ? "Find a card to add" : "Search cards, players, stores"
             }
             aria-label={adding ? "Search cards" : "Search cards, players and stores"}
             autoFocus

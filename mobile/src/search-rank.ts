@@ -14,11 +14,13 @@
 
 export type SearchTab = "top" | "players" | "cards" | "stores";
 
+/* All · People · Stores, then the cards (2026-12-01): the app's chips
+   in the same words and order. */
 export const SEARCH_TABS: { id: SearchTab; label: string }[] = [
-  { id: "top", label: "Top" },
-  { id: "players", label: "Players" },
-  { id: "cards", label: "Cards" },
+  { id: "top", label: "All" },
+  { id: "players", label: "People" },
   { id: "stores", label: "Stores" },
+  { id: "cards", label: "Cards" },
 ];
 
 /** How many of each Top shows before "See all". */
