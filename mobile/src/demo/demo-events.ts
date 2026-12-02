@@ -1,4 +1,5 @@
 import type {
+  PublicStore,
   GoingList,
   GoingPerson,
   Binder,
@@ -640,5 +641,141 @@ export function demoGoingBinder(playerId: string, binderId: string): Binder | nu
       note: null,
       onYourHunt: false,
     })),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Dragon's Lair's page (2026-12-01): "click on dragon's lair in demo  */
+/* mode and see a fully fleshed out page"                             */
+/* ------------------------------------------------------------------ */
+
+export function demoIsStore(storeId: string): boolean {
+  return storeId === DEMO_STORE.storeId;
+}
+
+/** The next `weekday` (0 Sunday) at `hour`, `weeks` weeks on. */
+const nextDay = (weekday: number, hour: number, weeks = 0) => {
+  const day = new Date(now);
+  day.setHours(hour, 0, 0, 0);
+  day.setDate(day.getDate() + ((weekday - day.getDay() + 7) % 7 || 7) + weeks * 7);
+  return day.toISOString();
+};
+
+export function demoStoreProfile(): PublicStore {
+  const posts = demoEventFeed().filter(
+    (item): item is Extract<FeedEntry, { kind: "storePost" }> => item.kind === "storePost",
+  );
+  const lairPost = (
+    id: string,
+    title: string,
+    body: string,
+    minutes: number,
+    likes: number,
+    comments: number,
+  ): Extract<FeedEntry, { kind: "storePost" }> => ({
+    ...posts[0],
+    postId: id,
+    title,
+    body,
+    postedAt: ago(minutes),
+    event: null,
+    likes,
+    comments,
+    liked: false,
+    going: false,
+  });
+  const night = (
+    eventId: string,
+    name: string,
+    startsAt: string,
+    code: string,
+    going: number,
+  ) => ({
+    eventId,
+    name,
+    startsAt,
+    endsAt: null,
+    joinCode: code,
+    live: false,
+    boardOpensAt: null,
+    goingCount: going,
+    youGoing: false,
+    phase: "early" as const,
+  });
+  return {
+    storeId: DEMO_STORE.storeId,
+    name: DEMO_STORE.storeName,
+    city: "Austin",
+    region: "TX",
+    address: "2438 W Anderson Ln, Austin, TX 78757",
+    phone: "(512) 555-0142",
+    website: null,
+    verified: true,
+    ultra: true,
+    founding: true,
+    unclaimed: false,
+    description:
+      "Austin's home for One Piece and Pokémon. Locals every Friday, prereleases on launch weekend, and a trade table that never sleeps. Bring a binder.",
+    logoUrl: null,
+    coverUrl: null,
+    hours: [
+      { open: "12:00", close: "18:00" },
+      null,
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "23:00" },
+      { open: "10:00", close: "23:00" },
+    ],
+    games: ["one-piece", "pokemon", "lorcana", "riftbound"],
+    timeZone: "America/Chicago",
+    openNow: true,
+    casePicks: (["shanksSec", "charizardBase", "umbreonCol", "luffySr", "yamatoSec"] as DemoCardKey[]).map(
+      (key) => ({
+        cardId: DEMO_CARDS[key].cardId,
+        cardName: DEMO_CARDS[key].cardName,
+        cardNumber: DEMO_CARDS[key].cardNumber,
+        imageUrl: DEMO_CARDS[key].imageUrl,
+      }),
+    ),
+    following: true,
+    board: {
+      liveNow: true,
+      joinCode: DEMO_STORE.code,
+      nextEventAt: null,
+      nextEventName: null,
+      timeZone: "America/Chicago",
+    },
+    upcoming: [
+      night("demo-event-locals-1", "Friday Locals", nextDay(5, 18), "DEMOLOC1", 9),
+      { ...night(GOING_EVENT_ID, "OP-12 Prerelease", nextDay(6, 19), GOING_CODE, GOING_SEEDS.length + (youGoing ? 1 : 0)), youGoing },
+      night("demo-event-league-1", "Pokémon League", nextDay(0, 13), "DEMOLEAG", 6),
+      night("demo-event-locals-2", "Friday Locals", nextDay(5, 18, 1), "DEMOLOC2", 3),
+      night("demo-event-locals-3", "Friday Locals", nextDay(5, 18, 2), "DEMOLOC3", 1),
+    ].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+    attribution: null,
+    page: {
+      stats: { followers: 1240, trades: 312, nights: 48 },
+      regulars: {
+        faces: (["kaito", "maya", "hana", "priya"] as DemoPersonKey[]).map((key) => ({
+          playerId: PEOPLE[key].playerId,
+          displayName: PEOPLE[key].displayName,
+          avatarUrl: PEOPLE[key].avatarUrl,
+        })),
+        total: 84,
+      },
+      past: [
+        { eventId: "demo-past-1", name: "Friday Locals", startsAt: nextDay(5, 18, -1) },
+        { eventId: "demo-past-2", name: "Pokémon League", startsAt: nextDay(0, 13, -1) },
+        { eventId: "demo-past-3", name: "OP-11 Release Event", startsAt: nextDay(6, 12, -3) },
+        { eventId: "demo-past-4", name: "Friday Locals", startsAt: nextDay(5, 18, -2) },
+      ],
+      posts: [
+        ...posts,
+        lairPost("demo-lair-post-restock", "Restock: OP-11 booster boxes", "Back in stock at MSRP, limit two per person. Singles case refreshed too.", 60 * 26, 31, 4),
+        lairPost("demo-lair-post-tables", "New trade tables", "Six more seats by the window. Come trade.", 60 * 72, 18, 2),
+        lairPost("demo-lair-post-league", "Pokémon League standings", "Week 6 results are up at the counter. Ava's still undefeated.", 60 * 120, 22, 6),
+      ],
+    },
   };
 }

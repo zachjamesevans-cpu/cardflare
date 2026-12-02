@@ -35,7 +35,7 @@ import { listCosmetics, ownedCosmetics, ownsCosmetic } from "@/lib/players/cosme
 import { listWants } from "@/lib/players/wants";
 import { originForPlayer } from "@/lib/players/location";
 import { storesNear } from "@/lib/stores/nearby";
-import { storePostsForFollowers } from "@/lib/stores/posts";
+import { storePostsFor, storePostsForFollowers } from "@/lib/stores/posts";
 import { milesApart, pointForPostalCode, zipsWithin, type Point } from "@/lib/geo/zip";
 import {
   DEFAULT_LOCAL_RADIUS,
@@ -3035,12 +3035,35 @@ async function storePostItems(
   sessionId: string | null,
 ): Promise<StorePostItem[]> {
   const posts = await storePostsForFollowers(playerId, since(RECENT_DAYS));
+  return toStorePostItems(posts, playerId, sessionId, true);
+}
+
+/**
+ * One store's posts as Feed cards, for its page's Posts tab (2026-12-01):
+ * every post, not one per night, and `going` for a signed-in viewer.
+ */
+export async function storePagePosts(
+  storeId: string,
+  viewerId: string | null,
+): Promise<StorePostItem[]> {
+  const posts = await storePostsFor(storeId, viewerId);
+  return toStorePostItems(posts, viewerId, null, false);
+}
+
+async function toStorePostItems(
+  posts: Awaited<ReturnType<typeof storePostsForFollowers>>,
+  playerId: string | null,
+  sessionId: string | null,
+  onePerNightOnly: boolean,
+): Promise<StorePostItem[]> {
   if (posts.length === 0) return [];
 
   const eventIds = [
     ...new Set(posts.flatMap((post) => (post.event ? [post.event.id] : []))),
   ];
-  const sessionIds = new Set((await sessionsForPlayers([playerId])).keys());
+  const sessionIds = new Set(
+    playerId ? (await sessionsForPlayers([playerId])).keys() : [],
+  );
   if (sessionId) sessionIds.add(sessionId);
 
   const seated = new Set<string>();
@@ -3060,7 +3083,7 @@ async function storePostItems(
   );
   const nights = new Set<string>();
   const onePerNight = newestFirst.filter((post) => {
-    if (!post.event) return true;
+    if (!onePerNightOnly || !post.event) return true;
     if (nights.has(post.event.id)) return false;
     nights.add(post.event.id);
     return true;

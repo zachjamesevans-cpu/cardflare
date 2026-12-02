@@ -4,6 +4,8 @@ import { siteUrl } from "@/lib/site";
 import { openNow } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
 import { storeBoard } from "@/lib/players/locals";
+import { absoluteAvatars } from "@/lib/api/absolute-avatars";
+import { storePageExtras } from "@/lib/stores/store-page-extras";
 
 export const dynamic = "force-dynamic";
 
@@ -39,9 +41,11 @@ export async function GET(
 
   if (!store) return Response.json({ error: "not-found" }, { status: 404 });
 
-  const [following, board] = await Promise.all([
+  const [following, board, page] = await Promise.all([
     account ? hasLocal(account.playerId, store.storeId) : Promise.resolve(false),
     storeBoard(store.storeId),
+    /* Stats, regulars, past nights and posts: the page's tabs (2026-12-01). */
+    storePageExtras(store.storeId, account?.playerId ?? null),
   ]);
 
   const origin = siteUrl();
@@ -66,6 +70,7 @@ export async function GET(
             timeZone: board.timeZone,
           }
         : null,
+      page: absoluteAvatars(page),
     },
   });
 }

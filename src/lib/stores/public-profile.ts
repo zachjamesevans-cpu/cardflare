@@ -111,7 +111,9 @@ export async function upcomingFor(
     .neq("status", "closed")
     .gte("starts_at", since)
     .order("starts_at")
-    .limit(3);
+    /* Eight, so a weekly night shows up often enough to read as
+       "Every Friday" on the Events tab (2026-12-01). */
+    .limit(8);
 
   const rows = (data ?? []).filter((row) => !row.cancelled_at);
   const going = await goingStates(
