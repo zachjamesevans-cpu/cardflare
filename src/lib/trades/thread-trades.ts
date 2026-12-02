@@ -10,6 +10,12 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { disputeTrade } from "./repository";
 import { mintHandshake, readHandshakeToken, type MintedCode } from "./handshake";
 import { THREAD_TRADE_QUANTITY_MAX, tradeDoneLine } from "./thread-trade-copy";
+import { cardList } from "./trade-offer-copy";
+import {
+  settleTradeBinders,
+  tradeBinderState,
+  type TradeBinderState,
+} from "./trade-binders";
 
 /**
  * "We traded", inside a conversation.
@@ -55,6 +61,8 @@ export interface ThreadTrade {
   /** True while the viewer's own answer is what the trade waits for. */
   awaitingYou: boolean;
   proposedAt: string;
+  /** Once confirmed: what moved in the viewer's binders (trade-binders.ts). */
+  binder?: TradeBinderState | null;
 }
 
 export type ThreadTradeFailure =
@@ -166,6 +174,7 @@ export async function latestThreadTrade(
     status,
     awaitingYou: status === "pending" && row.proposed_by !== viewerId,
     proposedAt: row.confirmed_at,
+    binder: status === "confirmed" ? await tradeBinderState(row.id, viewerId) : null,
   };
 }
 
@@ -193,6 +202,8 @@ export interface ProposeInput {
   quantity: number;
   /** On a direct message: the card came to the person saying it. */
   got?: boolean;
+  /** "We swapped" on an agreed offer: the swap this trade stands for. */
+  offerId?: string | null;
 }
 
 /**
@@ -338,6 +349,19 @@ export async function proposeThreadTrade(
 
   if (flareId && authorSaid) await closeFlareAsTraded(flareId, inserted.id);
 
+  /* "We swapped": the offer names every card, so confirming moves them all. */
+  if (input.offerId) {
+    const { error: linkError } = await admin
+      .from("trade_offers")
+      .update({ trade_id: inserted.id })
+      .eq("id", input.offerId)
+      .eq("thread_id", conversationId)
+      .eq("status", "agreed")
+      .or(`proposer_id.eq.${viewerId},receiver_id.eq.${viewerId}`);
+    if (linkError && linkError.code !== "42703")
+      console.error("Could not tie the swap to its offer", linkError);
+  }
+
   await notifyThreadTrade(conversationId, inserted.id, viewerId, otherId, "proposed");
 
   const trade = await latestThreadTrade(conversationId, viewerId);
@@ -444,6 +468,7 @@ async function acknowledge(
   }
 
   await awardTradeEmbers(trade.id, "acknowledged");
+  await settleTradeBinders(trade.id);
 
   /* The box goes once it is settled; the chat keeps the record
      (2026-12-02): "✓ Traded Luffy". Loaded here, not at the top: the
@@ -462,12 +487,30 @@ async function acknowledge(
             .eq("id", done.card_id)
             .maybeSingle()
         : { data: null };
+      /* A swap names every card in it, read from the binder lines it
+         left: "✓ Traded Robin, Shanks and Charizard". */
+      const { data: swapped } = await admin
+        .from("trade_binder_moves")
+        .select("card_id")
+        .eq("trade_id", trade.id)
+        .eq("kind", "in");
+      const swapIds = [...new Set((swapped ?? []).map((row) => row.card_id))];
+      const { data: swapCards } =
+        swapIds.length > 1
+          ? await admin.from("cards").select("id, exact_name").in("id", swapIds)
+          : { data: null };
       const { sendCardsMessage } = await import("@/lib/local/threads");
       await sendCardsMessage(
         viewerId,
         trade.proposed_by,
-        tradeDoneLine(card?.exact_name ?? "the card", done?.quantity ?? 1),
-        done?.card_id ? [done.card_id] : [],
+        swapCards && swapCards.length > 1
+          ? tradeDoneLine(cardList(swapCards.map((row) => row.exact_name)), 1)
+          : tradeDoneLine(card?.exact_name ?? "the card", done?.quantity ?? 1),
+        swapCards && swapCards.length > 1
+          ? swapCards.map((row) => row.id)
+          : done?.card_id
+            ? [done.card_id]
+            : [],
       );
     } catch (error) {
       console.error("Could not note the confirmed trade in the chat", error);

@@ -21,6 +21,7 @@ import { CardImageZoom } from "@/components/cards/card-image-zoom";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { MessageComposer } from "@/components/local/message-composer";
 import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
+import type { TradeBinderAction } from "@/lib/trades/trade-binders";
 import { TradeOfferCard } from "@/components/trades/trade-offer-card";
 import type { OfferView } from "@/lib/trades/trade-offers";
 import { cardList } from "@/lib/trades/trade-offer-copy";
@@ -37,6 +38,7 @@ import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { Spinner } from "@/components/ui/spinner";
 import {
   answerTradeAction,
+  answerTradeBindersAction,
   localFeedAtAction,
   openThreadAction,
   proposeTradeAction,
@@ -719,6 +721,18 @@ function ThreadView({
     });
   }
 
+  function answerBinders(tradeId: string, binderAnswer: TradeBinderAction) {
+    setTradeError(null);
+    startTrade(async () => {
+      const result = await answerTradeBindersAction(tradeId, binderAnswer);
+      if (!result.ok) {
+        setTradeError(result.message);
+        return;
+      }
+      load();
+    });
+  }
+
   useEffect(() => {
     load();
   }, [load]);
@@ -998,6 +1012,7 @@ function ThreadView({
                   cardId: first.cardId,
                   quantity: offer.youGet.length + offer.youGive.length,
                   got: offer.youGet.length > 0,
+                  offerId: offer.id,
                 });
               }}
             />
@@ -1016,6 +1031,7 @@ function ThreadView({
               onPropose={propose}
               swapLabel={swapLabel}
               onAnswer={answer}
+              onBinders={answerBinders}
               pending={tradePending}
               error={tradeError}
               composing={composingTrade}

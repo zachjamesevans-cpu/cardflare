@@ -897,6 +897,8 @@ export type TradeRow = {
   acknowledged_at: string | null;
   /** When the partner scanned the handshake code, face to face. */
   in_person_at?: string | null;
+  /** When the confirmed trade moved the binders (trade_binder_moves). */
+  binder_settled_at?: string | null;
   /** When the payout was decided, whatever the amount. */
   paid_at: string | null;
   disputed_at: string | null;
@@ -1671,6 +1673,24 @@ export type TradeOfferRow = {
   receiver_binder_ids: string[];
   note: string | null;
   round: number;
+  /** The trade "We swapped" wrote for it, once said. */
+  trade_id?: string | null;
+};
+
+/** A card a confirmed trade moved out of, or offers into, a binder. */
+export type TradeBinderMoveRow = {
+  id: string;
+  created_at: string;
+  trade_id: string;
+  player_id: string;
+  kind: "out" | "in";
+  card_id: string;
+  printing_id: string | null;
+  quantity: number;
+  binder_id: string | null;
+  done_at: string | null;
+  undone_at: string | null;
+  closed_at: string | null;
 };
 
 export type SupportThreadRow = {
@@ -2363,6 +2383,12 @@ export type Database = {
           turn_player_id: string;
         },
         Partial<TradeOfferRow>
+      >;
+      trade_binder_moves: Table<
+        TradeBinderMoveRow,
+        Partial<TradeBinderMoveRow> &
+          Pick<TradeBinderMoveRow, "trade_id" | "player_id" | "kind" | "card_id" | "quantity">,
+        Partial<TradeBinderMoveRow>
       >;
       support_threads: Table<
         SupportThreadRow,

@@ -1,6 +1,9 @@
 "use server";
 
+import { z } from "zod";
+
 import { offersForThread, type OfferView } from "@/lib/trades/trade-offers";
+import { answerTradeBinders, tradeBinderAnswer } from "@/lib/trades/trade-binders";
 import { pointFromCoords } from "@/lib/geo/zip";
 import { getViewer } from "@/lib/auth/session";
 import { playerForUser } from "@/lib/players/accounts";
@@ -213,7 +216,11 @@ export async function proposeTradeAction(
     return { ok: false, message: TOO_MANY };
   }
 
-  const outcome = await proposeThreadTrade(threadId, playerId, input);
+  const offerId = z.guid().safeParse(input.offerId ?? undefined);
+  const outcome = await proposeThreadTrade(threadId, playerId, {
+    ...input,
+    offerId: offerId.success ? offerId.data : null,
+  });
   return outcome.ok
     ? { ok: true }
     : { ok: false, message: tradeFailureMessage(outcome.reason) };
@@ -231,6 +238,24 @@ export async function answerTradeAction(
   return outcome.ok
     ? { ok: true }
     : { ok: false, message: tradeFailureMessage(outcome.reason) };
+}
+
+/**
+ * After a confirmed trade: put back what came out of your binder, keep
+ * it out, or put what you got into a binder (trade-binders.ts).
+ */
+export async function answerTradeBindersAction(
+  tradeId: string,
+  input: unknown,
+): Promise<LocalActionResult> {
+  const playerId = await viewerPlayerId();
+  if (!playerId) return { ok: false, message: SIGN_IN };
+  const id = z.guid().safeParse(tradeId);
+  const parsed = tradeBinderAnswer.safeParse(input);
+  if (!id.success || !parsed.success)
+    return { ok: false, message: "Could not do that. Try again." };
+  const done = await answerTradeBinders(id.data, playerId, parsed.data);
+  return done ? { ok: true } : { ok: false, message: "Could not do that. Try again." };
 }
 
 /**

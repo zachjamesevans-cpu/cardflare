@@ -5238,7 +5238,35 @@ export interface ThreadTrade {
   /** Pending, and the viewer is the one asked. */
   awaitingYou: boolean;
   proposedAt: string;
+  /** Once confirmed: what moved in the viewer's binders. Absent from an older server. */
+  binder?: TradeBinderState | null;
 }
+
+/** Mirrors src/lib/trades/trade-binders.ts (2026-12-02). */
+export interface TradeBinderState {
+  out: { name: string; quantity: number; binderName: string }[];
+  in: { name: string; quantity: number }[];
+  binders: { id: string; name: string }[];
+  addTo: string | null;
+}
+
+export type TradeBinderAction =
+  | { action: "undo" }
+  | { action: "add"; binderId: string | null }
+  | { action: "skip" }
+  | { action: "ok" };
+
+/** After a confirmed trade: put back, keep out, add to a binder, or skip. */
+export const answerTradeBinders = (
+  threadId: string,
+  tradeId: string,
+  answer: TradeBinderAction,
+) =>
+  call<{ ok: boolean }>(
+    "POST",
+    `/api/v1/local/threads/${encodeURIComponent(threadId)}/trade/binders`,
+    { tradeId, answer },
+  );
 
 /** The limit the form and the server share. */
 export const THREAD_TRADE_QUANTITY_MAX = 99;
@@ -5309,6 +5337,8 @@ export interface ProposeThreadTradeInput {
   quantity: number;
   /** On a direct message: the card came to the person saying it. */
   got?: boolean;
+  /** "We swapped" on an agreed offer: the swap this trade stands for. */
+  offerId?: string | null;
 }
 
 export const proposeThreadTrade = (threadId: string, input: ProposeThreadTradeInput) =>

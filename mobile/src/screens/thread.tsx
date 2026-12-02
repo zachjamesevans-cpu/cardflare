@@ -22,6 +22,7 @@ import type { StackParams } from "../../App";
 import {
   ApiError,
   answerThreadTrade,
+  answerTradeBinders,
   blockPlayer,
   proposeThreadTrade,
   readLocalThread,
@@ -59,7 +60,7 @@ import { HandshakeCodeModal } from "../handshake";
 import { WE_TRADED } from "../thread-trade-copy";
 import { TradeOfferCard } from "../trade-offer-card";
 import { cardList } from "../trade-offer-copy";
-import { TradeStrip } from "../trade-strip";
+import { BinderStrip, TradeStrip } from "../trade-strip";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, gutter, radius, spacing } from "../theme";
 import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
@@ -829,6 +830,7 @@ export function ThreadScreen() {
                     cardId: first.cardId,
                     quantity: offer.youGet.length + offer.youGive.length,
                     got: offer.youGet.length > 0,
+                    offerId: offer.id,
                   });
                   await load();
                 }}
@@ -863,6 +865,26 @@ export function ThreadScreen() {
                     }}
                   />
                 ) : null}
+                <ErrorLine message={tradeError} />
+              </>
+            ) : null}
+            {/* What the confirmed trade did to the binders (2026-12-02). */}
+            {trade && trade.status === "confirmed" && trade.binder ? (
+              <>
+                <BinderStrip
+                  key={trade.id}
+                  state={trade.binder}
+                  onAnswer={async (answer) => {
+                    setTradeError(null);
+                    try {
+                      await answerTradeBinders(threadId, trade.id, answer);
+                    } catch {
+                      setTradeError("Could not do that. Try again.");
+                      return;
+                    }
+                    await load();
+                  }}
+                />
                 <ErrorLine message={tradeError} />
               </>
             ) : null}
