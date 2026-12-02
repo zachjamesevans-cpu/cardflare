@@ -4399,6 +4399,8 @@ export type FeedItem =
       imageUrl: string | null;
       postedAt: string;
       event: {
+        /** The night, for its Going toggle. Absent from an older server. */
+        id?: string;
         code: string;
         name: string;
         startsAt: string;
@@ -5495,3 +5497,37 @@ export const staffSupportResolve = (threadId: string, resolved: boolean) =>
     action: "resolve",
     resolved,
   });
+
+/* ------------------------------------------------------------------ */
+/* Who's going (2026-12-01): src/lib/events/going-list.ts               */
+/* ------------------------------------------------------------------ */
+
+export interface GoingBinder {
+  id: string;
+  name: string;
+  cover: BinderCoverId;
+  count: number;
+  cards: { cardId: string; cardName: string; imageUrl: string | null }[];
+}
+
+export interface GoingPerson {
+  playerId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  you: boolean;
+  following: boolean;
+  /** Cards you are looking for that they have. */
+  has: number;
+  /** Their pick for the night, else their first trade binder. */
+  binder: GoingBinder | null;
+  moreBinders: number;
+}
+
+export interface GoingList {
+  event: { id: string; name: string; code: string };
+  people: GoingPerson[];
+}
+
+/** Everyone going to a night. Signed in only: a guest gets a 401. */
+export const getWhosGoing = (code: string) =>
+  call<GoingList>("GET", `/api/v1/rooms/${encodeURIComponent(code)}/going`);

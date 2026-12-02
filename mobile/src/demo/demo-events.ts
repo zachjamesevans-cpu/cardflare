@@ -1,4 +1,6 @@
 import type {
+  GoingList,
+  GoingPerson,
   Binder,
   CheckIn,
   FeedEntry,
@@ -9,6 +11,7 @@ import type {
   StoreHere,
   StorePeek,
 } from "../api";
+import type { BinderCoverId } from "../binder-covers";
 import type { RoomTimerWire } from "../room-timer-wire";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { PEOPLE, type DemoPersonKey } from "./demo-people";
@@ -393,18 +396,19 @@ export function demoEventFeed(): FeedEntry[] {
       imageUrl: null,
       postedAt: ago(90),
       event: {
+        id: GOING_EVENT_ID,
         code: "DEMOOP12",
         name: "OP-12 Prerelease",
         startsAt: saturday.toISOString(),
         opensAt: ago(10),
         timeZone: "America/Chicago",
-        playersIn: 14,
+        playersIn: GOING_SEEDS.length + (youGoing ? 1 : 0),
         open: true,
       },
       likes: 12,
       comments: 0,
       liked: false,
-      going: false,
+      going: youGoing,
       section: "people",
       tab: "following",
     },
@@ -478,6 +482,154 @@ export function demoPickupBinder(): Binder {
     onYourHunts: 0,
     cards: keys.map((key, pocket) => ({
       entryId: `demo-pc-${key}`,
+      pocket,
+      cardId: DEMO_CARDS[key].cardId,
+      name: DEMO_CARDS[key].cardName,
+      number: DEMO_CARDS[key].cardNumber,
+      imageUrl: DEMO_CARDS[key].imageUrl,
+      printingLabel: DEMO_CARDS[key].printingLabel,
+      quantity: 1,
+      note: null,
+      onYourHunt: false,
+    })),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Who's going to the OP-12 Prerelease (2026-12-01)                    */
+/* ------------------------------------------------------------------ */
+
+const GOING_CODE = "DEMOOP12";
+const GOING_EVENT_ID = "demo-event-op12";
+
+/* Your own Going, flipped by the post's button (2026-12-01). */
+let youGoing = false;
+
+export function demoIsGoingEvent(eventId: string): boolean {
+  return eventId === GOING_EVENT_ID;
+}
+
+export function demoSetGoing(going: boolean): { youGoing: boolean; goingCount: number; posted: number } {
+  youGoing = going;
+  return { youGoing, goingCount: GOING_SEEDS.length + (going ? 1 : 0), posted: 0 };
+}
+
+/* Your trade binder, as Who's going shows it in demo mode. */
+const YOUR_TRADE: DemoCardKey[] = ["charizardBase", "umbreonCol", "zoroSec", "shanksSec", "pikachuBase"];
+
+type GoingSeed = {
+  who: DemoPersonKey;
+  binder: { name: string; cover: BinderCoverId; cards: DemoCardKey[] } | null;
+  has: number;
+  following: boolean;
+  more?: number;
+};
+
+/* In the order they said Going; the screen's own sort puts matches first. */
+const GOING_SEEDS: GoingSeed[] = [
+  { who: "leo", binder: { name: "Trade", cover: "charcoal", cards: ["luffySr", "aceEb", "sanjiSec", "yamatoEb", "zoroEb"] }, has: 0, following: false },
+  { who: "maya", binder: { name: "Straw Hat trades", cover: "rose", cards: ["robinEb", "hancockEb", "zoroSec", "shanksSt", "luffySr", "aceEb", "sanjiSec"] }, has: 3, following: true },
+  { who: "sam", binder: null, has: 0, following: false },
+  { who: "kaito", binder: { name: "Trade", cover: "gold", cards: ["charizardBw", "umbreonBw", "mewtwoBase", "gengarBase", "rayquazaDp", "pikachuBase"] }, has: 1, following: true, more: 1 },
+  { who: "hana", binder: { name: "Doubles", cover: "frost", cards: ["gengarBase", "pikachuBase", "umbreonCol"] }, has: 0, following: true },
+  { who: "jordan", binder: { name: "For trade", cover: "ember", cards: ["shanksSec", "yamatoSec", "zoroEb", "hancockEb"] }, has: 2, following: false },
+  { who: "theo", binder: { name: "Trade", cover: "charcoal", cards: ["rayquazaSl", "charizardBase"] }, has: 0, following: false },
+  { who: "ava", binder: { name: "OP trades", cover: "galaxy", cards: ["luffySr", "zoroSec", "robinEb", "sanjiSec", "yamatoEb"] }, has: 0, following: false },
+  { who: "priya", binder: { name: "Trade binder", cover: "lime", cards: ["umbreonCol", "mewtwoBase", "charizardBw"] }, has: 0, following: true },
+  { who: "marcus", binder: null, has: 0, following: false },
+  { who: "zoe", binder: { name: "Swaps", cover: "rose", cards: ["aceEb", "shanksSt", "hancockEb"] }, has: 1, following: false },
+  { who: "eli", binder: { name: "Trade", cover: "frost", cards: ["yamatoSec", "luffySr"] }, has: 0, following: false },
+];
+
+const goingBinderId = (who: DemoPersonKey) => `demo-going-${who}`;
+
+export function demoIsGoing(code: string): boolean {
+  return code.toUpperCase() === GOING_CODE;
+}
+
+export function demoGoing(): GoingList {
+  const people: GoingPerson[] = GOING_SEEDS.map((seed) => {
+    const person = PEOPLE[seed.who];
+    return {
+      playerId: person.playerId,
+      displayName: person.displayName,
+      avatarUrl: person.avatarUrl,
+      you: false,
+      following: seed.following,
+      has: seed.has,
+      binder: seed.binder
+        ? {
+            id: goingBinderId(seed.who),
+            name: seed.binder.name,
+            cover: seed.binder.cover,
+            count: seed.binder.cards.length,
+            cards: seed.binder.cards.slice(0, 4).map((key) => ({
+              cardId: DEMO_CARDS[key].cardId,
+              cardName: DEMO_CARDS[key].cardName,
+              imageUrl: DEMO_CARDS[key].imageUrl,
+            })),
+          }
+        : null,
+      moreBinders: seed.more ?? 0,
+    };
+  });
+  if (youGoing) {
+    people.push({
+      playerId: "demo-you",
+      displayName: "You",
+      avatarUrl: null,
+      you: true,
+      following: false,
+      has: 0,
+      binder: {
+        id: "demo-going-you",
+        name: "Trade",
+        cover: "lime",
+        count: YOUR_TRADE.length,
+        cards: YOUR_TRADE.slice(0, 4).map((key) => ({
+          cardId: DEMO_CARDS[key].cardId,
+          cardName: DEMO_CARDS[key].cardName,
+          imageUrl: DEMO_CARDS[key].imageUrl,
+        })),
+      },
+      moreBinders: 0,
+    });
+  }
+  /* The server's order (going-list.ts sortGoing): you, matches, follows. */
+  const sorted = people
+    .map((person, index) => ({ person, index }))
+    .sort(
+      (a, b) =>
+        Number(b.person.you) - Number(a.person.you) ||
+        b.person.has - a.person.has ||
+        Number(b.person.following) - Number(a.person.following) ||
+        a.index - b.index,
+    )
+    .map(({ person }) => person);
+  return { event: { id: "demo-event-op12", name: "OP-12 Prerelease", code: GOING_CODE }, people: sorted };
+}
+
+/** A going person's binder, opened from its tile. */
+export function demoGoingBinder(playerId: string, binderId: string): Binder | null {
+  const seed = GOING_SEEDS.find(
+    (entry) => PEOPLE[entry.who].playerId === playerId && goingBinderId(entry.who) === binderId,
+  );
+  if (!seed?.binder) return null;
+  const person = PEOPLE[seed.who];
+  return {
+    id: binderId,
+    name: seed.binder.name,
+    forTrade: true,
+    ownerId: person.playerId,
+    ownerName: person.displayName,
+    yours: false,
+    isPublic: true,
+    layout: 3,
+    cover: seed.binder.cover,
+    count: seed.binder.cards.length,
+    onYourHunts: 0,
+    cards: seed.binder.cards.map((key, pocket) => ({
+      entryId: `demo-going-${seed.who}-${key}`,
       pocket,
       cardId: DEMO_CARDS[key].cardId,
       name: DEMO_CARDS[key].cardName,

@@ -21,3 +21,22 @@ export function goingLine(n: number): string {
   if (n <= 0) return "Nobody going yet";
   return `${n} going`;
 }
+
+/* Who's going (2026-12-01): tap "{n} going" for everyone going, their
+   picture and the binder they're bringing, their trade binder unless
+   they picked one for the night. */
+export const WHOS_GOING = "Who's going";
+export const NO_TRADE_BINDER = "No trade binder";
+export const SIGN_IN_TO_SEE_GOING =
+  "Sign in to see who's going and what they're bringing.";
+export const NOBODY_GOING_YET = "Nobody's said they're going yet.";
+
+/** "Has 3 you're looking for", or nothing. */
+export function hasLine(n: number): string | null {
+  return n > 0 ? `Has ${n} you're looking for` : null;
+}
+
+/** "+1 more" beside the binder shown, for a second trade binder. */
+export function moreBindersLine(n: number): string | null {
+  return n > 0 ? `+${n} more` : null;
+}

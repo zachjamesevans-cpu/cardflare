@@ -1,13 +1,17 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
-import type { FeedEntry } from "./api";
+import type { StackParams } from "../App";
+import { setGoing, storedAccessToken, type FeedEntry } from "./api";
+import { markFeedStale } from "./feed-refresh";
 import { agoFrom } from "./flare-feed-card";
 import { PostSocialRow } from "./post-social";
 import { RemoteImage } from "./remote-image";
 import { colors, radius, spacing } from "./theme";
-import { Button, Tap } from "./ui";
+import { Tap } from "./ui";
 import { VerifiedMark } from "./verified-mark";
 
 /**
@@ -209,27 +213,44 @@ export function StorePostCard({
   onOpenStore,
   onLike,
   onOpenThread,
-  onRsvp,
 }: {
   item: StorePost;
   onOpenStore: (storeId: string) => void;
   onLike: (liked: boolean) => Promise<unknown>;
   onOpenThread: () => void;
-  /** "I'll be there": join the board under the account's own name. */
-  onRsvp: (code: string) => Promise<void>;
 }) {
+  const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  /*
+   * Going, on and off (2026-12-01). The founder: "clicking it again
+   * should uncheck it and remove u from the trade binder list", and
+   * "clicking going should just add u to the list of ppl ... and ur
+   * trade binder is visible" - no room opens, no Flares go up; those
+   * wait for the walk-in. Flipped at once, the server's answer after.
+   */
+  const [going, setGoingState] = useState(item.going);
+  const [count, setCount] = useState(item.event?.playersIn ?? 0);
   const [busy, setBusy] = useState(false);
-  const [went, setWent] = useState(false);
-  const going = item.going || went;
 
-  const rsvp = async () => {
-    if (!item.event || busy || going) return;
+  const toggle = async () => {
+    const eventId = item.event?.id;
+    if (!eventId || busy) return;
+    if (!(await storedAccessToken())) {
+      navigation.navigate("SignIn");
+      return;
+    }
+    const next = !going;
+    const before = { going, count };
+    setGoingState(next);
+    setCount(Math.max(0, count + (next ? 1 : -1)));
     setBusy(true);
     try {
-      await onRsvp(item.event.code);
-      setWent(true);
+      const answer = await setGoing(eventId, next);
+      setGoingState(answer.youGoing);
+      setCount(answer.goingCount);
+      markFeedStale();
     } catch {
-      // The Room tab shows the truthful state; nothing to add here.
+      setGoingState(before.going);
+      setCount(before.count);
     } finally {
       setBusy(false);
     }
@@ -291,13 +312,39 @@ export function StorePostCard({
               gap: spacing(3),
             }}
           >
-            {item.event.open ? (
-              <Button
-                label={going ? "Going" : "I'll be there"}
-                onPress={() => void rsvp()}
-                busy={busy}
-                disabled={going}
-              />
+            {item.event.open && item.event.id ? (
+              <Tap
+                onPress={() => void toggle()}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityState={{ selected: going }}
+                accessibilityLabel={going ? "Going. Tap to stop going" : "I'll be there"}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing(1.5),
+                  borderRadius: radius.control,
+                  borderWidth: 1,
+                  borderColor: going ? colors.border : colors.accent,
+                  backgroundColor: going ? colors.surface : colors.accent,
+                  paddingHorizontal: spacing(4),
+                  minHeight: 44,
+                  opacity: busy ? 0.7 : 1,
+                }}
+              >
+                {going ? (
+                  <Ionicons name="checkmark" size={17} color={colors.textPrimary} />
+                ) : null}
+                <Text
+                  style={{
+                    color: going ? colors.textPrimary : colors.accentContrast,
+                    fontSize: 15,
+                    fontWeight: "700",
+                  }}
+                >
+                  {going ? "Going" : "I'll be there"}
+                </Text>
+              </Tap>
             ) : (
               <Text
                 style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "500" }}
@@ -305,12 +352,22 @@ export function StorePostCard({
                 {opensAtLabel(item.event.opensAt, item.event.timeZone)}
               </Text>
             )}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {/* Tap for Who's going (2026-12-01): everyone, and the
+                binder they're bringing. */}
+            <Tap
+              onPress={() => {
+                if (item.event) navigation.navigate("WhosGoing", { code: item.event.code });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${goingLabel(count)}, see who's going`}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
               <Ionicons name="people-outline" size={16} color={colors.textMuted} />
               <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-                {goingLabel(item.event.playersIn + (went && !item.going ? 1 : 0))}
+                {goingLabel(count)}
               </Text>
-            </View>
+              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+            </Tap>
           </View>
         </View>
       ) : null}

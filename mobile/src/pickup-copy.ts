@@ -30,9 +30,6 @@ export function pickupLine(
   return `${pickupLead(total)} ${binderPhrase(binderName)}`;
 }
 
-/** The binder tile's door, at the head of a pickup's row. */
-export const OPEN_BINDER = "Open";
-
 /** "2 you're looking for", in the accent. */
 export function lookingForLine(count: number): string {
   return `${count} you're looking for`;

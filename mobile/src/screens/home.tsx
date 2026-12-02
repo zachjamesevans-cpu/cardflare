@@ -47,11 +47,9 @@ import {
   type FeedEntry,
   type FeedTab,
   getMe,
-  joinRoom,
   likePost,
   offerItemsOnPost,
   openLocalThread,
-  postFlare,
   rememberRoom,
   restorePost,
   serverMessage,
@@ -1353,30 +1351,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   };
 
   /*
-   * "I'll be there" from a store's post: join the early board under the
-   * account's own name and post every Flare, keyed on the
-   * night's own code because the post names the board it is about.
-   * Duplicates already on the board are skipped by the server, so this
-   * is safe to repeat. The card keeps its own busy state, so this only
-   * has to do the joining.
-   */
-  const rsvpToCode = async (code: string) => {
-    if (!me) return;
-    await joinRoom(code, me.player.displayName);
-    for (const want of me.wants) {
-      await postFlare(code, {
-        cardId: want.cardId,
-        printingId: want.printingId,
-        quantity: want.quantity,
-        note: want.note ?? undefined,
-        deckLabel: want.deckLabel,
-      }).catch(() => {});
-    }
-    await rememberRoom(code);
-    openRoom(navigation);
-  };
-
-  /*
    * One tab's list: what is loading, what failed, the items under
    * their headings, and the tab's own empty state. Drawn once per page
    * of the pager, so each tab keeps its items and its place.
@@ -1571,7 +1545,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     onOpenThread={() =>
                       setCommentsFor(item.postId)
                     }
-                    onRsvp={rsvpToCode}
                   />
                 ) : item.kind === "eventUpdate" ? (
                   /* A night a store you follow just changed: back up in

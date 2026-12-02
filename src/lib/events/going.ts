@@ -6,7 +6,6 @@ import {
   type BinderCoverId,
 } from "@/lib/binder/covers";
 import { afterResponse } from "@/lib/after-response";
-import { postFlaresOnJoin } from "@/lib/events/auto-post";
 import {
   afterGoing,
   perPlayerMatches,
@@ -42,9 +41,9 @@ import type { PlayerSessionRow } from "@/lib/supabase/types";
  * code. There is no RSVP table: the `event_participants` row IS the
  * answer, the same row a scan at the counter writes, so "who is going"
  * and "who is in the room" are one list and cannot drift. One tap puts
- * the account's session on the roster, posts its Flares to the board
- * through the same auto-post the door uses, and runs the night matches.
- * Tapping again takes the seat back.
+ * the account's session on the roster, where Who's going shows it with
+ * its trade binder, and runs the night matches. Its Flares wait for the
+ * walk-in (2026-12-01). Tapping again takes the seat back.
  *
  * Accounts only. A guest has no wants to post and no device to ping, so
  * the button sends them to sign in; the code door is still theirs.
@@ -265,9 +264,10 @@ export async function setGoing(
      here: those are for being there, and the live door still pays. */
   await saveLocal(playerId, event.store_id);
 
-  /* The player's Flares go up on the board, honouring the account's
-     switch. See auto-post.ts. */
-  const posting = await postFlaresOnJoin(eventId, session, playerId);
+  /* Going is the list and your binders, not your Flares (2026-12-01):
+     "flares should only be visible once someone actually walks in
+     (checks in) to the location". Walking in posts them
+     (src/lib/stores/enter-store-room.ts). */
 
   /* Who on the roster wants what you hold, and who holds what you want.
      After the response: the seat is taken whatever the matcher does,
@@ -280,7 +280,7 @@ export async function setGoing(
     ok: true,
     youGoing: true,
     goingCount: Math.max(1, state.goingCount),
-    posted: posting.posted,
+    posted: 0,
     freshToken,
     code: event.join_code,
     storeId: event.store_id,
