@@ -34,3 +34,8 @@ export function tradeFailureMessage(reason: ThreadTradeFailure): string {
       return "Something went wrong. Please try again in a moment.";
   }
 }
+
+/** The chat's line once a "We traded" is confirmed (2026-12-02). */
+export function tradeDoneLine(cardName: string, quantity: number): string {
+  return `✓ Traded ${cardName}${quantity > 1 ? ` ×${quantity}` : ""}`;
+}

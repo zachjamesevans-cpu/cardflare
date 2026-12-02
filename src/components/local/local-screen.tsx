@@ -23,6 +23,7 @@ import { MessageComposer } from "@/components/local/message-composer";
 import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
 import { TradeOfferCard } from "@/components/trades/trade-offer-card";
 import type { OfferView } from "@/lib/trades/trade-offers";
+import { cardList } from "@/lib/trades/trade-offer-copy";
 import { threadTimeLabel } from "@/components/local/thread-time";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { ReportSheet } from "@/components/players/report-sheet";
@@ -679,6 +680,18 @@ function ThreadView({
   /* The handshake code, opened by saying "We traded". */
   const [showingCode, setShowingCode] = useState(false);
 
+  /* A swap started from an agreed offer: the claim came after the offer
+     was agreed, so the line names the whole swap (2026-12-02). */
+  const swapStarted = Boolean(
+    offer?.status === "agreed" &&
+    trade &&
+    Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt),
+  );
+  const swapLabel =
+    swapStarted && offer
+      ? `${cardList(offer.youGet.map((card) => card.name))} ⇄ ${cardList(offer.youGive.map((card) => card.name))}`
+      : null;
+
   function propose(input: ProposeInput) {
     setTradeError(null);
     startTrade(async () => {
@@ -974,7 +987,20 @@ function ThreadView({
           )}
           {/* A two-way trade offer: both sides, whose move, the move. */}
           {offer && (
-            <TradeOfferCard key={`${offer.id}:${offer.updatedAt}`} offer={offer} />
+            <TradeOfferCard
+              key={`${offer.id}:${offer.updatedAt}`}
+              offer={offer}
+              swapStarted={swapStarted}
+              onSwapped={() => {
+                const first = offer.youGet[0] ?? offer.youGive[0];
+                if (!first) return;
+                propose({
+                  cardId: first.cardId,
+                  quantity: offer.youGet.length + offer.youGive.length,
+                  got: offer.youGet.length > 0,
+                });
+              }}
+            />
           )}
           {/* The trade, between the messages and the composer: what was
               settled last, a claim waiting on one side, or the form the
@@ -988,6 +1014,7 @@ function ThreadView({
               imagesEnabled={imagesEnabled}
               playerGames={playerGames}
               onPropose={propose}
+              swapLabel={swapLabel}
               onAnswer={answer}
               pending={tradePending}
               error={tradeError}

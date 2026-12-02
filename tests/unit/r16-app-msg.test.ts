@@ -67,7 +67,11 @@ describe("the chat header", () => {
     /* Never the full-width Button: a chip-sized pill under the composer
        (tests/unit/we-traded-visible.test.ts has the rest). */
     expect(thread).not.toMatch(/<Button\s+label=(\{WE_TRADED\}|"We traded")/);
-    expect(thread).toMatch(/\{canSayTraded \? \(\s*<Tap\s+onPress=\{openTradeForm\}/);
+    /* No pill under the box any more (2026-12-02): "We traded" is in the
+       "⋯" until there is something to answer. */
+    expect(thread).not.toMatch(
+      /\{canSayTraded \? \(\s*<Tap\s+onPress=\{openTradeForm\}/,
+    );
     /* The flows behind them are unchanged. */
     expect(thread).toContain("blockPlayer(withPlayerId)");
     expect(thread).toContain('setReport({ kind: "thread", targetId: threadId })');

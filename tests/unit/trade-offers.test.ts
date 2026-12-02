@@ -90,3 +90,36 @@ describe("both platforms", () => {
     expect(read("src/app/offers/[offerId]/page.tsx")).toContain("<TradeOfferEditor");
   });
 });
+
+describe("We traded, one line (2026-12-02)", () => {
+  it("is a single strip with ✓, ✕ and the QR, and no hint", () => {
+    const strip = read("mobile/src/trade-strip.tsx");
+    expect(strip).toContain('icon="checkmark"');
+    expect(strip).toContain('icon="close"');
+    expect(strip).toContain('icon="scan-outline"');
+    expect(strip).toContain('icon="qr-code-outline"');
+    expect(read("mobile/src/screens/thread.tsx")).toContain("<TradeStrip");
+    expect(read("src/components/local/thread-trade-block.tsx")).toContain(
+      "<TradeLine waiting",
+    );
+  });
+
+  it("leaves its line in the chat once confirmed", async () => {
+    const { tradeDoneLine } = await import("@/lib/trades/thread-trade-copy");
+    expect(tradeDoneLine("Luffy", 1)).toBe("✓ Traded Luffy");
+    expect(tradeDoneLine("Luffy", 3)).toBe("✓ Traded Luffy ×3");
+    expect(read("src/lib/trades/thread-trades.ts")).toContain("tradeDoneLine(");
+  });
+
+  it("turns an agreed offer into the swap: one row, We swapped, one claim", () => {
+    for (const path of [
+      "mobile/src/trade-offer-card.tsx",
+      "src/components/trades/trade-offer-card.tsx",
+    ]) {
+      expect(read(path)).toMatch(/WE_SWAPPED\}/);
+    }
+    expect(read("mobile/src/screens/thread.tsx")).toContain(
+      "quantity: offer.youGet.length + offer.youGive.length,",
+    );
+  });
+});

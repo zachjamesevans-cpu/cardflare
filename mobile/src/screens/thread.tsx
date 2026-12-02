@@ -58,15 +58,13 @@ import { Stepper } from "../stepper";
 import { HandshakeCodeModal } from "../handshake";
 import { WE_TRADED } from "../thread-trade-copy";
 import { TradeOfferCard } from "../trade-offer-card";
+import { cardList } from "../trade-offer-copy";
+import { TradeStrip } from "../trade-strip";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, gutter, radius, spacing } from "../theme";
 import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
 
 /* The handshake's words, the website's (thread-trade-block.tsx). */
-const SHOW_CODE = "Show code";
-const SHOW_CODE_HINT = "They scan it and you both earn full Embers.";
-const SCAN_CODE = "Scan their code";
-const SCAN_CODE_HINT = "Scanning their code pays you both full Embers. A tap pays 2.";
 
 /**
  * One conversation: about a Flare, a saved want, or, since a profile
@@ -111,20 +109,10 @@ function joinPages(
   return [...older.filter((message) => !seen.has(message.id)), ...newest];
 }
 
-/** What a settled trade reads as, in one muted line, or null while open. */
-function settledTradeLine(trade: ThreadTrade, withName: string): string | null {
-  switch (trade.status) {
-    case "confirmed":
-      return `Traded ${trade.cardName}. Both confirmed.`;
-    case "late":
-      return `Traded ${trade.cardName}. ${withName} never confirmed.`;
-    case "declined":
-      return trade.saidByYou
-        ? `${withName} said that trade did not happen.`
-        : "You said that trade did not happen.";
-    default:
-      return null;
-  }
+
+/** "Luffy", or "Luffy ×2". */
+function tradeLabel(trade: ThreadTrade): string {
+  return trade.quantity > 1 ? `${trade.cardName} ×${trade.quantity}` : trade.cardName;
 }
 
 export function ThreadScreen() {
@@ -554,8 +542,17 @@ export function ThreadScreen() {
 
   const otherName = withName ?? "They";
   const tradePending = trade?.status === "pending";
-  const settledLine =
-    trade && !tradePending ? settledTradeLine(trade, otherName) : null;
+  /* A swap started from an agreed offer: the claim came after the offer
+     was agreed, so the line names the whole swap (2026-12-02). */
+  const swapStarted = Boolean(
+    offer?.status === "agreed" &&
+      trade &&
+      Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt),
+  );
+  const swapLabel =
+    swapStarted && offer
+      ? `${cardList(offer.youGet.map((card) => card.name))} ⇄ ${cardList(offer.youGive.map((card) => card.name))}`
+      : null;
 
   /* "We traded" is offered while no claim is waiting and the form is
      not already open: one trade at a time per conversation. The pill
@@ -820,98 +817,54 @@ export function ThreadScreen() {
         ) : (
           <>
             {/* A two-way trade offer: both sides, whose move, the move. */}
-            {offer ? <TradeOfferCard offer={offer} onChanged={setOffer} /> : null}
-            {/* The trade, when one is open: what you said, waiting on
-                them, or what they said, waiting on you. The website's
-                Handshake card. */}
-            {trade && tradePending ? (
-              <View
-                style={{
-                  gap: spacing(2),
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: colors.accentMuted,
-                  backgroundColor: colors.elevated,
-                  padding: spacing(3),
+            {offer ? (
+              <TradeOfferCard
+                offer={offer}
+                onChanged={setOffer}
+                swapStarted={swapStarted}
+                onSwapped={async () => {
+                  const first = offer.youGet[0] ?? offer.youGive[0];
+                  if (!first) return;
+                  await proposeThreadTrade(threadId, {
+                    cardId: first.cardId,
+                    quantity: offer.youGet.length + offer.youGive.length,
+                    got: offer.youGet.length > 0,
+                  });
+                  await load();
                 }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing(2),
-                  }}
-                >
-                  <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
-                  <Text
-                    style={{
-                      flex: 1,
-                      color: colors.textPrimary,
-                      fontWeight: "600",
-                      fontSize: 13,
-                    }}
-                  >
-                    {trade.saidByYou
-                      ? `You said you traded ${trade.cardName}.`
-                      : `${otherName} says you traded ${trade.cardName}.`}
-                  </Text>
-                </View>
+              />
+            ) : null}
+            {/* "We traded", one line, only while there is something to
+                do (2026-12-02). A swap from an agreed offer names the
+                whole swap. */}
+            {trade && tradePending ? (
+              <>
+                <TradeStrip
+                  text={
+                    trade.saidByYou
+                      ? `Waiting on ${otherName} to confirm ${swapLabel ?? tradeLabel(trade)}`
+                      : `${otherName} says you ${swapLabel ? "swapped" : "traded"} ${swapLabel ?? tradeLabel(trade)}`
+                  }
+                  awaitingYou={!trade.saidByYou}
+                  onYes={() => answerTrade(true)}
+                  onNo={() => answerTrade(false)}
+                  onScan={() => navigation.navigate("Scan", { trade: true })}
+                  onShowCode={() => setShowingCode(true)}
+                />
                 {trade.saidByYou ? (
-                  <>
-                    {/* Face to face: they scan your code and it is done,
-                        at full Embers. The website's Show code. */}
-                    <View style={{ flexDirection: "row" }}>
-                      <AsyncButton
-                        label={SHOW_CODE}
-                        pendingLabel={SHOW_CODE}
-                        onPress={async () => setShowingCode(true)}
-                      />
-                    </View>
-                    <Muted>{SHOW_CODE_HINT}</Muted>
-                    <HandshakeCodeModal
-                      tradeId={trade.id}
-                      withName={withName}
-                      visible={showingCode}
-                      onClose={() => setShowingCode(false)}
-                      onConfirmed={() => {
-                        setShowingCode(false);
-                        void load();
-                      }}
-                    />
-                  </>
-                ) : (
-                  <>
-                    {trade.quantity > 1 ? (
-                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                        {trade.quantity} copies
-                      </Text>
-                    ) : null}
-                    <View style={{ flexDirection: "row" }}>
-                      <AsyncButton
-                        label={SCAN_CODE}
-                        pendingLabel={SCAN_CODE}
-                        onPress={async () => navigation.navigate("Scan", { trade: true })}
-                      />
-                    </View>
-                    <View style={{ flexDirection: "row", gap: spacing(2) }}>
-                      <AsyncButton
-                        label="Yes, we did"
-                        pendingLabel="Confirming…"
-                        variant="secondary"
-                        onPress={() => answerTrade(true)}
-                      />
-                      <AsyncButton
-                        label="No"
-                        pendingLabel="No"
-                        variant="secondary"
-                        onPress={() => answerTrade(false)}
-                      />
-                    </View>
-                    <Muted>{SCAN_CODE_HINT}</Muted>
-                  </>
-                )}
+                  <HandshakeCodeModal
+                    tradeId={trade.id}
+                    withName={withName}
+                    visible={showingCode}
+                    onClose={() => setShowingCode(false)}
+                    onConfirmed={() => {
+                      setShowingCode(false);
+                      void load();
+                    }}
+                  />
+                ) : null}
                 <ErrorLine message={tradeError} />
-              </View>
+              </>
             ) : null}
             <View
               style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing(2) }}
@@ -932,40 +885,10 @@ export function ThreadScreen() {
               <AsyncButton label="Send" pendingLabel="Sending…" onPress={send} />
             </View>
             <ErrorLine message={error} />
-            {/* The last trade this conversation settled, in one line. */}
-            {settledLine ? <Muted>{settledLine}</Muted> : null}
-            {/* "We traded", in plain sight under the composer. It lived
-                only in the "⋯" for a while, and the audit that put it
-                in conversations had already said what a hidden button
-                costs: "zero confirmed trades in 30 days suggests
-                confirming is too hard". A pill the size of a chip, not
-                a massive button; the "⋯" keeps its row too. The
-                website draws the same pill by its composer. */}
-            {canSayTraded ? (
-              <Tap
-                onPress={openTradeForm}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel={WE_TRADED}
-                style={{
-                  alignSelf: "flex-start",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing(1.5),
-                  minHeight: 36,
-                  paddingHorizontal: spacing(3.5),
-                  borderRadius: 18,
-                  borderWidth: 1,
-                  borderColor: colors.accentMuted,
-                  backgroundColor: colors.accentTint,
-                }}
-              >
-                <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
-                <Text style={{ color: colors.accent, fontWeight: "600", fontSize: 14 }}>
-                  {WE_TRADED}
-                </Text>
-              </Tap>
-            ) : null}
+            {/* No settled line and no "We traded" pill under the box
+                (2026-12-02: "simple and contextual"): a confirmed trade
+                leaves its line in the chat, and "We traded" is in the
+                "⋯" until there is something to answer. */}
             {/* The form the pill and the "⋯" both open: it sits under
                 the composer. A Flare or a want names its card; a
                 direct message asks for one, and which way it went. */}

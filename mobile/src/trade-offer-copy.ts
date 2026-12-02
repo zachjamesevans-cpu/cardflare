@@ -19,6 +19,8 @@ export const DECLINE = "Decline";
 export const SEND_BACK = "Send back";
 export const SEND_OFFER = "Send offer";
 export const OFFERED_TAG = "Offered";
+/* An agreed offer's swap, said once you have met (2026-12-02). */
+export const WE_SWAPPED = "We swapped";
 
 /** The status line on the offer card, from the viewer's side. */
 export function offerStatusLine(

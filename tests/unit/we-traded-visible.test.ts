@@ -22,24 +22,19 @@ describe("We traded is in plain sight in a conversation", () => {
     expect(APP_WE_TRADED).toBe(WE_TRADED);
   });
 
-  it("is drawn by the website's trade block whoever controls the form", () => {
+  /* Not in plain sight any more (2026-12-02): "simple and contextual".
+     The box only shows when there is something to answer; "We traded"
+     itself is the "⋯" row on both. */
+  it("is no longer a pill under the box, on either platform", () => {
     const block = read("src/components/local/thread-trade-block.tsx");
-    /* The trigger no longer hides when the thread screen holds the state. */
-    expect(block).not.toContain("!controlled && (");
-    expect(block).toMatch(
-      /\) : \(\s*<TradeTrigger onClick=\{\(\) => setOpen\(true\)\} className="self-start" \/>\s*\)\}/,
-    );
-    expect(block).toContain("{WE_TRADED}");
-    /* A pill, not the muted text link it was. */
-    expect(block).toContain("rounded-full border border-accent/40 bg-accent/10");
-  });
-
-  it("is drawn by the app's thread under the composer, with the same rule as the menu", () => {
+    expect(block).not.toMatch(/<TradeTrigger onClick=\{\(\) => setOpen\(true\)\}/);
     const thread = read("mobile/src/screens/thread.tsx");
     expect(thread).toContain(
       "const canSayTraded = !blocked && !closed && !tradePending && !tradeOpen;",
     );
-    expect(thread).toMatch(/\{canSayTraded \? \(\s*<Tap\s+onPress=\{openTradeForm\}/);
+    expect(thread).not.toMatch(
+      /\{canSayTraded \? \(\s*<Tap\s+onPress=\{openTradeForm\}/,
+    );
     expect(thread).toMatch(
       /\.\.\.\(canSayTraded\s*\?\s*\[\s*\{\s*key: "traded",\s*label: WE_TRADED,/,
     );

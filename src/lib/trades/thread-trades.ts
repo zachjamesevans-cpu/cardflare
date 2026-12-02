@@ -9,7 +9,7 @@ import { conversationIdFor } from "@/lib/local/pairs";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { disputeTrade } from "./repository";
 import { mintHandshake, readHandshakeToken, type MintedCode } from "./handshake";
-import { THREAD_TRADE_QUANTITY_MAX } from "./thread-trade-copy";
+import { THREAD_TRADE_QUANTITY_MAX, tradeDoneLine } from "./thread-trade-copy";
 
 /**
  * "We traded", inside a conversation.
@@ -444,6 +444,35 @@ async function acknowledge(
   }
 
   await awardTradeEmbers(trade.id, "acknowledged");
+
+  /* The box goes once it is settled; the chat keeps the record
+     (2026-12-02): "✓ Traded Luffy". Loaded here, not at the top: the
+     threads module already reads this one. */
+  if (trade.proposed_by) {
+    try {
+      const { data: done } = await admin
+        .from("trades")
+        .select("card_id, quantity")
+        .eq("id", trade.id)
+        .maybeSingle();
+      const { data: card } = done?.card_id
+        ? await admin
+            .from("cards")
+            .select("exact_name")
+            .eq("id", done.card_id)
+            .maybeSingle()
+        : { data: null };
+      const { sendCardsMessage } = await import("@/lib/local/threads");
+      await sendCardsMessage(
+        viewerId,
+        trade.proposed_by,
+        tradeDoneLine(card?.exact_name ?? "the card", done?.quantity ?? 1),
+        done?.card_id ? [done.card_id] : [],
+      );
+    } catch (error) {
+      console.error("Could not note the confirmed trade in the chat", error);
+    }
+  }
 
   /* The Flare's author just agreed: their Flare is done. */
   if (trade.flare_id && trade.requester_player_id === viewerId) {
