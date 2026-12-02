@@ -107,28 +107,37 @@ export async function dressAllCardsAction(look: {
  * Add a card's art on show to the showcase, from the card's own view
  * opened by Add a card's search (add-to-showcase-button.tsx): the
  * printing the player swiped to, alt arts included.
+ *
+ * The card is already on the grid by the time this runs - the button
+ * draws it ahead of the write (showcase-pending.ts) - so this answers
+ * with the new row's id and nothing else. No revalidatePath: that made
+ * the action re-render the whole page it was called from (the card
+ * view over the profile) inside its own response, and then the button
+ * pushed and refreshed the profile twice more, about three seconds
+ * before the card appeared. The profile is dynamic, so the next visit
+ * reads it fresh anyway.
  */
 export async function addShowcaseCardAction(
   cardId: string,
   printingId: string | null,
-): Promise<"ok" | "full" | "duplicate" | "failed"> {
+): Promise<
+  { ok: true; id: string } | { ok: false; reason: "full" | "duplicate" | "failed" }
+> {
   const playerId = await viewerPlayerId();
-  if (!playerId || typeof cardId !== "string" || !ENTRY.test(cardId)) return "failed";
+  const refused = { ok: false, reason: "failed" } as const;
+  if (!playerId || typeof cardId !== "string" || !ENTRY.test(cardId)) return refused;
   if (
     printingId !== null &&
     (typeof printingId !== "string" || !ENTRY.test(printingId))
   ) {
-    return "failed";
+    return refused;
   }
 
   const outcome = await addToShowcase(playerId, cardId, printingId);
-  if (outcome.ok) {
-    repaint();
-    return "ok";
-  }
+  if (outcome.ok) return { ok: true, id: outcome.id };
   return outcome.reason === "full" || outcome.reason === "duplicate"
-    ? outcome.reason
-    : "failed";
+    ? { ok: false, reason: outcome.reason }
+    : refused;
 }
 
 /** One place earlier (-1) or later (+1). */

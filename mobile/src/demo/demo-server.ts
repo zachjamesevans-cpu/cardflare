@@ -94,7 +94,11 @@ import {
  *   showing off trade binders".
  */
 
-export type DemoAnswer = { value: unknown } | null;
+/* `refuse`: answered as the server's refusal would be (an ApiError). */
+export type DemoAnswer = {
+  value: unknown;
+  refuse?: { status: number; code: string };
+} | null;
 
 /* What the real server has told us, for the writes that need it. */
 let me: { playerId: string; displayName: string; avatarUrl: string | null } = {
@@ -133,6 +137,10 @@ const showcaseGone = new Set<string>();
 let showcaseOrder: string[] | null = null;
 /* The real shelf's order as last read, which a first move starts from. */
 let lastShowcase: string[] = [];
+/* The real shelf as last read (card and art) and its cap, so an add of
+   what is already up, or past the cap, is refused as the server would. */
+let realShelf: { id: string; key: string }[] = [];
+let shelfLimit = 9;
 /* Cards put up in demo mode, laid after the real ones. */
 const showcaseAdded: {
   id: string;
@@ -426,7 +434,12 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       profile.wear = wear;
     }
     const shelf = (profile as { showcase?: { id: string; dress?: object }[] }).showcase;
+    const limit = (profile as { showcaseLimit?: unknown }).showcaseLimit;
+    if (typeof limit === "number") shelfLimit = limit;
     if (Array.isArray(shelf)) {
+      realShelf = (shelf as { id: string; cardId?: string; printingId?: string | null }[])
+        .filter((card) => !showcaseAdded.some((added) => added.id === card.id))
+        .map((card) => ({ id: card.id, key: `${card.cardId}:${card.printingId ?? null}` }));
       let cards = [...shelf, ...showcaseAdded].filter(
         (card) => !showcaseGone.has(card.id),
       );
@@ -787,8 +800,22 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     const cardId = String(input.cardId ?? "");
     const printingId = typeof input.printingId === "string" ? input.printingId : null;
     const seen = cardsSeen.get(`${cardId}:${printingId}`) ?? cardsSeen.get(cardId);
+    const up = [
+      ...realShelf,
+      ...showcaseAdded.map((card) => ({
+        id: card.id,
+        key: `${card.cardId}:${card.printingId}`,
+      })),
+    ].filter((card) => !showcaseGone.has(card.id));
+    if (up.some((card) => card.key === `${cardId}:${printingId}`)) {
+      return { value: null, refuse: { status: 400, code: "duplicate" } };
+    }
+    if (up.length >= shelfLimit) {
+      return { value: null, refuse: { status: 400, code: "full" } };
+    }
+    const id = `demo-shelf-${showcaseAdded.length + 1}`;
     showcaseAdded.push({
-      id: `demo-shelf-${showcaseAdded.length + 1}`,
+      id,
       cardId,
       printingId,
       name: seen?.cardName ?? "A card",
@@ -800,7 +827,7 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       note: null,
       dress: {},
     });
-    return ok();
+    return ok({ id });
   }
   if (route === "/api/v1/profile" && input.action === "showcase-remove") {
     showcaseGone.add(String(input.entryId ?? ""));

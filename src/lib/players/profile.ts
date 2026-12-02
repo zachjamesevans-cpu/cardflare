@@ -678,7 +678,10 @@ export async function setShowcaseNote(
 }
 
 export type ShowcaseOutcome =
-  { ok: true } | { ok: false; reason: "full" | "duplicate" | "unavailable" };
+  /* The new row's id, so a card already drawn ahead of the write
+     (showcase-pending.ts) can take it without reading the page again. */
+  | { ok: true; id: string }
+  | { ok: false; reason: "full" | "duplicate" | "unavailable" };
 
 /**
  * Puts a card on the shelf.
@@ -744,23 +747,27 @@ export async function addToShowcase(
     wearableOrNull(playerId, dressing?.holo ?? null, "holo"),
   ]);
 
-  const { error } = await admin.from("player_showcase").insert({
-    player_id: playerId,
-    card_id: cardId,
-    printing_id: printingId,
-    position: count ?? 0,
-    frame_slug: frame,
-    holo_slug: holo,
-  });
+  const { data: row, error } = await admin
+    .from("player_showcase")
+    .insert({
+      player_id: playerId,
+      card_id: cardId,
+      printing_id: printingId,
+      position: count ?? 0,
+      frame_slug: frame,
+      holo_slug: holo,
+    })
+    .select("id")
+    .single();
 
-  if (error) {
+  if (error || !row) {
     // The unique index means it is already up there, which is not a failure.
-    if (error.code === "23505") return { ok: false, reason: "duplicate" };
+    if (error?.code === "23505") return { ok: false, reason: "duplicate" };
     console.error("Could not add to the showcase", error);
     return { ok: false, reason: "unavailable" };
   }
 
-  return { ok: true };
+  return { ok: true, id: row.id };
 }
 
 /**

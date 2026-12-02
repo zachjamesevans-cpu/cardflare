@@ -630,6 +630,7 @@ async function call<T>(
   const demo = demoOn();
   if (demo) {
     const answer = demoAnswer(method, path, body);
+    if (answer?.refuse) throw new ApiError(answer.refuse.status, answer.refuse.code);
     if (answer) return answer.value as T;
   }
 
@@ -2272,7 +2273,9 @@ export const addToShowcase = (
   printingId: string | null,
   dressing?: { frame: string | null; holo: string | null },
 ) =>
-  call<{ ok: true }>("POST", "/api/v1/profile", {
+  /* `id`: the new row, to draw it without reading the profile again
+     (showcase-pick.ts). Absent from an older server. */
+  call<{ ok: true; id?: string }>("POST", "/api/v1/profile", {
     action: "showcase-add",
     cardId,
     printingId,

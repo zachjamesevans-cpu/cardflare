@@ -111,7 +111,13 @@ export function CardPageView({
           to an alt art first to put that one up. The app's card view has
           the same button in the same place. */}
       {showcaseReturn && viewerId && (
-        <AddToShowcaseButton cardId={card.cardId} returnTo={showcaseReturn} />
+        <AddToShowcaseButton
+          cardId={card.cardId}
+          name={card.name}
+          number={card.number}
+          imageUrl={arts[0]?.imageUrl ?? null}
+          returnTo={showcaseReturn}
+        />
       )}
 
       {prices}

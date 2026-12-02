@@ -17,6 +17,9 @@ export let shownArtVariants: string[] | null = null;
 export let shownArtPrinting: string | null = null;
 /** Every printing of the art on show, for "On your Flares". */
 export let shownArtPrintingIds: string[] | null = null;
+/** The art on show's picture: a card put on the Showcase is drawn in it
+    before the server has answered (showcase-pending.ts). */
+export let shownArtImage: string | null = null;
 
 /**
  * A card's artworks, swiped one at a time (src/lib/cards/card-arts.ts):
@@ -52,6 +55,7 @@ export function CardArtCarousel({ arts, name }: { arts: CardArt[]; name: string 
     shownArtVariants = arts[at]?.variants ?? null;
     shownArtPrinting = arts[at]?.printingIds[0] ?? null;
     shownArtPrintingIds = arts[at]?.printingIds ?? null;
+    shownArtImage = arts[at]?.imageUrl ?? null;
     window.dispatchEvent(
       new CustomEvent(ART_EVENT, { detail: arts[at]?.variants ?? [] }),
     );

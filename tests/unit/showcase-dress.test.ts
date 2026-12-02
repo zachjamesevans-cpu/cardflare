@@ -252,9 +252,9 @@ describe("Add a card is the usual search, exactly", () => {
     ]) {
       expect(read(path), path).toContain("showcaseReturn={showcaseReturn}");
     }
-    expect(read("src/components/cards/card-page.tsx")).toContain(
-      "<AddToShowcaseButton cardId={card.cardId} returnTo={showcaseReturn} />",
-    );
+    const page = read("src/components/cards/card-page.tsx");
+    expect(page).toContain("<AddToShowcaseButton");
+    expect(page).toContain("returnTo={showcaseReturn}");
     const button = read("src/components/cards/add-to-showcase-button.tsx");
     expect(button).toContain("const printingId = shownArtPrinting;");
     expect(button).toContain("addShowcaseCardAction(cardId, printingId)");
@@ -268,7 +268,8 @@ describe("Add a card is the usual search, exactly", () => {
     expect(search).toContain("picking ? { cardId: card.cardId, showcase: true }");
     const card = read("mobile/src/screens/card.tsx");
     expect(card).toContain("label={SHOWCASE_WORDS.addThis}");
-    expect(card).toContain("await addToShowcase(card.cardId, shownPrinting);");
+    expect(card).toContain("const printingId = shownPrinting;");
+    expect(card).toContain("addToShowcase(card.cardId, printingId)");
     expect(read("mobile/App.tsx")).toContain(
       "<CardScreen cardId={route.params.cardId} showcase={route.params.showcase} />",
     );
@@ -289,5 +290,49 @@ describe("Add a card is the usual search, exactly", () => {
       'title="Add to showcase"',
     );
     expect(read("mobile/src/add-to-showcase.tsx")).toContain("Add to showcase");
+  });
+});
+
+describe("Add to showcase is instant, ahead of the server", () => {
+  /* The founder (2026-12-02): "when clicking add card to showcase, it
+     takes like 3 seconds for it to load. can u make it more instant,
+     even before the server actually puts it there?" */
+  it("on the web, lays the card on the grid and closes before the write answers", () => {
+    const button = read("src/components/cards/add-to-showcase-button.tsx");
+    expect(button).toContain("beginShowcaseAdd(");
+    expect(button).toContain("settleShowcaseAdd(key, outcome.id)");
+    expect(button).toContain("failShowcaseAdd(");
+    /* Nothing awaited, nothing refreshed: the profile underneath is kept. */
+    expect(button).not.toContain("await ");
+    expect(button).not.toContain("router.refresh()");
+    expect(button).toContain("if (closeModal) closeModal();");
+    const actions = read("src/lib/players/showcase-actions.ts");
+    const add = actions.slice(
+      actions.indexOf("export async function addShowcaseCardAction"),
+    );
+    expect(add.slice(0, add.indexOf("\n}\n"))).not.toContain("repaint()");
+    const grid = read("src/components/players/showcase-dress.tsx");
+    expect(grid).toContain("useShowcasePending()");
+    expect(grid).toContain("key={showcaseTileKey(card.id)}");
+  });
+
+  it("in the app, the same: drawn at once, the profile not read again", () => {
+    const card = read("mobile/src/screens/card.tsx");
+    expect(card).toContain("beginShowcaseAdd(");
+    expect(card).toContain("settleShowcaseAdd(key, result.id)");
+    expect(card).not.toContain("await addToShowcase");
+    const grid = read("mobile/src/showcase-grid.tsx");
+    expect(grid).toContain("useShowcasePending()");
+    expect(grid).toContain("key={showcaseTileKey(card.id)}");
+    expect(grid).not.toContain("takeShowcaseAdded");
+  });
+
+  it("the server names the new row, for the card already drawn", () => {
+    expect(read("src/lib/players/profile.ts")).toContain(
+      "return { ok: true, id: row.id };",
+    );
+    expect(read("src/app/api/v1/profile/route.ts")).toContain(
+      "Response.json({ ok: true, id: outcome.id })",
+    );
   });
 });
