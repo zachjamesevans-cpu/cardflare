@@ -2,6 +2,7 @@ import { manifest as pro } from "./pro";
 import { manifest as ultra } from "./ultra";
 import { manifest as max } from "./max";
 import { PRO_ENABLED } from "@/lib/billing/pro-enabled";
+import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
 
 /**
  * Membership tiers: free, pro, ultra, max.
@@ -35,6 +36,9 @@ export const FREE_AT_LAUNCH: Partial<Record<TierCapability, boolean>> = PRO_ENAB
       moreHunts: true,
       animatedAvatar: true,
       wholeListOnWall: true,
+      /* The shop is open without Pro (shop-enabled.ts): buying and
+         wearing cosmetics is for everyone while Pro is not on sale. */
+      ...(SHOP_ENABLED ? { cosmetics: true } : {}),
     };
 
 const LADDER: Record<Tier, Partial<Record<TierCapability, boolean>>> = {

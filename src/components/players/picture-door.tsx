@@ -1,6 +1,6 @@
 "use client";
 
-import { PRO_ENABLED } from "@/lib/billing/pro-enabled";
+import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Wand2 } from "lucide-react";
@@ -37,7 +37,7 @@ export function PictureDoor({
       <div className="flex items-start justify-center gap-5">
         {open ? editor : picture}
         {/* The Look tab is hidden with the shop (pro-enabled.ts). */}
-        {PRO_ENABLED ? (
+        {SHOP_ENABLED ? (
           <Link
             href="/profile/edit?tab=look"
             title="Avatar effects"

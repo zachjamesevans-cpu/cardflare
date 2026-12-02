@@ -108,14 +108,15 @@ export function WornCardShell({
         worn.border ? "cfx-card block" : "cfx-card-bare block",
         worn.border && `cfa-${worn.border}`,
         worn.animation && `cfa-${worn.animation}`,
+        /* On the card, not the fx layer: the art's rules read
+           `.cfa-pattern-x .cfx-card-fx`, a layer INSIDE the class, so a
+           class on the layer itself drew nothing on real profiles. */
+        worn.pattern && `cfa-${worn.pattern}`,
         className,
       )}
     >
       {children}
-      <span
-        className={cn("cfx-card-fx", worn.pattern && `cfa-${worn.pattern}`)}
-        aria-hidden="true"
-      />
+      <span className="cfx-card-fx" aria-hidden="true" />
       {films.map(({ kind, film }) => (
         <span
           key={kind}

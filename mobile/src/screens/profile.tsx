@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useTabReset } from "../tab-reset";
 import { openComposer } from "../open-composer";
-import { PRO_ENABLED } from "../pro-enabled";
+import { SHOP_ENABLED } from "../shop-enabled";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -994,11 +994,11 @@ export function ProfileScreen() {
           {/* The Embers shop, its own icon again - the founder: "the
               embers shop should be its own icon along with the top
               right icons on profile". */}
-          {PRO_ENABLED ? (
+          {SHOP_ENABLED ? (
             <HeaderButton
               icon="storefront-outline"
-              label="Embers shop"
-              onPress={() => navigation.navigate("Store")}
+              label="Shop"
+              onPress={() => navigation.navigate("Shop")}
             />
           ) : null}
           {/* The wand: Edit profile, which holds what you wear now (its

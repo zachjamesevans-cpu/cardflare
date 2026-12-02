@@ -240,7 +240,35 @@ export function CardEdge({
   const art = border ? BORDER_ART[border] : undefined;
   if (!kit || !art) return null;
 
-  return <kit.Edge art={art} width={width} height={height} />;
+  if (!art.overlay) return <kit.Edge art={art} width={width} height={height} />;
+
+  /*
+   * The web's edge-only `::after` - Ice's frost, Lava Cracks' molten
+   * seams, Holographic Chrome's sheen - painted by the holo-pattern
+   * renderer and masked to the same four-point band. Required here,
+   * at draw time, because cosmetic-paint already imports this module
+   * for its corner radius, and a load-time import back would be a
+   * cycle. Only the borders the generator lists carry an overlay, so
+   * every other border draws exactly as it did.
+   */
+  const { PaintStack } = require("./cosmetic-paint") as typeof import("./cosmetic-paint");
+  return (
+    <>
+      <kit.Edge art={art} width={width} height={height} />
+      <PaintStack
+        layers={art.overlay.layers}
+        width={width}
+        height={height}
+        radius={EDGE_RADIUS}
+        motion={art.overlay.motion}
+        opacity={1}
+        blend="normal"
+        flash={null}
+        inset={null}
+        maskInsetPx={EDGE}
+      />
+    </>
+  );
 }
 
 /** A plain view sized to the face a border leaves room for. */

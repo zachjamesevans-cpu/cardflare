@@ -55,16 +55,17 @@ describe("the doors that put something on", () => {
     expect(read("src/lib/players/profile-state.ts")).toContain(
       '"not-pro": "Wearing cosmetics is a cardflare Pro feature."',
     );
-    expect(read("mobile/src/screens/store.tsx")).toContain(
+    expect(read("mobile/src/shop-sheets.tsx")).toContain(
       '"Wearing cosmetics is a cardflare Pro feature."',
     );
   });
 });
 
 describe("what a profile shows", () => {
-  it("draws a non-Pro's frame as the free one", () => {
-    expect(wornFrame({ tier: "free", equipped_avatar_frame: "prism" })).toBeNull();
-    expect(wornFrame({ tier: null, equipped_avatar_frame: "prism" })).toBeNull();
+  /* While the shop is open without Pro, a free account wears its frame. */
+  it("draws a free account's frame while the shop is open", () => {
+    expect(wornFrame({ tier: "free", equipped_avatar_frame: "prism" })).toBe("prism");
+    expect(wornFrame({ tier: null, equipped_avatar_frame: "prism" })).toBe("prism");
     expect(wornFrame({ tier: "pro", equipped_avatar_frame: "prism" })).toBe("prism");
   });
 

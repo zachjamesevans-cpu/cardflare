@@ -1509,6 +1509,10 @@ export type CosmeticRow = {
   rive_artboard: string | null;
   /** Which state machine to run, or null for the file's default. */
   rive_state_machine: string | null;
+  /** The shop's rarity (20261203090000). Absent before the migration. */
+  rarity?: "common" | "uncommon" | "rare" | "epic" | "legendary";
+  /** The drop it belongs to, or null. */
+  drop_slug?: string | null;
 };
 
 /**
@@ -1675,6 +1679,61 @@ export type TradeOfferRow = {
   round: number;
   /** The trade "We swapped" wrote for it, once said. */
   trade_id?: string | null;
+};
+
+/** A themed collection on sale for a while (the shop, 2026-12-03). */
+export type ShopDropRow = {
+  slug: string;
+  name: string;
+  tagline: string;
+  starts_at: string;
+  ends_at: string | null;
+  position: number;
+  created_at: string;
+};
+
+/** Cosmetics sold together, cheaper. */
+export type ShopBundleRow = {
+  slug: string;
+  name: string;
+  tagline: string;
+  drop_slug: string | null;
+  items: string[];
+  price_embers: number;
+  status: "live" | "draft";
+  position: number;
+  created_at: string;
+};
+
+export type PlayerWishlistRow = {
+  player_id: string;
+  cosmetic_slug: string;
+  created_at: string;
+};
+
+export type CosmeticGiftRow = {
+  id: string;
+  created_at: string;
+  from_player_id: string;
+  to_player_id: string;
+  cosmetic_slug: string;
+  note: string | null;
+  seen_at: string | null;
+};
+
+/** Embers bought with money. provider_ref is unique: credited once. */
+export type EmberPurchaseRow = {
+  id: string;
+  created_at: string;
+  player_id: string;
+  provider: "apple" | "stripe";
+  provider_ref: string;
+  pack_id: string;
+  embers: number;
+  amount_cents: number | null;
+  currency: string | null;
+  environment: string | null;
+  refunded_at: string | null;
 };
 
 /** A card a confirmed trade moved out of, or offers into, a binder. */
@@ -2384,10 +2443,40 @@ export type Database = {
         },
         Partial<TradeOfferRow>
       >;
+      shop_drops: Table<
+        ShopDropRow,
+        Partial<ShopDropRow> & Pick<ShopDropRow, "slug" | "name">
+      >;
+      shop_bundles: Table<
+        ShopBundleRow,
+        Partial<ShopBundleRow> &
+          Pick<ShopBundleRow, "slug" | "name" | "items" | "price_embers">
+      >;
+      player_wishlist: Table<
+        PlayerWishlistRow,
+        Partial<PlayerWishlistRow> &
+          Pick<PlayerWishlistRow, "player_id" | "cosmetic_slug">
+      >;
+      cosmetic_gifts: Table<
+        CosmeticGiftRow,
+        Partial<CosmeticGiftRow> &
+          Pick<CosmeticGiftRow, "from_player_id" | "to_player_id" | "cosmetic_slug">
+      >;
+      ember_purchases: Table<
+        EmberPurchaseRow,
+        Partial<EmberPurchaseRow> &
+          Pick<
+            EmberPurchaseRow,
+            "player_id" | "provider" | "provider_ref" | "pack_id" | "embers"
+          >
+      >;
       trade_binder_moves: Table<
         TradeBinderMoveRow,
         Partial<TradeBinderMoveRow> &
-          Pick<TradeBinderMoveRow, "trade_id" | "player_id" | "kind" | "card_id" | "quantity">,
+          Pick<
+            TradeBinderMoveRow,
+            "trade_id" | "player_id" | "kind" | "card_id" | "quantity"
+          >,
         Partial<TradeBinderMoveRow>
       >;
       support_threads: Table<

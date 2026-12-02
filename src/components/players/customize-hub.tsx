@@ -205,16 +205,16 @@ export function CustomizeHub({
           </ul>
           {owned.length === 0 && (
             <p className="text-sm text-text-muted">
-              Nothing here yet. Find some in the Embers shop.
+              Nothing here yet. Find some in the shop.
             </p>
           )}
           {/* Buying stays in the shop: this is the door to it. */}
           <Link
-            href="/profile/store"
+            href="/shop"
             className="flex items-center gap-2 rounded-[var(--radius-control)] border border-border bg-elevated p-3 text-sm font-semibold text-text-primary hover:border-border-strong"
           >
             <Store className="size-4 text-accent" aria-hidden="true" />
-            <span className="flex-1">More in the Embers shop</span>
+            <span className="flex-1">More in the shop</span>
             <ChevronRight className="size-4 text-text-muted" aria-hidden="true" />
           </Link>
         </div>

@@ -355,11 +355,7 @@ describe("holo patterns and showcase backgrounds, in the app", () => {
     expect(zoom).toContain("pattern={shown.pattern ?? null}");
 
     /* The website dresses showcase cards and no others. */
-    for (const file of [
-      "screens/store.tsx",
-      "player-peek.tsx",
-      "dressing-picker.tsx",
-    ]) {
+    for (const file of ["player-peek.tsx", "dressing-picker.tsx"]) {
       expect(app(file), `${file} dresses a card outside the showcase`).not.toContain(
         "pattern=",
       );
@@ -487,11 +483,7 @@ describe("card animations and profile scenes, in the app", () => {
     expect(zoom).toContain("animation={entry.animation ?? null}");
     expect(zoom).toContain("animation={shown.animation ?? null}");
 
-    for (const file of [
-      "screens/store.tsx",
-      "player-peek.tsx",
-      "dressing-picker.tsx",
-    ]) {
+    for (const file of ["player-peek.tsx", "dressing-picker.tsx"]) {
       expect(app(file), `${file} animates a card outside the showcase`).not.toContain(
         "animation=",
       );

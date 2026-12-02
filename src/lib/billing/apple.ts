@@ -186,3 +186,84 @@ export function sandboxMayEntitle(
     .filter(Boolean)
     .includes(playerId);
 }
+
+/** One transaction, as Apple's own server signed it. Read for Embers. */
+export interface AppleTransaction {
+  transactionId: string;
+  productId: string;
+  bundleId: string;
+  type: string;
+  appAccountToken: string | null;
+  revoked: boolean;
+  priceMilliunits: number | null;
+  currency: string | null;
+}
+
+export type AppleTransactionLookup =
+  | { outcome: "found"; transaction: AppleTransaction; environment: AppleEnvironment }
+  | { outcome: "not-found" }
+  | { outcome: "not-configured" }
+  | { outcome: "error" };
+
+/**
+ * A single transaction (a consumable, like Embers), asked of Apple over
+ * TLS: the same trust design as the subscription lookup above, so the
+ * signed payload is read, not re-verified. Production first, then
+ * sandbox, for TestFlight.
+ */
+export async function lookUpAppleTransaction(
+  transactionId: string,
+): Promise<AppleTransactionLookup> {
+  const creds = config();
+  if (!creds) return { outcome: "not-configured" };
+  if (!/^[0-9A-Za-z_.-]{1,64}$/.test(transactionId)) return { outcome: "not-found" };
+
+  for (const host of [PRODUCTION_HOST, SANDBOX_HOST]) {
+    try {
+      const response = await fetch(`${host}/inApps/v1/transactions/${transactionId}`, {
+        headers: { authorization: `Bearer ${apiToken(creds)}` },
+        cache: "no-store",
+      });
+      if (response.status === 404) continue;
+      if (!response.ok) {
+        console.error("App Store Server API error", response.status);
+        return { outcome: "error" };
+      }
+      const body = (await response.json()) as { signedTransactionInfo?: string };
+      const part = body.signedTransactionInfo?.split(".")[1];
+      if (!part) return { outcome: "not-found" };
+      const info = JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as {
+        transactionId?: string;
+        productId?: string;
+        bundleId?: string;
+        type?: string;
+        appAccountToken?: string;
+        revocationDate?: number;
+        price?: number;
+        currency?: string;
+      };
+      if (!info.transactionId || !info.productId) return { outcome: "not-found" };
+      return {
+        outcome: "found",
+        environment: host === PRODUCTION_HOST ? "production" : "sandbox",
+        transaction: {
+          transactionId: info.transactionId,
+          productId: info.productId,
+          bundleId: info.bundleId ?? "",
+          type: info.type ?? "",
+          appAccountToken: info.appAccountToken ?? null,
+          revoked: Boolean(info.revocationDate),
+          priceMilliunits: typeof info.price === "number" ? info.price : null,
+          currency: info.currency ?? null,
+        },
+      };
+    } catch (caught) {
+      console.error("Could not reach the App Store Server API", caught);
+      return { outcome: "error" };
+    }
+  }
+  return { outcome: "not-found" };
+}
+
+/** The bundle id Apple's transactions must carry to count here. */
+export const APPLE_BUNDLE_ID = BUNDLE_ID;

@@ -25,7 +25,7 @@ describe("pages stop waiting on themselves", () => {
     for (const path of [
       "src/app/profile/page.tsx",
       "src/app/profile/trades/page.tsx",
-      "src/app/profile/store/page.tsx",
+      "src/app/shop/page.tsx",
     ]) {
       const page = read(path);
       expect(page).toContain("const [setupOwed, profile] = await Promise.all([");
@@ -62,7 +62,7 @@ describe("three sentences the audit missed, on both platforms", () => {
   const app = {
     logTrade: read("mobile/src/screens/log-trade.tsx"),
     storePage: read("mobile/src/screens/store-profile.tsx"),
-    shop: read("mobile/src/screens/store.tsx"),
+    shop: read("mobile/src/shop-sheets.tsx"),
   };
 
   it("says which 'Who with' field to use", () => {
@@ -84,7 +84,7 @@ describe("three sentences the audit missed, on both platforms", () => {
     /* The tier wears the PRO mark on the website (2026-10-09). */
     expect(web.shop).toMatch(/<ProMark \/>\s*to wear/);
     expect(app.shop).toContain("<ProMark size={11} /> to wear");
-    expect(read("src/app/profile/store/page.tsx")).toContain(
+    expect(read("src/app/shop/page.tsx")).toContain(
       'tierAllows(profile.tier, "cosmetics")',
     );
   });

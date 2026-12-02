@@ -291,3 +291,43 @@ export async function createBillingPortalSession(
     return_url: returnUrl,
   });
 }
+
+/**
+ * A one-off Checkout Session for an Embers bundle (2026-12-03). The
+ * price rides inline (price_data), so there is nothing to create in the
+ * Stripe dashboard first; the player and the bundle ride in metadata,
+ * and the webhook's checkout.session.completed credits them.
+ */
+export async function createEmbersCheckoutSession(entry: {
+  playerId: string;
+  packId: string;
+  embers: number;
+  amountCents: number;
+  customerEmail?: string;
+  successUrl: string;
+  cancelUrl: string;
+}): Promise<StripeResult<{ id: string; url: string }>> {
+  const metadata = {
+    kind: "embers",
+    player_id: entry.playerId,
+    pack_id: entry.packId,
+  };
+  return stripeRequest("/checkout/sessions", {
+    mode: "payment",
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "usd",
+          unit_amount: entry.amountCents,
+          product_data: { name: `${entry.embers.toLocaleString("en-US")} Embers` },
+        },
+      },
+    ],
+    success_url: entry.successUrl,
+    cancel_url: entry.cancelUrl,
+    ...(entry.customerEmail ? { customer_email: entry.customerEmail } : {}),
+    metadata,
+    payment_intent_data: { metadata },
+  });
+}
