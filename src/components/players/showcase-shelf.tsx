@@ -137,7 +137,8 @@ export function TheirShowcase({
   imagesEnabled,
 }: {
   cards: ShowcaseCard[];
-  /** The profile's own equips: what a card without its own picks wears. */
+  /** The profile's own equips: only the background is read here; a card
+      wears its own picks and nothing else (wornOnCard). */
   equips: Partial<Record<string, string | null>>;
   art: ShelfArt;
   legacy: ShelfLegacy;
@@ -177,7 +178,7 @@ export function TheirShowcase({
               thumb={
                 <ShowcaseFace
                   card={entry}
-                  worn={wornOnCard(entry.dress, equips)}
+                  worn={wornOnCard(entry.dress)}
                   art={art}
                   legacy={legacy}
                   imagesEnabled={imagesEnabled}

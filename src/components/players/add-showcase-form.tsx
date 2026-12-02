@@ -1,24 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { addShowcaseAction } from "@/lib/players/profile-actions";
-import type { CardPrinting, CardResult } from "@/lib/cards/schema";
 
 /*
- * The search is only drawn once "Add" has been pressed, and it is the
- * largest thing this form holds, so it is loaded on that press and not
- * with the profile. The form is already open around it by then: the
- * ring stands where the field lands.
+ * The Search tab's own search, loaded on the press of "Add" and not
+ * with the profile: it is the largest thing this form holds. Client
+ * only, as the Search tab draws it (search-panel.tsx): it reads this
+ * device's storage as it first draws.
  */
-const CardSearch = dynamic(
-  () => import("@/components/cards/card-search").then((m) => m.CardSearch),
+const EverythingSearch = dynamic(
+  () => import("@/components/feed/everything-search").then((m) => m.EverythingSearch),
   {
+    ssr: false,
     loading: () => (
       <div className="flex min-h-24 items-center justify-center">
         <Spinner />
@@ -28,93 +27,55 @@ const CardSearch = dynamic(
 );
 
 /**
- * Putting a card on the Showcase: find it, tap it, it is up.
+ * Putting a card on the Showcase: the Search tab's search, exactly.
  *
- * One step since the Showcase became the profile's first tab
- * (2026-12-02). Dressing it is the Dress view's job now, one tap on
- * the card once it is on the grid, so the add flow asks for nothing but
- * the card - the founder's "remove friction". It used to make you
- * choose a border and holo before the card could land.
+ * The founder (2026-12-02): "the showcase search feature is god awful.
+ * needs to pull up the usual search we have to make it simple", then
+ * "i cant click on their alt arts. it just does the base art. copy the
+ * search function exactly please." So this is EverythingSearch, the
+ * same field and rows as /search, cards only. A result opens the card's
+ * own view as ever - every art to swipe - with ?showcase=<this page>,
+ * which gives it one more button, "Add to showcase", for the art on
+ * show (add-to-showcase-button.tsx). That adds it and comes back here.
  *
- * Tapping a specific printing puts that artwork up. Tapping the row
- * itself puts the card up with no printing chosen, which renders as the
- * placeholder - honest, and better than picking an alternate art the
- * player did not ask for.
+ * The sheet steps aside as the card opens, since a sheet is drawn above
+ * everything and the card would open under it.
  *
  * Folded behind a "+" tile at the end of the grid (`tile`), or behind
- * the empty Showcase's one button (`cta`). Either opens the search in a
- * sheet over the page. The app's AddToShowcase does the same.
+ * the empty Showcase's one button (`cta`). The app's Add a card is the
+ * same search (SearchLabScreen with `showcase`), opening the same Card
+ * screen with the same button.
  */
 export function AddShowcaseForm({
-  imagesEnabled,
-  playerGames = [],
   tile = false,
   cta,
 }: {
-  imagesEnabled: boolean;
-  playerGames?: readonly string[];
   /** The "+" tile at the end of the grid. */
   tile?: boolean;
   /** A primary button with these words, for the empty Showcase. */
   cta?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState<{
-    card: CardResult;
-    printing: CardPrinting | null;
-  } | null>(null);
-  const form = useRef<HTMLFormElement>(null);
+  /* Where the card's "Add to showcase" comes back to: this page as it
+     is, /profile or /profile/edit?tab=showcase. */
+  const [back, setBack] = useState("/profile");
 
-  /* A card picked is a card sent: the hidden inputs hold it by now. */
-  useEffect(() => {
-    if (chosen) form.current?.requestSubmit();
-  }, [chosen]);
-
-  const close = () => {
-    setChosen(null);
-    setOpen(false);
+  const openSearch = () => {
+    setBack(window.location.pathname + window.location.search);
+    setOpen(true);
   };
+  const close = () => setOpen(false);
 
-  const body = (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium text-text-secondary">
-        Search for a card to show off
-      </p>
-
-      <form
-        ref={form}
-        action={addShowcaseAction}
-        className="hidden"
-        onSubmit={() => {
-          /* Closed after the browser has read the inputs. */
-          setTimeout(close, 0);
-        }}
-      >
-        <input type="hidden" name="cardId" value={chosen?.card.id ?? ""} />
-        <input type="hidden" name="printingId" value={chosen?.printing?.id ?? ""} />
-      </form>
-
-      {chosen ? (
-        <div className="flex min-h-24 items-center justify-center">
-          <Spinner />
-        </div>
-      ) : (
-        <CardSearch
-          imagesEnabled={imagesEnabled}
-          playerGames={playerGames}
-          onSelect={(card, printing) => setChosen({ card, printing: printing ?? null })}
-          autoFocus
-        />
-      )}
-    </div>
-  );
+  const body = open ? (
+    <EverythingSearch showcaseReturn={back} onOpenCard={close} />
+  ) : null;
 
   return (
     <>
       {tile ? (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openSearch}
           aria-label="Add a card"
           className="flex aspect-[63/88] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[6px] border-2 border-dashed border-border-strong bg-elevated/40 text-text-secondary transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none"
         >
@@ -124,7 +85,7 @@ export function AddShowcaseForm({
           <span className="text-[10px] font-semibold">Add</span>
         </button>
       ) : (
-        <Button type="button" size="sm" onClick={() => setOpen(true)}>
+        <Button type="button" size="sm" onClick={openSearch}>
           <Plus className="size-4" aria-hidden="true" />
           {cta ?? "Add a card"}
         </Button>

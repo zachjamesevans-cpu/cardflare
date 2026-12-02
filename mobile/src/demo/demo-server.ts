@@ -147,8 +147,6 @@ const showcaseAdded: {
   note: null;
   dress: Record<string, string | null>;
 }[] = [];
-/* Apply to all ran: the real cards' own picks no longer count. */
-let dressAllCleared = false;
 const artBySlug = new Map<string, unknown>();
 /* What the real server last said you wear, under wornHere: the shop's
    "Wearing" ticks and its locker read the two together. */
@@ -221,6 +219,32 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   const route = path.split("?")[0];
   if (method !== "GET" || !value || typeof value !== "object") return value;
   const body = value as Record<string, unknown>;
+
+  /* A card's own page: every art's printings, so a printing picked
+     there for the showcase goes up with that art (showcase-add below). */
+  const pageMatch = /^\/api\/v1\/cards\/([^/]+)\/page$/.exec(route);
+  if (pageMatch && body.page && typeof body.page === "object") {
+    const card = (body.page as {
+      card?: {
+        cardId: string;
+        name: string;
+        number: string;
+        arts?: { imageUrl: string; label: string; printingIds?: string[] }[];
+      };
+    }).card;
+    for (const art of card?.arts ?? []) {
+      for (const printingId of art.printingIds ?? []) {
+        cardsSeen.set(`${card?.cardId}:${printingId}`, {
+          cardId: card?.cardId ?? "",
+          cardName: card?.name ?? "",
+          cardNumber: card?.number ?? "",
+          imageUrl: art.imageUrl,
+          printingId,
+          printingLabel: art.label || null,
+        });
+      }
+    }
+  }
 
   /* A card's page in demo mode: a few made-up players who have it and
      are after it, so "Maya and 2 others near you have it" shows on the
@@ -408,7 +432,6 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       );
       lastShowcase = cards.map((card) => card.id);
       for (const card of cards) {
-        if (dressAllCleared) card.dress = {};
         const own = dressHere.get(card.id);
         if (own) card.dress = { ...(card.dress ?? {}), ...own };
       }
@@ -739,12 +762,13 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     return ok();
   }
   if (route === "/api/v1/profile" && input.action === "showcase-dress-whole") {
+    /* Written into every card's own dress, as the server does; the
+       profile's equips are left alone. */
+    const look: Record<string, string | null> = {};
     for (const kind of ["border", "pattern", "animation"]) {
-      wornHere.set(kind, typeof input[kind] === "string" ? (input[kind] as string) : null);
+      look[kind] = typeof input[kind] === "string" ? (input[kind] as string) : null;
     }
-    /* Every card's own picks clear, over the real ones too. */
-    dressHere.clear();
-    dressAllCleared = true;
+    for (const id of lastShowcase) dressHere.set(id, { ...look });
     return ok();
   }
   if (route === "/api/v1/profile" && input.action === "showcase-move") {

@@ -1,139 +1,62 @@
-import { useEffect, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
 import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import {
-  type CardHit,
-  getGames,
-  lastSearchGame,
-  rememberSearchGame,
-  searchCards,
-} from "./api";
-import { GameSearchField } from "./game-chips";
-import { ALL_GAMES, resolveGameScope, searchPlaceholder } from "./game-scope";
-import type { GameSlug } from "./games";
-import { colors, radius, spacing } from "./theme";
-import { Button, Tap } from "./ui";
+import { SearchLabScreen } from "./screens/search-lab";
+import { colors, gutter, spacing } from "./theme";
+import { Tap } from "./ui";
 
 /**
- * Putting a card on the Showcase, from the phone: find it, tap it, it
- * is up.
+ * Putting a card on the Showcase, from the phone: the app's own Search,
+ * exactly, over the profile.
  *
- * One step since the Showcase became the profile's first tab
- * (2026-12-02): dressing it is the Dress view's job, one tap on the
- * card once it is on the grid. The website's AddShowcaseForm is the
- * same single step.
+ * The founder (2026-12-02): "the showcase search feature is god awful.
+ * needs to pull up the usual search we have to make it simple", then
+ * "i cant click on their alt arts. it just does the base art. copy the
+ * search function exactly please." So this is SearchLabScreen, the
+ * Search tab's screen, cards only. A result opens the same Card screen
+ * the Search tab opens - every art to swipe - with one more button,
+ * "Add to showcase", which puts up the art on show and comes back to
+ * the profile (screens/card.tsx, showcase-pick.ts).
  *
- * The same debounced search the post-flare screen uses, doing a
- * different job: a showcase is "this is what I am proud of", not "I
- * will let this go". Nothing here creates a Flare.
+ * The website's AddShowcaseForm is the same: the Search tab's
+ * EverythingSearch, whose results open the card's own view with the
+ * same button.
  */
-export function AddToShowcase({
-  busy,
-  onPick,
-  onClose,
-}: {
-  busy: boolean;
-  onPick: (cardId: string, printingId: string | null) => void;
-  /** Cancel: fold the search away. */
-  onClose: () => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<CardHit[]>([]);
-
-  /* Which game: the chip last tapped on this device, else the first
-     game from sign-up - resolved the way the post screen and the
-     website resolve it, so one person gets one default everywhere. */
-  const [playerGames, setPlayerGames] = useState<string[]>([]);
-  const [remembered, setRemembered] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    void lastSearchGame().then((value) => {
-      if (current) setRemembered(value);
-    });
-    void getGames()
-      .then((result) => {
-        if (current) setPlayerGames(result.mine);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  const scope = resolveGameScope({ playerGames, remembered });
-  const scopedGame = scope.selected;
-  const pickGame = (game: GameSlug | null) => {
-    if (game === scopedGame) return;
-    const value = game ?? ALL_GAMES;
-    setRemembered(value);
-    void rememberSearchGame(value);
-    /* A new game, a clean field: card names do not carry across games. */
-    setQuery("");
-    setHits([]);
-  };
-
-  useEffect(() => {
-    if (query.trim().length < 2) {
-      setHits([]);
-      return;
-    }
-
-    /* The same 300ms the post screen uses: long enough that a phone
-       keyboard does not fire a query per character. */
-    const timer = setTimeout(() => {
-      if (scopedGame && !scope.locked && remembered !== scopedGame) {
-        setRemembered(scopedGame);
-        void rememberSearchGame(scopedGame);
-      }
-      void searchCards(query.trim(), scopedGame)
-        .then((result) => setHits(result.cards))
-        .catch(() => setHits([]));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query, scopedGame, scope.locked, remembered]);
+export function ShowcaseSearchScreen() {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={{ gap: spacing(2) }}>
-      <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-        Search for a card to show off
-      </Text>
-      <GameSearchField
-        scope={scope}
-        playerGames={playerGames}
-        onPick={pickGame}
-        value={query}
-        onChangeText={setQuery}
-        autoFocus
-        placeholder={searchPlaceholder(scopedGame)}
-      />
-
-      {hits.slice(0, 8).map((hit) => (
-        <Tap
-          key={hit.id}
-          disabled={busy}
-          /* The base printing, the website's rule. A card with no
-             provider art goes up with no printing at all, which
-             renders as the honest empty frame. */
-          onPress={() => onPick(hit.id, hit.basePrintingId)}
-          style={{
-            borderRadius: radius.control,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.elevated,
-            padding: spacing(3),
-          }}
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          paddingTop: spacing(4),
+          paddingBottom: spacing(2),
+          paddingHorizontal: gutter,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}
         >
-          <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>
-            {hit.name}
-          </Text>
-          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-            {hit.cardNumber}
+          Add to showcase
+        </Text>
+        <Tap
+          onPress={() => navigation.goBack()}
+          hitSlop={10}
+          accessibilityLabel="Cancel"
+          style={{ position: "absolute", left: gutter, top: spacing(4) }}
+        >
+          <Text style={{ color: colors.accent, fontSize: 16, fontWeight: "600" }}>
+            Cancel
           </Text>
         </Tap>
-      ))}
-
-      <Button label="Cancel" variant="secondary" onPress={onClose} />
+      </View>
+      <SearchLabScreen showcase bottomInset={insets.bottom} />
     </View>
   );
 }

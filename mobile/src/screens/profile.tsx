@@ -187,6 +187,7 @@ export function ProfileScreen() {
   /* The profile tour's stops on this screen (tour.tsx). */
   const tourBinders = useTourTarget("profile", "binders");
   const tourShare = useTourTarget("profile", "share");
+  const tourShop = useTourTarget("profile", "shop");
   const tourWand = useTourTarget("profile", "wand");
 
   /* The new-binder sheet, behind the "+" at the highlights row's end. */
@@ -773,8 +774,8 @@ export function ProfileScreen() {
             flexDirection: "row",
           }}
         >
-          {/* Share and the wand are the profile tour's second and third
-              stops (tour.tsx). */}
+          {/* Share, the shop and the wand are stops on the profile tour
+              (tour.tsx). */}
           <View ref={tourShare} collapsable={false}>
             <ShareProfileIcon playerId={profile.playerId} name={profile.displayName} />
           </View>
@@ -782,11 +783,13 @@ export function ProfileScreen() {
               embers shop should be its own icon along with the top
               right icons on profile". */}
           {SHOP_ENABLED ? (
-            <HeaderButton
-              icon="storefront-outline"
-              label="Shop"
-              onPress={() => navigation.navigate("Shop")}
-            />
+            <View ref={tourShop} collapsable={false}>
+              <HeaderButton
+                icon="storefront-outline"
+                label="Shop"
+                onPress={() => navigation.navigate("Shop")}
+              />
+            </View>
           ) : null}
           {/* The wand: Edit profile, which holds what you wear now (its
               Look and Showcase tabs). Straight there, no menu. */}

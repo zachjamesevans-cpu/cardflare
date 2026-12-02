@@ -78,12 +78,24 @@ type Answer<T> =
 export function SearchLabScreen({
   adding = false,
   bottomInset,
+  showcase = false,
 }: {
   /** As "Add cards" in the composer (add-cards.tsx): cards only. */
   adding?: boolean;
   /** Room to keep clear at the foot, where the tab bar would be. */
   bottomInset?: number;
+  /**
+   * The Showcase's "Add a card" (add-to-showcase.tsx): cards only, and a
+   * result opens the same Card screen as ever, with its "Add to
+   * showcase" for the art on show - so every alt art can be chosen. A
+   * game's tile chooses that game here instead of leaving for its hub.
+   * The website's EverythingSearch takes the same `showcase`.
+   */
+  showcase?: boolean;
 } = {}) {
+  const picking = showcase;
+  /* Players and stores are not something a Flare or a showcase holds. */
+  const cardsOnly = adding || picking;
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const tabBar = useTabBarInset();
   const tabInset = bottomInset ?? tabBar;
@@ -142,8 +154,12 @@ export function SearchLabScreen({
          All is everything. Names ranked by how well they match. */
       const [found, people, places] = await Promise.allSettled([
         kind ? Promise.resolve({ cards: [] as CardHit[] }) : searchCards(words, inGame),
-        kind === "stores" || inGame ? Promise.resolve({ players: [] }) : searchPlayersByName(words),
-        kind === "people" || inGame ? Promise.resolve({ stores: [] }) : searchStores(words),
+        kind === "stores" || inGame || cardsOnly
+          ? Promise.resolve({ players: [] })
+          : searchPlayersByName(words),
+        kind === "people" || inGame || cardsOnly
+          ? Promise.resolve({ stores: [] })
+          : searchStores(words),
       ]);
       if (ticket !== asked.current) return;
       setCards(
@@ -164,7 +180,7 @@ export function SearchLabScreen({
           : [],
       );
     },
-    [],
+    [cardsOnly],
   );
 
   useEffect(() => {
@@ -191,7 +207,10 @@ export function SearchLabScreen({
 
   const open = (card: RecentCard) => {
     void rememberCard(card).then(setRecent);
-    navigation.navigate("Card", { cardId: card.cardId });
+    navigation.navigate(
+      "Card",
+      picking ? { cardId: card.cardId, showcase: true } : { cardId: card.cardId },
+    );
   };
 
 
@@ -245,12 +264,13 @@ export function SearchLabScreen({
             ref={field}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search cards, players, stores"
+            placeholder={picking ? "Find a card to add" : "Search cards, players, stores"}
             placeholderTextColor={colors.textMuted}
             returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
-            accessibilityLabel="Search cards, players and stores"
+            autoFocus={picking}
+            accessibilityLabel={picking ? "Search cards" : "Search cards, players and stores"}
             style={{
               flex: 1,
               color: colors.textPrimary,
@@ -272,9 +292,9 @@ export function SearchLabScreen({
 
       <GameChips
         game={game}
-        only={adding ? null : scope}
+        only={cardsOnly ? null : scope}
         onChoose={choose}
-        onOnly={adding ? undefined : chooseOnly}
+        onOnly={cardsOnly ? undefined : chooseOnly}
       />
 
       {searching ? (
@@ -283,9 +303,9 @@ export function SearchLabScreen({
           tile={tile}
           query={text}
           game={game}
-          only={adding ? null : scope}
-          players={adding ? [] : players}
-          stores={adding ? [] : stores}
+          only={cardsOnly ? null : scope}
+          players={cardsOnly ? [] : players}
+          stores={cardsOnly ? [] : stores}
           onOpen={open}
           onAllGames={() => choose(null)}
           onSeeAll={chooseOnly}
@@ -348,7 +368,15 @@ export function SearchLabScreen({
                   /* Its hub: most hunted, price moves, most searched
                      (game-hub.tsx). "Search Lorcana" there comes back
                      here with the game chosen. */
-                  onPress={() => navigation.navigate("GameHub", { game: entry.slug })}
+                  onPress={() => {
+                    if (picking) {
+                      if (!entry.catalog) return;
+                      choose(entry.slug);
+                      field.current?.focus();
+                      return;
+                    }
+                    navigation.navigate("GameHub", { game: entry.slug });
+                  }}
                 />
               ))}
             </View>

@@ -128,17 +128,36 @@ const NO_CATALOG: ReadonlySet<string> = new Set(["flesh-and-blood"]);
 export function EverythingSearch({
   account = null,
   flaredCardIds = [],
-  game = null,
-  adding = false,
+  game: hubGame = null,
+  adding: composerAdding = false,
+  showcaseReturn,
+  onOpenCard,
 }: {
   /** As "Add cards" from the composer (/search?adding=1): cards only. */
   adding?: boolean;
+  /**
+   * The Showcase's Add a card (add-showcase-form.tsx): cards only, and a
+   * result opens the card's own view as ever, with ?showcase=<this path>
+   * so it offers "Add to showcase" for the art on show - every alt art
+   * can be chosen. A game's tile chooses that game here instead of
+   * leaving for its hub. The app's SearchLabScreen takes `showcase`.
+   */
+  showcaseReturn?: string;
+  /** A result was opened: the sheet around this search steps aside. */
+  onOpenCard?: () => void;
   account?: string | null;
   /** Cards on your open Flares: a "Flared" tag on the result. */
   flaredCardIds?: string[];
   /** Cards from one game only, from its hub's "Search Lorcana". */
   game?: GameSlug | null;
 }) {
+  const picking = showcaseReturn !== undefined;
+  /* Players and stores are not something a Flare or a showcase holds. */
+  const adding = composerAdding || picking;
+  /* Picking: a game chosen from its tile, here, until it is cleared. */
+  const [pickedGame, setPickedGame] = useState<GameSlug | null>(null);
+  const game = picking ? pickedGame : hubGame;
+
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found | null>(null);
   const [tab, setTab] = useState<SearchTab>("top");
@@ -160,7 +179,7 @@ export function EverythingSearch({
      Flare is cards and nothing else. */
   const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;
 
-  const search = (value: string) => {
+  const search = (value: string, inGame: GameSlug | null = game) => {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
 
@@ -174,7 +193,7 @@ export function EverythingSearch({
     const request = ++latest.current;
     timer.current = setTimeout(() => {
       void Promise.all([
-        onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, game)),
+        onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, inGame)),
         adding ? none<FoundPlayer>() : quietly(findPlayers(text)),
         onlyPlayers || adding ? none<FoundStore>() : quietly(searchStoresAction(text)),
       ]).then(([cards, players, stores]) => {
@@ -247,8 +266,15 @@ export function EverythingSearch({
                 return (
                   <li key={card.id} className="border-t border-border first:border-t-0">
                     <Link
-                      href={`/cards/${card.id}`}
-                      onClick={opened}
+                      href={
+                        picking
+                          ? `/cards/${card.id}?showcase=${encodeURIComponent(showcaseReturn ?? "/profile")}`
+                          : `/cards/${card.id}`
+                      }
+                      onClick={() => {
+                        opened();
+                        onOpenCard?.();
+                      }}
                       className="flex items-center gap-3 py-2.5 underline-offset-4 hover:underline"
                     >
                       {/* The art thumb: the row's shape held whether or not
@@ -440,16 +466,31 @@ export function EverythingSearch({
       )}
 
       {/* A game's hub sent you here: its cards only, until this is cleared. */}
-      {game && (
-        <Link
-          href="/search"
-          className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-accent-contrast"
-        >
-          {gameShortName(game)}
-          <X className="size-3.5" aria-hidden="true" />
-          <span className="sr-only">Search every game</span>
-        </Link>
-      )}
+      {game &&
+        (picking ? (
+          /* Picking: the game was chosen here, so it is cleared here. */
+          <button
+            type="button"
+            onClick={() => {
+              setPickedGame(null);
+              search(query, null);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-accent-contrast"
+          >
+            {gameShortName(game)}
+            <X className="size-3.5" aria-hidden="true" />
+            <span className="sr-only">Search every game</span>
+          </button>
+        ) : (
+          <Link
+            href="/search"
+            className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-accent-contrast"
+          >
+            {gameShortName(game)}
+            <X className="size-3.5" aria-hidden="true" />
+            <span className="sr-only">Search every game</span>
+          </Link>
+        ))}
 
       {/* Before typing: each game's hub (src/app/games/[game]), its logo
           in cardflare green, as the app's Search draws them. */}
@@ -476,6 +517,25 @@ export function EverythingSearch({
                       {entry.shortName} · Coming soon
                     </span>
                   </span>
+                ) : picking ? (
+                  /* Picking: that game's cards, here, not its hub. */
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickedGame(entry.slug);
+                      search(query, entry.slug);
+                    }}
+                    aria-label={`Search ${entry.shortName}`}
+                    className="flex aspect-[1.6] w-full cursor-pointer items-center justify-center rounded-[var(--radius-card)] border border-border bg-surface p-4 transition-colors hover:border-border-strong"
+                  >
+                    <Image
+                      src={`/games/${entry.slug}.png`}
+                      alt=""
+                      width={600}
+                      height={260}
+                      className="max-h-full w-auto object-contain"
+                    />
+                  </button>
                 ) : (
                   <Link
                     href={`/games/${entry.slug}`}

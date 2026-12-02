@@ -17,13 +17,15 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 
 describe("the tours", () => {
-  it("are five, four stops at most each", () => {
+  it("are five, four stops at most each but the profile's six", () => {
     expect(TOUR_IDS).toEqual(["profile", "room", "binder", "nearby", "card"]);
     expect(TOURS.profile.map((stop) => stop.key)).toEqual([
       "binders",
       "share",
+      "shop",
       "wand",
       "tabs",
+      "showcase",
     ]);
     expect(TOURS.room.map((stop) => stop.key)).toEqual(["board", "yours", "add"]);
     expect(TOURS.binder.map((stop) => stop.key)).toEqual([
@@ -38,7 +40,11 @@ describe("the tours", () => {
     expect(TOURS.card[0].line).toBe(
       "Tap + to add this card to your Flare. Tap again for more copies.",
     );
-    for (const id of TOUR_IDS) expect(TOURS[id].length).toBeLessThanOrEqual(4);
+    /* The profile's grew to six with the shop and the showcase
+       (2026-12-02, the founder's yes); every other stays at four. */
+    for (const id of TOUR_IDS) {
+      expect(TOURS[id].length).toBeLessThanOrEqual(id === "profile" ? 6 : 4);
+    }
     expect(tourCount(0, 3)).toBe("1 of 3");
   });
 

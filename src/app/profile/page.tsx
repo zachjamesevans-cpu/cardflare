@@ -27,7 +27,6 @@ import { buttonStyles } from "@/components/ui/button";
 import { areasForUser } from "@/lib/auth/areas";
 import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
-import { listPlayerGames } from "@/lib/players/games";
 import { playerForUser } from "@/lib/players/accounts";
 import { resolveEquipped } from "@/lib/players/cosmetics";
 import { customizeSections, dressedEquipsFor, wornArtFor } from "@/lib/players/equips";
@@ -145,7 +144,6 @@ export default async function ProfilePage({
     dressed,
     /* The dropped-in files behind whatever is worn, in one read. */
     dressedArt,
-    games,
   ] = await Promise.all([
     listFollowing(playerId),
     listFollowers(playerId),
@@ -157,7 +155,6 @@ export default async function ProfilePage({
     areasForUser(viewer.user.id, viewer.kind === "admin"),
     dressedRead,
     dressedRead.then(wornArtFor),
-    listPlayerGames(playerId),
   ]);
 
   const imagesEnabled = cardImagesEnabled();
@@ -192,8 +189,8 @@ export default async function ProfilePage({
                 The cog is back here from the icon row: Settings is a
                 screen, not a section, so it is not a tab. */}
             <div className="absolute top-3 right-3 z-10 flex gap-2">
-              {/* Share and the wand are the profile tour's second and
-                  third stops (Tour). */}
+              {/* Share, the shop and the wand are stops on the profile
+                  tour (Tour). */}
               <span data-tour="profile:share" className="flex">
                 <ShareProfileButton
                   url={`${siteUrl()}/p/${profile.playerId}`}
@@ -206,6 +203,7 @@ export default async function ProfilePage({
               {SHOP_ENABLED ? (
                 <Link
                   href="/shop"
+                  data-tour="profile:shop"
                   title="Shop"
                   className="flex size-10 items-center justify-center rounded-full border border-border bg-surface/80 text-text-secondary backdrop-blur transition-colors hover:border-border-strong hover:text-text-primary"
                 >
@@ -337,7 +335,6 @@ export default async function ProfilePage({
                     balance={closet.balance}
                     legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
                     imagesEnabled={imagesEnabled}
-                    playerGames={games}
                   />
                 ),
                 /* The trade history card's content, inline: the totals,

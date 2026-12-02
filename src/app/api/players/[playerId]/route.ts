@@ -178,7 +178,7 @@ export async function GET(
       holo: entry.holo ?? worn.holo,
       note: entry.note,
       /* The card's own border, holo and animation; a kind left out
-         wears `equips` (showcase-dress.ts wornOnCard). */
+         is None (showcase-dress.ts wornOnCard). */
       dress: entry.dress,
     })),
   });

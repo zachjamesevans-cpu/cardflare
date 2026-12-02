@@ -22,10 +22,13 @@ export const dynamic = "force-dynamic";
  */
 export default async function CardOverPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ cardId: string }>;
+  searchParams: Promise<{ showcase?: string | string[] }>;
 }) {
   const { cardId } = await params;
+  const showcaseReturn = showcaseReturnFrom((await searchParams).showcase);
   const viewer = await getViewer();
   const viewerId =
     viewer.kind === "player"
@@ -45,6 +48,7 @@ export default async function CardOverPage({
         page={page}
         viewerId={viewerId}
         imagesEnabled={cardImagesEnabled()}
+        showcaseReturn={showcaseReturn}
         prices={
           <Suspense fallback={<CardPricesSkeleton />}>
             <CardPricesSection cardId={page.card.cardId} />
@@ -53,4 +57,11 @@ export default async function CardOverPage({
       />
     </CardModal>
   );
+}
+
+/** Add a card's way back (?showcase=<path>): a path on this site only. */
+function showcaseReturnFrom(value: string | string[] | undefined): string | null {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
+    ? value
+    : null;
 }

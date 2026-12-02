@@ -8,15 +8,17 @@
  * founder: "if you had to summarize cardflare into the 4-5 most eye
  * catching slides and features what would you do? ... id love to
  * highlight the binder feature". What you want (Post a Flare, Find it
- * nearby), what you have (your binders, and the link that shares one),
- * then the payoff (Meet up and trade).
+ * nearby), what you have (your binders and the link that shares one, in
+ * one card, then the showcase you dress), then the payoff (Meet up and
+ * trade). The showcase card joined with the shop (2026-12-02), and the
+ * two binder cards became one to keep it at five.
  *
  * Free of imports so the app carries a word-for-word twin
  * (mobile/src/intro-copy.ts): both sign-ups say exactly this.
  */
 
 export interface IntroCard {
-  key: "post" | "nearby" | "binders" | "share" | "trade";
+  key: "post" | "nearby" | "binders" | "showcase" | "trade";
   title: string;
   body: string;
 }
@@ -34,17 +36,17 @@ export const INTRO_CARDS: readonly IntroCard[] = [
     title: "Find it nearby",
     body: "Players near you check their binders and offer it to you.",
   },
+  /* Binders and the link that shares one, one card since the showcase
+     took a place (2026-12-02). */
   {
     key: "binders",
     title: "Your binders, your way",
-    body: "Name them, pick a cover, show them off or keep them private.",
+    body: "Name them, pick a cover, send anyone a link.",
   },
-  /* The founder's own line: "want someone to see your trade binder?
-     send them a link". */
   {
-    key: "share",
-    title: "Share your binder",
-    body: "Want someone to see your trade binder? Send them a link.",
+    key: "showcase",
+    title: "Show off your best",
+    body: "Pin your proudest cards to your profile and dress them with borders and holos.",
   },
   {
     key: "trade",
@@ -62,7 +64,7 @@ export const INTRO_LOOK = "Look around first";
 /**
  * The other quiet way out, beside it: straight to the binders, so a new
  * player can arrive with cards to trade and not only cards to find.
- * The third and fourth cards have just shown what a binder is.
+ * The third card has just shown what a binder is.
  */
 export const INTRO_BINDER = "Add a binder";
 
@@ -97,7 +99,8 @@ export const REPLAY_LABEL = "Replay the intro";
  *
  * The rules, the same for every tour: a new player only (all are queued
  * when the intro ends, so an update never shows one); each shows once,
- * on the first visit to its screen; three or four stops at most; Skip
+ * on the first visit to its screen; a few stops (the profile's six,
+ * since the shop and the showcase joined it, is the most); Skip
  * always ends it; a stop with nothing to point at is passed over; and
  * Settings -> Help -> "Replay tips" queues them all again.
  */
@@ -118,11 +121,14 @@ export const TOURS: Record<TourId, readonly TourStop[]> = {
       key: "share",
       line: "Send anyone a link to your profile. Open a binder to share just that one.",
     },
+    /* The shop and the showcase joined the tour with them (2026-12-02). */
+    { key: "shop", line: "Borders, rings and scenes. Earn Embers, or buy outright." },
     {
       key: "wand",
       line: "Edit your profile and what you wear: rings, auras, name styles and more.",
     },
     { key: "tabs", line: "Your showcase, Flares and trades, all in one place." },
+    { key: "showcase", line: "Tap a showcase card to dress it." },
   ],
   /* No "open to trades" stop: a signed-in player meets that switch in
      the composer, not on the room, so it would never be there to ring. */
@@ -237,17 +243,11 @@ export const INTRO_BINDERS = [
   { cover: "gold", name: "Grails", private: false },
   { cover: "galaxy", name: "PC", private: true },
 ] as const;
-export const INTRO_PUBLIC = "On your profile";
-export const INTRO_PRIVATE = "Private";
 
 /*
- * The share scene: the link to a trade binder, sent in a message, and
- * the friend who opens it wanting a card - the binder page's own words
- * (BINDER_OFFER_COPY.want), then the offer gone.
+ * Under the covers, the link that shares the first one: the card a
+ * message draws for a binder link, with the player's handle on it.
  */
-export const INTRO_SHARE_MESSAGE = "Here’s my trade binder!";
-export const INTRO_WANT = "I want this card";
-export const INTRO_OFFER_SENT = "Offer sent";
 /** A handle for the link's title before the player has one. */
 export const INTRO_HANDLE_FALLBACK = "yourname";
 
@@ -262,7 +262,14 @@ export function introShareTitle(handle: string | null | undefined): string {
   return `@${tidy || INTRO_HANDLE_FALLBACK} · ${INTRO_BINDERS[0].name}`;
 }
 
-/** The third scene's two messages, about the rail's last card. */
+/*
+ * The showcase scene: three cards on the profile's shelf, the middle
+ * one dressed in a real catalogue border - the Ice, which moves - the
+ * way the Dress view dresses one.
+ */
+export const INTRO_SHOWCASE_BORDER = "border-ice";
+
+/** The last scene's two messages, about the rail's last card. */
 export function introChat(card: string): readonly [string, string] {
   return [`I have ${card}. Want to trade?`, "Yes! Meet at the store Thursday?"];
 }

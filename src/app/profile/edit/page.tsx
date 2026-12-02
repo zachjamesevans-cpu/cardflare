@@ -25,7 +25,6 @@ import {
 import { CustomizeHub } from "@/components/players/customize-hub";
 import { OwnShowcasePane } from "@/components/players/own-showcase-pane";
 import { cardImagesEnabled } from "@/lib/cards/images";
-import { listPlayerGames } from "@/lib/players/games";
 import { ProMark } from "@/components/stores/ultra-mark";
 import { cn } from "@/lib/cn";
 import { needsSetup, ownProfile } from "@/lib/players/profile";
@@ -87,12 +86,11 @@ export default async function EditProfilePage({
   const profile = await ownProfile(playerId);
   if (!profile) redirect("/profile/settings");
 
-  const [worn, dressed, areas, wardrobe, games] = await Promise.all([
+  const [worn, dressed, areas, wardrobe] = await Promise.all([
     resolveEquipped(profile.equipped),
     dressedEquipsFor(playerId),
     areasForUser(viewer.user.id, viewer.kind === "admin"),
     tab === "profile" ? null : customizeSections(playerId),
-    tab === "showcase" ? listPlayerGames(playerId) : null,
   ]);
   const dressedArt = await wornArtFor(dressed);
 
@@ -162,7 +160,6 @@ export default async function EditProfilePage({
                     balance={wardrobe.balance}
                     legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
                     imagesEnabled={cardImagesEnabled()}
-                    playerGames={games ?? []}
                   />
                 ) : (
                   <CustomizeHub

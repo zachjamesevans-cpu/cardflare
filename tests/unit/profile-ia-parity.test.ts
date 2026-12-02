@@ -488,7 +488,7 @@ describe("the showcase, the first tab", () => {
     );
     expect(web.addShowcase).toContain('title="Add to showcase"');
     expect(web.addShowcase).toMatch(/>\s*\+\s*</);
-    expect(appGrid).toContain("<AddToShowcase");
+    expect(appGrid).toContain('navigation.navigate("ShowcaseSearch")');
     expect(appGrid).toContain("SHOWCASE_WORDS.emptyOwnButton");
   });
 });

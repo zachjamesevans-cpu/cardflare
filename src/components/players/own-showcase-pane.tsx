@@ -28,7 +28,6 @@ export async function OwnShowcasePane({
   balance,
   legacy,
   imagesEnabled,
-  playerGames,
 }: {
   cards: ShowcaseCard[];
   equips: Partial<Record<string, string | null>>;
@@ -37,7 +36,6 @@ export async function OwnShowcasePane({
   balance: number;
   legacy: ShelfLegacy;
   imagesEnabled: boolean;
-  playerGames: readonly string[];
 }) {
   const options = Object.fromEntries(
     DRESS_ROWS.map((row) => [
@@ -78,16 +76,8 @@ export async function OwnShowcasePane({
       legacy={legacy}
       imagesEnabled={imagesEnabled}
       shopHref={SHOP_ENABLED ? "/shop" : null}
-      addTile={
-        <AddShowcaseForm tile imagesEnabled={imagesEnabled} playerGames={playerGames} />
-      }
-      addButton={
-        <AddShowcaseForm
-          cta={SHOWCASE_WORDS.emptyOwnButton}
-          imagesEnabled={imagesEnabled}
-          playerGames={playerGames}
-        />
-      }
+      addTile={<AddShowcaseForm tile />}
+      addButton={<AddShowcaseForm cta={SHOWCASE_WORDS.emptyOwnButton} />}
     />
   );
 }

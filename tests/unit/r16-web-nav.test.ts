@@ -166,7 +166,7 @@ describe("search", () => {
       'const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;',
     );
     expect(web.search).toContain(
-      "onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, game))",
+      "onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, inGame))",
     );
     expect(web.search).toContain(
       "onlyPlayers || adding ? none<FoundStore>() : quietly(searchStoresAction(text))",
@@ -178,7 +178,9 @@ describe("search", () => {
     expect(web.search).toContain("onClick={clearRecent}");
     expect(web.search).toContain("onClick={() => search(item)}");
     /* Remembered when a result is opened or the field submitted. */
-    expect(web.search.match(/onClick=\{opened\}/g)).toHaveLength(3);
+    expect(web.search.match(/onClick=\{opened\}/g)).toHaveLength(2);
+    /* A card row also lets the showcase's sheet step aside. */
+    expect(web.search).toContain("opened();\n                        onOpenCard?.();");
     expect(web.search).toContain("remember(query)");
     /* Per account. */
     expect(web.search).toContain("recentKey(account)");
