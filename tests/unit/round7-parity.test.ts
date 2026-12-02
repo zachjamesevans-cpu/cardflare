@@ -258,17 +258,23 @@ describe("Embers are three facts, not one number three ways", () => {
 
 describe("a store page shows its upcoming nights", () => {
   it("on the website, inside the player chrome for a player", () => {
-    expect(web.storePage).toMatch(/>\s*Events\s*</);
-    expect(web.storePage).toContain("Open trade room");
+    /* Events is the first of the page's tabs (2026-12-01). */
+    expect(read("src/lib/stores/store-page-copy.ts")).toContain(
+      '{ id: "events", label: "Events" }',
+    );
+    expect(web.storePage).toContain("STORE_TABS.map(");
+    expect(web.storePage).toContain("{OPEN_TRADE_ROOM}");
     /* The words live in the shared empty copy, with the line that
        points at Follow (tests/unit/empty-copy-parity.test.ts). */
     expect(web.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(web.storePage).toContain("storeNightsEmptyHint(following)");
     expect(read("src/lib/copy/empty-copy.ts")).toContain('"Nothing scheduled yet."');
-    expect(web.storePage).toContain("store.upcoming.map(");
+    expect(web.storePage).toContain("groupNights(store.upcoming, store.timeZone)");
     expect(web.storePage).toContain("href={`/e/${night.joinCode}`}");
     /* The empty state only for a claimed store. */
-    expect(web.storePage).toContain("store.upcoming.length > 0 || !store.unclaimed");
+    expect(web.storePage).toMatch(
+      /store\.upcoming\.length === 0 \? \(\s*store\.unclaimed \?/,
+    );
     /* The shell for a player, the plain main for a visitor. */
     expect(web.storePage).toContain(
       "<TabPageShell title={store.name}>{content}</TabPageShell>",
@@ -277,8 +283,8 @@ describe("a store page shows its upcoming nights", () => {
   });
 
   it("in the app", () => {
-    expect(app.storePage).toMatch(/>\s*Events\s*</);
-    expect(app.storePage).toContain("Open trade room");
+    expect(app.storePage).toContain("STORE_TABS.map(");
+    expect(app.storePage).toContain("OPEN_TRADE_ROOM");
     expect(app.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(app.storePage).toContain("storeNightsEmptyHint(store.following === true)");
     expect(read("mobile/src/empty-copy.ts")).toContain('"Nothing scheduled yet."');

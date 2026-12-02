@@ -275,17 +275,41 @@ export async function storePostsForFollowers(
   }
   const storeIds = [...new Set((locals ?? []).map((row) => row.store_id))];
   if (storeIds.length === 0) return [];
+  return postsOfStores(storeIds, playerId, { sinceIso, limit: 60 }, now);
+}
 
-  const { data, error } = await admin
+/**
+ * One store's own posts, newest first, for its page's Posts tab
+ * (2026-12-01). A guest viewer reads them with nothing liked.
+ */
+export async function storePostsFor(
+  storeId: string,
+  viewerId: string | null,
+  limit = 20,
+  now: number = Date.now(),
+): Promise<FollowedStorePost[]> {
+  if (!isSupabaseConfigured()) return [];
+  return postsOfStores([storeId], viewerId, { sinceIso: null, limit }, now);
+}
+
+async function postsOfStores(
+  storeIds: string[],
+  viewerId: string | null,
+  { sinceIso, limit }: { sinceIso: string | null; limit: number },
+  now: number,
+): Promise<FollowedStorePost[]> {
+  const admin = getSupabaseAdmin();
+  let query = admin
     .from("store_posts")
     .select("id, store_id, title, body, image, event_id, published_at")
     .in("store_id", storeIds)
-    .is("archived_at", null)
-    .gte("published_at", sinceIso)
+    .is("archived_at", null);
+  if (sinceIso) query = query.gte("published_at", sinceIso);
+  const { data, error } = await query
     .order("published_at", { ascending: false })
-    .limit(60);
+    .limit(limit);
   if (error) {
-    console.error("Could not read the followed stores' posts", error);
+    console.error("Could not read the stores' posts", error);
     return [];
   }
   const rows = (data ?? []) as Pick<
@@ -299,9 +323,10 @@ export async function storePostsForFollowers(
       .from("stores")
       .select("id, name, logo_image, verified_at")
       .in("id", [...new Set(rows.map((row) => row.store_id))]),
+    /* A guest still sees the counts; the nil id has liked nothing. */
     socialForPosts(
       rows.map((row) => row.id),
-      playerId,
+      viewerId ?? "00000000-0000-0000-0000-000000000000",
     ),
     eventsFor(
       rows.flatMap((row) => (row.event_id ? [row.event_id] : [])),

@@ -8,6 +8,8 @@ import {
   demoGoing,
   demoGoingBinder,
   demoIsGoing,
+  demoIsStore,
+  demoStoreProfile,
   demoIsGoingEvent,
   demoSetGoing,
   demoIsPickupBinder,
@@ -295,6 +297,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       return { value: { thread: demoMyThread(parts[3]) } };
     }
     if (route === "/api/v1/stores/here") return { value: { store: DEMO_STORE } };
+    /* Dragon's Lair's page (demo-events.ts). */
+    if (parts.length === 4 && parts[2] === "stores" && demoIsStore(parts[3])) {
+      return { value: { store: demoStoreProfile() } };
+    }
     if (route === "/api/v1/stores/peek") return { value: demoPeek() };
     /* Who's going to the OP-12 Prerelease (demo-events.ts). */
     if (parts.length === 5 && parts[2] === "rooms" && parts[4] === "going" && demoIsGoing(parts[3])) {

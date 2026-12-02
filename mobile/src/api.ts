@@ -4814,12 +4814,25 @@ export interface PublicStore {
     timeZone: string | null;
   } | null;
   /**
-   * The next nights on the calendar, soonest first, three at most; a
+   * The next nights on the calendar, soonest first, eight at most; a
    * night running now is the first of them. Absent from an older
    * server, which draws no section rather than an empty one.
    */
   upcoming?: UpcomingNight[];
   attribution: string | null;
+  /** The page's tabs (2026-12-01): stats, regulars, past nights, posts. Absent from an older server. */
+  page?: StorePageExtras;
+}
+
+export interface StorePageExtras {
+  stats: { followers: number; trades: number; nights: number };
+  /** People you follow who call it their local, and how many do in all. */
+  regulars: {
+    faces: { playerId: string; displayName: string; avatarUrl: string | null }[];
+    total: number;
+  };
+  past: { eventId: string; name: string; startsAt: string }[];
+  posts: Extract<FeedEntry, { kind: "storePost" }>[];
 }
 
 export interface UpcomingNight {

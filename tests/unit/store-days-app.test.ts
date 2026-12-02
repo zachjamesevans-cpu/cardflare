@@ -174,9 +174,10 @@ describe("the Rooms tab", () => {
 
 describe("the store's page", () => {
   it("has Follow and its events, and no Plan a visit", () => {
+    /* Follow beside Directions and Share (2026-12-01). */
     expectInOrder(
       src.store,
-      ["<FollowStoreButton", "Following puts this store&rsquo;s events"],
+      ["<FollowStoreButton", "label={DIRECTIONS}"],
       "the store page",
     );
     expect(src.store).not.toContain("openPlanVisit");
