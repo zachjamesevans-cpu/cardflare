@@ -15,6 +15,7 @@ import { Check, Plus, Store, Trash2 } from "lucide-react";
 
 import { CART_CHANGED } from "@/components/flares/flare-cart";
 import { FlareComposerPreview } from "@/components/flares/flare-composer-preview";
+import { WhoHasIt } from "@/components/flares/who-has-it";
 import {
   CAPTION_MAX,
   chosenPrinting,
@@ -74,6 +75,13 @@ export interface ComposerRoom {
 type Step = "compose" | "preview" | "posted";
 
 const subscribeNothing = () => () => {};
+
+/** Trade · Cash · Either: how the poster will settle. */
+const TERMS = [
+  { label: "Trade", trade: true, cash: false },
+  { label: "Cash", trade: false, cash: true },
+  { label: "Either", trade: true, cash: true },
+] as const;
 
 export function FlareComposer(props: {
   viewer: ComposerViewer;
@@ -139,6 +147,8 @@ function ComposerBody({
   flared?: { cardId: string; printingId: string | null }[];
   footer?: ReactNode;
 }) {
+  /* Trade, Cash or Either (2026-12-01): open to trade unless picked. */
+  const [terms, setTerms] = useState({ trade: true, cash: false });
   const [draft, setDraft] = useState<Draft>(() => {
     const loaded = loadDraft() ?? EMPTY_DRAFT;
     /* A card handed in goes first, as a want; the rest of the draft stays. */
@@ -239,11 +249,10 @@ function ComposerBody({
           })),
         ),
         hunt,
-        /* No "Trade or cash" choice any more: the founder, "people can type
-           that on their own. it will free up space." Every post is the plain
-           default, open to trade, and a draft saved before still posts that. */
-        acceptsTrade: true,
-        acceptsCash: false,
+        /* Trade, Cash or Either, from the chips (2026-12-01); the app's
+           composer has the same three. */
+        acceptsTrade: terms.trade,
+        acceptsCash: terms.cash,
         toRoom: room !== null,
       });
       if (!result.ok) {
@@ -558,6 +567,39 @@ function ComposerBody({
         </Sheet>
       </div>
 
+      {/* Who answers this, by face (2026-12-01). */}
+      {draft.cards.length > 0 && (
+        <WhoHasIt
+          cardIds={draft.cards.map((item) => item.card.id)}
+          firstName={draft.cards[0]?.card.exactName ?? ""}
+          intent={draft.intent}
+        />
+      )}
+
+      {/* Trade, Cash or Either, one tap (2026-12-01). */}
+      <div className="flex gap-2" role="radiogroup" aria-label="How you'll settle">
+        {TERMS.map((option) => {
+          const on = option.trade === terms.trade && option.cash === terms.cash;
+          return (
+            <button
+              key={option.label}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setTerms({ trade: option.trade, cash: option.cash })}
+              className={cn(
+                "flex-1 cursor-pointer rounded-full border py-2 text-sm font-bold transition-colors",
+                on
+                  ? "border-accent bg-accent text-accent-contrast"
+                  : "border-border text-text-secondary hover:text-text-primary",
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* What goes with every card. */}
       <label className="flex flex-col gap-1.5">
         <span className="flex items-baseline justify-between text-sm font-medium text-text-secondary">
@@ -590,9 +632,8 @@ function ComposerBody({
         </p>
       )}
 
-      {/* Post first, the one thing this screen is for; Preview second
-          and optional. The app's compose step has the same two, in the
-          same order, saying the same words. */}
+      {/* Post, the one thing this screen is for. No Preview (2026-12-01):
+          "nobody needs to preview their flare". The app's is the same. */}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -601,17 +642,6 @@ function ComposerBody({
           className="flex-1"
         >
           {pending ? "Posting…" : "Post flare"}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            setError(null);
-            setStep("preview");
-          }}
-          disabled={pending || draft.cards.length === 0}
-        >
-          Preview
         </Button>
         {!isEmptyDraft(draft) && (
           <Button

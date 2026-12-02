@@ -32,40 +32,27 @@ function inOrder(source: string, needles: string[]) {
 }
 
 describe("the compose step posts", () => {
-  it("has Post flare first and Preview second on the website", () => {
-    /* The footer row: everything after the caption field. */
+  /* No Preview (2026-12-01): "nobody needs to preview their flare". */
+  it("has Post flare and no Preview on the website", () => {
     const footer = web.slice(
       web.indexOf('<div className="flex flex-wrap items-center'),
     );
     inOrder(footer, [
       "onClick={post}",
-      "disabled={pending || draft.cards.length === 0}",
       '{pending ? "Posting…" : "Post flare"}',
-      'variant="secondary"',
-      'setStep("preview");',
-      "Preview",
       "Clear draft",
     ]);
+    expect(footer).not.toContain('setStep("preview");');
   });
 
-  it("has Post flare first and Preview second in the app", () => {
+  it("has Post flare and no Preview in the app", () => {
     inOrder(appCompose, [
       "<ErrorLine message={error} />",
       "<AsyncButton",
       'label="Post flare"',
-      'pendingLabel="Posting…"',
       "onPress={post}",
-      "<Button",
-      'label="Preview"',
-      'variant="secondary"',
-      "setPreviewing(true);",
     ]);
-  });
-
-  it("says the same thing about an empty draft on both", () => {
-    expect(web).toContain("Add at least one card to post.");
-    expect(app).toContain("Add at least one card to post.");
-    expect(app).not.toContain("to preview the post");
+    expect(appCompose).not.toContain('label="Preview"');
   });
 });
 

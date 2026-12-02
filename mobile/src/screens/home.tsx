@@ -95,6 +95,7 @@ import { feedKeys } from "../feed-keys";
 import { postSubject } from "../flare-copy";
 import { prefetchComments } from "../comment-cache";
 import { CommentsSheet } from "../comments-sheet";
+import { PostedSpark } from "../ember-burst";
 import { markFeedStale, onFeedStale } from "../feed-refresh";
 import { UndoToast, type UndoOffer } from "../undo-toast";
 import { refreshTick } from "../refresh-tick";
@@ -2522,7 +2523,8 @@ function PostingLine({ state, note }: { state: "posting" | "up"; note: string | 
       {state === "posting" ? (
         <ActivityIndicator size="small" color={colors.accent} />
       ) : (
-        <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+        /* It landed: the check pops and sparks fly (2026-12-01). */
+        <PostedSpark />
       )}
       <View style={{ flex: 1 }}>
         <Text style={{ color: colors.accent, fontSize: 15, fontWeight: "800" }}>

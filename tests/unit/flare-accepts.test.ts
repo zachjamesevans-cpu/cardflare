@@ -45,17 +45,17 @@ describe("a Flare is open to something", () => {
     expect(publish).not.toMatch(/acceptsTrade: input\.acceptsTrade,/);
   });
 
-  /* The choice is gone - the founder (2026-10-15), "delete even the
-     'trade or cash' button. people can type that on their own" - so
-     every post is open to trade, and nothing can switch it off. */
-  it("the composer always posts open to trade", () => {
-    for (const file of [
-      "src/components/flares/flare-composer.tsx",
-      "mobile/src/screens/flare-composer.tsx",
-    ]) {
-      const composer = read(file);
-      expect(composer, file).toContain("acceptsTrade: true,");
-      expect(composer, file).not.toMatch(/Trade or cash\?|"Cash ok"/);
+  /* The choice went (2026-10-15: "delete even the 'trade or cash'
+     button") and came back as three chips (2026-12-01), open to trade
+     unless picked otherwise. */
+  it("the composer posts Trade, Cash or Either, Trade by default", () => {
+    const web = read("src/components/flares/flare-composer.tsx");
+    expect(web).toContain("useState({ trade: true, cash: false })");
+    expect(web).toContain("acceptsTrade: terms.trade,");
+    const app = read("mobile/src/screens/flare-composer.tsx");
+    expect(app).toContain("acceptsTrade: draft.acceptsTrade,");
+    for (const source of [web, app]) {
+      expect(source).toContain('label: "Either", trade: true, cash: true');
     }
   });
 });

@@ -87,14 +87,17 @@ describe("the composer says only what the cards do not", () => {
 describe("the composer sheet is only as tall as what is in it", () => {
   /* "there is no need for this screen to extend so far vertically ... it
      should slide up just below the preview button." */
-  it("is an iOS form sheet fitted to its contents, with no tab-bar gap", () => {
+  it("slides up from the bottom edge, fitted to its contents, with no tab-bar gap", () => {
     const app = read("mobile/App.tsx");
     const compose = app.slice(
       app.indexOf('name="Compose"'),
       app.indexOf('name="PostFlare"'),
     );
-    expect(compose).toContain('presentation: "formSheet"');
-    expect(compose).toContain('sheetAllowedDetents: "fitToContents"');
+    /* Our own sheet (2026-12-01): iOS floated the form sheet above the
+       bottom edge, which read as cut off. */
+    expect(compose).toContain('presentation: "transparentModal"');
+    expect(compose).toContain('animation: "slide_from_bottom"');
+    expect(read("mobile/src/screens/flare-composer.tsx")).toContain('maxHeight: "92%"');
     expect(read("mobile/src/screens/flare-composer.tsx")).toContain(
       "paddingBottom: spacing(4) + (inSheet ? insets.bottom : tabInset)",
     );

@@ -55,9 +55,9 @@ describe("sheets stand on frosted glass", () => {
     expect(read("mobile/src/frosted.tsx")).toContain(
       '<BlurView intensity={70} tint="dark"',
     );
-    expect(read("mobile/src/screens/flare-composer.tsx")).toContain(
-      "{inSheet ? <Frosted style={{ bottom: -600 }} /> : null}",
-    );
+    /* The bottom-anchored sheet's glass runs to the screen's edge
+       (2026-12-01). */
+    expect(read("mobile/src/screens/flare-composer.tsx")).toContain("<Frosted />");
     expect(read("mobile/src/header.tsx")).toContain("{inSheet ? <Frosted /> : null}");
     const app = read("mobile/App.tsx");
     expect(
