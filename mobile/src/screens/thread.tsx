@@ -30,6 +30,7 @@ import {
   threadTradeFailureMessage,
   type LocalThreadMessage,
   type ThreadTrade,
+  type TradeOfferView,
 } from "../api";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { clearActiveThread, setActiveThread, threadIdFromPush } from "../active-thread";
@@ -56,6 +57,7 @@ import { SharedPostBubble } from "../shared-post-bubble";
 import { Stepper } from "../stepper";
 import { HandshakeCodeModal } from "../handshake";
 import { WE_TRADED } from "../thread-trade-copy";
+import { TradeOfferCard } from "../trade-offer-card";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, gutter, radius, spacing } from "../theme";
 import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
@@ -152,6 +154,8 @@ export function ThreadScreen() {
   const [closed, setClosed] = useState(false);
   const [kind, setKind] = useState<ThreadKind>("direct");
   const [trade, setTrade] = useState<ThreadTrade | null>(null);
+  /* The newest two-way trade offer here (2026-12-02). */
+  const [offer, setOffer] = useState<TradeOfferView | null>(null);
   /* Words already in the box when a profile asked to start one. */
   const [draft, setDraft] = useState(route.params.draft ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -358,6 +362,7 @@ export function ThreadScreen() {
            with a card name is read as a thread about that card. */
     setKind(thread.kind ?? (thread.cardName ? "flare" : "direct"));
     setTrade(thread.trade ?? null);
+    setOffer(thread.offers?.[0] ?? null);
     setClosed(thread.blocked ?? false);
     /* Instagram's header: their face, their name with the @handle
            under it, all of it opening their profile; the conversation
@@ -814,6 +819,8 @@ export function ThreadScreen() {
           <Muted>You can't message this person.</Muted>
         ) : (
           <>
+            {/* A two-way trade offer: both sides, whose move, the move. */}
+            {offer ? <TradeOfferCard offer={offer} onChanged={setOffer} /> : null}
             {/* The trade, when one is open: what you said, waiting on
                 them, or what they said, waiting on you. The website's
                 Handshake card. */}

@@ -145,12 +145,11 @@ describe("the Flare tab's list: only the Flares still working", () => {
     expect(flarePage).not.toContain("<WantEntries");
   });
 
-  it("points at History from the profile's Flares", () => {
+  /* Gone from the foot of the profile (2026-12-02): "delete that weird
+     history tab thing at the bottom of profile". */
+  it("no longer points at History from the profile's Flares", () => {
     const flares = read("src/components/players/profile-flares.tsx");
-    expect(flares).toContain('href="/profile/trades"');
-    expect(flares).toMatch(
-      /<History className="size-4" aria-hidden="true" \/>\s+History/,
-    );
+    expect(flares).not.toContain('href="/profile/trades"');
   });
 });
 

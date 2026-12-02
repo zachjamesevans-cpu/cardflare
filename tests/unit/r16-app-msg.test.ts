@@ -154,13 +154,10 @@ describe("the Flare tab's list", () => {
     expect(read("mobile/src/my-flares.ts")).toContain("!want.found");
   });
 
-  it("points at History from the Profile's Flares", () => {
-    const flares = read("mobile/src/profile-flares.tsx");
-    expect(flares).toContain('name="time-outline"');
-    expect(flares).toMatch(/>\s*History\s*</);
-    expect(read("mobile/src/screens/profile.tsx")).toContain(
-      'onHistory={() => navigation.navigate("TradeHistory")}',
-    );
+  /* Gone from the foot of the profile (2026-12-02). */
+  it("no longer points at History from the Profile's Flares", () => {
+    expect(read("mobile/src/profile-flares.tsx")).not.toMatch(/>\s*History\s*</);
+    expect(read("mobile/src/screens/profile.tsx")).not.toContain("onHistory=");
   });
 });
 

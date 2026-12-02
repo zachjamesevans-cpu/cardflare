@@ -996,6 +996,23 @@ export function demoSend(id: string, body: string) {
   t.thread.lastFromYou = true;
 }
 
+/** A message from them, for demo mode's offers (demo-offers.ts). */
+export function demoReceive(id: string, body: string) {
+  const t = threads.get(id);
+  if (!t) return;
+  const got: LocalThreadMessage = {
+    id: `demo-m-${Date.now()}-in`,
+    body,
+    sentAt: new Date().toISOString(),
+    yours: false,
+    card: null,
+  };
+  t.messages.push(got);
+  t.thread.lastMessageAt = got.sentAt;
+  t.thread.lastMessagePreview = body;
+  t.thread.lastFromYou = false;
+}
+
 export function demoAnswerTrade(id: string, answer: "yes" | "no") {
   const t = threads.get(id);
   if (!t?.trade) return;

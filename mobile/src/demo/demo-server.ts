@@ -32,6 +32,7 @@ import {
   demoSupportState,
   demoWriteIn,
 } from "./demo-support";
+import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./demo-offers";
 import { PEOPLE } from "./demo-people";
 import {
   demoAnswerTrade,
@@ -373,6 +374,11 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
           : [];
       return { value: { stores } };
     }
+    /* A demo trade offer (demo-offers.ts). */
+    if (parts.length === 4 && parts[2] === "offers") {
+      const offer = demoOffer(parts[3]);
+      return offer ? { value: { offer } } : null;
+    }
     if (route === "/api/v1/stores/here") return { value: { store: DEMO_STORE } };
     /* Dragon's Lair's page (demo-events.ts). */
     if (parts.length === 4 && parts[2] === "stores" && demoIsStore(parts[3])) {
@@ -477,7 +483,9 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
 
     /* /api/v1/local/threads/:id */
     if (parts.length === 5 && route.startsWith("/api/v1/local/threads/")) {
-      const thread = demoThread(parts[4]);
+      const read = demoThread(parts[4]);
+      /* With demo mode's trade offers in it (demo-offers.ts). */
+      const thread = read ? { ...read, offers: demoOffersFor(parts[4]) } : null;
       if (thread) return { value: thread };
     }
     /* /api/v1/posts/:id */
@@ -538,6 +546,20 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   /* Going to the OP-12 Prerelease, on and off (demo-events.ts). */
   if (parts[2] === "nights" && parts[3] && demoIsGoingEvent(parts[3]) && parts[4] === "going") {
     return { value: demoSetGoing(parts[3], method !== "DELETE") };
+  }
+  /* Two-way trade offers (demo-offers.ts). */
+  if (route === "/api/v1/offers") {
+    return {
+      value: demoCreateOffer({
+        binderId: String(input.binderId ?? ""),
+        items: (input.items as { entryId: string; quantity: number }[]) ?? [],
+        note: (input.note as string | null) ?? null,
+      }),
+    };
+  }
+  if (parts.length === 4 && parts[2] === "offers") {
+    const offer = demoAnswerOffer(parts[3], input as { action: string });
+    return { value: offer ? { offer } : {} };
   }
   /* CardFlare Support writes (demo-support.ts). */
   if (route === "/api/v1/support") {

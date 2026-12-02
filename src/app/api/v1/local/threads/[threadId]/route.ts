@@ -5,6 +5,7 @@ import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
 import { MESSAGE_MAX_LENGTH } from "@/lib/local/shared";
 import { closeThread, readThread, sendThreadMessage } from "@/lib/local/threads";
+import { offersForThread } from "@/lib/trades/trade-offers";
 import { LIMITS, tooMany } from "@/lib/api/throttle";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +29,14 @@ export async function GET(
   const cursor = before && !Number.isNaN(Date.parse(before)) ? before : null;
   const thread = await readThread(threadId, player.playerId, cursor);
   if (!thread.ok) return Response.json({ ok: false }, { status: 404 });
+  /* Two-way trade offers in this chat (2026-12-02), newest first. Only
+     with the newest page: "Load older" needs no offer card. */
+  const offers =
+    !cursor && thread.threadId
+      ? await offersForThread(thread.threadId, player.playerId)
+      : [];
 
-  return Response.json(absoluteImageUrls(thread));
+  return Response.json(absoluteImageUrls({ ...thread, offers }));
 }
 
 const sendSchema = z.object({

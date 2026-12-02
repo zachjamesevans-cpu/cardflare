@@ -52,7 +52,8 @@ import {
   getBroughtBinder,
   getPageQueues,
   type OfferItem,
-  offerOnBinder,
+  createTradeOffer,
+  listBinders,
   type OfferOutcome,
   openDirectThread,
   type PageQueue,
@@ -64,7 +65,6 @@ import {
 import { BinderAddSheet } from "../binder-add-sheet";
 import { BinderCover } from "../binder-cover";
 import { BINDER_COVERS, BINDER_LAYOUT } from "../binder-covers";
-import { BINDER_OFFER_COPY, binderOfferSentLine } from "../binder-offer-copy";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { nightSharedLine } from "../night-binder-copy";
 import {
@@ -75,8 +75,8 @@ import {
   wantedNearbyLine,
 } from "../binder-status";
 import { binderShareUrl } from "../config";
-import { inYourOfferLine } from "../offer-copy";
-import { OfferReviewSheet } from "../offer-review-sheet";
+import { OfferBar, QueueRow, SendOfferSheet } from "../send-offer";
+import { OFFERED_TAG } from "../trade-offer-copy";
 import { PageCheckSheet } from "../page-scanner";
 import { POCKETS_PER_PAGE, pageOf, pagesFor, placeInPockets } from "../pocket-math";
 import {
@@ -246,7 +246,15 @@ export function BinderScreen({
   nightId,
   scan,
   fresh,
+  matches,
+  queue,
 }: {
+  /** Opened from Who's going on someone with cards you are hunting:
+      those first (2026-12-02). */
+  matches?: boolean;
+  /** Who's going's binders, "playerId:binderId:name" each, comma
+      separated: the row at the top steps between them (2026-12-02). */
+  queue?: string;
   playerId?: string;
   /** The binder's uuid. */
   binderId?: string;
@@ -293,14 +301,25 @@ export function BinderScreen({
   /* The offer being built on somebody's trade binder, entryId ->
      copies: here rather than in the viewer, so a close keeps it. */
   const [picks, setPicks] = useState<ZoomPicks>({});
-  /* The review, opened from "N in your offer · Review". */
+  /* The send sheet, opened from the offer bar (2026-12-02). */
   const [reviewing, setReviewing] = useState(false);
+  /* Just sent: the bar says so for a moment instead of a pop-up, and
+     the cards asked for wear Offered for the visit (2026-12-02). */
+  const [sentTo, setSentTo] = useState<{ name: string; threadId: string } | null>(null);
+  const [offered, setOffered] = useState<ReadonlySet<string>>(new Set());
   /* What the last send answered: the conversation Open chat goes to. */
   const lastSent = useRef<{ threadId: string } | null>(null);
   /* Scanned pages out to be read, each queue one banner; and the one
      whose check is open. */
   const [queues, setQueues] = useState<PageQueue[]>([]);
   const [checking, setChecking] = useState<string | null>(null);
+
+  /* From Who's going on someone with cards you are hunting: those
+     first, once the binder says it has any (2026-12-02). */
+  const huntsReady = Boolean(binder && binder.onYourHunts > 0);
+  useEffect(() => {
+    if (matches && huntsReady) setFilter("hunts");
+  }, [matches, huntsReady]);
 
   /* Another binder in the same screen (a share link opened over this
      one) starts with an empty offer. */
@@ -725,35 +744,36 @@ export function BinderScreen({
   const ownId = binder?.id ?? "";
   const sendOffer = useCallback(
     async (items: OfferItem[], note: string): Promise<OfferOutcome> => {
-      const result = await offerOnBinder(
-        writeId,
-        items.map((item) => ({ entryId: item.flareId, quantity: item.quantity })),
-        note.trim() || null,
-        nightId ?? null,
-      );
+      /* A two-way trade offer, the same as the bar's, with your binders
+         up for trade attached for them to pick back from (2026-12-02). */
+      const mine = await listBinders().catch(() => ({ binders: [] }));
+      const result = await createTradeOffer({
+        binderId: writeId,
+        items: items.map((item) => ({ entryId: item.flareId, quantity: item.quantity })),
+        attachBinderIds: mine.binders.filter((binder) => binder.forTrade).map((binder) => binder.id),
+        note: note.trim() || null,
+        nightId: nightId ?? null,
+      });
       lastSent.current = { threadId: result.threadId };
       return { offered: items.length, refused: [] };
     },
     [writeId, nightId],
   );
-  /* Once the send has landed and whatever it was sent from is gone:
-     the picks go, and the sentence the website says, with the way to
-     the conversation it went into. */
-  const afterSend = useCallback(() => {
-    setPicks({});
-    const threadId = lastSent.current?.threadId;
-    Alert.alert(binderOfferSentLine(ownerName), undefined, [
-      ...(threadId
-        ? [
-            {
-              text: "Open chat",
-              onPress: () => navigation.navigate("LocalThread", { threadId }),
-            },
-          ]
-        : []),
-      { text: "OK", style: "cancel" as const },
-    ]);
-  }, [ownerName, navigation]);
+  /* Once the send has landed: the picks go, the cards asked for wear
+     Offered, and the bar says "Sent to Maya" with the way to the chat,
+     then fades (2026-12-02: "having a pop up after saying 'you messaged
+     this person' is ... weird"). */
+  const afterSend = useCallback(
+    (threadId?: string) => {
+      setOffered((current) => new Set([...current, ...Object.keys(picks)]));
+      setPicks({});
+      const thread = threadId ?? lastSent.current?.threadId ?? "";
+      setSentTo({ name: ownerName, threadId: thread });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setTimeout(() => setSentTo(null), 3200);
+    },
+    [ownerName, picks],
+  );
   const haveOf = useCallback(
     (card: BinderCard): ZoomHave | null =>
       offering
@@ -768,14 +788,14 @@ export function BinderScreen({
             onOffer: sendOffer,
             verb: "want",
             failure: binderOfferError,
-            onSent: afterSend,
+            onSent: () => afterSend(),
           }
         : null,
     [offering, ownId, ownerName, sendOffer, afterSend],
   );
   const offer = useMemo(
-    () => (offering ? { picks, onPicks: setPicks, haveOf } : null),
-    [offering, picks, haveOf],
+    () => (offering ? { picks, onPicks: setPicks, haveOf, offered } : null),
+    [offering, picks, haveOf, offered],
   );
 
   /* The whole binder is one shelf in the viewer, in pocket order, so a
@@ -874,6 +894,10 @@ export function BinderScreen({
           gap: spacing(3),
         }}
       >
+        {/* Who's going's binders, one tap apart (2026-12-02). A row,
+            not a swipe: a sideways swipe already turns the pages. */}
+        {queue ? <QueueRow queue={queue} current={id} /> : null}
+
         {/* What the switch means for this binder, in one line under
             the title, and Share in its own round button beside it. A
             visitor is never shown a private one. */}
@@ -1108,32 +1132,6 @@ export function BinderScreen({
 
         <PageDots at={at} of={pageCount} />
 
-        {/* "2 in your offer · Review": the picks stay in sight while
-            the viewer is closed, and Review is the door straight to
-            them. The Feed card's line, the same words. */}
-        {offering && inOffer > 0 ? (
-          <View
-            style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}
-          >
-            <Ionicons name="checkmark-circle" size={15} color={colors.accent} />
-            <Text
-              style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "600" }}
-            >
-              {inYourOfferLine(inOffer)}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 13 }}>·</Text>
-            <Tap
-              onPress={() => setReviewing(true)}
-              hitSlop={8}
-              accessibilityLabel="Review your offer"
-            >
-              <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>
-                Review
-              </Text>
-            </Tap>
-          </View>
-        ) : null}
-
         {cards.length === 0 && !yours ? <Muted>Nothing to trade yet.</Muted> : null}
 
         {yours ? (
@@ -1160,36 +1158,36 @@ export function BinderScreen({
         )}
       </ScrollView>
 
-      {/* The review from the line under the pockets: the viewer's own,
-          with the binder's words, sending through the same door. */}
+      {/* The offer bar, pinned at the foot (2026-12-02): how many are in
+          your offer and Send offer, then "Sent to Maya" for a moment. */}
+      {offering && (inOffer > 0 || sentTo) ? (
+        <OfferBar
+          count={inOffer}
+          sentTo={sentTo}
+          onSend={() => setReviewing(true)}
+          onOpenChat={() => {
+            if (sentTo?.threadId) navigation.navigate("LocalThread", { threadId: sentTo.threadId });
+          }}
+        />
+      ) : null}
+
       {offering && reviewing && inOffer > 0 ? (
-        <OfferReviewSheet
-          postId={binder.id}
-          posterName={ownerName}
+        <SendOfferSheet
+          binderId={binder.id}
+          nightId={nightId ?? null}
+          ownerName={ownerName}
           lines={Object.entries(picks).map(([entryId, quantity]) => {
             const card = allCards.find((entry) => entry.entryId === entryId);
             return {
-              flareId: entryId,
+              entryId,
               name: card?.name ?? "one card",
               imageUrl: card?.imageUrl ?? null,
-              printingLabel: card?.printingLabel ?? null,
               quantity,
-              max: card?.quantity ?? 1,
             };
           })}
-          onChange={(entryId, quantity) => {
-            const next = { ...picks };
-            if (quantity <= 0) delete next[entryId];
-            else next[entryId] = quantity;
-            setPicks(next);
-          }}
-          send={sendOffer}
-          sendLabel={BINDER_OFFER_COPY.send}
-          notePlaceholder={BINDER_OFFER_COPY.notePlaceholder}
-          failure={binderOfferError}
-          onSent={() => {
+          onSent={(threadId) => {
             setReviewing(false);
-            afterSend();
+            afterSend(threadId);
           }}
           onClose={() => setReviewing(false)}
         />
@@ -1311,6 +1309,52 @@ interface BinderOffer {
   picks: ZoomPicks;
   onPicks: (picks: ZoomPicks) => void;
   haveOf: (card: BinderCard) => ZoomHave | null;
+  /** Asked for already this visit (2026-12-02). */
+  offered: ReadonlySet<string>;
+}
+
+/** The check on a picked pocket. */
+function PickedBadge() {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 6,
+        right: 6,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: colors.accent,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 2,
+        borderColor: colors.canvas,
+      }}
+    >
+      <Ionicons name="checkmark" size={15} color={colors.accentContrast} />
+    </View>
+  );
+}
+
+/** "Offered", on a pocket already asked for this visit. */
+function OfferedTag() {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 6,
+        left: 6,
+        borderRadius: 6,
+        backgroundColor: "rgba(0,0,0,0.78)",
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+      }}
+    >
+      <Text style={{ color: colors.accent, fontSize: 10, fontWeight: "800" }}>{OFFERED_TAG}</Text>
+    </View>
+  );
 }
 
 /**
@@ -2023,7 +2067,24 @@ const BinderPocket = memo(function BinderPocket({
         have={offer ? offer.haveOf(card) : null}
         picks={offer?.picks}
         onPicks={offer?.onPicks}
+        /* Tap to put it in your offer, tap again to take it out; hold
+           to see it big (2026-12-02). */
+        onTap={
+          offer
+            ? () => {
+                const next = { ...offer.picks };
+                if (next[card.entryId]) delete next[card.entryId];
+                else next[card.entryId] = 1;
+                offer.onPicks(next);
+                Haptics.selectionAsync().catch(() => {});
+              }
+            : undefined
+        }
       />
+      {offer?.picks[card.entryId] ? <PickedBadge /> : null}
+      {offer && !offer.picks[card.entryId] && offer.offered.has(card.entryId) ? (
+        <OfferedTag />
+      ) : null}
     </Pocket>
   );
 }, samePocket);

@@ -1,0 +1,64 @@
+/**
+ * Trade offers' words, both platforms (2026-12-02).
+ * mobile/src/trade-offer-copy.ts is this file word for word.
+ */
+
+/** Cards one side of an offer may hold. */
+export const OFFER_MAX_CARDS = 30;
+
+export const OFFER_TITLE = "Trade offer";
+export const ATTACH_TITLE = "Trade from your binders";
+export const ATTACH_HINT =
+  "They can pick what they'd like from these. A binder you keep private is shown to them for this offer only.";
+export const YOU_GET = "You get";
+export const YOU_GIVE = "You give";
+export const PICK_BACK = "Pick what you'd like";
+export const CHANGE = "Change";
+export const ACCEPT = "Accept";
+export const DECLINE = "Decline";
+export const SEND_BACK = "Send back";
+export const SEND_OFFER = "Send offer";
+export const OFFERED_TAG = "Offered";
+
+/** The status line on the offer card, from the viewer's side. */
+export function offerStatusLine(
+  status: "open" | "countered" | "agreed" | "declined",
+  yourTurn: boolean,
+  theirName: string,
+): string {
+  if (status === "agreed") return "Trade agreed. Swap at your next meet-up.";
+  if (status === "declined") return "Declined.";
+  return yourTurn ? "Your move." : `Waiting on ${theirName}.`;
+}
+
+/** "Sent to Maya", the bar's word once an offer has gone. */
+export function sentToLine(name: string): string {
+  return `Sent to ${name}`;
+}
+
+/** Plain list: "Shanks", "Shanks and Yamato", "Shanks, Yamato and 2 more". */
+export function cardList(names: string[]): string {
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0];
+  if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+/** The line each step leaves in the conversation. */
+export function offerLine(
+  step: "sent" | "changed" | "agreed" | "declined",
+  who: string,
+  cards: string[],
+  note: string | null,
+): string {
+  const tail = note?.trim() ? `\n${note.trim()}` : "";
+  if (step === "sent")
+    return `${who} sent a trade offer for ${cardList(cards)}.${tail}`;
+  if (step === "changed") {
+    return cards.length > 0
+      ? `${who} changed the offer: wants ${cardList(cards)}.`
+      : `${who} changed the offer.`;
+  }
+  if (step === "agreed") return `${who} accepted the trade.`;
+  return `${who} declined the trade.`;
+}
