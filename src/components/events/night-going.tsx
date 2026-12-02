@@ -9,13 +9,14 @@ import { cn } from "@/lib/cn";
 import { goingAction } from "@/lib/events/going-actions";
 
 /**
- * Going on a store's night post, on and off (2026-12-01). The founder:
+ * Going to a night, the one control everywhere on the website
+ * (2026-12-01): a store's post and its page's Events alike. The founder:
  * "clicking it again should uncheck it and remove u from the trade
  * binder list", and Going "should just add u to the list of ppl" - no
  * room, no Flares; those wait for the walk-in. The count beside it opens
  * Who's going. The app's store-post-card.tsx does the same.
  */
-export function StorePostGoing({
+export function NightGoing({
   eventId,
   code,
   youGoing,

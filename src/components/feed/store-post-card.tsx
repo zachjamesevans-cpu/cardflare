@@ -4,7 +4,7 @@ import { CalendarClock, Megaphone, Store as StoreIcon, Users } from "lucide-reac
 import { agoFrom } from "@/components/feed/flare-feed-card";
 import { PostSocial } from "@/components/feed/post-social";
 import { VerifiedMark } from "@/components/stores/verified-mark";
-import { StorePostGoing } from "@/components/feed/store-post-going";
+import { NightGoing } from "@/components/events/night-going";
 import type { StorePostItem } from "@/lib/feed/repository";
 
 /**
@@ -149,7 +149,7 @@ export function StorePostCard({ item }: { item: StorePostItem }) {
           <div className="flex flex-wrap items-center gap-3">
             {item.event.open ? (
               /* Going on and off, and the count that opens Who's going. */
-              <StorePostGoing
+              <NightGoing
                 eventId={item.event.id}
                 code={item.event.code}
                 youGoing={item.going}

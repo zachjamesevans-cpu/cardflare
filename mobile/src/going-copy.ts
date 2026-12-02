@@ -41,3 +41,6 @@ export function hasLine(n: number): string | null {
 export function moreBindersLine(n: number): string | null {
   return n > 0 ? `+${n} more` : null;
 }
+
+/* Who's going is for the people going (2026-12-01). */
+export const GOING_LOCKED = "Only people going can see who else is. Say you'll be there to see the list.";

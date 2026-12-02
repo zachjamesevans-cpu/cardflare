@@ -152,7 +152,7 @@ describe("the strip: six tabs for the owner, four for anyone else, Flares first"
     expect(web.tabs).toContain('role="tablist"');
     expect(web.tabs).toContain('role="tab"');
     expect(web.tabs).toContain("aria-selected={on}");
-    expect(web.tabs).toContain("aria-label={TABS[tab].label}");
+    expect(web.tabs).toContain("aria-label={info(tab).label}");
     expect(web.tabs).toContain("h-11");
     expect(web.tabs).toContain('<Icon className="size-5" aria-hidden="true" />');
     /* No visible label under the icon: Instagram's strip has none. */

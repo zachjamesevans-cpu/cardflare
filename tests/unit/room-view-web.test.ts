@@ -76,7 +76,7 @@ describe("which view the page draws", () => {
     expect(pageCode).not.toContain("<YourBinders");
     expect(pageCode).not.toContain("<WhatToBring");
     expect(pageCode).toMatch(
-      /\{!roomView && readable && scheduled && \(\s*<PlayersGoing/,
+      /\{!roomView && readable && scheduled && inRoom && \(\s*<PlayersGoing/,
     );
     expect(pageCode).toMatch(/\{!roomView && scheduled && \(\s*<EventDetails/);
     /* Every one of them still drawn somewhere: in planning. */

@@ -511,7 +511,7 @@ describe("the night page", () => {
     expect(web.room).toMatch(/\{\(readable \|\| finished\) && \(\s*<FlaresAtNight/);
     expect(web.room).toContain("if (inRoom && session && !finished) {");
     expect(web.room).toMatch(
-      /\{!roomView && readable && scheduled && \(\s*<PlayersGoing/,
+      /\{!roomView && readable && scheduled && inRoom && \(\s*<PlayersGoing/,
     );
   });
 });

@@ -66,6 +66,8 @@ const PINNED = {
   NO_TRADE_BINDER: "No trade binder",
   SIGN_IN_TO_SEE_GOING: "Sign in to see who's going and what they're bringing.",
   NOBODY_GOING_YET: "Nobody's said they're going yet.",
+  GOING_LOCKED:
+    "Only people going can see who else is. Say you'll be there to see the list.",
 } as const;
 
 /** Every `export const NAME = "..."` in a copy file, strings only. */
@@ -237,14 +239,14 @@ describe("the Going button", () => {
     expect(webNightHeader).toContain("<GoingButton");
     expect(webRoom).toContain("<NightHeader");
     expect(webFeedItems).toContain("<GoingButton");
-    expect(webStore).toContain("<GoingButton");
+    expect(webStore).toContain("<NightGoing");
     expect(appNights).toContain("<GoingButton");
     /* Nights round 2: the app's room draws its header from
        mobile/src/night-header.tsx, which holds the button. */
     expect(appRoom).toContain("<NightHeader");
     expect(read("mobile/src/night-header.tsx")).toContain("<GoingButton");
     expect(appHome).toContain("<GoingButton");
-    expect(appStore).toContain("<GoingButton");
+    expect(appStore).toContain("<NightGoing");
   });
 });
 

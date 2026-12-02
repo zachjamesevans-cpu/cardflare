@@ -51,6 +51,13 @@ export interface GoingPerson {
 export interface GoingList {
   event: { id: string; name: string; code: string };
   people: GoingPerson[];
+  /**
+   * The viewer is not going: nobody is listed, only how many
+   * (2026-12-01). Names beside binders, tied to a place and a time, are
+   * for the people who will be there.
+   */
+  locked: boolean;
+  count: number;
 }
 
 /** Viewer first, then matches, then follows, then the order they said Going. */
@@ -89,15 +96,13 @@ export async function goingList(
     return [row];
   });
   const ids = accounts.map((row) => row.playerId as string);
-  if (ids.length === 0) {
-    return {
-      event: {
-        id: event.id,
-        name: event.name,
-        code: event.join_code ?? code.toUpperCase(),
-      },
-      people: [],
-    };
+  const night = {
+    id: event.id,
+    name: event.name,
+    code: event.join_code ?? code.toUpperCase(),
+  };
+  if (!ids.includes(viewerId)) {
+    return { event: night, people: [], locked: true, count: ids.length };
   }
 
   const [players, picks, trade, follows, has] = await Promise.all([
@@ -236,11 +241,9 @@ export async function goingList(
   });
 
   return {
-    event: {
-      id: event.id,
-      name: event.name,
-      code: event.join_code ?? code.toUpperCase(),
-    },
+    event: night,
     people: sortGoing(people),
+    locked: false,
+    count: people.length,
   };
 }

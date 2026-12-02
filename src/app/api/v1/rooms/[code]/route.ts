@@ -21,7 +21,8 @@ import {
   offersByFlare,
 } from "@/lib/matching/schema";
 import { boardReadable, boardWritable, roomPhase } from "@/lib/events/schema";
-import { goingState, nightRoster } from "@/lib/events/going";
+import { goingState } from "@/lib/events/going";
+import { remoteFlares } from "@/lib/events/remote-view";
 import { listRoomOffers } from "@/lib/matching/repository";
 import { listBinder, listRoomFlares } from "@/lib/lists/repository";
 import { postFlaresOnJoin } from "@/lib/events/auto-post";
@@ -232,33 +233,34 @@ export async function GET(request: Request, { params }: Params): Promise<Respons
     if (!boardReadable(phase)) return Response.json(notJoined);
 
     /*
-     * The founder: "anyone can go into there and see who is looking for
-     * which cards before the tournament or event starts." A readable
-     * room answers a viewer who has not said Going with the roster and
-     * the board, read-only: the same shape the joined answer uses, with
-     * the viewer's own match fields empty, because there is no binder
-     * of theirs in the room to match against.
+     * The founder (2026-10-03): "anyone can go into there and see who is
+     * looking for which cards before the tournament or event starts".
+     * Narrowed on 2026-12-01 for safety: a viewer who has not said Going
+     * reads the board's wants, read-only, in the joined answer's shape
+     * with their own match fields empty - but not who is asking.
      */
-    const [roster, flares, offers] = await Promise.all([
-      nightRoster(room.id, account?.playerId ?? null),
-      listRoomFlares(room.id),
-      listRoomOffers(room.id),
-    ]);
+    /*
+     * From outside the room (2026-12-01): what people are looking for,
+     * and nobody named. No roster, no headcount, no showcases, no offers
+     * - who is there and what they carry is for the people in the room
+     * (src/lib/events/remote-view.ts).
+     */
+    const flares = remoteFlares(await listRoomFlares(room.id));
     const counterHas = await counterAvailability(
       room.storeId,
       flares.map((entry) => entry.cardId),
     );
-    const grouped = offersByFlare(offers);
 
     return Response.json({
       ...notJoined,
-      roster: absoluteAvatars(roster),
+      room: { ...notJoined.room, hereNow: 0 },
+      roster: [],
       flares: flares.map((entry) => ({
         ...entry,
         match: null,
         heldCount: 0,
         counterMayHave: counterHas.has(entry.cardId),
-        offers: offerRows(grouped.get(entry.id) ?? []),
+        offers: [],
       })),
     });
   }

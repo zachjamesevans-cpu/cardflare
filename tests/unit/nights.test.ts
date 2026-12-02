@@ -205,7 +205,11 @@ describe("the API", () => {
     expect(route).toContain("phase,");
     expect(route).toContain("goingCount: going.goingCount");
     expect(route).toContain("youGoing: going.youGoing");
-    expect(route).toContain("roster: absoluteAvatars(roster)");
+    /* From outside the room: no roster, wants only (2026-12-01). */
+    expect(route).toContain("roster: [],");
+    expect(route).toContain(
+      "const flares = remoteFlares(await listRoomFlares(room.id));",
+    );
     /* The old build's boolean stays. */
     expect(route).toContain('early: phase === "early"');
   });

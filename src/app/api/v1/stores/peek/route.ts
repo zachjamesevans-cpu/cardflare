@@ -33,5 +33,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const viewer = await apiPlayer(request);
   const yours = viewer ? await yourGames(viewer.playerId) : [];
-  return Response.json(await storePeek(parsed.data.store, parsed.data.code, yours));
+  /* A store's page asks for wants only, and no clocks (2026-12-01). */
+  const wantsOnly = url.searchParams.get("wants") === "1";
+  const peek = await storePeek(parsed.data.store, parsed.data.code, yours, wantsOnly);
+  return Response.json(wantsOnly ? { ...peek, timers: [] } : peek);
 }

@@ -7,7 +7,11 @@ import { TabPageShell } from "@/components/players/tab-page-shell";
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth/session";
-import { SIGN_IN_TO_SEE_GOING, WHOS_GOING } from "@/lib/events/going-copy";
+import {
+  GOING_LOCKED,
+  SIGN_IN_TO_SEE_GOING,
+  WHOS_GOING,
+} from "@/lib/events/going-copy";
 import { goingList } from "@/lib/events/going-list";
 import { accountIdentity } from "@/lib/players/account-identity";
 
@@ -53,7 +57,15 @@ export default async function WhosGoingPage({ params }: Props) {
         </h1>
         <p className="text-sm text-text-secondary">{list.event.name}</p>
       </div>
-      <GoingPeople people={list.people} />
+      {/* Not going yourself: how many, and nobody named (2026-12-01). */}
+      {list.locked ? (
+        <Card className="flex flex-col gap-1 p-4">
+          <p className="font-bold text-text-primary">{list.count} going</p>
+          <p className="text-sm text-text-secondary">{GOING_LOCKED}</p>
+        </Card>
+      ) : (
+        <GoingPeople people={list.people} />
+      )}
     </TabPageShell>
   );
 }

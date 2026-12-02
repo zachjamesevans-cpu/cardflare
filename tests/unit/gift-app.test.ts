@@ -122,10 +122,9 @@ describe("the app never sells Ultra", () => {
 });
 
 describe("the Founding Store mark", () => {
-  it("sits beside the Ultra mark on a store's page", () => {
+  it("is off the store's page (2026-12-01: \"remove 'founding store' icon from this\")", () => {
     const page = read("mobile/src/screens/store-profile.tsx");
-    expect(page).toMatch(/store\.founding \? <FoundingMark \/>/);
-    expect(page).toContain("Founding Store");
-    expect(page).toMatch(/name="sparkles"/);
+    expect(page).not.toContain("<FoundingMark");
+    expect(page).not.toContain("Founding Store");
   });
 });

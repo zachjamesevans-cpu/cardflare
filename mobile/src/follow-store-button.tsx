@@ -29,8 +29,9 @@ export function FollowStoreButton({
   storeId: string;
   /** Whether the player already follows this store. */
   initial: boolean;
-  /** `chip` sits beside a store's name in a room; `full` is the page's button. */
-  size?: "chip" | "full";
+  /** `chip` sits beside a store's name in a room; `full` is a button;
+      `wide` spans its row, the store page's own (2026-12-01). */
+  size?: "chip" | "full" | "wide";
 }) {
   const [following, setFollowing] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -53,6 +54,7 @@ export function FollowStoreButton({
   };
 
   const chip = size === "chip";
+  const wide = size === "wide";
 
   return (
     <Tap
@@ -61,9 +63,11 @@ export function FollowStoreButton({
       hitSlop={chip ? 8 : 2}
       accessibilityLabel={following ? "Following" : "Follow"}
       style={{
-        alignSelf: "flex-start",
+        alignSelf: wide ? "stretch" : "flex-start",
         flexDirection: "row",
         alignItems: "center",
+        justifyContent: "center",
+        minHeight: wide ? 48 : undefined,
         gap: spacing(1),
         borderRadius: chip ? 999 : radius.control,
         borderWidth: 1,
@@ -86,7 +90,7 @@ export function FollowStoreButton({
         style={{
           color: following ? colors.textSecondary : colors.accent,
           fontWeight: "600",
-          fontSize: chip ? 12 : 13,
+          fontSize: chip ? 12 : wide ? 15 : 13,
         }}
       >
         {following ? "Following" : "Follow"}
