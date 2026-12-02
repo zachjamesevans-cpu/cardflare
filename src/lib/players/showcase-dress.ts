@@ -71,6 +71,23 @@ export function tapped(current: string | null, slug: string | null): string | nu
   return slug !== null && current === slug ? null : slug;
 }
 
+/**
+ * One Dress row's options, in the order they are drawn after None: what
+ * the shop sells now that you do not own yet, first, each with a lock
+ * and its price; then what you own. The founder (2026-12-04), looking
+ * for Ice and Lava Cracks: "still cant find either of them. select them
+ * in this screen." An unowned option is only offered while it is on
+ * the shelf (`shop` set); anything else you do not own stays out.
+ */
+export function dressRowOptions<T extends { owned: boolean; shop: object | null }>(
+  items: readonly T[],
+): T[] {
+  return [
+    ...items.filter((item) => !item.owned && item.shop !== null),
+    ...items.filter((item) => item.owned),
+  ];
+}
+
 /** The words, both platforms. */
 export const SHOWCASE_WORDS = {
   tab: "Showcase",
@@ -104,4 +121,7 @@ export const SHOWCASE_WORDS = {
   saveNote: "Save note",
   noteSaved: "Saved!",
   close: "Close",
+  previewNote: "Trying it on. Buy it to wear it.",
+  cancelPreview: "Cancel",
+  locked: "Not yours yet",
 } as const;

@@ -6,6 +6,7 @@ import type { ShowcaseCard } from "@/lib/players/profile";
 import {
   DRESS_ROWS,
   SHOWCASE_WORDS,
+  dressRowOptions,
   type DressRow,
 } from "@/lib/players/showcase-dress";
 import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
@@ -16,13 +17,15 @@ import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
  * appears - the profile's Showcase tab and Edit profile's Showcase tab -
  * so the two are the same component, as the founder asked.
  *
- * The Dress view offers what you own and nothing else (plus None), read
- * from the same catalogue Customize reads.
+ * The Dress view offers, after None, what the shop sells now that you do
+ * not own yet (locked, with its price, bought in place), then what you
+ * own, read from the same catalogue Customize reads.
  */
 export async function OwnShowcasePane({
   cards,
   equips,
   sections,
+  balance,
   legacy,
   imagesEnabled,
   playerGames,
@@ -30,6 +33,8 @@ export async function OwnShowcasePane({
   cards: ShowcaseCard[];
   equips: Partial<Record<string, string | null>>;
   sections: CustomizeSection[];
+  /** Embers to spend, for the buy bar under a locked option. */
+  balance: number;
   legacy: ShelfLegacy;
   imagesEnabled: boolean;
   playerGames: readonly string[];
@@ -37,9 +42,18 @@ export async function OwnShowcasePane({
   const options = Object.fromEntries(
     DRESS_ROWS.map((row) => [
       row,
-      (sections.find((section) => section.kind === row)?.items ?? [])
-        .filter((item) => item.owned)
-        .map(({ slug, name, art }) => ({ slug, name, art })),
+      dressRowOptions(
+        (sections.find((section) => section.kind === row)?.items ?? []).map(
+          /* The shop's shelf only matters while the shop is open. */
+          ({ slug, name, art, owned, shop }) => ({
+            slug,
+            name,
+            art,
+            owned,
+            shop: SHOP_ENABLED ? shop : null,
+          }),
+        ),
+      ),
     ]),
   ) as Record<DressRow, DressOption[]>;
 
@@ -59,6 +73,7 @@ export async function OwnShowcasePane({
         background: equips.background ?? null,
       }}
       options={options}
+      balance={balance}
       art={art}
       legacy={legacy}
       imagesEnabled={imagesEnabled}

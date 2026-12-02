@@ -486,6 +486,7 @@ export function ProfileScreen() {
       equips={profile.equips}
       legacy={profile.equipped}
       limit={profile.showcaseLimit}
+      playerId={profile.playerId}
       onChanged={() => void load()}
       onShop={SHOP_ENABLED ? () => navigation.navigate("Shop") : undefined}
     />

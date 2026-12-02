@@ -64,14 +64,18 @@ export function ShowcaseFace({
   card,
   worn,
   art,
-  legacy,
   imagesEnabled,
   className,
 }: {
   card: Pick<ShowcaseCard, "imageUrl" | "name" | "number" | "frame" | "holo">;
   worn: Record<CardDressKind, string | null>;
   art: ShelfArt;
-  legacy: ShelfLegacy;
+  /** No longer drawn: a showcase card wears only what its Dress rows
+      show. The founder (2026-12-04): "the card still has a clear holo
+      and sheen even with no holo selected" - the old profile-wide
+      frame, holo and hearts sat under every pick, with no way to see or
+      remove them in the Dress view. */
+  legacy?: ShelfLegacy;
   imagesEnabled: boolean;
   className?: string;
 }) {
@@ -87,9 +91,9 @@ export function ShowcaseFace({
         name={card.name}
         number={card.number}
         imagesEnabled={imagesEnabled}
-        frame={card.frame ?? legacy.frame}
-        holo={card.holo ?? legacy.holo}
-        effect={legacy.effect}
+        frame={null}
+        holo={null}
+        effect={null}
         className="w-full"
       />
     </WornCardShell>

@@ -14,6 +14,7 @@ import {
   bundleMoneyFor,
   bundlePriceFor,
   pricePoint,
+  type PricePoint,
   type Rarity,
   type ShopKind,
 } from "../shop-rules";
@@ -300,6 +301,28 @@ export function demoShopFront(
     locker: [...items.filter((item) => item.owned), ...own],
     gifts: giftsSeen ? [] : [GIFT],
   };
+}
+
+/**
+ * The shop's price for one of the six on sale, or null: the showcase
+ * Dress view's lock and buy bar read it through the customize overlay
+ * (demo-server.ts), so Ice and Lava Cracks show there locked and buy
+ * there as they do in the shop.
+ */
+export function demoShelf(slug: string): { price: number; money: PricePoint | null } | null {
+  const row = ROW_BY_SLUG.get(slug);
+  if (!row || !ON_SALE.has(slug)) return null;
+  return { price: row[3], money: pricePoint(centsOf(slug, row[1])) };
+}
+
+/** The six on sale, for a wardrobe read that is missing any of them. */
+export function demoOnSale(): { slug: string; kind: ShopKind; name: string; description: string }[] {
+  return FIRE_AND_ICE.filter((row) => ON_SALE.has(row[0])).map(([slug, kind, name, , , description]) => ({
+    slug,
+    kind,
+    name,
+    description,
+  }));
 }
 
 export function demoShopBuy(slug: string): ShopBuyOutcome {

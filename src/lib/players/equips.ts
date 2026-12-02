@@ -5,6 +5,7 @@ import { ownedCosmetics, ownsCosmetic } from "@/lib/players/cosmetics";
 import { tierAllows } from "@/lib/tiers";
 import { artFilesFor, artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
 import type { CosmeticRow } from "@/lib/supabase/types";
+import { pricePoint, type PricePoint } from "@/lib/shop/shop-rules";
 
 /**
  * Wearing the catalogue: one slot per category.
@@ -278,6 +279,13 @@ export interface CustomizeItem {
   equipped: boolean;
   /** Set when this one is a dropped-in file rather than CSS art. */
   art: CosmeticArtFile | null;
+  /**
+   * What the shop sells it for, when it is on the shelf now (live,
+   * priced, in_shop), else null. The showcase Dress view offers an
+   * unowned one of these with a lock and its price, and buys it in
+   * place (2026-12-04: "select them in this screen").
+   */
+  shop: { price: number; money: PricePoint | null } | null;
 }
 
 /**
@@ -311,16 +319,23 @@ export interface CustomizeSection {
  * is the store's advertisement); DRAFT items appear only for a player
  * whose grant reaches them, per the founder's rule above.
  */
+/** On the shop floor now: live, priced and switched on (in_shop). */
+function onShelf(row: CosmeticRow): boolean {
+  return row.status === "live" && row.cost_embers > 0 && row.in_shop !== false;
+}
+
 export async function customizeSections(playerId: string): Promise<{
   sections: CustomizeSection[];
   equips: Record<EquipKind, string | null>;
   /** Whether this player's tier may WEAR any of it. The catalogue shows
       either way — seeing what exists is the store's advertisement. */
   customizationAllowed: boolean;
+  /** Embers to spend, so a Dress view's buy bar knows when it is short. */
+  balance: number;
 }> {
   const equips = await getEquips(playerId);
   if (!isSupabaseConfigured()) {
-    return { sections: [], equips, customizationAllowed: false };
+    return { sections: [], equips, customizationAllowed: false, balance: 0 };
   }
 
   const [{ data: rows, error }, owned, { data: wearer }] = await Promise.all([
@@ -330,14 +345,19 @@ export async function customizeSections(playerId: string): Promise<{
       .in("kind", [...EQUIP_KINDS])
       .order("sort_order"),
     ownedCosmetics(playerId),
-    getSupabaseAdmin().from("players").select("tier").eq("id", playerId).maybeSingle(),
+    getSupabaseAdmin()
+      .from("players")
+      .select("tier, embers_balance")
+      .eq("id", playerId)
+      .maybeSingle(),
   ]);
 
   const customizationAllowed = tierAllows(wearer?.tier ?? null, "cosmetics");
+  const balance = wearer?.embers_balance ?? 0;
 
   if (error || !rows) {
     console.error("Could not read the customize catalogue", error);
-    return { sections: [], equips, customizationAllowed };
+    return { sections: [], equips, customizationAllowed, balance };
   }
 
   const sections = EQUIP_KINDS.map((kind) => ({
@@ -345,6 +365,11 @@ export async function customizeSections(playerId: string): Promise<{
     items: (rows as CosmeticRow[])
       .filter((row) => row.kind === kind)
       .filter((row) => row.status === "live" || owned.unlockedDraft)
+      /* What the shop sells now first (the launch drop, 2026-12-04): with
+         the whole catalogue unlocked, Ice and Lava Cracks sat 13th and
+         31st in a row of ~45 borders and read as missing. Stable sort,
+         so everything else keeps the catalogue's order. */
+      .sort((a, b) => Number(onShelf(b)) - Number(onShelf(a)))
       .map((row) => ({
         slug: row.slug,
         name: row.name,
@@ -353,10 +378,13 @@ export async function customizeSections(playerId: string): Promise<{
         owned: ownsCosmetic(row, owned),
         equipped: equips[kind] === row.slug,
         art: artFileOf(row),
+        shop: onShelf(row)
+          ? { price: row.cost_embers, money: pricePoint(row.price_cents) }
+          : null,
       })),
   })).filter((section) => section.items.length > 0);
 
-  return { sections, equips, customizationAllowed };
+  return { sections, equips, customizationAllowed, balance };
 }
 
 /**

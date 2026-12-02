@@ -4691,6 +4691,12 @@ export interface CustomizeItem {
    * blank space beside it while every catalogue ring turned.
    */
   art: ArtFile | null;
+  /**
+   * Its shop price while it is on the shelf now (live, priced, in_shop),
+   * else null. The showcase Dress view offers an unowned one with a lock
+   * and buys it in place. Optional: an older server does not send it.
+   */
+  shop?: { price: number; money: PricePoint | null } | null;
 }
 
 export interface CustomizeSection {
@@ -4709,6 +4715,8 @@ export const getCustomize = () =>
      * allowed, and the server still refuses with "not-pro" either way.
      */
     customizationAllowed?: boolean;
+    /** Embers to spend, for the Dress view's buy bar. Optional, as above. */
+    balance?: number;
   }>("GET", "/api/v1/customize");
 
 /** Wears one cosmetic, or clears the slot with null. */

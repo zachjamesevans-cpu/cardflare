@@ -205,7 +205,7 @@ export function Prices({
 }
 
 /** What a money outcome says, in the shop's words; null for a quiet one. */
-function moneyLine(outcome: MoneyOutcome): string | null {
+export function moneyLine(outcome: MoneyOutcome): string | null {
   switch (outcome.kind) {
     case "bought":
     case "cancelled":
@@ -228,7 +228,7 @@ function moneyLine(outcome: MoneyOutcome): string | null {
  * string), then "🔥 600 Embers", greyed with a line under it when the
  * balance is short. Only the Embers button when it has no money price.
  */
-function BuyButtons({
+export function BuyButtons({
   price,
   money,
   balance,
@@ -336,7 +336,7 @@ function ProDoor({ onPress }: { onPress: () => void }) {
 }
 
 /** What a refusal says, in the shop's words. */
-function refusal(outcome: ShopBuyOutcome, item: { requiresEarned?: number | null }): string | null {
+export function refusal(outcome: ShopBuyOutcome, item: { requiresEarned?: number | null }): string | null {
   switch (outcome) {
     case "bought":
     case "owned":

@@ -334,6 +334,7 @@ export default async function ProfilePage({
                     cards={profile.showcase}
                     equips={dressed}
                     sections={closet.sections}
+                    balance={closet.balance}
                     legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
                     imagesEnabled={imagesEnabled}
                     playerGames={games}
