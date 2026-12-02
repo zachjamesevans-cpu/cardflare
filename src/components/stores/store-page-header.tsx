@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Sparkles, Store as StoreIcon } from "lucide-react";
 
 import { ProfileCover } from "@/components/players/profile-cover";
+import { UltraInfo } from "@/components/stores/ultra-info";
 import { UltraMark } from "@/components/stores/ultra-mark";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { Card } from "@/components/ui/card";
@@ -88,9 +89,13 @@ export function StorePageHeader({
         {(ultra || founding) && (
           <div className="flex flex-wrap items-center gap-2">
             {ultra && (
-              <p className="text-xs font-semibold tracking-[0.14em] text-text-secondary uppercase">
-                cardflare <UltraMark /> store
-              </p>
+              <>
+                <p className="text-xs font-semibold tracking-[0.14em] text-text-secondary uppercase">
+                  cardflare <UltraMark /> store
+                </p>
+                {/* What Ultra means, quickly (2026-12-01). */}
+                <UltraInfo />
+              </>
             )}
             {founding && (
               <span className="inline-flex items-center gap-1 rounded-full border border-accent/60 px-2 py-0.5 text-xs font-semibold text-accent">

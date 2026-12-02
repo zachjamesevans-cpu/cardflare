@@ -50,6 +50,7 @@ import { PlayerAvatar } from "../player-avatar";
 import { NightGoing } from "../night-going";
 import { ProfileTabs } from "../profile-tabs";
 import { StorePostCard } from "../store-post-card";
+import { TournamentHelpModal } from "../tournament-help";
 import { useStoreHere } from "../youre-here";
 import {
   DIRECTIONS,
@@ -57,7 +58,6 @@ import {
   groupNights,
   NO_POSTS,
   OPEN_TRADE_ROOM,
-  PAST_EVENTS,
   regularsLine,
   SHARE,
   statsLine,
@@ -66,6 +66,9 @@ import {
   ROOM_AT_THE_STORE,
   STORE_TAB_ICONS,
   TRADE_ROOM_OPEN,
+  ULTRA_HELP_LABEL,
+  ULTRA_HELP_LINES,
+  ULTRA_HELP_TITLE,
   type StoreTab,
 } from "../store-page-copy";
 
@@ -205,8 +208,8 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     }).format(new Date(iso));
   const [failed, setFailed] = useState(false);
   const [claiming, setClaiming] = useState(false);
-  const [showPast, setShowPast] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  const [ultraHelp, setUltraHelp] = useState(false);
   /* Checked in at this store: the banner's store is this one. */
   const hereStore = useStoreHere();
   const hereNow = hereStore?.storeId === storeId;
@@ -415,6 +418,15 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                   cardflare <Text style={{ color: colors.accent }}>Ultra</Text> store
                 </Text>
               ) : null}
+              {/* What Ultra means, quickly (2026-12-01). */}
+              <Tap
+                onPress={() => setUltraHelp(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={ULTRA_HELP_LABEL}
+              >
+                <Ionicons name="help-circle-outline" size={16} color={colors.textMuted} />
+              </Tap>
             </View>
           ) : null}
 
@@ -574,20 +586,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             ))
           )}
 
-          {(page?.past ?? []).length > 0 ? (
-            <View style={{ gap: spacing(2) }}>
-              <Tap onPress={() => setShowPast(!showPast)} accessibilityRole="button">
-                <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "700" }}>
-                  {`${PAST_EVENTS} (${page?.past.length ?? 0}) ${showPast ? "▾" : "▸"}`}
-                </Text>
-              </Tap>
-              {showPast
-                ? page?.past.map((night) => (
-                    <Muted key={night.eventId}>{`${night.name} · ${whenAt(night.startsAt)}`}</Muted>
-                  ))
-                : null}
-            </View>
-          ) : null}
         </View>
             ),
           },
@@ -761,6 +759,12 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
           of licences, so the line comes from the row, not a constant. */}
       {store.attribution ? <Muted>{`Listing data: ${store.attribution}`}</Muted> : null}
     </ScrollView>
+    <TournamentHelpModal
+      open={ultraHelp}
+      onClose={() => setUltraHelp(false)}
+      title={ULTRA_HELP_TITLE}
+      lines={ULTRA_HELP_LINES}
+    />
     {/* A post's comments, the Feed's own sheet. */}
     <CommentsSheet
       postId={commentsFor}

@@ -4820,7 +4820,7 @@ export interface PublicStore {
    */
   upcoming?: UpcomingNight[];
   attribution: string | null;
-  /** The page's tabs (2026-12-01): stats, regulars, past nights, posts. Absent from an older server. */
+  /** The page's tabs (2026-12-01): stats, regulars, posts. Absent from an older server. */
   page?: StorePageExtras;
 }
 
@@ -4831,7 +4831,6 @@ export interface StorePageExtras {
     faces: { playerId: string; displayName: string; avatarUrl: string | null }[];
     total: number;
   };
-  past: { eventId: string; name: string; startsAt: string }[];
   posts: Extract<FeedEntry, { kind: "storePost" }>[];
 }
 

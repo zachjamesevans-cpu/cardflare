@@ -30,7 +30,6 @@ import {
   groupNights,
   isStoreTab,
   NO_POSTS,
-  PAST_EVENTS,
   regularsLine,
   statsLine,
   firstStoreTab,
@@ -144,7 +143,7 @@ export default async function StoreProfilePage({
   const [following, board, extras] = await Promise.all([
     sameId ? followingRead : playerId ? hasLocal(playerId, store.storeId) : false,
     sameId ? boardRead : storeBoard(store.storeId),
-    /* Stats, regulars, past nights and posts: the tabs (2026-12-01). */
+    /* Stats, regulars and posts: the tabs (2026-12-01). */
     storePageExtras(store.storeId, playerId),
   ]);
   /* The live room's clocks and how many are looking, for the strip. */
@@ -338,20 +337,6 @@ export default async function StoreProfilePage({
                     </div>
                   </article>
                 ))
-              )}
-              {extras.past.length > 0 && (
-                <details className="text-sm text-text-muted">
-                  <summary className="cursor-pointer font-bold text-text-secondary">
-                    {PAST_EVENTS} ({extras.past.length})
-                  </summary>
-                  <ul className="mt-2 flex flex-col gap-1">
-                    {extras.past.map((night) => (
-                      <li key={night.eventId}>
-                        {night.name} · {nightLabel(night.startsAt, store.timeZone)}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
               )}
             </section>
           ),

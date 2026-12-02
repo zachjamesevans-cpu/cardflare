@@ -155,11 +155,12 @@ export function PlayerTabs({ unread = 0 }: { unread?: number }) {
                       like how it does with instagram dms". The old dot's
                       neon green, grown into a pill, "9+" past nine. The
                       app's tab bar draws the same (mobile/src/unread-dot.tsx).
-                      The ring in the bar's colour keeps it legible. */}
+                      No ring around it (2026-12-01): over the see-through
+                      dock it read as a second circle. */}
                     {dot && (
                       <span
                         aria-hidden="true"
-                        className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-extrabold text-accent-contrast ring-2 ring-surface"
+                        className="absolute -top-1.5 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-extrabold text-accent-contrast"
                       >
                         {unread > 9 ? "9+" : unread}
                       </span>

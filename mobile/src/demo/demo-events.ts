@@ -791,12 +791,6 @@ export function demoStoreProfile(): PublicStore {
         })),
         total: 84,
       },
-      past: [
-        { eventId: "demo-past-1", name: "Friday Locals", startsAt: nextDay(5, 18, -1) },
-        { eventId: "demo-past-2", name: "Pokémon League", startsAt: nextDay(0, 13, -1) },
-        { eventId: "demo-past-3", name: "OP-11 Release Event", startsAt: nextDay(6, 12, -3) },
-        { eventId: "demo-past-4", name: "Friday Locals", startsAt: nextDay(5, 18, -2) },
-      ],
       posts: [
         ...posts,
         lairPost("demo-lair-post-restock", "Restock: OP-11 booster boxes", "Back in stock at MSRP, limit two per person. Singles case refreshed too.", 60 * 26, 31, 4),

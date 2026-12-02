@@ -194,3 +194,45 @@ describe("the header", () => {
     );
   });
 });
+
+describe("cardflare Ultra, explained (2026-12-01)", () => {
+  it("says the real Embers and FlareCast, and no price", async () => {
+    const copy = await import("@/lib/stores/store-page-copy");
+    const rules = await import("@/lib/players/ember-rules");
+    const text = copy.ULTRA_HELP_LINES.join(" ");
+    expect(text).toContain(
+      `${rules.EMBERS_CHECK_IN_ULTRA} Embers for checking in here, instead of 1.`,
+    );
+    expect(text).toContain("FlareCast");
+    expect(text).not.toMatch(/\$|trial/i);
+  });
+
+  it("sits beside the Ultra line on both platforms", () => {
+    expect(read("src/components/stores/store-page-header.tsx")).toContain(
+      "<UltraInfo />",
+    );
+    const app = read("mobile/src/screens/store-profile.tsx");
+    expect(app).toContain("accessibilityLabel={ULTRA_HELP_LABEL}");
+    expect(app).toContain("lines={ULTRA_HELP_LINES}");
+  });
+});
+
+describe("removed (2026-12-01)", () => {
+  it("has no past events on a store's page", () => {
+    for (const path of [
+      "mobile/src/screens/store-profile.tsx",
+      "src/app/s/[storeId]/page.tsx",
+    ]) {
+      expect(read(path)).not.toContain("PAST_EVENTS");
+    }
+  });
+
+  it("draws the unread count with no ring around it", () => {
+    expect(read("src/components/players/player-tabs.tsx")).not.toContain(
+      "ring-2 ring-surface",
+    );
+    const app = read("mobile/src/unread-dot.tsx");
+    const count = app.slice(app.indexOf("export function UnreadCount"));
+    expect(count).not.toContain("borderColor: ring");
+  });
+});
