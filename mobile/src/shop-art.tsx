@@ -33,6 +33,24 @@ export interface ShopOwner {
   /** A dropped-in ring or aura file they wear, by slug. */
   ringArt?: { slug: string; art: ArtFile } | null;
   auraArt?: { slug: string; art: ArtFile } | null;
+  /**
+   * The drawing behind any shop item that has one, by slug (ShopItem's
+   * `art`): Inferno and Frozen, and anything dropped in. Without it a
+   * tile draws catalogue art by slug, and a drawn ring would show as
+   * the old band it replaced.
+   */
+  art?: Record<string, ArtFile>;
+}
+
+/** The file to wear for `slug` in this slot: the shop's, else the one worn. */
+function fileFor(
+  owner: ShopOwner,
+  slot: "ringArt" | "auraArt",
+  slug: string | null,
+): ArtFile | null {
+  if (!slug) return null;
+  const worn = owner[slot];
+  return owner.art?.[slug] ?? (worn && worn.slug === slug ? worn.art : null);
 }
 
 /** Every slot, as the slug worn in it or null. */
@@ -103,8 +121,8 @@ export function LookPreview({
           frame={owner.frame}
           ring={ring}
           aura={aura}
-          ringArt={owner.ringArt && owner.ringArt.slug === ring ? owner.ringArt.art : null}
-          auraArt={owner.auraArt && owner.auraArt.slug === aura ? owner.auraArt.art : null}
+          ringArt={fileFor(owner, "ringArt", ring)}
+          auraArt={fileFor(owner, "auraArt", aura)}
           size={avatar}
         />
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
@@ -191,8 +209,8 @@ export function ItemArt({
           ring={kind === "ring" ? slug : null}
           aura={kind === "aura" ? slug : null}
           /* A dropped-in ring or aura is a file, not catalogue art. */
-          ringArt={kind === "ring" && owner.ringArt?.slug === slug ? owner.ringArt.art : null}
-          auraArt={kind === "aura" && owner.auraArt?.slug === slug ? owner.auraArt.art : null}
+          ringArt={kind === "ring" ? fileFor(owner, "ringArt", slug) : null}
+          auraArt={kind === "aura" ? fileFor(owner, "auraArt", slug) : null}
           size={size}
         />
       </View>
@@ -312,6 +330,8 @@ export function BundleArt({
           avatarUrl={owner.avatarUrl}
           ring={of("ring")}
           aura={of("aura")}
+          ringArt={fileFor(owner, "ringArt", of("ring"))}
+          auraArt={fileFor(owner, "auraArt", of("aura"))}
           size={avatar}
         />
       </View>

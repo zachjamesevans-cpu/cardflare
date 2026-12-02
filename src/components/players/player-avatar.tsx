@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { avatarHue, initials } from "@/lib/players/avatar";
 import { CosmeticFilm } from "@/components/players/cosmetic-film";
 import type { CosmeticArtFileRef } from "@/components/players/cosmetic-art";
+import { shippedRingArt, wrapsPicture } from "@/lib/players/wrap-rings";
 
 /**
  * Tailwind cannot see a class name built at runtime, so the six hues are
@@ -141,14 +142,25 @@ export function PlayerAvatar({
      this is. Two independent layers - mix and match - and either can
      be a dropped-in Rive file instead of CSS art, in which case the
      file is the whole layer. */
+  /* A wrap ring's drawing ships in the repo, so the slug alone is
+     enough to draw it - even where a surface passed no file. */
+  const ringFilm = ringArt ?? shippedRingArt(ring);
   const wornRing = (
     <>
-      {ringArt ? (
+      {ringFilm ? (
         /* cfx-ring-film sizes and clips it: see cosmetic-art.css. The
            geometry lives in one rule so the profile editor and every
-           avatar on the site cannot drift apart. */
-        <span className="cfx-ring-film" aria-hidden="true">
-          <CosmeticFilm art={ringArt} />
+           avatar on the site cannot drift apart. A wrap ring (Inferno,
+           Frozen) gets the smaller hole and may cover the picture's
+           outer rim; every other ring stops at its edge. */
+        <span
+          className={cn(
+            "cfx-ring-film",
+            wrapsPicture(ring, ringFilm) && "cfx-ring-film-wrap",
+          )}
+          aria-hidden="true"
+        >
+          <CosmeticFilm art={ringFilm} />
         </span>
       ) : (
         ring && (

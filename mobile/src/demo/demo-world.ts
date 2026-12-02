@@ -24,6 +24,7 @@ import {
   type WantedSort,
 } from "../nearby-shared";
 import { PEOPLE, type DemoPerson, type DemoPersonKey } from "./demo-people";
+import { shippedRingArt } from "../wrap-rings";
 
 /**
  * Everything demo mode shows that is not yours: posts, hunts, comments,
@@ -422,7 +423,7 @@ const nearbyMatches = (): (NearbyMatch & { when: string })[] =>
           frame: p.frame,
           ring: p.ring,
           aura: p.aura,
-          ringArt: null,
+          ringArt: shippedRingArt(p.ring),
           auraArt: null,
         },
         card: {
@@ -722,7 +723,7 @@ export function demoProfile(playerId: string): PeekProfile | null {
     frame: p.frame,
     ring: p.ring,
     aura: p.aura,
-    ringArt: null,
+    ringArt: shippedRingArt(p.ring),
     auraArt: null,
     effect: null,
     hunts: huntsOf(key),
@@ -1127,7 +1128,7 @@ const notice = (
       frame: p.frame,
       ring: p.ring,
       aura: p.aura,
-      ringArt: null,
+      ringArt: shippedRingArt(p.ring),
       auraArt: null,
     },
   };

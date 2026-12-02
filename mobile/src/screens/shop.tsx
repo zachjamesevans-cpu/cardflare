@@ -227,8 +227,15 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
         profile?.wear?.aura && profile.wear.auraArt
           ? { slug: profile.wear.aura, art: profile.wear.auraArt }
           : null,
+      /* Every drawn item on the floor and in the locker, so tiles,
+         bundles, try-on and the locker draw the file, not a stand-in. */
+      art: Object.fromEntries(
+        [...(shop?.items ?? []), ...(shop?.locker ?? [])].flatMap((item) =>
+          item.art ? [[item.slug, item.art] as const] : [],
+        ),
+      ),
     }),
-    [profile],
+    [profile, shop],
   );
 
   /* ---- Moves ------------------------------------------------------ */

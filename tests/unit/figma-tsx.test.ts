@@ -313,6 +313,44 @@ describe("the shipped lightning ring", () => {
   });
 });
 
+/*
+ * The two wrap rings (src/lib/players/wrap-rings.ts), drawn rather than
+ * spun - the founder: "they're just rotating colored circles basically.
+ * any way to make them better?"
+ */
+describe.each(["ring-inferno", "ring-frozen"])("the shipped %s ring", (slug) => {
+  const source = readFileSync(join(process.cwd(), `src/cosmetics/${slug}.tsx`), "utf8");
+  const shipped = readFileSync(
+    join(process.cwd(), `public/cosmetics/${slug}.svg`),
+    "utf8",
+  );
+
+  it("matches what its source converts to today", () => {
+    const rebuilt = tsxToArt(source, renderToStaticMarkup);
+    expect(rebuilt.ok).toBe(true);
+    if (!rebuilt.ok) return;
+    expect(rebuilt.kind).toBe("svg");
+
+    const clean = sanitizeSvg(rebuilt.markup);
+    expect(clean.ok).toBe(true);
+    if (!clean.ok) return;
+
+    expect(shipped).toBe(clean.svg);
+  });
+
+  it("is small enough to sit on every chat row", () => {
+    expect(new TextEncoder().encode(shipped).length).toBeLessThan(60_000);
+  });
+
+  it("animates itself without script, in a 400 box", () => {
+    expect(shipped).toContain('viewBox="0 0 400 400"');
+    expect(shipped).toContain("@keyframes");
+    expect(shipped).not.toMatch(/<script|on[a-z]+=/i);
+    /* Gentle for anyone who has asked their device for less motion. */
+    expect(shipped).toContain("prefers-reduced-motion");
+  });
+});
+
 describe("extractArt", () => {
   it("finds a drawing inside a wrapper and moves the styles in", () => {
     const art = extractArt(

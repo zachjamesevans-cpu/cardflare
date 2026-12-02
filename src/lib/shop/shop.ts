@@ -1,5 +1,6 @@
 import "server-only";
 
+import { artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
 import { purchaseRef } from "@/lib/players/ember-rules";
 import { spendEmbers } from "@/lib/players/embers";
 import { EQUIP_KINDS, getEquips, setEquip, type EquipKind } from "@/lib/players/equips";
@@ -49,6 +50,13 @@ export interface ShopItem {
   sortOrder: number;
   /** Lifetime-earned Embers needed before it can be bought, or null. */
   requiresEarned: number | null;
+  /**
+   * The drawing behind it when it is not CSS art - an SVG ring like
+   * Inferno or Frozen, or anything dropped in through the console - or
+   * null. The app has no other way to learn a shop item has a file: its
+   * tiles draw catalogue art by slug.
+   */
+  art: CosmeticArtFile | null;
 }
 
 export interface ShopBundle {
@@ -169,6 +177,7 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
         dropSlug: extra.drop_slug ?? null,
         sortOrder: row.sort_order,
         requiresEarned: row.requires_earned,
+        art: artFileOf(row),
       },
     ];
   });

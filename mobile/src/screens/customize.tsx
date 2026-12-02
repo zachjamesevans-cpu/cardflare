@@ -16,6 +16,7 @@ import { CosmeticCard } from "../cosmetic-card";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { drawsBorder } from "../cosmetic-border";
 import { CosmeticFilm, type ArtFile } from "../cosmetic-film";
+import { shippedRingArt, wrapsPicture } from "../wrap-rings";
 import { usePendingLook, type LookDraft } from "../look-save";
 import {
   TrackedView,
@@ -646,7 +647,18 @@ export function Wardrobe({
               >
                 {/* A dropped-in file draws itself, as on the website's
                     tiles; the catalogue draws from its CSS. */}
-                {item.art ? (
+                {section.kind === "ring" && wrapsPicture(item.slug, item.art ?? shippedRingArt(item.slug)) ? (
+                  /* A wrap ring is worn on your picture, as the shop
+                     shows it: covering the rim is the point of it. */
+                  <PlayerAvatar
+                    displayName={owner.displayName}
+                    seed={owner.playerId}
+                    avatarUrl={owner.avatarUrl}
+                    ring={item.slug}
+                    ringArt={item.art ?? null}
+                    size={PREVIEW}
+                  />
+                ) : item.art ? (
                   <CosmeticFilm art={item.art} size={PREVIEW * 1.5} />
                 ) : (
                   <CosmeticPreview kind={section.kind} slug={item.slug} />

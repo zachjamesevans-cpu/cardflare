@@ -2,7 +2,9 @@
 
 # This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
 
@@ -77,13 +79,31 @@ radius 152, so a real picture fills the middle out to radius 148. Leave
 the middle transparent - a Figma frame's background and placeholder
 avatar have to go, or they cover the face.
 
-**A worn ring never draws on the picture.** `.cfx-ring-film` sizes the
-film so radius 148 lands on the avatar's edge and then masks the circle
-out of the layer, so glow and stray art cannot reach a face however the
+**A worn ring never draws on the picture - unless it is a wrap ring,
+and then only on the rim.** By default `.cfx-ring-film` sizes the film
+so radius 148 lands on the avatar's edge and then masks the circle out
+of the layer, so glow and stray art cannot reach a face however the
 file was drawn. The founder: "the ring kinda digs into the profile
-pic... please don't ever do that again with these." One rule, used by
-`PlayerAvatar` and the profile editor alike, and
-`tests/unit/rive-cosmetics.test.ts` fails if either stops using it.
+pic... please don't ever do that again with these." That is still the
+rule for every ring, dropped-in files included.
+
+The one exception is the list in `src/lib/players/wrap-rings.ts`
+(twinned byte for byte at `mobile/src/wrap-rings.ts`): Discord-style
+decorations drawn to overlap the picture's edge, which the founder
+asked for on the Fire & Ice drop - "discord has full wraps around the
+profile pic, and sometimes obstructs them. make them both better".
+Today that is Inferno and Frozen, drawn in `src/cosmetics/*.tsx`. A
+wrap ring may cover the outer fifth of the picture's radius (inside
+radius 148 down to `WRAP_HOLE`, 119 of the 400 box) and never the
+middle: on the web `.cfx-ring-film-wrap` moves the mask's hole in to
+119, and in the app, where there is no CSS mask and the film is laid
+OVER the face, the drawing masks its own middle out at the same
+radius. Opting in is adding a slug to that list with a drawing built to
+it - never a hand-placed inset or a second mask.
+`tests/unit/rive-cosmetics.test.ts` and
+`tests/unit/app-avatar-geometry.test.ts` hold both the default and the
+wrap variant, and fail if `PlayerAvatar` or the profile editor stops
+asking `wrapsPicture`.
 
 - The runtime's WebAssembly is served from **our** origin
   (`public/rive/rive.wasm`, copied from the installed package by

@@ -11,6 +11,7 @@ import type {
 } from "../api";
 import { PEOPLE } from "./demo-people";
 import { EMBER_PACKS, bundlePriceFor, type Rarity, type ShopKind } from "../shop-rules";
+import { shippedRingArt } from "../wrap-rings";
 
 /**
  * The shop in demo mode (2026-12-03). The founder shows the app off in
@@ -179,6 +180,9 @@ function itemOf(row: Row, index: number, worn: Record<string, string | null>): S
     dropSlug: IN_DROP.has(slug) ? DROP : null,
     sortOrder: index,
     requiresEarned: null,
+    /* Inferno and Frozen are drawings, as the wrap-rings migration
+       makes them; the rest are catalogue art drawn by slug. */
+    art: shippedRingArt(slug),
   };
 }
 

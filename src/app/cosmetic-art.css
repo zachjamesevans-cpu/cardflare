@@ -543,6 +543,24 @@
   mask: radial-gradient(farthest-side, transparent 73.5%, #000 74.5%);
 }
 
+/*
+ * A WRAP ring: the one exception, opted into by slug in
+ * src/lib/players/wrap-rings.ts and nowhere else.
+ *
+ * Discord-style decorations that overlap the picture's edge on purpose -
+ * the founder, of the Fire & Ice rings: "discord has full wraps around
+ * the profile pic, and sometimes obstructs them. make them both better".
+ * Same film, same 400/296 size; only the hole is smaller. It sits at
+ * radius 119 of the 400 box (59.5% of the film's half-width), so the art
+ * may cover the outer fifth of the picture's radius and never the
+ * middle. The drawings mask themselves at the same radius, which is
+ * what holds in the app.
+ */
+.cfx-ring-film.cfx-ring-film-wrap {
+  -webkit-mask: radial-gradient(farthest-side, transparent 59%, #000 60%);
+  mask: radial-gradient(farthest-side, transparent 59%, #000 60%);
+}
+
 /* The WORN aura: the same particles, orbiting a real avatar. Sits a
    little wider than the ring layer so the two mix without colliding. */
 .cfx-aura-avatar {

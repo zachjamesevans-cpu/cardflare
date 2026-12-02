@@ -54,11 +54,29 @@ describe("a worn cosmetic, around a picture", () => {
   it("draws a dropped-in file the same way round", () => {
     /* The two branches drew this differently once and only one of them
        was wrong, which is exactly how a rule quietly becomes two. */
-    const start = at(avatar, "if (ringArt || auraArt) {");
+    const start = at(avatar, "if (ringFilm || auraArt) {");
     const block = avatar.slice(start, avatar.indexOf("const worn =", start));
 
-    expect(at(block, "art={ringArt}")).toBeLessThan(at(block, "{face}"));
+    /* Every ring file goes under the face, except a wrap ring's. */
+    expect(at(block, "{ringFilm && !wrap && (")).toBeLessThan(at(block, "{face}"));
     expect(at(block, "art={auraArt}")).toBeGreaterThan(at(block, "{face}"));
+  });
+
+  it("lays a wrap ring over the face, with its Skia band standing in until it loads", () => {
+    /* The founder asked for Discord-style wraps that cover the rim
+       (src/lib/players/wrap-rings.ts). Over the face is the point; the
+       drawing masks its own middle out, so the face stays clear. */
+    const start = at(avatar, "if (ringFilm || auraArt) {");
+    const block = avatar.slice(start, avatar.indexOf("const worn =", start));
+
+    expect(at(block, '{ringFilm && wrap && film !== "failed" && (')).toBeGreaterThan(
+      at(block, "{face}"),
+    );
+    /* A slow or failed film is never a bare avatar. */
+    expect(
+      at(block, '{wrap && film !== "ready" && hasRingArt(ring) && ('),
+    ).toBeLessThan(at(block, "{face}"));
+    expect(avatar).toContain("const wrap = wrapsPicture(ring, ringFilm);");
   });
 
   it("never sizes a layer by hand where the geometry module exists", () => {

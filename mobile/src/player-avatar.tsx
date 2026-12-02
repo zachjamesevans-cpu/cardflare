@@ -8,6 +8,7 @@ import { hasAuraArt, hasRingArt } from "./cosmetic-art-data";
 import { WornAura, WornRing } from "./cosmetic-worn";
 
 import { CosmeticFilm, type ArtFile } from "./cosmetic-film";
+import { shippedRingArt, wrapsPicture } from "./wrap-rings";
 import { getFoilKit, travellingFrame } from "./foil";
 import { avatarHues, colors } from "./theme";
 
@@ -182,10 +183,27 @@ export function PlayerAvatar({
   const [broken, setBroken] = useState(false);
 
   /*
+   * The ring's drawing, when it has one. A wrap ring's (Inferno,
+   * Frozen) ships with the website, so the slug alone is enough to
+   * draw it - demo mode and any surface that passed no file included.
+   */
+  const ringFilm = ringArt ?? shippedRingArt(ring);
+  const wrap = wrapsPicture(ring, ringFilm);
+
+  /* Whether that drawing has loaded, keyed by its URL so a new ring
+     starts again rather than inheriting the last one's answer. */
+  const filmKey = ringFilm?.url ?? "";
+  const [filmState, setFilmState] = useState<{
+    key: string;
+    state: "loading" | "ready" | "failed";
+  }>({ key: filmKey, state: "loading" });
+  const film = filmState.key === filmKey ? filmState.state : "loading";
+
+  /*
    * One band, and the newest choice wins: a dropped-in file beats a
    * catalogue ring beats a legacy frame. Same order as the website's.
    */
-  const band = ringArt
+  const band = ringFilm
     ? null
     : ring
       ? hasRingArt(ring)
@@ -198,7 +216,7 @@ export function PlayerAvatar({
   /* The travelling frames animate only when they are the ring being
      worn; a catalogue ring on top of one replaces it outright. */
   const kit =
-    !ringArt && !ring && frame && travellingFrame(frame) ? getFoilKit() : null;
+    !ringFilm && !ring && frame && travellingFrame(frame) ? getFoilKit() : null;
 
   /*
    * The worn effect, as a halo in its own colour.
@@ -265,9 +283,16 @@ export function PlayerAvatar({
    * nothing the file paints inside the circle is ever visible. The
    * aura goes over the top, because floating around the picture is
    * exactly what an aura is for.
+   *
+   * A WRAP ring is the one exception (wrap-rings.ts): Discord-style art
+   * that covers the picture's outer rim on purpose, so it goes OVER the
+   * face. The drawing masks its own middle out at WRAP_HOLE, which is
+   * what keeps the face clear here, where there is no CSS mask. Until
+   * its page has loaded - or if it never does - the ring's Skia band
+   * stands in under the face, so a slow film is never a bare avatar.
    */
-  if (ringArt || auraArt) {
-    const { box: film, offset } = filmLayer(size);
+  if (ringFilm || auraArt) {
+    const { box: filmBox, offset } = filmLayer(size);
 
     return (
       <View
@@ -280,20 +305,45 @@ export function PlayerAvatar({
           ...(haloStyle ?? {}),
         }}
       >
-        {ringArt && (
+        {ringFilm && !wrap && (
           <View style={{ position: "absolute", top: -offset, left: -offset }}>
-            <CosmeticFilm art={ringArt} size={film} />
+            <CosmeticFilm art={ringFilm} size={filmBox} />
           </View>
         )}
+        {wrap && film !== "ready" && hasRingArt(ring) && (
+          <WornRing ring={ring} size={size} />
+        )}
         {face}
+        {ringFilm && wrap && film !== "failed" && (
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", top: -offset, left: -offset }}
+          >
+            <CosmeticFilm
+              art={ringFilm}
+              size={filmBox}
+              onReady={() =>
+                setFilmState((now) =>
+                  now.key === filmKey && now.state === "failed"
+                    ? now
+                    : { key: filmKey, state: "ready" },
+                )
+              }
+              onFailed={() => setFilmState({ key: filmKey, state: "failed" })}
+            />
+          </View>
+        )}
         {auraArt && (
           <View
             pointerEvents="none"
             style={{ position: "absolute", top: -offset, left: -offset }}
           >
-            <CosmeticFilm art={auraArt} size={film} />
+            <CosmeticFilm art={auraArt} size={filmBox} />
           </View>
         )}
+        {/* A catalogue aura rides with a drawn ring too: the Fire & Ice
+            sets pair Inferno with Sparks and Frozen with Snow. */}
+        {!auraArt && hasAuraArt(aura) && <WornAura aura={aura} size={size} />}
       </View>
     );
   }
