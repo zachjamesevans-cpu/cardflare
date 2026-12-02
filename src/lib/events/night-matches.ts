@@ -1160,6 +1160,32 @@ export async function perPlayerMatches(
   }
 }
 
+/**
+ * For each attendee, how many cards the viewer is looking for they have
+ * (binder or Flare): the "Has 3 you're looking for" on Who's going
+ * (going-list.ts). One direction only, unlike `perPlayerMatches`.
+ */
+export async function theyHaveCounts(
+  eventId: string,
+  viewerId: string | null,
+): Promise<Record<string, number>> {
+  if (!viewerId || !isSupabaseConfigured()) return {};
+  try {
+    const lists = (await readLists([eventId], viewerId)).get(eventId);
+    if (!lists) return {};
+    const counts: Record<string, number> = {};
+    for (const player of matchAttendees(lists.viewer, lists.attendees)) {
+      counts[player.playerId] = new Set(
+        player.theyHave.map((card) => card.cardId),
+      ).size;
+    }
+    return counts;
+  } catch (error) {
+    console.error("Could not count what the roster has for the viewer", error);
+    return {};
+  }
+}
+
 export interface NightPlayerView {
   player: MatchPlayer;
   matches: number;

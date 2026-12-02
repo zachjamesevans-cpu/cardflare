@@ -61,6 +61,11 @@ const PINNED = {
   YOURE_ON_THE_BOARD: "You're going. Your Flares are on the board.",
   NO_NIGHTS: "No nights near you yet. Follow a store to see its nights here.",
   SCAN_OR_CODE: "Scan or enter a code",
+  /* Who's going (2026-12-01): tap "{n} going". */
+  WHOS_GOING: "Who's going",
+  NO_TRADE_BINDER: "No trade binder",
+  SIGN_IN_TO_SEE_GOING: "Sign in to see who's going and what they're bringing.",
+  NOBODY_GOING_YET: "Nobody's said they're going yet.",
 } as const;
 
 /** Every `export const NAME = "..."` in a copy file, strings only. */

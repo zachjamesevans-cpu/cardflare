@@ -1,7 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
+import type { StackParams } from "../App";
 import type { FeedEntry } from "./api";
 import { agoFrom } from "./flare-feed-card";
 import { PostSocialRow } from "./post-social";
@@ -218,6 +221,7 @@ export function StorePostCard({
   /** "I'll be there": join the board under the account's own name. */
   onRsvp: (code: string) => Promise<void>;
 }) {
+  const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const [busy, setBusy] = useState(false);
   const [went, setWent] = useState(false);
   const going = item.going || went;
@@ -305,12 +309,22 @@ export function StorePostCard({
                 {opensAtLabel(item.event.opensAt, item.event.timeZone)}
               </Text>
             )}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {/* Tap for Who's going (2026-12-01): everyone, and the
+                binder they're bringing. */}
+            <Tap
+              onPress={() => {
+                if (item.event) navigation.navigate("WhosGoing", { code: item.event.code });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${goingLabel(item.event.playersIn + (went && !item.going ? 1 : 0))}, see who's going`}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
               <Ionicons name="people-outline" size={16} color={colors.textMuted} />
               <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
                 {goingLabel(item.event.playersIn + (went && !item.going ? 1 : 0))}
               </Text>
-            </View>
+              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+            </Tap>
           </View>
         </View>
       ) : null}

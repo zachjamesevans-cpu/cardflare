@@ -165,10 +165,15 @@ export function StorePostCard({ item }: { item: StorePostItem }) {
                 {opensAtLabel(item.event.opensAt, item.event.timeZone)}
               </span>
             )}
-            <span className="flex items-center gap-1.5 text-sm text-text-secondary tabular-nums">
+            {/* Tap for Who's going (2026-12-01): everyone, and the
+                binder they're bringing. */}
+            <Link
+              href={`/e/${item.event.code}/going`}
+              className="flex items-center gap-1.5 rounded-[var(--radius-control)] text-sm text-text-secondary tabular-nums underline-offset-4 hover:text-text-primary hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            >
               <Users className="size-4 text-text-muted" aria-hidden="true" />
               {goingLabel(item.event.playersIn)}
-            </span>
+            </Link>
           </div>
         </div>
       )}

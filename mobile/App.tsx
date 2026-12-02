@@ -59,6 +59,7 @@ import { TradersScreen } from "./src/screens/traders";
 import { UI_EXPERIMENT } from "./src/ui-experiment";
 import { StoreProfileScreen } from "./src/screens/store-profile";
 import { ContactUsScreen, SupportScreen } from "./src/screens/support";
+import { WhosGoingScreen } from "./src/screens/whos-going";
 import { HomeScreen } from "./src/screens/home";
 import { HubScreen } from "./src/screens/hub";
 import { InboxScreen } from "./src/screens/inbox";
@@ -302,6 +303,8 @@ export type StackParams = {
    * a match's name.
    */
   NightPlayer: { code: string; playerId: string };
+  /** Who's going to a night, with the binder each is bringing (whos-going.tsx). */
+  WhosGoing: { code: string };
   /** A Flare post's thread: likes, comments, "I have this" on a card. */
   FlarePost: { postId: string };
   /** One hunt, whole: the website's /hunts/[huntId]. */
@@ -864,6 +867,8 @@ const linking: LinkingOptions<StackParams> = {
       /* A trade's handshake code read by the phone's own camera. */
       Handshake: "t/:token",
       /* A support notice's path (src/lib/notifications/notify.ts). */
+      /* The website's Who's going page. */
+      WhosGoing: "e/:code/going",
       SupportThread: "support/t/:threadId",
       Support: "support/:queue",
       /* A shared post's line (post-link.ts), when it is tapped
@@ -1168,6 +1173,9 @@ function AppGates() {
           </Stack.Screen>
           <Stack.Screen name="SupportThread" options={{ title: "Conversation" }}>
             {({ route }) => <SupportScreen threadId={route.params.threadId} />}
+          </Stack.Screen>
+          <Stack.Screen name="WhosGoing" options={{ title: "Who's going" }}>
+            {({ route }) => <WhosGoingScreen code={route.params.code} />}
           </Stack.Screen>
           <Stack.Screen
             name="ContactUs"

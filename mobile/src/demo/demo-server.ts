@@ -5,6 +5,9 @@ import {
   demoCheckIn,
   demoEventFeed,
   demoIsPickup,
+  demoGoing,
+  demoGoingBinder,
+  demoIsGoing,
   demoIsPickupBinder,
   demoPickupBinder,
   demoIsRoom,
@@ -291,6 +294,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     }
     if (route === "/api/v1/stores/here") return { value: { store: DEMO_STORE } };
     if (route === "/api/v1/stores/peek") return { value: demoPeek() };
+    /* Who's going to the OP-12 Prerelease (demo-events.ts). */
+    if (parts.length === 5 && parts[2] === "rooms" && parts[4] === "going" && demoIsGoing(parts[3])) {
+      return { value: demoGoing() };
+    }
     if (parts.length === 4 && parts[2] === "rooms" && demoIsRoom(parts[3])) {
       return { value: demoRoom(parts[3]) };
     }
@@ -399,6 +406,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       /* Kaito's PC binder, the pickup's tile's door (demo-events.ts). */
       if (parts[3] === "binders" && parts[4] && demoIsPickupBinder(parts[2], parts[4])) {
         return { value: { binder: demoPickupBinder() } };
+      }
+      if (parts[3] === "binders" && parts[4]) {
+        const going = demoGoingBinder(parts[2], parts[4]);
+        if (going) return { value: { binder: going } };
       }
       if (parts[3] === "people") return { value: demoPeople(parts[2]) };
       if (parts[3] === "binders") return { value: { binders: [] } };
