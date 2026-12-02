@@ -154,7 +154,7 @@ const centsOf = (slug: string, kind: ShopKind) => CENTS_OVERRIDE[slug] ?? KIND_C
 const BUNDLES = [
   {
     slug: "inferno-set",
-    name: "Inferno",
+    name: "Flame-Flame Collection",
     tagline: "Ring, card border and scene. Everything on fire.",
     items: ["ring-inferno", "border-lava-cracks", "scene-falling-embers"],
     price: 1500,
