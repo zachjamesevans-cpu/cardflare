@@ -56,8 +56,19 @@ const FIRE_AND_ICE: Row[] = [
   ["border-holographic-chrome", "border", "Holographic Chrome", 900, "legendary", "Mirror metal with a rainbow sweeping across it."],
   ["pattern-cracked-ice", "pattern", "Cracked Ice", 400, "rare", "Shattered-glass foil, throwing prisms."],
 ];
-const DROP_SLUGS = new Set(FIRE_AND_ICE.map((row) => row[0]));
-const IN_DROP = new Set(FIRE_AND_ICE.slice(0, 8).map((row) => row[0]));
+/* For sale at launch (20261203170000 in_shop): the ring, border and
+   scene of each set. Everything else is yours in demo, in the Locker,
+   and off the shop floor, as the founder's own account has it. */
+const ON_SALE = new Set([
+  "ring-inferno",
+  "border-lava-cracks",
+  "scene-falling-embers",
+  "ring-frozen",
+  "border-ice",
+  "scene-snow",
+]);
+const DROP_SLUGS = ON_SALE;
+const IN_DROP = ON_SALE;
 
 /** The rest of the floor: real catalogue slugs, every kind. */
 const FLOOR: Row[] = [
@@ -143,17 +154,17 @@ const BUNDLES = [
   {
     slug: "inferno-set",
     name: "Inferno",
-    tagline: "Ring, aura, border and scene. Everything on fire.",
-    items: ["ring-inferno", "aura-sparks", "border-lava-cracks", "scene-falling-embers"],
-    price: 1900,
+    tagline: "Ring, card border and scene. Everything on fire.",
+    items: ["ring-inferno", "border-lava-cracks", "scene-falling-embers"],
+    price: 1500,
     priceCents: 999,
   },
   {
     slug: "frost-set",
     name: "Frost",
-    tagline: "Ring, aura, border and scene. Everything frozen.",
-    items: ["ring-frozen", "aura-snow", "border-ice", "scene-snow"],
-    price: 1900,
+    tagline: "Ring, card border and scene. Everything frozen.",
+    items: ["ring-frozen", "border-ice", "scene-snow"],
+    price: 1500,
     priceCents: 999,
   },
 ];
@@ -284,7 +295,8 @@ export function demoShopFront(
       items: singles.map((item) => item.slug),
     },
     bundles: BUNDLES.map(bundleOf),
-    items,
+    /* Only the six are on sale; the rest stay owned, in the Locker. */
+    items: items.filter((item) => ON_SALE.has(item.slug)),
     locker: [...items.filter((item) => item.owned), ...own],
     gifts: giftsSeen ? [] : [GIFT],
   };

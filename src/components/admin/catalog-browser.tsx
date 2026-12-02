@@ -13,6 +13,7 @@ import { TextInput } from "@/components/ui/controls";
 import {
   deleteCosmeticAction,
   renameCosmeticAction,
+  setCosmeticInShopAction,
   setCosmeticStatusAction,
 } from "@/lib/admin/catalog-actions";
 import { CATALOG_IDLE, type CatalogState } from "@/lib/admin/catalog-schema";
@@ -49,6 +50,10 @@ export function CatalogBrowser({
     setCosmeticStatusAction,
     CATALOG_IDLE,
   );
+  const [shopState, toggleShop] = useActionState<CatalogState, FormData>(
+    setCosmeticInShopAction,
+    CATALOG_IDLE,
+  );
   const [deleteState, remove] = useActionState<CatalogState, FormData>(
     deleteCosmeticAction,
     CATALOG_IDLE,
@@ -59,8 +64,9 @@ export function CatalogBrowser({
   );
 
   const said =
-    [statusState, deleteState, renameState].find((state) => state.status !== "idle") ??
-    CATALOG_IDLE;
+    [statusState, shopState, deleteState, renameState].find(
+      (state) => state.status !== "idle",
+    ) ?? CATALOG_IDLE;
 
   const term = filter.trim().toLowerCase();
 
@@ -159,6 +165,7 @@ export function CatalogBrowser({
                       key={entry.slug}
                       entry={entry}
                       onFlip={flip}
+                      onShop={toggleShop}
                       onDelete={remove}
                       onRename={rename}
                     />
@@ -185,11 +192,14 @@ const SHIPPED = new Set(["frame", "holo", "effect"]);
 function CatalogTile({
   entry,
   onFlip,
+  onShop,
   onDelete,
   onRename,
 }: {
   entry: CatalogEntry;
   onFlip: (formData: FormData) => void;
+  /** The shop's switch: sell it, or keep it for owners only. */
+  onShop: (formData: FormData) => void;
   onDelete: (formData: FormData) => void;
   onRename: (formData: FormData) => void;
 }) {
@@ -296,6 +306,11 @@ function CatalogTile({
         ) : (
           <Badge>live</Badge>
         )}
+        {entry.status === "live" && entry.costEmbers > 0 && (
+          <Badge tone={entry.inShop ? undefined : "neutral"}>
+            {entry.inShop ? "in shop" : "not in shop"}
+          </Badge>
+        )}
         {entry.art && <Badge tone="neutral">{entry.art.kind}</Badge>}
         {entry.owners > 0 && (
           <span className="text-xs text-text-muted tabular-nums">
@@ -310,6 +325,19 @@ function CatalogTile({
       </div>
 
       <div className="mt-auto flex items-center gap-1.5">
+        {/* The shop's switch (2026-12-03): sold, or kept for owners. Only
+            a live cosmetic with a price can be sold. */}
+        {entry.status === "live" && entry.costEmbers > 0 && (
+          <form action={onShop}>
+            <input type="hidden" name="slug" value={entry.slug} />
+            <input type="hidden" name="inShop" value={entry.inShop ? "off" : "on"} />
+            <SmallSubmit
+              label={entry.inShop ? "Take out of shop" : "Put in shop"}
+              pendingLabel="Saving…"
+            />
+          </form>
+        )}
+
         <form action={onFlip}>
           <input type="hidden" name="slug" value={entry.slug} />
           <input

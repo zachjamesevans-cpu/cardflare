@@ -39,7 +39,8 @@ class FakeApiError extends Error {
 }
 vi.mock("../../mobile/src/api", () => ({
   ApiError: FakeApiError,
-  confirmAppleCosmetic: (id: string, target: unknown) => confirmAppleCosmetic(id, target),
+  confirmAppleCosmetic: (id: string, target: unknown) =>
+    confirmAppleCosmetic(id, target),
 }));
 const storage = new Map<string, string>();
 vi.mock("../../mobile/node_modules/@react-native-async-storage/async-storage", () => ({
@@ -79,7 +80,14 @@ describe("the shared rules", () => {
     }
     const sheets = read("mobile/src/shop-sheets.tsx");
     expect(sheets).toContain("boughtLine(item.name)");
-    for (const word of ["buyMoneyLabel(", "embersLabel(", "NOT_ENOUGH", "PAY_PENDING", "PAY_UNCONFIRMED", "PAY_UNAVAILABLE"]) {
+    for (const word of [
+      "buyMoneyLabel(",
+      "embersLabel(",
+      "NOT_ENOUGH",
+      "PAY_PENDING",
+      "PAY_UNCONFIRMED",
+      "PAY_UNAVAILABLE",
+    ]) {
       expect(sheets).toContain(word);
     }
   });
@@ -135,8 +143,13 @@ describe("demo mode's shop", async () => {
       price: number;
       money: { cents: number; appleProductId: string } | null;
     }[];
-    locker: { slug: string }[];
-    bundles: { slug: string; owned: boolean; money: { cents: number } | null }[];
+    locker: { slug: string; owned: boolean }[];
+    bundles: {
+      slug: string;
+      owned: boolean;
+      items: string[];
+      money: { cents: number } | null;
+    }[];
     gifts: unknown[];
   };
   const front = () =>
@@ -144,18 +157,30 @@ describe("demo mode's shop", async () => {
   const post = (body: Record<string, unknown>) =>
     demoAnswer("POST", "/api/v1/shop", body)?.value as Record<string, unknown>;
 
-  it("shows Fire & Ice, 25,000 Embers, a gift and every kind", () => {
+  it("sells the six launch cosmetics, with Fire & Ice, 25,000 Embers and a gift", () => {
     const shop = front();
     expect(shop.drop?.name).toBe("Fire & Ice");
     expect(shop.drop?.bundles).toEqual(["inferno-set", "frost-set"]);
     expect(shop.balance).toBe(25_000);
     expect(shop.gifts).toHaveLength(1);
-    expect(new Set(shop.items.map((item) => item.kind)).size).toBe(10);
-    /* Everything is yours but the drop, so buying can be shown. */
+    /* Launch: the ring, border and scene of each set (in_shop). */
+    expect(shop.items.map((item) => item.slug).sort()).toEqual(
+      [
+        "border-ice",
+        "border-lava-cracks",
+        "ring-frozen",
+        "ring-inferno",
+        "scene-falling-embers",
+        "scene-snow",
+      ].sort(),
+    );
+    for (const bundle of shop.bundles) expect(bundle.items).toHaveLength(3);
+    /* Everything else is yours, in the Locker, so buying can be shown. */
     expect(shop.items.find((item) => item.slug === "ring-inferno")?.owned).toBe(false);
-    expect(shop.items.find((item) => item.slug === "ring-galaxy")?.owned).toBe(true);
+    expect(shop.locker.find((item) => item.slug === "ring-galaxy")?.owned).toBe(true);
     /* Both sets at $9.99 while none of either is owned. */
-    for (const bundle of shop.bundles) expect(bundle.money?.cents, bundle.slug).toBe(999);
+    for (const bundle of shop.bundles)
+      expect(bundle.money?.cents, bundle.slug).toBe(999);
   });
 
   it("draws every demo cosmetic from real art", () => {
@@ -222,18 +247,11 @@ describe("demo mode's shop", async () => {
   it("prices everything in money too, as the migration does", () => {
     const shop = front() as Front & { emberPacks?: unknown };
     expect(shop.emberPacks).toBeUndefined();
-    const cents = (slug: string) => shop.items.find((item) => item.slug === slug)?.money?.cents;
-    expect(cents("ring-galaxy")).toBe(499);
-    expect(cents("scene-aurora")).toBe(499);
-    expect(cents("aura-hearts")).toBe(299);
-    expect(cents("border-galaxy")).toBe(299);
-    expect(cents("bg-galaxy")).toBe(299);
-    expect(cents("pattern-prism")).toBe(199);
-    expect(cents("anim-holo-flare")).toBe(199);
-    expect(cents("name-gold-name")).toBe(199);
-    expect(cents("title-collector")).toBe(99);
-    expect(cents("badge-vendor")).toBe(99);
-    expect(cents("border-holographic-chrome")).toBe(499);
+    const cents = (slug: string) =>
+      shop.items.find((item) => item.slug === slug)?.money?.cents;
+    expect(cents("ring-inferno")).toBe(499);
+    expect(cents("scene-snow")).toBe(499);
+    expect(cents("border-ice")).toBe(299);
     for (const item of shop.items) expect(item.money, item.slug).not.toBeNull();
   });
 
@@ -254,7 +272,9 @@ describe("demo mode's shop", async () => {
     })?.value as { ok: boolean; slugs: string[] };
     expect(set.ok).toBe(true);
     expect(set.slugs).not.toContain(pick!.slug);
-    expect(front().bundles.find((bundle) => bundle.slug === "frost-set")?.owned).toBe(true);
+    expect(front().bundles.find((bundle) => bundle.slug === "frost-set")?.owned).toBe(
+      true,
+    );
     expect(front().balance).toBe(before);
     const iap = read("mobile/src/cosmetic-iap.ts");
     const buy = iap.slice(iap.indexOf("export async function buyWithMoney"));
@@ -267,7 +287,11 @@ describe("cosmetics through StoreKit", async () => {
   type P = { productId: string; transactionId: string; purchaseState?: string };
   type Fake = Record<string, (...args: never[]) => unknown>;
   const mod = (await import(/* @vite-ignore */ IAP)) as {
-    confirmThenFinish: (iap: Fake, purchase: P, target: unknown) => Promise<{ kind: string }>;
+    confirmThenFinish: (
+      iap: Fake,
+      purchase: P,
+      target: unknown,
+    ) => Promise<{ kind: string }>;
     finishUnfinishedCosmetics: (iap: Fake) => Promise<number>;
     purchaseWith: (
       iap: Fake,
@@ -276,7 +300,11 @@ describe("cosmetics through StoreKit", async () => {
       point: { cents: number; label: string; appleProductId: string },
     ) => Promise<{ kind: string }>;
     readIntents: () => Promise<{ productId: string; target: unknown }[]>;
-    rememberIntent: (intent: { productId: string; target: unknown; at: number }) => Promise<void>;
+    rememberIntent: (intent: {
+      productId: string;
+      target: unknown;
+      at: number;
+    }) => Promise<void>;
   };
   const PRODUCT = "gg.cardflare.app.cosmetic.499";
   const point = { cents: 499, label: "$4.99", appleProductId: PRODUCT };
@@ -292,10 +320,14 @@ describe("cosmetics through StoreKit", async () => {
       order.push("finish");
     });
     expect(
-      await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "ring-inferno" }),
+      await mod.confirmThenFinish({ finishTransaction }, purchase, {
+        slug: "ring-inferno",
+      }),
     ).toEqual({ kind: "bought", slugs: ["ring-inferno"] });
     expect(order).toEqual(["confirm", "finish"]);
-    expect(confirmAppleCosmetic).toHaveBeenLastCalledWith("2000000123", { slug: "ring-inferno" });
+    expect(confirmAppleCosmetic).toHaveBeenLastCalledWith("2000000123", {
+      slug: "ring-inferno",
+    });
     expect(finishTransaction).toHaveBeenCalledWith({ purchase, isConsumable: true });
   });
 
@@ -308,16 +340,18 @@ describe("cosmetics through StoreKit", async () => {
       mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" }),
     ).rejects.toThrow();
     confirmAppleCosmetic.mockImplementationOnce(async () => ({ ok: false }));
-    expect((await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" })).kind).toBe(
-      "unconfirmed",
-    );
+    expect(
+      (await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" }))
+        .kind,
+    ).toBe("unconfirmed");
     expect(finishTransaction).not.toHaveBeenCalled();
     confirmAppleCosmetic.mockImplementationOnce(async () => {
       throw new FakeApiError(400);
     });
-    expect((await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" })).kind).toBe(
-      "refused",
-    );
+    expect(
+      (await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" }))
+        .kind,
+    ).toBe("refused");
     expect(finishTransaction).toHaveBeenCalledTimes(1);
   });
 
@@ -326,7 +360,10 @@ describe("cosmetics through StoreKit", async () => {
     let seen: unknown[] = [];
     const listeners: ((p: P) => void)[] = [];
     const finishTransaction = vi.fn(async () => {});
-    confirmAppleCosmetic.mockImplementationOnce(async () => ({ ok: true, slugs: ["scene-snow"] }));
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({
+      ok: true,
+      slugs: ["scene-snow"],
+    }));
     const iap = {
       purchaseUpdatedListener: (fn: (p: P) => void) => {
         listeners.push(fn);
@@ -340,11 +377,22 @@ describe("cosmetics through StoreKit", async () => {
           request: { apple: { sku: PRODUCT, appAccountToken: "player-uuid" } },
           type: "in-app",
         });
-        setTimeout(() => listeners.forEach((fn) => fn({ productId: PRODUCT, transactionId: "77" })), 0);
+        setTimeout(
+          () =>
+            listeners.forEach((fn) => fn({ productId: PRODUCT, transactionId: "77" })),
+          0,
+        );
       },
     };
-    const outcome = await mod.purchaseWith(iap as never, "player-uuid", { slug: "scene-snow" }, point);
-    expect(seen).toEqual([expect.objectContaining({ productId: PRODUCT, target: { slug: "scene-snow" } })]);
+    const outcome = await mod.purchaseWith(
+      iap as never,
+      "player-uuid",
+      { slug: "scene-snow" },
+      point,
+    );
+    expect(seen).toEqual([
+      expect.objectContaining({ productId: PRODUCT, target: { slug: "scene-snow" } }),
+    ]);
     expect(outcome.kind).toBe("bought");
     expect(confirmAppleCosmetic).toHaveBeenLastCalledWith("77", { slug: "scene-snow" });
     expect(finishTransaction).toHaveBeenCalledTimes(1);
@@ -356,8 +404,15 @@ describe("cosmetics through StoreKit", async () => {
     storage.clear();
     confirmAppleCosmetic.mockReset();
     const finishTransaction = vi.fn(async () => {});
-    const stranger: P = { productId: "gg.cardflare.app.cosmetic.199", transactionId: "88" };
-    const pending: P = { productId: PRODUCT, transactionId: "90", purchaseState: "pending" };
+    const stranger: P = {
+      productId: "gg.cardflare.app.cosmetic.199",
+      transactionId: "88",
+    };
+    const pending: P = {
+      productId: PRODUCT,
+      transactionId: "90",
+      purchaseState: "pending",
+    };
     const iap = {
       getAvailablePurchases: async () => [stranger, pending, purchase],
       finishTransaction,
@@ -367,11 +422,20 @@ describe("cosmetics through StoreKit", async () => {
     expect(confirmAppleCosmetic).not.toHaveBeenCalled();
     expect(finishTransaction).not.toHaveBeenCalled();
 
-    await mod.rememberIntent({ productId: PRODUCT, target: { bundle: "inferno-set" }, at: Date.now() });
-    confirmAppleCosmetic.mockImplementationOnce(async () => ({ ok: true, slugs: ["ring-inferno"] }));
+    await mod.rememberIntent({
+      productId: PRODUCT,
+      target: { bundle: "inferno-set" },
+      at: Date.now(),
+    });
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({
+      ok: true,
+      slugs: ["ring-inferno"],
+    }));
     expect(await mod.finishUnfinishedCosmetics(iap)).toBe(1);
     expect(confirmAppleCosmetic).toHaveBeenCalledTimes(1);
-    expect(confirmAppleCosmetic).toHaveBeenCalledWith("2000000123", { bundle: "inferno-set" });
+    expect(confirmAppleCosmetic).toHaveBeenCalledWith("2000000123", {
+      bundle: "inferno-set",
+    });
     expect(finishTransaction).toHaveBeenCalledTimes(1);
     expect(finishTransaction).toHaveBeenCalledWith({ purchase, isConsumable: true });
     expect(await mod.readIntents()).toEqual([]);

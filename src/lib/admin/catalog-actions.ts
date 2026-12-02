@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 
 import { getViewer } from "@/lib/auth/session";
 import { text } from "@/lib/form-value";
-import { deleteCosmetic, renameCosmetic, setCosmeticStatus } from "./catalog";
+import {
+  deleteCosmetic,
+  renameCosmetic,
+  setCosmeticInShop,
+  setCosmeticStatus,
+} from "./catalog";
 import {
   createPackSet,
   deletePackSet,
@@ -14,6 +19,7 @@ import {
   updatePackSet,
 } from "./pack-sets";
 import {
+  cosmeticInShopSchema,
   cosmeticStatusSchema,
   deleteCosmeticSchema,
   packSetEditSchema,
@@ -78,6 +84,31 @@ export async function setCosmeticStatusAction(
       parsed.data.status === "live"
         ? "Live. Players can see it now."
         : "Back behind the scenes.",
+  };
+}
+
+/**
+ * The shop's switch for one cosmetic (2026-12-03): the founder launches
+ * with six and "turns on" the rest when he wants. Owners keep it either way.
+ */
+export async function setCosmeticInShopAction(
+  _previous: CatalogState,
+  formData: FormData,
+): Promise<CatalogState> {
+  if (!(await isAdmin())) return REFUSED;
+  const parsed = cosmeticInShopSchema.safeParse({
+    slug: text(formData, "slug"),
+    inShop: text(formData, "inShop"),
+  });
+  if (!parsed.success) return REFUSED;
+  const on = parsed.data.inShop === "on";
+  if (!(await setCosmeticInShop(parsed.data.slug, on))) {
+    return { status: "error", message: GENERIC_ERROR };
+  }
+  refresh();
+  return {
+    status: "done",
+    message: on ? "In the shop now." : "Out of the shop. Owners keep it.",
   };
 }
 

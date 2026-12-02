@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { CosmeticFilm } from "@/components/players/cosmetic-film";
 import type { CosmeticArtFileRef } from "@/components/players/cosmetic-art";
 import type { EquipKind } from "@/lib/players/equips";
+import { isShippedFile, shippedArt } from "@/lib/players/shipped-art";
 import { BADGE_MARK_FALLBACK, BADGE_MARKS, titleWords } from "@/lib/players/worn-words";
 
 export { titleWords };
@@ -92,7 +93,9 @@ export function WornCardShell({
   /* A Rive border, pattern or animation plays over the card face. Each
      is its own layer, so a Rive foil and a CSS border still mix. */
   const films = (["border", "pattern", "animation"] as const).flatMap((kind) => {
-    const film = rive?.[kind] ?? null;
+    /* A shipped drawing (the Ice border) is drawn by slug when the
+       catalogue sent no file, over the CSS edge it sits on. */
+    const film = rive?.[kind] ?? shippedArt(worn[kind]);
     return film ? [{ kind, film }] : [];
   });
 
@@ -123,7 +126,7 @@ export function WornCardShell({
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
           aria-hidden="true"
         >
-          <CosmeticFilm art={film} fit="cover" />
+          <CosmeticFilm art={film} fit={isShippedFile(film) ? "fill" : "cover"} />
         </span>
       ))}
     </span>
@@ -132,7 +135,9 @@ export function WornCardShell({
 
 /** Background and scene, over and behind a profile block. */
 export function WornSceneLayer({ worn, rive }: { worn: Worn; rive?: WornArt }) {
-  const film = rive?.scene ?? null;
+  /* Snow and Falling Embers are drawings that ship in the repo: the
+     slug is enough, with or without the catalogue's file. */
+  const film = rive?.scene ?? shippedArt(worn.scene);
 
   if (film) {
     return (
@@ -140,7 +145,15 @@ export function WornSceneLayer({ worn, rive }: { worn: Worn; rive?: WornArt }) {
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
         aria-hidden="true"
       >
-        <CosmeticFilm art={film} fit="cover" />
+        {isShippedFile(film) ? (
+          /* The top of the block only, never taller than 4:3
+             (SCENE_MAX_ASPECT): a tall block would scale it by height. */
+          <span className="absolute top-0 left-0 block aspect-[3/4] max-h-full w-full">
+            <CosmeticFilm art={film} fit="fill" />
+          </span>
+        ) : (
+          <CosmeticFilm art={film} fit="cover" />
+        )}
       </span>
     );
   }

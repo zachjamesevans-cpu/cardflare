@@ -204,3 +204,36 @@ describe("the shop", () => {
     expect(read("src/app/api/v1/shop/route.ts")).toContain("readJsonPayload(request)");
   });
 });
+
+describe("launching with six (in_shop)", () => {
+  const migration = read("supabase/migrations/20261203170000_launch_six.sql");
+
+  it("sells only the Fire & Ice ring, border and scene, and deletes nothing", () => {
+    for (const slug of [
+      "ring-inferno",
+      "border-lava-cracks",
+      "scene-falling-embers",
+      "ring-frozen",
+      "border-ice",
+      "scene-snow",
+    ]) {
+      expect(migration).toContain(`'${slug}'`);
+    }
+    expect(migration).not.toMatch(/\bdelete\b/i);
+    expect(migration).toContain("in_shop boolean not null default true");
+  });
+
+  it("keeps everything owned in the Locker while the shop sells only what is switched on", () => {
+    const shop = read("src/lib/shop/shop.ts");
+    expect(shop).toContain("item.price > 0 && inShop.has(item.slug)");
+    expect(shop).toContain("const locker = everything.filter((item) => item.owned);");
+  });
+
+  it("gives the founder a switch per cosmetic in the console", () => {
+    expect(read("src/lib/admin/catalog-actions.ts")).toContain(
+      "export async function setCosmeticInShopAction(",
+    );
+    const browser = read("src/components/admin/catalog-browser.tsx");
+    expect(browser).toContain('"Take out of shop" : "Put in shop"');
+  });
+});

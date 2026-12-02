@@ -187,7 +187,14 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
       },
     ];
   });
-  const items = everything.filter((item) => item.price > 0);
+  /* For sale: priced, and switched on in the shop (in_shop, the admin
+     console's switch). Owners keep everything either way. */
+  const inShop = new Set(
+    (catalog.data ?? [])
+      .filter((row) => (row as typeof row & { in_shop?: boolean }).in_shop !== false)
+      .map((row) => row.slug),
+  );
+  const items = everything.filter((item) => item.price > 0 && inShop.has(item.slug));
   const locker = everything.filter((item) => item.owned);
   const bySlug = new Map(items.map((item) => [item.slug, item]));
 
@@ -406,14 +413,20 @@ export async function giftShopItem(
   const [{ data: item }, { data: receiver }] = await Promise.all([
     admin
       .from("cosmetics")
-      .select("slug, name, kind, cost_embers, status")
+      .select("*")
       .eq("slug", slug)
       .eq("status", "live")
       .gt("cost_embers", 0)
       .maybeSingle(),
     admin.from("players").select("id").eq("id", toPlayerId).maybeSingle(),
   ]);
-  if (!item || !isShopKind(item.kind)) return "not-for-sale";
+  if (
+    !item ||
+    !isShopKind(item.kind) ||
+    (item as typeof item & { in_shop?: boolean }).in_shop === false
+  ) {
+    return "not-for-sale";
+  }
   if (!receiver) return "not-allowed";
   if (ownsCosmetic(item, await ownedCosmetics(toPlayerId))) return "they-own-it";
 

@@ -79,7 +79,7 @@ export function siteOrigins(): string[] {
  * the absolute URL the API hands us is reduced to one here. A file
  * somewhere else draws nothing rather than being pointed at.
  */
-export function playerUrl(art: ArtFile): string | null {
+export function playerUrl(art: ArtFile, fit?: "fill"): string | null {
   let path: string;
   try {
     /* Seeded art can arrive as "/cosmetics/x.svg" (the customize route
@@ -95,18 +95,30 @@ export function playerUrl(art: ArtFile): string | null {
   const query = new URLSearchParams({ src: path, kind: art.kind });
   if (art.artboard) query.set("artboard", art.artboard);
   if (art.stateMachine) query.set("machine", art.stateMachine);
+  /* A shipped scene or border fills its box and places itself
+     (shipped-art.ts); everything else keeps the player's default. */
+  if (fit) query.set("fit", fit);
 
   return `${API_BASE}/cosmetic-player?${query.toString()}`;
 }
 
 export function CosmeticFilm({
   art,
-  size,
+  size = 0,
+  width = size,
+  height = size,
+  fit,
   onReady,
   onFailed,
 }: {
   art: ArtFile;
-  size: number;
+  /** A square film: a ring or an aura. */
+  size?: number;
+  /** A film that is not square: a scene over a block, a border on a card. */
+  width?: number;
+  height?: number;
+  /** "fill" for a drawing that places itself in any box (shipped-art.ts). */
+  fit?: "fill";
   /** The page has loaded: whatever stood in for the art can go. */
   onReady?: () => void;
   /** It will not load: keep whatever stands in for it. */
@@ -114,7 +126,7 @@ export function CosmeticFilm({
 }) {
   const [failed, setFailed] = useState(false);
 
-  const player = playerUrl(art);
+  const player = playerUrl(art, fit);
   if (failed || !player) return null;
 
   const fail = () => {
@@ -125,7 +137,7 @@ export function CosmeticFilm({
   return (
     <View
       pointerEvents="none"
-      style={{ width: size, height: size, backgroundColor: "transparent" }}
+      style={{ width, height, backgroundColor: "transparent" }}
     >
       <WebView
         source={{ uri: player }}
@@ -194,7 +206,7 @@ export function CosmeticFilm({
           if (!event.nativeEvent.loading) onReady?.();
         }}
         androidLayerType="hardware"
-        style={{ width: size, height: size, backgroundColor: "transparent" }}
+        style={{ width, height, backgroundColor: "transparent" }}
         containerStyle={{ backgroundColor: "transparent" }}
       />
     </View>

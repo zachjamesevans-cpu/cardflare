@@ -30,7 +30,7 @@ export type { DailyOffer, DailyShelf } from "./daily-shop-rules";
 async function pool() {
   const { data, error } = await getSupabaseAdmin()
     .from("cosmetics")
-    .select("slug, kind, name, description, cost_embers, requires_earned")
+    .select("*")
     .eq("status", "live")
     .gt("cost_embers", 0)
     .in("kind", [...EQUIP_KINDS]);
@@ -38,7 +38,10 @@ async function pool() {
     console.error("Could not read the daily shop's pool", error);
     return [];
   }
-  return data ?? [];
+  /* Only what the shop sells (in_shop, 20261203170000). */
+  return (data ?? []).filter(
+    (row) => (row as typeof row & { in_shop?: boolean }).in_shop !== false,
+  );
 }
 
 /** Today's shelf, with what the player already owns marked. */

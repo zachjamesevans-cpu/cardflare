@@ -76,7 +76,12 @@ export default async function CosmeticPlayerPage({
   const kind = src ? artKind(one(params.kind), src) : null;
   const artboard = one(params.artboard) ?? null;
   const stateMachine = one(params.machine) ?? null;
-  const cover = one(params.fit) === "cover";
+  const fitParam = one(params.fit);
+  const cover = fitParam === "cover";
+  /* `fill`: the drawing gets the whole box and its own
+     preserveAspectRatio places it (the shipped scenes and the ice
+     border, src/lib/players/shipped-art.ts). */
+  const objectFit = cover ? "cover" : fitParam === "fill" ? "fill" : "contain";
 
   return (
     <>
@@ -91,7 +96,7 @@ export default async function CosmeticPlayerPage({
         body { display: block !important; }
         .cf-art { position: fixed; inset: 0; width: 100%; height: 100%;
                   border: 0; background: transparent; display: block;
-                  pointer-events: none; object-fit: ${cover ? "cover" : "contain"}; }
+                  pointer-events: none; object-fit: ${objectFit}; }
       `}</style>
 
       {/* A missing or disallowed src draws nothing, the same failure an
