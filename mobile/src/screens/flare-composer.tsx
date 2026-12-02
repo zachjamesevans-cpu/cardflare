@@ -14,9 +14,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -28,7 +30,9 @@ import type { StackParams, TabParams } from "../../App";
 import {
   ApiError,
   type FeedEntry,
+  type CardPagePlayer,
   friendlyError,
+  getCardPage,
   getHunts,
   getMe,
   getNearbySettings,
@@ -52,6 +56,8 @@ import { LOCAL_ENABLED } from "../local-enabled";
 import { NearbyCard } from "../nearby";
 import type { PostRef } from "../post-social";
 import { postSummary } from "../post-summary";
+import { PlayerAvatar } from "../player-avatar";
+import { whoHasItLine } from "../who-has-it-copy";
 import { RemoteImage } from "../remote-image";
 import { Stepper } from "../stepper";
 import { colors, gutter, spacing } from "../theme";
@@ -216,6 +222,15 @@ export function FlareComposer({
   const inSheet = useRoute().name === "Compose";
   const insets = useSafeAreaInsets();
   const tabInset = useTabBarInset();
+  /* A drag down on the sheet's grabber closes it. */
+  const grabber = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 60 || g.vy > 0.6) navigation.goBack();
+      },
+    }),
+  ).current;
 
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [previewing, setPreviewing] = useState(false);
@@ -508,11 +523,11 @@ export function FlareComposer({
           cardNote: item.cardNote?.trim() || null,
         })),
         hunt: draft.hunt?.kind === "existing" ? { id: draft.hunt.id } : null,
-        /* No "Trade or cash" choice any more: the founder, "people can type
-           that on their own. it will free up space." Every post is the plain
-           default, open to trade, and a draft saved before still posts that. */
-        acceptsTrade: true,
-        acceptsCash: false,
+        /* Trade, Cash or Either, from the chips (2026-12-01). The founder
+           had taken the choice out to free space ("people can type that on
+           their own"); it came back as three small chips. */
+        acceptsTrade: draft.acceptsTrade,
+        acceptsCash: draft.acceptsCash,
         latitude: at?.latitude,
         longitude: at?.longitude,
       });
@@ -616,7 +631,7 @@ export function FlareComposer({
     }
   };
 
-  return (
+  const body = (
     <ScrollView
       /* In the fitted sheet: exactly its contents' height, so the sheet
          sizes to it. Stacked over a card's sheet it otherwise took a
@@ -644,7 +659,6 @@ export function FlareComposer({
           scroll view itself. Absolute, so it takes no place in the gap. */}
       {/* Run on past the contents, so the sheet's last strip under
           Preview is glass too. */}
-      {inSheet ? <Frosted style={{ bottom: -600 }} /> : null}
       {posted ? (
         <Card>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
@@ -816,6 +830,24 @@ export function FlareComposer({
                 </CardOverlay>
               ) : null}
 
+              {/* Who answers this, by face (2026-12-01): the payoff of
+                  posting, before it is posted. */}
+              {draft.items.length > 0 ? (
+                <WhoHasIt
+                  cardIds={draft.items.map((item) => item.cardId)}
+                  firstName={draft.items[0]?.name ?? ""}
+                  intent={draft.intent}
+                />
+              ) : null}
+
+              {/* Trade, Cash or Either, one tap (2026-12-01), the caption
+                  for anything more. */}
+              <TermsChips
+                trade={draft.acceptsTrade}
+                cash={draft.acceptsCash}
+                onChange={(trade, cash) => patch({ acceptsTrade: trade, acceptsCash: cash })}
+              />
+
               <Input
                 value={draft.caption}
                 onChangeText={(caption) => patch({ caption })}
@@ -831,23 +863,13 @@ export function FlareComposer({
               {LOCAL_ENABLED && draftKey && draftKey !== "guest" ? <NearbyRow /> : null}
 
               <ErrorLine message={error} />
-              {/* Post first, the one thing this screen is for; Preview
-                  second and optional. The website's compose step has
-                  the same two, in the same order, saying the same words. */}
+              {/* Post, the one thing this screen is for. No Preview
+                  (2026-12-01): "nobody needs to preview their flare". */}
               <AsyncButton
                 label="Post flare"
                 pendingLabel="Posting…"
                 disabled={draft.items.length === 0 || posting}
                 onPress={post}
-              />
-              <Button
-                label="Preview"
-                variant="secondary"
-                disabled={draft.items.length === 0 || posting}
-                onPress={() => {
-                  setEditing(null);
-                  setPreviewing(true);
-                }}
               />
               {draft.items.length === 0 ? (
                 <Muted>Add at least one card to post.</Muted>
@@ -875,6 +897,48 @@ export function FlareComposer({
       {footer}
 
     </ScrollView>
+  );
+
+  if (!inSheet) return body;
+
+  /*
+   * The sheet, anchored to the bottom edge (2026-12-01): "it's cut off at
+   * bottom, should just be a slide up from bottom". It slides up from the
+   * screen's foot (App.tsx), its glass runs to the edge, and a tap above
+   * it or a drag down on the grabber closes it.
+   */
+  return (
+    <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <Pressable
+        style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.35)" }]}
+        onPress={() => navigation.goBack()}
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+      />
+      <View
+        style={{
+          maxHeight: "92%",
+          borderTopLeftRadius: 22,
+          borderTopRightRadius: 22,
+          overflow: "hidden",
+        }}
+      >
+        <Frosted />
+        <View
+          {...grabber.panHandlers}
+          style={{ alignItems: "center", paddingTop: spacing(2), gap: spacing(2) }}
+        >
+          <View
+            style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.textMuted }}
+          />
+          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}>
+            Post a Flare
+          </Text>
+          <View style={{ alignSelf: "stretch", height: 1, backgroundColor: colors.border }} />
+        </View>
+        {body}
+      </View>
+    </View>
   );
 }
 
@@ -1184,8 +1248,8 @@ export function FlareComposerPreview({
     direction: draft.intent,
     deckLabel: huntName,
     postedAt: new Date().toISOString(),
-    acceptsTrade: true,
-    acceptsCash: false,
+    acceptsTrade: draft.acceptsTrade,
+    acceptsCash: draft.acceptsCash,
     note: draft.caption.trim() || null,
     offers: 0,
     hunt:
@@ -1263,3 +1327,130 @@ const sheetCard = {
   borderWidth: 0,
   paddingHorizontal: 0,
 } as const;
+
+/** Trade · Cash · Either: how the poster will settle, one tap. */
+function TermsChips({
+  trade,
+  cash,
+  onChange,
+}: {
+  trade: boolean;
+  cash: boolean;
+  onChange: (trade: boolean, cash: boolean) => void;
+}) {
+  const options: { label: string; trade: boolean; cash: boolean }[] = [
+    { label: "Trade", trade: true, cash: false },
+    { label: "Cash", trade: false, cash: true },
+    { label: "Either", trade: true, cash: true },
+  ];
+  return (
+    <View style={{ flexDirection: "row", gap: spacing(2) }}>
+      {options.map((option) => {
+        const on = option.trade === trade && option.cash === cash;
+        return (
+          <Tap
+            key={option.label}
+            onPress={() => onChange(option.trade, option.cash)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={{
+              flex: 1,
+              alignItems: "center",
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: on ? colors.accent : colors.border,
+              backgroundColor: on ? colors.accent : "transparent",
+              paddingVertical: spacing(2),
+            }}
+          >
+            <Text
+              style={{
+                color: on ? colors.accentContrast : colors.textSecondary,
+                fontSize: 14,
+                fontWeight: "700",
+              }}
+            >
+              {option.label}
+            </Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Who answers this Flare, by face (2026-12-01): for a want, the players
+ * who have the card in a binder up for trade (near you when the card
+ * page knows where you are); for a have, the players after it. The card
+ * page's own lists (getCardPage), the first three cards' worth.
+ */
+function WhoHasIt({
+  cardIds,
+  firstName,
+  intent,
+}: {
+  cardIds: string[];
+  firstName: string;
+  intent: "want" | "showcase";
+}) {
+  const [people, setPeople] = useState<CardPagePlayer[] | null>(null);
+  const [near, setNear] = useState(false);
+  const ids = [...new Set(cardIds)].slice(0, 3);
+  const key = ids.join("|");
+  useEffect(() => {
+    let live = true;
+    setPeople(null);
+    Promise.allSettled(ids.map((id) => getCardPage(id)))
+      .then((answers) => {
+        if (!live) return;
+        const seen = new Map<string, CardPagePlayer>();
+        let located = false;
+        for (const answer of answers) {
+          if (answer.status !== "fulfilled") continue;
+          const page = answer.value.page;
+          located = located || Boolean(page.located);
+          const list = intent === "want" ? page.holders : page.hunters;
+          for (const entry of list) seen.set(entry.player.playerId, entry.player);
+        }
+        setPeople([...seen.values()]);
+        setNear(located);
+      })
+      .catch(() => {
+        if (live) setPeople([]);
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, intent]);
+  if (people === null) return null;
+  const line = whoHasItLine({
+    names: people.map((person) => person.displayName),
+    near,
+    cardCount: cardIds.length,
+    firstName,
+    intent,
+  });
+  if (!line) return null;
+  if (people.length === 0) return <Muted>{line}</Muted>;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+      <View style={{ flexDirection: "row" }}>
+        {people.slice(0, 3).map((person, index) => (
+          <View key={person.playerId} style={{ marginLeft: index === 0 ? 0 : -8 }}>
+            <PlayerAvatar
+              displayName={person.displayName}
+              seed={person.playerId}
+              avatarUrl={person.avatarUrl}
+              size={26}
+            />
+          </View>
+        ))}
+      </View>
+      <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}>
+        {line}
+      </Text>
+    </View>
+  );
+}

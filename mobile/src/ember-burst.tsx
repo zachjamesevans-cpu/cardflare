@@ -407,3 +407,57 @@ function ChipSpark({
     />
   );
 }
+
+/**
+ * The moment a Flare goes up (2026-12-01): the check pops and eight
+ * sparks fly off it, once. No number - posting earns no Embers
+ * (ember-rules.ts) - just the feeling that it landed.
+ */
+export function PostedSpark() {
+  const pop = useSharedValue(0.3);
+  const fly = useSharedValue(0);
+  useEffect(() => {
+    pop.value = withSequence(
+      withTiming(1.35, { duration: 240, easing: EASE }),
+      withTiming(1, { duration: 220, easing: EASE }),
+    );
+    fly.value = withDelay(80, withTiming(1, { duration: 650, easing: EASE }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  return (
+    <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
+      {Array.from({ length: CHIP_SPARKS }, (_, index) => (
+        <PostedSparkDot key={index} index={index} fly={fly} />
+      ))}
+      <Animated.View style={popStyle}>
+        <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+      </Animated.View>
+    </View>
+  );
+}
+
+function PostedSparkDot({
+  index,
+  fly,
+}: {
+  index: number;
+  fly: ReturnType<typeof useSharedValue<number>>;
+}) {
+  const angle = (index / CHIP_SPARKS) * Math.PI * 2;
+  const style = useAnimatedStyle(() => ({
+    opacity: fly.value > 0 && fly.value < 1 ? 1 - fly.value : 0,
+    transform: [
+      { translateX: Math.cos(angle) * 22 * fly.value },
+      { translateY: Math.sin(angle) * 22 * fly.value },
+    ],
+  }));
+  return (
+    <Animated.View
+      style={[
+        { position: "absolute", width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accent },
+        style,
+      ]}
+    />
+  );
+}

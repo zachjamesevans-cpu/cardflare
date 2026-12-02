@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 import { CheckCircle2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -36,7 +38,20 @@ export function PostedLine() {
       role="status"
       className="cf-sheet-backdrop-in fixed inset-x-4 top-20 z-[60] mx-auto flex max-w-md items-center gap-2.5 rounded-[14px] border border-accent/40 bg-elevated px-4 py-3 shadow-[var(--shadow-panel)]"
     >
-      <CheckCircle2 className="size-5 shrink-0 text-accent" aria-hidden="true" />
+      {/* It landed: the check pops and sparks fly (2026-12-01). */}
+      <span
+        className="relative flex size-5 shrink-0 items-center justify-center"
+        aria-hidden="true"
+      >
+        {Array.from({ length: 8 }, (_, index) => (
+          <span
+            key={index}
+            className="cf-posted-spark absolute size-1 rounded-full bg-accent"
+            style={{ "--a": `${index * 45}deg` } as React.CSSProperties}
+          />
+        ))}
+        <CheckCircle2 className="cf-posted-pop size-5 text-accent" />
+      </span>
       <span className="flex min-w-0 flex-col">
         <span className="font-extrabold text-accent">Your Flare is up</span>
         {note && <span className="text-sm text-text-secondary">{note}</span>}

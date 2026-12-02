@@ -1413,15 +1413,17 @@ function AppGates() {
                founder, "there is no need for this screen to extend so far
                vertically ... it should slide up just below the preview
                button." iOS's form sheet, fitted to its contents. */
+            /* Our own sheet, anchored to the bottom edge (2026-12-01): iOS
+               floats a part-height form sheet above the bottom, which read
+               as cut off. "should just be a slide up from bottom". It
+               draws its own grabber and title (flare-composer.tsx). */
             options={{
               title: "Post a Flare",
-              presentation: "formSheet",
-              /* See-through, so its frosted glass shows what is behind. */
+              headerShown: false,
+              presentation: "transparentModal",
+              animation: "slide_from_bottom",
               contentStyle: { backgroundColor: "transparent" },
-              sheetAllowedDetents: "fitToContents",
-              sheetGrabberVisible: true,
-              sheetCornerRadius: 22,
-              gestureEnabled: true,
+              gestureEnabled: false,
             }}
           />
           <Stack.Screen

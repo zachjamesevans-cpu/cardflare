@@ -150,6 +150,43 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   if (method !== "GET" || !value || typeof value !== "object") return value;
   const body = value as Record<string, unknown>;
 
+  /* A card's page in demo mode: a few made-up players who have it and
+     are after it, so "Maya and 2 others near you have it" shows on the
+     composer (2026-12-01). Real lists are kept when they say anything. */
+  if (/^\/api\/v1\/cards\/[^/]+\/page$/.test(route)) {
+    const page = body.page as
+      | { located?: boolean; holders?: unknown[]; hunters?: unknown[] }
+      | undefined;
+    if (page) {
+      const face = (key: keyof typeof PEOPLE) => ({
+        playerId: PEOPLE[key].playerId,
+        displayName: PEOPLE[key].displayName,
+        avatarUrl: PEOPLE[key].avatarUrl,
+        frame: null,
+        ring: null,
+        aura: null,
+      });
+      page.located = true;
+      if (!page.holders?.length) {
+        page.holders = (["maya", "kaito", "hana"] as const).map((key, index) => ({
+          player: face(key),
+          milesLabel: `${index + 1} mi`,
+        }));
+      }
+      if (!page.hunters?.length) {
+        page.hunters = (["jordan", "priya"] as const).map((key) => ({
+          player: face(key),
+          milesLabel: "2 mi",
+          postId: null,
+          huntId: null,
+          printingLabel: null,
+          quantity: 1,
+        }));
+      }
+    }
+    return body;
+  }
+
   if (route === "/api/v1/me") {
     if (Array.isArray(body.wants)) {
       body.wants = (body.wants as { id: string; cardId: string; direction?: string }[]).filter(

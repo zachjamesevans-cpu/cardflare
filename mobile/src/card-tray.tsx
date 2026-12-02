@@ -62,8 +62,11 @@ import { Tap } from "./ui";
  * the row if it likes, because the founder wanted that "just for fun".
  */
 
-const TILE_W = 64;
-const TILE_H = 90;
+/* Twice the old size (2026-12-01): "there's some space to increase card
+   size here ... and the height of the 'add card' button". A card's own
+   shape, 63 by 88. */
+const TILE_W = 128;
+const TILE_H = 179;
 const GAP = spacing(2);
 const SLOT = TILE_W + GAP;
 /* The row's own vertical padding: the overlay starts level with it. */
