@@ -1,7 +1,7 @@
 import { subscriptionFacts } from "@/lib/billing/reconcile";
 import type { StripeSubscriptionObject } from "@/lib/billing/stripe";
 import { verifyStripeSignature } from "@/lib/billing/stripe-webhook";
-import { creditStripeEmbers } from "@/lib/shop/ember-purchases";
+import { creditStripeCosmetic } from "@/lib/shop/cosmetic-purchases";
 import { notifyTrialChange, trialChangeFor } from "@/lib/billing/trial-alerts";
 import {
   markStripeSubscriptionCanceled,
@@ -104,11 +104,11 @@ export async function POST(request: Request): Promise<Response> {
       break;
     }
 
-    /* Embers bought on the website (2026-12-03): a one-off payment, so
-       this is the only event that carries it. Not ours: ignored. */
+    /* A cosmetic bought with money on the website (2026-12-03): a
+       one-off payment, so this is the only event that carries it. */
     case "checkout.session.completed": {
-      if (!(await creditStripeEmbers(event.data.object))) {
-        return new Response("Could not credit the Embers", { status: 500 });
+      if (!(await creditStripeCosmetic(event.data.object))) {
+        return new Response("Could not hand over the cosmetic", { status: 500 });
       }
       break;
     }

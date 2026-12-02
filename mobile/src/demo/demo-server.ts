@@ -34,13 +34,12 @@ import {
 } from "./demo-support";
 import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./demo-offers";
 import { PEOPLE } from "./demo-people";
-import { EMBER_PACKS } from "../shop-rules";
 import { shippedRingArt } from "../wrap-rings";
 import {
-  demoAddEmbers,
   demoBalance,
   demoBundlePieces,
   demoBuyPack,
+  demoBuyWithMoney,
   demoGiftsSeen,
   demoOpenPack,
   demoOwns,
@@ -629,13 +628,16 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         return ok();
     }
   }
-  if (route === "/api/v1/embers/apple") {
-    /* Demo's "purchase": embers-iap.ts never opens StoreKit in demo and
-       sends "demo:<pack id>" here instead, credited on the spot. */
-    const id = String(input.transactionId ?? "").replace(/^demo:/, "");
-    const pack = EMBER_PACKS.find((each) => each.id === id);
-    if (pack) demoAddEmbers(pack.embers);
-    return ok({ embers: pack?.embers ?? 0 });
+  if (route === "/api/v1/shop/apple") {
+    /* Demo's "purchase": cosmetic-iap.ts never opens StoreKit in demo
+       and sends "demo:<product id>" here instead, handed over on the
+       spot. */
+    const slugs = demoBuyWithMoney({
+      slug: typeof input.slug === "string" ? input.slug : undefined,
+      bundle: typeof input.bundle === "string" ? input.bundle : undefined,
+    });
+    if (!slugs) return { value: { ok: false, reason: "not-for-sale" } };
+    return ok({ slugs });
   }
   if (route === "/api/v1/packs") {
     if (input.action === "buy") {

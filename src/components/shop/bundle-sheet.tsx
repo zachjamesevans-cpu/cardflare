@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 
@@ -14,8 +13,6 @@ import { buyShopBundleAction, wearBundleAction } from "@/lib/shop/shop-actions";
 import {
   boughtLine,
   bundleSize,
-  buyLabel,
-  GET_EMBERS,
   IN_THIS_SET,
   KIND_SINGULAR,
   NOT_ENOUGH,
@@ -26,27 +23,31 @@ import {
   TRY_IT_ON,
   WEAR_SET,
 } from "@/lib/shop/shop-rules";
+import { BuyButtons } from "./buy-buttons";
 import { LookPreview } from "./look-preview";
 import { Price } from "./price";
-import { wearing, type ArtMap, type Look, type ShopOwner } from "./types";
+import { bare, onlyThese, type ArtMap, type ShopOwner } from "./types";
 
 /**
- * A bundle, up close: every piece tried on the viewer at once, the
- * price of only what is left to own, Buy, then "Wear the set".
+ * A bundle, up close: its pieces tried on the viewer together and
+ * nothing else they wear (onlyThese), the
+ * price of only what is left to own, Buy (money or Embers, BuyButtons),
+ * then "Wear the set".
  */
 export function BundleSheet({
   bundle,
   items,
   owner,
-  look,
   art,
+  balance,
   onClose,
 }: {
   bundle: ShopBundle | null;
   items: Map<string, ShopItem>;
   owner: ShopOwner;
-  look: Look;
   art: ArtMap;
+  /** The spendable balance, to say when Embers will not cover it. */
+  balance: number;
   onClose: () => void;
 }) {
   return (
@@ -62,8 +63,8 @@ export function BundleSheet({
           bundle={bundle}
           items={items}
           owner={owner}
-          look={look}
           art={art}
+          balance={balance}
         />
       )}
     </Sheet>
@@ -74,23 +75,19 @@ function BundleBody({
   bundle,
   items,
   owner,
-  look,
   art,
+  balance,
 }: {
   bundle: ShopBundle;
   items: Map<string, ShopItem>;
   owner: ShopOwner;
-  look: Look;
   art: ArtMap;
+  balance: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [ownedNow, setOwnedNow] = useState(bundle.owned);
-  const [note, setNote] = useState<{
-    tone: "good" | "bad";
-    text: string;
-    embersLink?: boolean;
-  } | null>(null);
+  const [note, setNote] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const pieces = bundle.items.flatMap((slug) => {
     const item = items.get(slug);
     return item ? [item] : [];
@@ -104,7 +101,7 @@ function BundleBody({
         setOwnedNow(true);
         setNote({ tone: "good", text: boughtLine(bundle.name) });
       } else if (outcome === "too-expensive")
-        setNote({ tone: "bad", text: NOT_ENOUGH, embersLink: true });
+        setNote({ tone: "bad", text: NOT_ENOUGH });
       else if (outcome === "not-for-sale") setNote({ tone: "bad", text: NOT_FOR_SALE });
       else setNote({ tone: "bad", text: TRY_AGAIN });
       router.refresh();
@@ -125,9 +122,8 @@ function BundleBody({
           {TRY_IT_ON}
         </p>
         <LookPreview
-          owner={owner}
-          look={wearing(
-            look,
+          owner={bare(owner)}
+          look={onlyThese(
             pieces.map((piece) => ({ kind: piece.kind, slug: piece.slug })),
           )}
           art={art}
@@ -153,6 +149,7 @@ function BundleBody({
           <Price
             price={bundle.price}
             fullPrice={bundle.fullPrice}
+            money={bundle.money}
             className="shrink-0 text-lg"
           />
         )}
@@ -202,12 +199,7 @@ function BundleBody({
               : "border-warning/40 bg-warning/10 text-warning",
           )}
         >
-          {note.text}{" "}
-          {note.embersLink && (
-            <Link href="/shop?tab=embers" className="underline underline-offset-4">
-              {GET_EMBERS}
-            </Link>
-          )}
+          {note.text}
         </p>
       )}
 
@@ -217,10 +209,14 @@ function BundleBody({
           {WEAR_SET}
         </Button>
       ) : (
-        <Button type="button" disabled={pending} onClick={buy}>
-          {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {buyLabel(bundle.price)}
-        </Button>
+        <BuyButtons
+          target={{ bundle: bundle.slug }}
+          money={bundle.money}
+          price={bundle.price}
+          balance={balance}
+          pending={pending}
+          onEmbers={buy}
+        />
       )}
     </div>
   );

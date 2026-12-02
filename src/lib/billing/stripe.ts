@@ -293,24 +293,29 @@ export async function createBillingPortalSession(
 }
 
 /**
- * A one-off Checkout Session for an Embers bundle (2026-12-03). The
- * price rides inline (price_data), so there is nothing to create in the
- * Stripe dashboard first; the player and the bundle ride in metadata,
- * and the webhook's checkout.session.completed credits them.
+ * A one-off Checkout Session for a cosmetic or a bundle bought with
+ * money (2026-12-03). The price rides inline (price_data), so nothing is
+ * created in the Stripe dashboard first; the player and what they are
+ * buying ride in metadata, and the webhook's checkout.session.completed
+ * hands it over.
  */
-export async function createEmbersCheckoutSession(entry: {
+export async function createCosmeticCheckoutSession(entry: {
   playerId: string;
-  packId: string;
-  embers: number;
+  /** Exactly one of these. */
+  slug?: string;
+  bundle?: string;
+  name: string;
   amountCents: number;
   customerEmail?: string;
   successUrl: string;
   cancelUrl: string;
 }): Promise<StripeResult<{ id: string; url: string }>> {
   const metadata = {
-    kind: "embers",
+    kind: "cosmetic",
     player_id: entry.playerId,
-    pack_id: entry.packId,
+    ...(entry.slug ? { slug: entry.slug } : {}),
+    ...(entry.bundle ? { bundle: entry.bundle } : {}),
+    amount_cents: String(entry.amountCents),
   };
   return stripeRequest("/checkout/sessions", {
     mode: "payment",
@@ -320,7 +325,7 @@ export async function createEmbersCheckoutSession(entry: {
         price_data: {
           currency: "usd",
           unit_amount: entry.amountCents,
-          product_data: { name: `${entry.embers.toLocaleString("en-US")} Embers` },
+          product_data: { name: entry.name },
         },
       },
     ],

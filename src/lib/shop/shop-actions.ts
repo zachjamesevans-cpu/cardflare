@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { getViewer } from "@/lib/auth/session";
 import { accountIdentity } from "@/lib/players/account-identity";
-import { startEmbersCheckout } from "./ember-purchases";
+import { startCosmeticCheckout } from "./cosmetic-purchases";
 import {
   buyShopBundle,
   buyShopItem,
@@ -123,20 +123,22 @@ export async function markGiftsSeenAction(): Promise<void> {
   if (account) await markGiftsSeen(account.playerId);
 }
 
-/** Embers for money, on the website: off to Stripe's hosted checkout. */
-export async function startEmbersCheckoutAction(
-  packId: string,
+/** A cosmetic or a bundle bought with money: off to Stripe's checkout. */
+export async function startCosmeticCheckoutAction(
+  target: { slug: string } | { bundle: string },
 ): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
   const account = await me();
   if (!account) return { ok: false, message: "Sign in first." };
-  const parsed = z.string().max(40).safeParse(packId);
-  if (!parsed.success) return { ok: false, message: "That bundle isn't for sale." };
+  const parsed = z
+    .union([z.object({ slug }), z.object({ bundle: slug })])
+    .safeParse(target);
+  if (!parsed.success) return { ok: false, message: "That isn't for sale." };
   const head = await headers();
   const host = head.get("x-forwarded-host") ?? head.get("host") ?? "cardflare.gg";
   const proto = head.get("x-forwarded-proto") ?? "https";
-  const result = await startEmbersCheckout({
+  const result = await startCosmeticCheckout({
     playerId: account.playerId,
-    packId: parsed.data,
+    target: parsed.data,
     email: account.email,
     origin: `${proto}://${host}`,
   });
@@ -145,7 +147,11 @@ export async function startEmbersCheckoutAction(
     ok: false,
     message:
       result.reason === "not-configured"
-        ? "Buying Embers isn't switched on yet."
-        : "Could not start checkout. Try again in a moment.",
+        ? "Paying with money isn't switched on yet."
+        : result.reason === "owned"
+          ? "You already have that."
+          : result.reason === "not-for-sale"
+            ? "That isn't for sale for money."
+            : "Could not start checkout. Try again in a moment.",
   };
 }

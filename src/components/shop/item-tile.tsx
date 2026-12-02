@@ -7,7 +7,8 @@ import { cn } from "@/lib/cn";
 import type { ShopItem } from "@/lib/shop/shop";
 import {
   ADD_WISH,
-  buyLabel,
+  buyMoneyLabel,
+  embersLabel,
   GIFT,
   KIND_SINGULAR,
   OWNED,
@@ -20,8 +21,8 @@ import type { ArtMap } from "./types";
 
 /**
  * One cosmetic on the shop floor, Discord's way: the art big, the name
- * and price under it, a heart in the corner, and on hover (or focus)
- * "Buy for N" and a gift button sliding up over the art. A tap anywhere
+ * and both prices under it (Embers and, when it has one, money), a
+ * heart in the corner, and on hover (or focus) a buy button and a gift button sliding up over the art. A tap anywhere
  * else opens the sheet, where it is tried on.
  *
  * Not a button wrapping buttons: the art is one button, the heart and
@@ -85,7 +86,7 @@ export function ItemTile({
               onClick={onOpen}
               className="h-9 flex-1 cursor-pointer truncate rounded-[var(--radius-control)] bg-accent px-2 text-xs font-bold text-accent-contrast hover:bg-accent-hover"
             >
-              {buyLabel(item.price)}
+              {item.money ? buyMoneyLabel(item.money.label) : embersLabel(item.price)}
             </button>
             <button
               type="button"
@@ -124,7 +125,7 @@ export function ItemTile({
               {worn ? WEARING : OWNED}
             </span>
           ) : (
-            <Price price={item.price} className="shrink-0" />
+            <Price price={item.price} money={item.money} className="shrink-0" />
           )}
         </div>
       </div>

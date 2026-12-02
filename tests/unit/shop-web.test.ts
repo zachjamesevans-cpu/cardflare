@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -14,10 +14,18 @@ import {
 const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");
 
+const SHOP_FILES = [
+  "src/app/shop/page.tsx",
+  ...readdirSync(resolve(import.meta.dirname, "../..", "src/components/shop")).map(
+    (name) => `src/components/shop/${name}`,
+  ),
+];
+
 /**
  * The website's shop, /shop (2026-12-03): the founder's "discord for
- * cosmetics", with packs, a Locker where things are worn, and Embers
- * for money. The rules are shared with the app word for word.
+ * cosmetics", with packs and a Locker where things are worn. Embers are
+ * never sold: every cosmetic and bundle is bought with Embers OR outright
+ * with money. The rules are shared with the app word for word.
  */
 
 const item = (slug: string, extra: Partial<Sortable> = {}): Sortable => ({
@@ -110,7 +118,7 @@ describe("the shop's rules", () => {
 
   it("the rules are the app's, word for word", () => {
     expect(read("mobile/src/shop-rules.ts")).toBe(read("src/lib/shop/shop-rules.ts"));
-    expect(SHOP_TABS).toEqual(["Shop", "Packs", "Locker", "Embers"]);
+    expect(SHOP_TABS).toEqual(["Shop", "Packs", "Locker"]);
   });
 });
 
@@ -131,17 +139,81 @@ describe("the /shop page", () => {
     expect(page).not.toContain("<EmberBadge");
   });
 
-  it("has the four tabs in the app's order, by ?tab=", () => {
+  it("has the three tabs in the app's order, by ?tab=", () => {
     expect(page).toContain("SHOP_TABS.map");
-    for (const key of ["shop", "packs", "locker", "embers"]) {
+    for (const key of ["shop", "packs", "locker"]) {
       expect(page).toContain(`${key[0].toUpperCase()}${key.slice(1)}: "${key}"`);
     }
     expect(page).toContain("<ShopFloor");
     expect(page).toContain("<PackShop");
     expect(page).toContain("<Locker");
-    expect(page).toContain("<EmbersShop");
-    expect(page).toContain("embersAddedLine(");
-    expect(page).toContain("BOUGHT_EMBERS_NOTE");
+  });
+
+  it("sells no Embers anywhere: no tab, no packs, no link to them", () => {
+    expect(
+      existsSync(
+        resolve(import.meta.dirname, "../..", "src/components/shop/embers-shop.tsx"),
+      ),
+    ).toBe(false);
+    for (const file of SHOP_FILES) {
+      const source = read(file);
+      for (const gone of [
+        "EmbersShop",
+        "emberPacks",
+        "EMBER_PACKS",
+        "startEmbersCheckoutAction",
+        "embersAddedLine",
+        "BOUGHT_EMBERS_NOTE",
+        "EMBERS_INTRO",
+        "GET_EMBERS",
+        "bonusLabel",
+        "tab=embers",
+        'Embers: "embers"',
+      ]) {
+        expect(source, `${file} still has ${gone}`).not.toContain(gone);
+      }
+    }
+  });
+
+  it("every cosmetic and bundle buys with money or Embers", () => {
+    const buttons = read("src/components/shop/buy-buttons.tsx");
+    /* Money: Stripe's hosted checkout, for the item or the bundle. */
+    expect(buttons).toContain("startCosmeticCheckoutAction(target)");
+    expect(buttons).toContain("window.location.assign(result.url)");
+    expect(buttons).toContain("buyMoneyLabel(money.label)");
+    /* Embers: the button beside it, disabled with NOT_ENOUGH when short. */
+    expect(buttons).toContain("embersLabel(price)");
+    expect(buttons).toMatch(/disabled=\{busy \|\| short\}/);
+    expect(buttons).toContain("{NOT_ENOUGH}");
+
+    const sheet = read("src/components/shop/item-sheet.tsx");
+    expect(sheet).toContain("<BuyButtons");
+    expect(sheet).toContain("target={{ slug: item.slug }}");
+    expect(sheet).toContain("money={item.money}");
+    const bundle = read("src/components/shop/bundle-sheet.tsx");
+    expect(bundle).toContain("<BuyButtons");
+    expect(bundle).toContain("target={{ bundle: bundle.slug }}");
+    expect(bundle).toContain("money={bundle.money}");
+
+    /* The tiles show both prices: "600 · $4.99". */
+    expect(read("src/components/shop/price.tsx")).toContain("money.label");
+    expect(read("src/components/shop/item-tile.tsx")).toContain("money={item.money}");
+    expect(read("src/components/shop/shop-floor.tsx")).toContain(
+      "money={bundle.money}",
+    );
+  });
+
+  it("back from Stripe, says it is yours or that it is on its way", () => {
+    expect(page).toContain('asked.bought === "1"');
+    expect(page).toContain("asked.item");
+    expect(page).toContain("asked.bundle");
+    expect(page).toContain("<BoughtBanner");
+    const banner = read("src/components/shop/bought-banner.tsx");
+    expect(banner).toContain("boughtLine(bought.name)");
+    expect(banner).toContain("onItsWayLine(bought.name)");
+    expect(banner).toContain("router.refresh()");
+    expect(banner).toContain("wearShopItemAction(");
+    expect(banner).toContain("wearBundleAction(");
   });
 
   it("calls the shop's server actions, not its own", () => {
@@ -149,7 +221,6 @@ describe("the /shop page", () => {
     const sheet = read("src/components/shop/item-sheet.tsx");
     const bundle = read("src/components/shop/bundle-sheet.tsx");
     const locker = read("src/components/shop/locker.tsx");
-    const embers = read("src/components/shop/embers-shop.tsx");
     expect(floor).toContain("setWishedAction(");
     expect(floor).toContain("markGiftsSeenAction(");
     expect(sheet).toContain("buyShopItemAction(");
@@ -159,8 +230,6 @@ describe("the /shop page", () => {
     expect(bundle).toContain("wearBundleAction(");
     expect(locker).toContain("wearShopItemAction(");
     expect(locker).toContain("useOptimistic(");
-    expect(embers).toContain("startEmbersCheckoutAction(");
-    expect(embers).toContain("window.location.assign(");
   });
 
   it("the old store and every link to it now go to /shop", () => {
@@ -175,18 +244,64 @@ describe("the /shop page", () => {
   });
 
   it("draws with the brand tokens, never a literal colour", () => {
-    for (const file of [
-      "src/app/shop/page.tsx",
-      "src/components/shop/shop-floor.tsx",
-      "src/components/shop/item-tile.tsx",
-      "src/components/shop/item-sheet.tsx",
-      "src/components/shop/bundle-sheet.tsx",
-      "src/components/shop/locker.tsx",
-      "src/components/shop/look-preview.tsx",
-      "src/components/shop/rarity.ts",
-      "src/components/shop/embers-shop.tsx",
-    ]) {
+    for (const file of SHOP_FILES) {
       expect(read(file), file).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     }
+  });
+});
+
+/**
+ * The founder (2026-12-02): "everytime i test a cosmetic, it shows my
+ * hearts animated card thing... in this screen it should only show the
+ * actual thing it's trying to show off". Try it on, a bundle and the
+ * tiles start from an empty look; only the Locker shows what is worn.
+ */
+describe("the shop's previews show only what they sell", () => {
+  it("onlyThese builds a look of just those pieces, and bare drops the frame", async () => {
+    const { bare, onlyThese } = await import("@/components/shop/types");
+    expect(onlyThese([{ kind: "ring", slug: "frozen" }])).toEqual({ ring: "frozen" });
+    expect(
+      onlyThese([
+        { kind: "ring", slug: "inferno" },
+        { kind: "border", slug: "lava" },
+      ]),
+    ).toEqual({ ring: "inferno", border: "lava" });
+    expect(
+      bare({
+        playerId: "p",
+        displayName: "Zac",
+        avatarUrl: "a.png",
+        frame: "gold",
+        cardImage: "c.png",
+      }),
+    ).toEqual({
+      playerId: "p",
+      displayName: "Zac",
+      avatarUrl: "a.png",
+      frame: null,
+      cardImage: "c.png",
+    });
+  });
+
+  it("Try it on and the bundle sheet never start from the worn look", () => {
+    for (const path of [
+      "src/components/shop/item-sheet.tsx",
+      "src/components/shop/bundle-sheet.tsx",
+    ]) {
+      const source = read(path);
+      expect(source, path).toMatch(
+        /<LookPreview\s+owner=\{bare\(owner\)\}\s+look=\{onlyThese\(/,
+      );
+      expect(source, path).not.toMatch(/wearing\(\s*look/);
+    }
+  });
+
+  it("the bundle tiles start from nothing too; the Locker keeps the whole look", () => {
+    const floor = read("src/components/shop/shop-floor.tsx");
+    for (const preview of floor.match(/<LookPreview[\s\S]*?\/>/g) ?? [])
+      expect(preview).toMatch(/look=\{onlyThese\(/);
+    expect(read("src/components/shop/locker.tsx")).toMatch(
+      /<LookPreview owner=\{owner\} look=\{shown\}/,
+    );
   });
 });

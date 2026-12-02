@@ -10,7 +10,13 @@ import type {
   ShopItem,
 } from "../api";
 import { PEOPLE } from "./demo-people";
-import { EMBER_PACKS, bundlePriceFor, type Rarity, type ShopKind } from "../shop-rules";
+import {
+  bundleMoneyFor,
+  bundlePriceFor,
+  pricePoint,
+  type Rarity,
+  type ShopKind,
+} from "../shop-rules";
 import { shippedRingArt } from "../wrap-rings";
 
 /**
@@ -27,7 +33,10 @@ import { shippedRingArt } from "../wrap-rings";
  * - 25,000 Embers, a gift from Maya waiting, a few hearts;
  * - you OWN everything except the Fire & Ice pieces, so the Buy flow
  *   can be shown. Buying works and deducts here; wearing works and is
- *   laid over your real profile by demo-server.ts (`wornHere`).
+ *   laid over your real profile by demo-server.ts (`wornHere`);
+ * - every cosmetic and set also has its money price, as the money
+ *   migration sets them (20261203150000_money_prices.sql), and buying
+ *   outright succeeds on the spot: demo never opens StoreKit.
  */
 
 type Row = [slug: string, kind: ShopKind, name: string, price: number, rarity: Rarity, description: string];
@@ -114,6 +123,22 @@ const FLOOR: Row[] = [
   ["badge-500-trades", "badge", "500 Trades", 850, "legendary", "Five hundred confirmed."],
 ];
 
+/** Money prices by kind, in cents, as the money migration sets them. */
+const KIND_CENTS: Record<ShopKind, number> = {
+  ring: 499,
+  scene: 499,
+  aura: 299,
+  border: 299,
+  background: 299,
+  pattern: 199,
+  animation: 199,
+  nameplate: 199,
+  title: 99,
+  badge: 99,
+};
+const CENTS_OVERRIDE: Record<string, number> = { "border-holographic-chrome": 499 };
+const centsOf = (slug: string, kind: ShopKind) => CENTS_OVERRIDE[slug] ?? KIND_CENTS[kind];
+
 const BUNDLES = [
   {
     slug: "inferno-set",
@@ -121,6 +146,7 @@ const BUNDLES = [
     tagline: "Ring, aura, border and scene. Everything on fire.",
     items: ["ring-inferno", "aura-sparks", "border-lava-cracks", "scene-falling-embers"],
     price: 1900,
+    priceCents: 999,
   },
   {
     slug: "frost-set",
@@ -128,6 +154,7 @@ const BUNDLES = [
     tagline: "Ring, aura, border and scene. Everything frozen.",
     items: ["ring-frozen", "aura-snow", "border-ice", "scene-snow"],
     price: 1900,
+    priceCents: 999,
   },
 ];
 
@@ -180,6 +207,7 @@ function itemOf(row: Row, index: number, worn: Record<string, string | null>): S
     dropSlug: IN_DROP.has(slug) ? DROP : null,
     sortOrder: index,
     requiresEarned: null,
+    money: pricePoint(centsOf(slug, kind)),
     /* Inferno and Frozen are drawings, as the wrap-rings migration
        makes them; the rest are catalogue art drawn by slug. */
     art: shippedRingArt(slug),
@@ -201,6 +229,14 @@ function bundleOf(bundle: (typeof BUNDLES)[number]): ShopBundle {
     price: priced.price,
     fullPrice: priced.fullPrice,
     owned: priced.left === 0,
+    money: bundleMoneyFor(
+      bundle,
+      (slug) => {
+        const row = ROW_BY_SLUG.get(slug);
+        return row ? centsOf(slug, row[1]) : 0;
+      },
+      owns,
+    ),
   };
 }
 
@@ -250,7 +286,6 @@ export function demoShopFront(
     bundles: BUNDLES.map(bundleOf),
     items,
     locker: [...items.filter((item) => item.owned), ...own],
-    emberPacks: EMBER_PACKS,
     gifts: giftsSeen ? [] : [GIFT],
   };
 }
@@ -304,10 +339,23 @@ export function demoGiftsSeen(): void {
   giftsSeen = true;
 }
 
-/** Embers "bought" in demo: instant, no StoreKit. */
-export function demoAddEmbers(embers: number): number {
-  balance += embers;
-  return balance;
+/**
+ * A cosmetic or set bought outright in demo: instant, no StoreKit, no
+ * Embers spent. Answers the slugs handed over, as the server does.
+ */
+export function demoBuyWithMoney(target: { slug?: string; bundle?: string }): string[] | null {
+  if (target.bundle) {
+    const bundle = BUNDLES.find((entry) => entry.slug === target.bundle);
+    if (!bundle) return null;
+    const handed = bundle.items.filter((piece) => !owns(piece));
+    for (const piece of handed) bought.add(piece);
+    return handed;
+  }
+  const slug = target.slug ?? "";
+  if (!ROW_BY_SLUG.has(slug)) return null;
+  if (owns(slug)) return [];
+  bought.add(slug);
+  return [slug];
 }
 
 /* --- Packs: sealed ones to tear open, as many as you like ---------- */

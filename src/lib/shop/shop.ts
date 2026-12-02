@@ -9,10 +9,11 @@ import { blockedBetween } from "@/lib/players/safety";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { tierAllows } from "@/lib/tiers";
 import {
+  bundleMoneyFor,
   bundlePriceFor,
-  EMBER_PACKS,
+  pricePoint,
   SHOP_KINDS,
-  type EmberPack,
+  type PricePoint,
   type Rarity,
   type ShopKind,
 } from "./shop-rules";
@@ -50,6 +51,8 @@ export interface ShopItem {
   sortOrder: number;
   /** Lifetime-earned Embers needed before it can be bought, or null. */
   requiresEarned: number | null;
+  /** Its money price, or null when it can only be bought with Embers. */
+  money: PricePoint | null;
   /**
    * The drawing behind it when it is not CSS art - an SVG ring like
    * Inferno or Frozen, or anything dropped in through the console - or
@@ -70,6 +73,8 @@ export interface ShopBundle {
   /** What the items you still need would cost one by one. */
   fullPrice: number;
   owned: boolean;
+  /** What it costs you in money, less what you own, or null. */
+  money: PricePoint | null;
 }
 
 export interface ShopDrop {
@@ -99,7 +104,6 @@ export interface ShopFront {
   items: ShopItem[];
   /** What the player can wear: everything they own, free ones too. */
   locker: ShopItem[];
-  emberPacks: EmberPack[];
   /** Gifts not yet seen, newest first. */
   gifts: ShopGift[];
 }
@@ -111,7 +115,6 @@ const EMPTY: ShopFront = {
   bundles: [],
   items: [],
   locker: [],
-  emberPacks: EMBER_PACKS,
   gifts: [],
 };
 
@@ -177,6 +180,9 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
         dropSlug: extra.drop_slug ?? null,
         sortOrder: row.sort_order,
         requiresEarned: row.requires_earned,
+        money: pricePoint(
+          (row as typeof row & { price_cents?: number | null }).price_cents,
+        ),
         art: artFileOf(row),
       },
     ];
@@ -205,6 +211,16 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
             price: priced.price,
             fullPrice: priced.fullPrice,
             owned: priced.left === 0,
+            money: bundleMoneyFor(
+              {
+                priceCents:
+                  (row as typeof row & { price_cents?: number | null }).price_cents ??
+                  null,
+                items: row.items,
+              },
+              (slug) => bySlug.get(slug)?.money?.cents ?? 0,
+              (slug) => bySlug.get(slug)?.owned ?? false,
+            ),
           },
         ];
       });
@@ -256,7 +272,6 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
     bundles: shaped,
     items,
     locker,
-    emberPacks: EMBER_PACKS,
     gifts: shapedGifts,
   };
 }

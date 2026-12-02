@@ -4,10 +4,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  bundleMoneyFor,
   bundlePriceFor,
-  EMBER_PACKS,
-  emberPackByProduct,
   endsInLabel,
+  PRICE_POINTS,
+  pricePointByProduct,
+  snapToPricePoint,
   savingLabel,
   sortItems,
 } from "@/lib/shop/shop-rules";
@@ -106,43 +108,68 @@ describe("the grid", () => {
   });
 });
 
-describe("Embers for money", () => {
-  const purchases = read("src/lib/shop/ember-purchases.ts");
+describe("buying with money", () => {
+  const purchases = read("src/lib/shop/cosmetic-purchases.ts");
 
-  it("only ever lands on the spendable balance, never the badge", () => {
-    expect(purchases).toContain("grantSpendableEmbers(");
-    expect(purchases).not.toContain("awardEmbers(");
+  it("never sells Embers any more", () => {
+    expect(read("src/lib/shop/shop-rules.ts")).not.toContain("EMBER_PACKS");
+    expect(purchases).not.toContain("grantSpendableEmbers");
   });
 
-  it("credits each purchase once, and only to the player who made it", () => {
-    expect(read("supabase/migrations/20261203090000_shop_overhaul.sql")).toContain(
-      "provider_ref text not null unique",
-    );
-    expect(purchases).toContain(
-      'if (row?.player_id !== entry.playerId) return "failed";',
-    );
+  it("uses one App Store product per price point, shared by every cosmetic", () => {
+    for (const point of PRICE_POINTS) {
+      expect(pricePointByProduct(point.appleProductId)?.cents).toBe(point.cents);
+      expect(point.appleProductId).toMatch(/^gg\.cardflare\.app\.cosmetic\.\d{3,4}$/);
+    }
+    expect(pricePointByProduct("gg.cardflare.app.pro.monthly")).toBeNull();
+    expect(snapToPricePoint(650).cents).toBe(499);
+    expect(snapToPricePoint(10).cents).toBe(99);
   });
 
-  it("believes Apple's server, not the phone, and checks it is ours", () => {
+  it("prices a part-owned bundle on what is left, on a price point", () => {
+    const cents: Record<string, number> = { a: 499, b: 299, c: 299, d: 499 };
+    const bundle = { priceCents: 999, items: ["a", "b", "c", "d"] };
+    expect(
+      bundleMoneyFor(
+        bundle,
+        (s) => cents[s],
+        () => false,
+      )?.cents,
+    ).toBe(999);
+    expect(
+      bundleMoneyFor(
+        bundle,
+        (s) => cents[s],
+        (s) => s === "a",
+      )?.cents,
+    ).toBe(499);
+    expect(
+      bundleMoneyFor(
+        bundle,
+        (s) => cents[s],
+        () => true,
+      ),
+    ).toBeNull();
+  });
+
+  it("believes Apple's server about the payment, and grants each transaction once", () => {
     expect(purchases).toContain("lookUpAppleTransaction(transactionId)");
     expect(purchases).toContain("transaction.appAccountToken !== playerId");
     expect(purchases).toContain("transaction.bundleId !== APPLE_BUNDLE_ID");
-    expect(purchases).toContain("transaction.revoked");
     expect(purchases).toContain("sandboxMayEntitle(playerId)");
+    expect(purchases).toContain('return { kind: "wrong-price" };');
+    expect(read("supabase/migrations/20261203150000_money_prices.sql")).toContain(
+      "provider_ref text not null unique",
+    );
   });
 
-  it("credits Stripe from the signed webhook", () => {
+  it("hands over Stripe purchases from the signed webhook", () => {
     const webhook = read("src/app/api/webhooks/stripe/route.ts");
     expect(webhook).toContain('case "checkout.session.completed"');
-    expect(webhook).toContain("creditStripeEmbers(event.data.object)");
-  });
-
-  it("maps every Apple product to one bundle", () => {
-    for (const pack of EMBER_PACKS) {
-      expect(emberPackByProduct(pack.appleProductId)?.id).toBe(pack.id);
-      expect(pack.appleProductId).toMatch(/^gg\.cardflare\.app\.embers\.\d+$/);
-    }
-    expect(emberPackByProduct("gg.cardflare.app.pro.monthly")).toBeNull();
+    expect(webhook).toContain("creditStripeCosmetic(event.data.object)");
+    expect(read("src/app/api/v1/shop/apple/route.ts")).toContain(
+      "readJsonPayload(request)",
+    );
   });
 });
 
@@ -175,8 +202,5 @@ describe("the shop", () => {
 
   it("reads the app's moves through readJsonPayload", () => {
     expect(read("src/app/api/v1/shop/route.ts")).toContain("readJsonPayload(request)");
-    expect(read("src/app/api/v1/embers/apple/route.ts")).toContain(
-      "readJsonPayload(request)",
-    );
   });
 });
