@@ -139,3 +139,12 @@ describe("the chat, Instagram's way (2026-12-01)", () => {
     );
   });
 });
+
+describe("resolving (2026-12-01)", () => {
+  it("is felt: a tap when pressed, success when the server agrees", () => {
+    const app = read("mobile/src/screens/support.tsx");
+    const toggle = app.slice(app.indexOf("const toggleResolved"));
+    expect(toggle).toContain("Haptics.impactAsync(");
+    expect(toggle).toContain("Haptics.NotificationFeedbackType.Success");
+  });
+});

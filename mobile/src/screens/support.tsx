@@ -2,6 +2,7 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";
+import * as Haptics from "expo-haptics";
 import * as Device from "expo-device";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -142,9 +143,15 @@ export function SupportScreen({
   const resolved = view?.conversation.status === "resolved";
   const toggleResolved = async () => {
     if (!staff || busy) return;
+    /* Felt the moment it is tapped (2026-12-01): a firm tap to resolve,
+       a lighter one to reopen; a success buzz once the server agrees. */
+    void Haptics.impactAsync(
+      resolved ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium,
+    ).catch(() => {});
     setBusy(true);
     try {
       await staffSupportResolve(threadId ?? "", !resolved);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       await load();
     } finally {
       setBusy(false);
