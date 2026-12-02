@@ -1,4 +1,5 @@
 import { RING_ART } from "./cosmetic-art-data";
+import { PICTURE_RADIUS, WRAP_HOLE } from "./wrap-rings";
 
 /**
  * Where a worn cosmetic is drawn, relative to the picture it is worn on.
@@ -49,6 +50,21 @@ export const RING_BAND = 2;
  * picture and covers none of it.
  */
 export const FILM_SCALE = 400 / 296;
+
+/**
+ * How far in over the picture a WRAP ring may draw, in points.
+ *
+ * Every other film is drawn UNDER the face, so it covers none of it.
+ * A wrap ring (wrap-rings.ts: Inferno, Frozen) is laid OVER the face on
+ * purpose - the founder wanted Discord's wraps, which "sometimes
+ * obstruct" the picture - and its drawing masks itself out inside
+ * WRAP_HOLE of the 400 box, the same radius `.cfx-ring-film-wrap`
+ * masks at on the website. In points that leaves this much of the
+ * picture's rim, and never more than a fifth of its radius.
+ */
+export function wrapReach(size: number): number {
+  return (size / 2) * (1 - WRAP_HOLE / PICTURE_RADIUS);
+}
 
 /** `.cfx-aura-avatar { inset: -18% }` — wider than the ring layer, so
     the two mix without colliding. */

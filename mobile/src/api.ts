@@ -5677,6 +5677,12 @@ export interface ShopItem {
   sortOrder: number;
   /** Lifetime-earned Embers needed before it can be bought, or null. */
   requiresEarned: number | null;
+  /**
+   * The drawing behind it when it is not catalogue art (an SVG ring like
+   * Inferno or Frozen, or a dropped-in file), or null. Optional because
+   * a server from before it was added does not send it.
+   */
+  art?: ArtFile | null;
 }
 
 export interface ShopBundle {

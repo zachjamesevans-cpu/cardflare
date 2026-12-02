@@ -35,6 +35,7 @@ import {
 import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./demo-offers";
 import { PEOPLE } from "./demo-people";
 import { EMBER_PACKS } from "../shop-rules";
+import { shippedRingArt } from "../wrap-rings";
 import {
   demoAddEmbers,
   demoBalance,
@@ -292,6 +293,10 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
     Object.assign(realEquips, body.equips ?? {});
     for (const section of sections) {
       for (const item of section.items) {
+        /* The wrap rings are drawings even before the live catalogue
+           says so (supabase/migrations/20261203120000_wrap_rings.sql),
+           so demo shows them as they will ship. */
+        if (!item.art && shippedRingArt(item.slug)) item.art = shippedRingArt(item.slug);
         if (item.art) artBySlug.set(item.slug, item.art);
         if (item.owned || item.equipped) {
           wardrobeSeen.set(item.slug, {
@@ -336,7 +341,9 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
         if (!wornHere.has(kind)) continue;
         const slug = wornHere.get(kind) ?? null;
         wear[kind] = slug;
-        wear[`${kind}Art`] = slug ? (artBySlug.get(slug) ?? null) : null;
+        wear[`${kind}Art`] = slug
+          ? (artBySlug.get(slug) ?? (kind === "ring" ? shippedRingArt(slug) : null))
+          : null;
       }
       profile.wear = wear;
     }

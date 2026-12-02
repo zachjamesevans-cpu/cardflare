@@ -99,11 +99,28 @@ export function playerUrl(art: ArtFile): string | null {
   return `${API_BASE}/cosmetic-player?${query.toString()}`;
 }
 
-export function CosmeticFilm({ art, size }: { art: ArtFile; size: number }) {
+export function CosmeticFilm({
+  art,
+  size,
+  onReady,
+  onFailed,
+}: {
+  art: ArtFile;
+  size: number;
+  /** The page has loaded: whatever stood in for the art can go. */
+  onReady?: () => void;
+  /** It will not load: keep whatever stands in for it. */
+  onFailed?: () => void;
+}) {
   const [failed, setFailed] = useState(false);
 
   const player = playerUrl(art);
   if (failed || !player) return null;
+
+  const fail = () => {
+    setFailed(true);
+    onFailed?.();
+  };
 
   return (
     <View
@@ -171,8 +188,11 @@ export function CosmeticFilm({ art, size }: { art: ArtFile; size: number }) {
         showsVerticalScrollIndicator={false}
         /* A cosmetic that will not load is a cosmetic nobody sees, not
            a broken profile: the avatar underneath is already drawn. */
-        onError={() => setFailed(true)}
-        onHttpError={() => setFailed(true)}
+        onError={fail}
+        onHttpError={fail}
+        onLoadEnd={(event) => {
+          if (!event.nativeEvent.loading) onReady?.();
+        }}
         androidLayerType="hardware"
         style={{ width: size, height: size, backgroundColor: "transparent" }}
         containerStyle={{ backgroundColor: "transparent" }}

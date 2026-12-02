@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import { CosmeticFilm } from "@/components/players/cosmetic-film";
+import { shippedRingArt, wrapsPicture } from "@/lib/players/wrap-rings";
 
 /** The uploaded file behind a cosmetic, when it has one. */
 export interface CosmeticArtFileRef {
@@ -30,7 +31,7 @@ export interface CosmeticArtFileRef {
 export function CosmeticArt({
   kind,
   slug,
-  art = null,
+  art: file = null,
   className,
 }: {
   kind: string;
@@ -40,6 +41,28 @@ export function CosmeticArt({
   className?: string;
 }) {
   const cssArt = `cfa-${slug}`;
+  /* A wrap ring's drawing ships in the repo: the slug is enough. */
+  const art = file ?? (kind === "ring" ? shippedRingArt(slug) : null);
+
+  /*
+   * A wrap ring is shown worn, on a stand-in picture, because covering
+   * the picture's rim is the point of it: around an empty hole it would
+   * be a wreath around nothing. Same film and the same hole the avatar
+   * uses (cfx-ring-film-wrap), on the 56px core every ring tile has.
+   */
+  if (art && kind === "ring" && wrapsPicture(slug, art)) {
+    return (
+      <div className={cn("grid place-items-center", className)}>
+        <div className="cfx-ring">
+          <span className="cfx-ring-core" aria-hidden="true">
+            <span className="cfx-ring-film cfx-ring-film-wrap" aria-hidden="true">
+              <CosmeticFilm art={art} />
+            </span>
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   /*
    * A Rive cosmetic draws itself. The preview shows it on the shape it

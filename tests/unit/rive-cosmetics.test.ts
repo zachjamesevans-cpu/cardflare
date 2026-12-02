@@ -148,9 +148,11 @@ describe("worn ring art never lands on the picture", () => {
     );
     expect(geometry).toContain("export const FILM_SCALE = 400 / 296");
     expect(avatar).toContain('from "./avatar-geometry"');
-    /* Drawn before the face in JSX, which is what puts it behind. */
-    expect(avatar.indexOf("ringArt && (")).toBeLessThan(
-      avatar.indexOf("{face}\n        {auraArt"),
+    /* Drawn before the face in JSX, which is what puts it behind -
+       every ring but a wrap ring, which is the next test. */
+    expect(avatar.indexOf("{ringFilm && !wrap && (")).toBeGreaterThan(-1);
+    expect(avatar.indexOf("{ringFilm && !wrap && (")).toBeLessThan(
+      avatar.indexOf("{face}\n        {ringFilm && wrap"),
     );
   });
 
@@ -188,9 +190,69 @@ describe("worn ring art never lands on the picture", () => {
       "src/components/players/avatar-form.tsx",
     ]) {
       const source = readFileSync(join(process.cwd(), file), "utf8");
-      expect(source).toContain('className="cfx-ring-film"');
+      expect(source).toContain('"cfx-ring-film",');
+      /* The wrap hole only ever by asking wrap-rings.ts, never by hand. */
+      expect(source).toContain('wrapsPicture(ring, ringFilm) && "cfx-ring-film-wrap"');
       /* No hand-placed inset beside it: two copies drift. */
       expect(source).not.toContain("inset-[-15.8%]");
     }
   });
+});
+
+/**
+ * The one exception, and how far it goes. The founder, on the Fire &
+ * Ice drop: "discord has full wraps around the profile pic, and
+ * sometimes obstructs them. make them both better". So a wrap ring may
+ * cover the picture's outer rim - and still never the middle.
+ */
+describe("a wrap ring covers the rim and never the face", () => {
+  const css = readFileSync(join(process.cwd(), "src/app/cosmetic-art.css"), "utf8");
+  const wrapRule = css.slice(css.indexOf(".cfx-ring-film.cfx-ring-film-wrap"));
+  const wrapRings = readFileSync(
+    join(process.cwd(), "src/lib/players/wrap-rings.ts"),
+    "utf8",
+  );
+  const hole = Number(/export const WRAP_HOLE = (\d+);/.exec(wrapRings)?.[1]);
+
+  it("is opted into by two slugs, and only those", () => {
+    expect(wrapRings).toContain('"ring-inferno": "/cosmetics/ring-inferno.svg"');
+    expect(wrapRings).toContain('"ring-frozen": "/cosmetics/ring-frozen.svg"');
+    expect((wrapRings.match(/"ring-[a-z-]+": "\/cosmetics\//g) ?? []).length).toBe(2);
+  });
+
+  it("covers at most the outer fifth of the picture's radius", () => {
+    /* 148 is the picture's edge in the 400 box. */
+    expect(hole).toBeGreaterThanOrEqual(148 * 0.8);
+    expect(hole).toBeLessThan(148);
+  });
+
+  it("masks the web layer at the same radius", () => {
+    const percent = (hole / 200) * 100;
+    expect(wrapRule).toContain(
+      `mask: radial-gradient(farthest-side, transparent ${percent - 0.5}%, #000 ${percent + 0.5}%)`,
+    );
+    expect(wrapRule).toContain("-webkit-mask: radial-gradient(");
+    /* The default stays the default: the plain rule still stops at 148. */
+    const plain = css.slice(css.indexOf(".cfx-ring-film {"));
+    expect(plain).toContain("transparent 73.5%");
+  });
+
+  it.each(["ring-inferno", "ring-frozen"])(
+    "%s masks its own middle out at the same radius, for the app",
+    (slug) => {
+      /* The app lays these OVER the face with no CSS mask to help, so
+         the drawing has to keep the promise itself. */
+      const source = readFileSync(
+        join(process.cwd(), `src/cosmetics/${slug}.tsx`),
+        "utf8",
+      );
+      const svg = readFileSync(
+        join(process.cwd(), `public/cosmetics/${slug}.svg`),
+        "utf8",
+      );
+      expect(source).toContain(`WRAP_HOLE = ${hole};`);
+      expect(svg).toContain(`<circle cx="200" cy="200" r="${hole}" fill="#000">`);
+      expect(svg).toMatch(/<g mask="url\(#[a-z]+-hole\)">/);
+    },
+  );
 });

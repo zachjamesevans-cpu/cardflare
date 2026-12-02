@@ -23,6 +23,7 @@ import {
   checkAvatarFile,
 } from "@/lib/players/profile-image";
 import { PROFILE_IDLE, type ProfileState } from "@/lib/players/profile-state";
+import { shippedRingArt, wrapsPicture } from "@/lib/players/wrap-rings";
 
 /* The cropper is only drawn once a picture has been chosen, so it and
    the image pipeline behind it are loaded then and not with the page.
@@ -107,6 +108,7 @@ export function AvatarForm({
 
   /** A rejection this component made itself, before anything was sent. */
   const [rejected, setRejected] = useState<string | null>(null);
+  const ringFilm = ringArt ?? shippedRingArt(ring);
 
   /*
    * The picture that was just chosen, shown from the local file while
@@ -163,11 +165,17 @@ export function AvatarForm({
               !ring && frame ? FRAME_CLASS[frame] : "",
             )}
           >
-            {ringArt ? (
+            {ringFilm ? (
               /* The same one rule PlayerAvatar uses, so what the editor
-                 previews is what a room draws. */
-              <span className="cfx-ring-film" aria-hidden="true">
-                <CosmeticFilm art={ringArt} />
+                 previews is what a room draws - wrap rings included. */
+              <span
+                className={cn(
+                  "cfx-ring-film",
+                  wrapsPicture(ring, ringFilm) && "cfx-ring-film-wrap",
+                )}
+                aria-hidden="true"
+              >
+                <CosmeticFilm art={ringFilm} />
               </span>
             ) : (
               ring && (

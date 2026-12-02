@@ -12,7 +12,9 @@ import {
   auraLayer,
   filmLayer,
   ringLayer,
+  wrapReach,
 } from "../../mobile/src/avatar-geometry";
+import { WRAP_HOLE } from "../../mobile/src/wrap-rings";
 
 /**
  * Where the app puts a worn cosmetic, against where the website puts it.
@@ -74,6 +76,40 @@ describe("the numbers, against the stylesheet", () => {
     const percent = Number(inset(".cfx-ring-film").replace(/[-%]/g, ""));
 
     expect(1 + (percent / 100) * 2).toBeCloseTo(FILM_SCALE, 4);
+  });
+
+  it("masks a plain film at the picture's edge and a wrap film inside it", () => {
+    /* The mask's transparent stop, as a fraction of the film's half-width. */
+    const hole = (selector: string) => {
+      const rule = new RegExp(
+        `${selector.replace(/\./g, "\\.")}\\s*\\{[^}]*?\\bmask: radial-gradient\\(farthest-side, transparent ([\\d.]+)%, #000 ([\\d.]+)%\\)`,
+        "m",
+      ).exec(css);
+      expect(rule, `${selector} has no mask`).not.toBeNull();
+      return (Number(rule![1]) + Number(rule![2])) / 2 / 100;
+    };
+
+    for (const size of SIZES) {
+      const half = filmLayer(size).box / 2;
+      /* The default: the hole IS the picture - "please don't ever do
+         that again with these". */
+      expect(half * hole(".cfx-ring-film")).toBeCloseTo(size / 2, 0);
+      /* A wrap ring: the hole stops wrapReach short of the edge, the
+         same radius the app's drawings mask themselves at. */
+      expect(half * hole(".cfx-ring-film.cfx-ring-film-wrap")).toBeCloseTo(
+        size / 2 - wrapReach(size),
+        1,
+      );
+      expect(hole(".cfx-ring-film.cfx-ring-film-wrap")).toBeCloseTo(WRAP_HOLE / 200, 3);
+    }
+  });
+
+  it("lets a wrap ring cover the rim and never the face", () => {
+    for (const size of SIZES) {
+      expect(wrapReach(size)).toBeGreaterThan(0);
+      /* The outer fifth of the radius at most: a face is in the middle. */
+      expect(wrapReach(size)).toBeLessThanOrEqual((size / 2) * 0.2);
+    }
   });
 
   it("spreads the aura layer wider than the ring, like .cfx-aura-avatar", () => {
