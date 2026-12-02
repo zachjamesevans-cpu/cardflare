@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowLeft, ArrowRight, Ban, Check, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Check, Flame, Lock, Trash2 } from "lucide-react";
 
 import {
   CosmeticArt,
@@ -17,6 +17,7 @@ import {
   type ShelfLegacy,
 } from "@/components/players/showcase-shelf";
 import { Rail } from "@/components/lists/rail";
+import { BuyButtons } from "@/components/shop/buy-buttons";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import type { ShowcaseCard } from "@/lib/players/profile";
@@ -39,6 +40,15 @@ import {
   type DressRow,
 } from "@/lib/players/showcase-dress";
 import { SHOWCASE_NOTE_MAX } from "@/lib/players/showcase-note";
+import type { ShopBuyOutcome } from "@/lib/shop/shop";
+import { buyShopItemAction } from "@/lib/shop/shop-actions";
+import {
+  boughtLine,
+  NOT_ENOUGH,
+  NOT_FOR_SALE,
+  TRY_AGAIN,
+  type PricePoint,
+} from "@/lib/shop/shop-rules";
 
 /**
  * Your own Showcase: the grid, and the Dress view behind every card.
@@ -50,7 +60,10 @@ import { SHOWCASE_NOTE_MAX } from "@/lib/players/showcase-note";
  * on - each option drawn as this very card wearing it. A tap wears it
  * at once and saves behind it; a tap on the one already worn takes it
  * off. There is no Save and no Done: a failed write puts the card back
- * and says so. Only what you own is offered, plus None.
+ * and says so. None first, then what the shop sells now that you do not
+ * own yet (drawn the same, with a lock and its price), then what you own.
+ * A tap on a locked one tries it on the big card - nothing saved - with
+ * a buy bar under it (the shop's own BuyButtons); bought, it is worn.
  *
  * The same component is the Showcase tab of Edit profile. The app draws
  * the same thing (mobile/src/showcase-grid.tsx, showcase-dress-sheet.tsx)
@@ -61,6 +74,24 @@ export interface DressOption {
   slug: string;
   name: string;
   art: CosmeticArtFileRef | null;
+  owned: boolean;
+  /** Its shop price while it is on the shelf, else null. */
+  shop: { price: number; money: PricePoint | null } | null;
+}
+
+/** What a buy from the Dress view came back with, in the shop's words. */
+function refusal(outcome: ShopBuyOutcome): string | null {
+  switch (outcome) {
+    case "bought":
+    case "owned":
+      return null;
+    case "too-expensive":
+      return NOT_ENOUGH;
+    case "not-for-sale":
+      return NOT_FOR_SALE;
+    default:
+      return TRY_AGAIN;
+  }
 }
 
 type Equips = Partial<Record<DressRow, string | null>>;
@@ -69,6 +100,7 @@ export function OwnShowcase({
   cards: given,
   equips: givenEquips,
   options,
+  balance,
   art,
   legacy,
   imagesEnabled,
@@ -79,8 +111,10 @@ export function OwnShowcase({
   cards: ShowcaseCard[];
   /** The profile's own border, holo, animation and background. */
   equips: Equips;
-  /** What you own, per row. None is always offered on top. */
+  /** Per row: the shop's unowned, then what you own. None goes on top. */
   options: Record<DressRow, DressOption[]>;
+  /** Embers to spend, for the buy bar. */
+  balance: number;
   art: ShelfArt;
   legacy: ShelfLegacy;
   imagesEnabled: boolean;
@@ -101,6 +135,10 @@ export function OwnShowcase({
     setCards(given);
     setEquips(givenEquips);
   }
+
+  /* Bought here, ahead of the refreshed page: the lock comes off now. */
+  const [boughtHere, setBoughtHere] = useState<ReadonlySet<string>>(new Set());
+  const [spent, setSpent] = useState(0);
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -167,6 +205,13 @@ export function OwnShowcase({
         ),
       () => dressCardAction(id, kind, next),
     );
+  };
+
+  /** Bought from the buy bar: the lock comes off and it is worn. */
+  const bought = (row: DressRow, slug: string, price: number) => {
+    setBoughtHere((now) => new Set(now).add(slug));
+    setSpent((now) => now + price);
+    pick(row, slug);
   };
 
   const applyAll = () => {
@@ -285,6 +330,8 @@ export function OwnShowcase({
             worn={wornOnCard(open.dress, equips)}
             background={equips.background ?? null}
             options={options}
+            owned={(option) => option.owned || boughtHere.has(option.slug)}
+            balance={Math.max(0, balance - spent)}
             art={allArt}
             legacy={legacy}
             imagesEnabled={imagesEnabled}
@@ -293,6 +340,7 @@ export function OwnShowcase({
             first={index === 0}
             last={index === cards.length - 1}
             onPick={pick}
+            onBought={bought}
             onApplyAll={applyAll}
             onMove={move}
             onRemove={remove}
@@ -308,6 +356,8 @@ function DressView({
   worn,
   background,
   options,
+  owned: isOwned,
+  balance,
   art,
   legacy,
   imagesEnabled,
@@ -316,6 +366,7 @@ function DressView({
   first,
   last,
   onPick,
+  onBought,
   onApplyAll,
   onMove,
   onRemove,
@@ -324,6 +375,8 @@ function DressView({
   worn: Record<CardDressKind, string | null>;
   background: string | null;
   options: Record<DressRow, DressOption[]>;
+  owned: (option: DressOption) => boolean;
+  balance: number;
   art: ShelfArt;
   legacy: ShelfLegacy;
   imagesEnabled: boolean;
@@ -332,24 +385,119 @@ function DressView({
   first: boolean;
   last: boolean;
   onPick: (row: DressRow, slug: string | null) => void;
+  onBought: (row: DressRow, slug: string, price: number) => void;
   onApplyAll: () => void;
   onMove: (step: -1 | 1) => void;
   onRemove: () => void;
 }) {
-  const current = (row: DressRow) => (row === "background" ? background : worn[row]);
+  /* A locked option being tried on: shown, never saved. */
+  const [preview, setPreview] = useState<{ row: DressRow; option: DressOption } | null>(
+    null,
+  );
+  const [buying, startBuying] = useTransition();
+  const [buyMessage, setBuyMessage] = useState<string | null>(null);
+  const current = (row: DressRow) =>
+    preview?.row === row
+      ? preview.option.slug
+      : row === "background"
+        ? background
+        : worn[row];
+  const shown =
+    preview && preview.row !== "background"
+      ? { ...worn, [preview.row]: preview.option.slug }
+      : worn;
+
+  const choose = (row: DressRow, option: DressOption | null) => {
+    setBuyMessage(null);
+    if (option && !isOwned(option) && option.shop) {
+      setPreview((now) => (now?.option.slug === option.slug ? null : { row, option }));
+      return;
+    }
+    setPreview(null);
+    onPick(row, option?.slug ?? null);
+  };
+
+  const buyWithEmbers = () => {
+    if (!preview?.option.shop) return;
+    const { row, option } = preview;
+    const price = option.shop?.price ?? 0;
+    startBuying(async () => {
+      setBuyMessage(null);
+      const outcome = await buyShopItemAction(option.slug).catch(
+        () => "failed" as const,
+      );
+      const refused = refusal(outcome);
+      if (refused) {
+        setBuyMessage(refused);
+        return;
+      }
+      setPreview(null);
+      setBuyMessage(boughtLine(option.name));
+      onBought(row, option.slug, outcome === "bought" ? price : 0);
+    });
+  };
+
+  const bigCard = (
+    <div className="mx-auto w-44">
+      <ShowcaseFace
+        card={card}
+        worn={shown}
+        art={art}
+        legacy={legacy}
+        imagesEnabled={imagesEnabled}
+      />
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      {/* The card, big, wearing every tap as it lands. */}
-      <div className="mx-auto w-44">
-        <ShowcaseFace
-          card={card}
-          worn={worn}
-          art={art}
-          legacy={legacy}
-          imagesEnabled={imagesEnabled}
-        />
-      </div>
+      {/* The card, big, wearing every tap as it lands - and a locked
+          background, tried on, behind it. */}
+      {preview?.row === "background" ? (
+        <ShowcasePanel
+          background={preview.option.slug}
+          backgroundArt={preview.option.art}
+        >
+          {bigCard}
+        </ShowcasePanel>
+      ) : (
+        bigCard
+      )}
+
+      {preview?.option.shop && (
+        <div className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-elevated p-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="truncate text-base font-semibold text-text-primary">
+              {preview.option.name}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setPreview(null);
+                setBuyMessage(null);
+              }}
+              className="cursor-pointer text-sm text-text-secondary hover:underline"
+            >
+              {SHOWCASE_WORDS.cancelPreview}
+            </button>
+          </div>
+          <p className="text-xs text-text-muted">{SHOWCASE_WORDS.previewNote}</p>
+          <BuyButtons
+            target={{ slug: preview.option.slug }}
+            money={preview.option.shop.money}
+            price={preview.option.shop.price}
+            balance={balance}
+            pending={buying}
+            onEmbers={buyWithEmbers}
+          />
+        </div>
+      )}
+
+      {buyMessage && (
+        <p role="status" className="text-center text-sm text-text-secondary">
+          {buyMessage}
+        </p>
+      )}
 
       {failed && (
         <p role="status" className="text-center text-sm text-danger">
@@ -358,7 +506,7 @@ function DressView({
       )}
 
       {DRESS_ROWS.map((row) => {
-        const owned = options[row];
+        const offered = options[row];
         const on = current(row);
         return (
           <div key={row} className="flex flex-col gap-2">
@@ -374,7 +522,7 @@ function DressView({
               <Swatch
                 label={SHOWCASE_WORDS.none}
                 selected={on === null}
-                onPress={() => onPick(row, null)}
+                onPress={() => choose(row, null)}
               >
                 {row === "background" ? (
                   <span className="flex aspect-[63/88] w-full items-center justify-center rounded-[6px] border border-border bg-elevated text-text-muted">
@@ -390,12 +538,13 @@ function DressView({
                   />
                 )}
               </Swatch>
-              {owned.map((option) => (
+              {offered.map((option) => (
                 <Swatch
                   key={option.slug}
                   label={option.name}
                   selected={on === option.slug}
-                  onPress={() => onPick(row, option.slug)}
+                  price={isOwned(option) ? null : (option.shop?.price ?? null)}
+                  onPress={() => choose(row, option)}
                 >
                   {row === "background" ? (
                     <CosmeticArt
@@ -416,7 +565,7 @@ function DressView({
                 </Swatch>
               ))}
             </Rail>
-            {owned.length === 0 && (
+            {offered.length === 0 && (
               <p className="text-xs text-text-muted">
                 {shopHref ? (
                   <Link href={shopHref} className="underline underline-offset-2">
@@ -480,11 +629,14 @@ function DressView({
 function Swatch({
   label,
   selected,
+  price = null,
   onPress,
   children,
 }: {
   label: string;
   selected: boolean;
+  /** Set on one you do not own yet: a lock and its price, on the art. */
+  price?: number | null;
   onPress: () => void;
   children: ReactNode;
 }) {
@@ -503,6 +655,16 @@ function Swatch({
           )}
         >
           {children}
+          {price !== null && (
+            <span
+              className="absolute top-0.5 right-0.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-canvas/85 px-1 py-px text-[9px] font-bold text-text-primary tabular-nums"
+              aria-label={`${SHOWCASE_WORDS.locked}, ${price} Embers`}
+            >
+              <Lock className="size-2.5" aria-hidden="true" />
+              <Flame className="size-2.5 text-ember" aria-hidden="true" />
+              {price.toLocaleString("en-US")}
+            </span>
+          )}
           {selected && (
             <span className="absolute right-0.5 bottom-0.5 z-10 rounded-full bg-accent p-0.5">
               <Check className="size-3 text-accent-contrast" aria-hidden="true" />

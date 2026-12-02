@@ -315,6 +315,7 @@ export function EditProfileScreen({ initialTab = "profile" }: { initialTab?: Edi
           equips={profile.equips}
           legacy={profile.equipped}
           limit={profile.showcaseLimit}
+          playerId={profile.playerId}
           onChanged={() => void load()}
           onShop={() => navigation.navigate("Shop")}
         />

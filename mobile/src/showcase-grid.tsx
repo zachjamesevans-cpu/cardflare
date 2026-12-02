@@ -13,8 +13,10 @@ import {
   removeFromShowcase,
   setCustomizeEquip,
   setShowcaseNote,
+  shopBuy,
   type ShowcaseCard,
 } from "./api";
+import { buyWithMoney } from "./cosmetic-iap";
 import { CosmeticCard } from "./cosmetic-card";
 import { WornBackground } from "./cosmetic-paint";
 import { PROFILE_INSET } from "./profile-tabs";
@@ -22,6 +24,7 @@ import { DressSheet, type DressOptions } from "./showcase-dress-sheet";
 import {
   DRESS_ROWS,
   SHOWCASE_WORDS,
+  dressRowOptions,
   tapped,
   wornOnCard,
   type CardDress,
@@ -220,11 +223,14 @@ export function OwnShowcase({
   equips: givenEquips,
   legacy,
   limit,
+  playerId,
   onChanged,
   onShop,
 }: {
   cards: ShowcaseCard[];
   equips: Equips;
+  /** Whose: a money purchase carries it to Apple (appAccountToken). */
+  playerId: string;
   legacy: ShelfLegacy;
   limit: number;
   /** A write landed: read the profile again, quietly. */
@@ -248,21 +254,33 @@ export function OwnShowcase({
   const [addBusy, setAddBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [options, setOptions] = useState<DressOptions>(EMPTY_OPTIONS);
+  const [balance, setBalance] = useState(0);
+  const shopOpen = Boolean(onShop);
 
-  /* What you own, row by row: read when the Dress view may need it. */
+  /* Row by row: what the shop sells now that you do not own (locked,
+     priced), then what you own. Read when the Dress view may need it,
+     and again after a buy. The shop's shelf only while it is open. */
   const loadOptions = useCallback(() => {
     void getCustomize()
       .then((result) => {
         const next = { ...EMPTY_OPTIONS };
         for (const row of DRESS_ROWS) {
-          next[row] = (result.sections.find((section) => section.kind === row)?.items ?? [])
-            .filter((item) => item.owned)
-            .map(({ slug, name }) => ({ slug, name }));
+          next[row] = dressRowOptions(
+            (result.sections.find((section) => section.kind === row)?.items ?? []).map(
+              ({ slug, name, owned, shop }) => ({
+                slug,
+                name,
+                owned,
+                shop: shopOpen ? (shop ?? null) : null,
+              }),
+            ),
+          );
         }
         setOptions(next);
+        setBalance(result.balance ?? 0);
       })
       .catch(() => {});
-  }, []);
+  }, [shopOpen]);
   useEffect(() => loadOptions(), [loadOptions]);
 
   const open = cards.find((card) => card.id === openId) ?? null;
@@ -313,6 +331,19 @@ export function OwnShowcase({
         ),
       () => dressShowcaseKind(id, kind, next),
     );
+  };
+
+  /** Bought from the Dress view's buy bar: worn at once, then read again. */
+  const bought = (row: DressRow, slug: string) => {
+    setOptions((now) => ({
+      ...now,
+      [row]: now[row].map((option) =>
+        option.slug === slug ? { ...option, owned: true } : option,
+      ),
+    }));
+    pick(row, slug);
+    loadOptions();
+    onChanged();
   };
 
   const applyAll = () => {
@@ -477,11 +508,15 @@ export function OwnShowcase({
         worn={open ? wornOnCard(open.dress, equips) : null}
         background={equips.background ?? null}
         options={options}
+        balance={balance}
         legacy={legacy}
         failed={failed}
         first={index === 0}
         last={index === cards.length - 1}
         onPick={pick}
+        onBuyEmbers={(slug) => shopBuy(slug).then((result) => result.outcome)}
+        onBuyMoney={(slug, money) => buyWithMoney(playerId, { slug }, money)}
+        onBought={bought}
         onApplyAll={applyAll}
         onMove={move}
         onRemove={remove}

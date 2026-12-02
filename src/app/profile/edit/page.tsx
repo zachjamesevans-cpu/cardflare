@@ -159,6 +159,7 @@ export default async function EditProfilePage({
                     cards={profile.showcase}
                     equips={dressed}
                     sections={wardrobe.sections}
+                    balance={wardrobe.balance}
                     legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
                     imagesEnabled={cardImagesEnabled()}
                     playerGames={games ?? []}

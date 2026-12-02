@@ -44,6 +44,8 @@ import {
   demoOpenPack,
   demoOwns,
   demoPacks,
+  demoOnSale,
+  demoShelf,
   demoShopBuy,
   demoShopBuyBundle,
   demoShopFront,
@@ -334,9 +336,36 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
         /* Demo owns everything but the Fire & Ice drop (demo-shop.ts),
            so the wardrobe and the shop's locker agree. */
         item.owned = demoOwns(item.slug);
+        /* On demo's shelf or not, as the shop floor has it: the Dress
+           view draws the six locked, with their price, and buys them. */
+        (item as { shop?: unknown }).shop = demoShelf(item.slug);
         if (wornHere.has(section.kind)) item.equipped = item.slug === wornHere.get(section.kind);
       }
     }
+    /* Any of the six the live catalogue does not list yet, so the
+       Dress view always has them to show. */
+    for (const sale of demoOnSale()) {
+      const section = sections.find((entry) => entry.kind === sale.kind);
+      if (!section || section.items.some((item) => item.slug === sale.slug)) continue;
+      const fresh = {
+        ...sale,
+        status: "live",
+        owned: demoOwns(sale.slug),
+        equipped: wornHere.get(sale.kind) === sale.slug,
+        art: shippedRingArt(sale.slug),
+        shop: demoShelf(sale.slug),
+      };
+      section.items.unshift(fresh);
+    }
+    /* What is on the shelf leads every row, as the server sorts it. */
+    for (const section of sections) {
+      section.items.sort(
+        (a, b) =>
+          Number(Boolean((b as { shop?: unknown }).shop)) -
+          Number(Boolean((a as { shop?: unknown }).shop)),
+      );
+    }
+    body.balance = demoBalance();
     body.equips = { ...(body.equips as object), ...Object.fromEntries(wornHere) };
   }
 
