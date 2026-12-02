@@ -251,8 +251,6 @@ export function bundleMoneyFor(
 /* ---------------------------------------------------------------- */
 
 export const SHOP_TITLE = "Shop";
-export const SHOP_TABS = ["Shop", "Packs", "Locker"] as const;
-export type ShopTab = (typeof SHOP_TABS)[number];
 
 export const FIND_YOUR_STYLE = "Find your style";
 export const SHUFFLE = "Shuffle";
@@ -293,7 +291,7 @@ export const OR = "or";
 
 /** Back from Stripe before the webhook has handed it over. */
 export function onItsWayLine(name: string): string {
-  return `${name} is on its way. It lands in your Locker in a few seconds.`;
+  return `${name} is on its way. It is ready to wear in a few seconds.`;
 }
 
 export const REFRESH = "Refresh";
@@ -301,6 +299,15 @@ export const REFRESH = "Refresh";
 /* Words the shop's screens share, added with the website's /shop. */
 
 export const TO_SPEND = "to spend";
+
+/**
+ * The balance, compact: one page, no tabs, and the balance a flame and
+ * a number in the title row (2026-12-03, the founder: "move the balance
+ * thing somewhere better"). This is what a screen reader says for it.
+ */
+export function toSpendLabel(balance: number): string {
+  return `${balance.toLocaleString("en-US")} Embers ${TO_SPEND}`;
+}
 export const ALL = "All";
 export const NONE = "None";
 export const DISMISS = "Dismiss";
@@ -312,9 +319,6 @@ export const FIND_YOUR_STYLE_INFO =
   "Everything on sale. Tap one to try it on you. The heart keeps it on your wishlist.";
 export const NOTHING_HERE = "Nothing here yet.";
 export const FIND_ONE = "Find one in the shop";
-export const LOCKER_INTRO = "Tap to wear it. It saves as you tap.";
-export const PACKS_INTRO =
-  "Sealed packs of cosmetics, opened like the real thing. Your first one was on the house.";
 export const NOT_ENOUGH =
   "Not enough Embers for that yet. Buy it outright, or earn more trading.";
 export const TRY_AGAIN = "That did not go through. Try again in a moment.";
@@ -335,9 +339,9 @@ export function lockedLine(earned: number): string {
 
 export const PAY_UNAVAILABLE = "Paying with money isn't available on this device yet.";
 export const PAY_PENDING =
-  "Waiting on Apple to approve it. It lands in your Locker when it does.";
+  "Waiting on Apple to approve it. It is yours to wear when it does.";
 export const PAY_UNCONFIRMED =
-  "Paid. We could not confirm it yet; it lands in your Locker the next time you open the shop.";
+  "Paid. We could not confirm it yet; it is yours to wear the next time you open the shop.";
 /** Charged, and it can never be honoured as asked (the app's 400). */
 export const PAY_SUPPORT =
   "Paid, but we could not add it. Contact support and we will put it right.";

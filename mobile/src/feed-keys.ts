@@ -47,8 +47,6 @@ function baseKey(item: KeyedFeedItem): string {
       return `added-${item.playerId}`;
     case "upcoming":
       return `upcoming-${item.storeId}`;
-    case "pack":
-      return `pack-${item.slug}`;
     default:
       /* nearbyMatch, wanted, suggest, nearbyStores, shop, and any kind
          newer than this build: one of each per feed. */

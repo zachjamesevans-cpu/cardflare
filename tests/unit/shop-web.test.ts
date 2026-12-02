@@ -6,8 +6,8 @@ import {
   bundlePriceFor,
   endsInLabel,
   savingLabel,
-  SHOP_TABS,
   sortItems,
+  toSpendLabel,
   type Sortable,
 } from "@/lib/shop/shop-rules";
 
@@ -23,7 +23,8 @@ const SHOP_FILES = [
 
 /**
  * The website's shop, /shop (2026-12-03): the founder's "discord for
- * cosmetics", with packs and a Locker where things are worn. Embers are
+ * cosmetics" - one page since the founder took the Packs and Locker
+ * tabs out (2026-12-03). Embers are
  * never sold: every cosmetic and bundle is bought with Embers OR outright
  * with money. The rules are shared with the app word for word.
  */
@@ -118,7 +119,7 @@ describe("the shop's rules", () => {
 
   it("the rules are the app's, word for word", () => {
     expect(read("mobile/src/shop-rules.ts")).toBe(read("src/lib/shop/shop-rules.ts"));
-    expect(SHOP_TABS).toEqual(["Shop", "Packs", "Locker"]);
+    expect(toSpendLabel(25000)).toBe("25,000 Embers to spend");
   });
 });
 
@@ -135,18 +136,33 @@ describe("the /shop page", () => {
 
   it("reads the floor once and shows the balance, never the earned badge", () => {
     expect(page).toContain("shopFront(playerId)");
-    expect(page).toContain("TO_SPEND");
+    /* Compact, right of the title: a flame and the number, with the
+       words for a screen reader. */
+    expect(page).toContain("aria-label={toSpendLabel(front.balance)}");
     expect(page).not.toContain("<EmberBadge");
   });
 
-  it("has the three tabs in the app's order, by ?tab=", () => {
-    expect(page).toContain("SHOP_TABS.map");
-    for (const key of ["shop", "packs", "locker"]) {
-      expect(page).toContain(`${key[0].toUpperCase()}${key.slice(1)}: "${key}"`);
-    }
+  it("is one page: no tabs, no Packs, no Locker (2026-12-03)", () => {
+    /* The founder: "remove 'packs' and 'locker' tab from here... i have
+       another idea for how ppl will get packs in the future and it's not
+       through here, and locker is effectively the same button as we have
+       with the magic wand on profile." An old ?tab= link just shows this. */
     expect(page).toContain("<ShopFloor");
-    expect(page).toContain("<PackShop");
-    expect(page).toContain("<Locker");
+    for (const gone of ["SHOP_TABS", "<PackShop", "<Locker", "?tab=", "asked.tab"]) {
+      expect(page, gone).not.toContain(gone);
+    }
+    expect(
+      existsSync(
+        resolve(import.meta.dirname, "../..", "src/components/shop/locker.tsx"),
+      ),
+    ).toBe(false);
+    /* And nothing else sends anybody to a tab that is gone. */
+    for (const path of [
+      "src/components/feed/feed-items.tsx",
+      "src/app/profile/page.tsx",
+    ]) {
+      expect(read(path), path).not.toMatch(/\/shop\?tab=/);
+    }
   });
 
   it("sells no Embers anywhere: no tab, no packs, no link to them", () => {
@@ -220,7 +236,6 @@ describe("the /shop page", () => {
     const floor = read("src/components/shop/shop-floor.tsx");
     const sheet = read("src/components/shop/item-sheet.tsx");
     const bundle = read("src/components/shop/bundle-sheet.tsx");
-    const locker = read("src/components/shop/locker.tsx");
     expect(floor).toContain("setWishedAction(");
     expect(floor).toContain("markGiftsSeenAction(");
     expect(sheet).toContain("buyShopItemAction(");
@@ -228,8 +243,6 @@ describe("the /shop page", () => {
     expect(sheet).toContain("giftShopItemAction(");
     expect(bundle).toContain("buyShopBundleAction(");
     expect(bundle).toContain("wearBundleAction(");
-    expect(locker).toContain("wearShopItemAction(");
-    expect(locker).toContain("useOptimistic(");
   });
 
   it("the old store and every link to it now go to /shop", () => {
@@ -254,7 +267,7 @@ describe("the /shop page", () => {
  * The founder (2026-12-02): "everytime i test a cosmetic, it shows my
  * hearts animated card thing... in this screen it should only show the
  * actual thing it's trying to show off". Try it on, a bundle and the
- * tiles start from an empty look; only the Locker shows what is worn.
+ * tiles start from an empty look.
  */
 describe("the shop's previews show only what they sell", () => {
   it("onlyThese builds a look of just those pieces, and bare drops the frame", async () => {
@@ -296,12 +309,9 @@ describe("the shop's previews show only what they sell", () => {
     }
   });
 
-  it("the bundle tiles start from nothing too; the Locker keeps the whole look", () => {
+  it("the bundle tiles start from nothing too", () => {
     const floor = read("src/components/shop/shop-floor.tsx");
     for (const preview of floor.match(/<LookPreview[\s\S]*?\/>/g) ?? [])
       expect(preview).toMatch(/look=\{onlyThese\(/);
-    expect(read("src/components/shop/locker.tsx")).toMatch(
-      /<LookPreview owner=\{owner\} look=\{shown\}/,
-    );
   });
 });

@@ -15,6 +15,7 @@ import { getCustomize, type CustomizeKind, type CustomizeSection } from "../api"
 import { CosmeticCard } from "../cosmetic-card";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { drawsBorder } from "../cosmetic-border";
+import { filmLayer } from "../avatar-geometry";
 import { CosmeticFilm, type ArtFile } from "../cosmetic-film";
 import { hasShippedArt } from "../shipped-art";
 import { shippedRingArt, wrapsPicture } from "../wrap-rings";
@@ -193,6 +194,30 @@ export function CosmeticPreview({ kind, slug }: { kind: CustomizeKind; slug: str
           height={SWATCH.h - 2}
           radius={7}
         />
+      </View>
+    );
+  }
+
+  /* A wrap ring (Inferno, Frozen) previews as its drawing, worn on the
+     stand-in face - never as the old Skia band it replaced. */
+  const drawn = kind === "ring" ? shippedRingArt(slug) : null;
+  if (drawn) {
+    const { box, offset } = filmLayer(PREVIEW);
+    return (
+      <View style={{ width: PREVIEW, height: PREVIEW }}>
+        <View
+          style={{
+            width: PREVIEW,
+            height: PREVIEW,
+            borderRadius: PREVIEW / 2,
+            backgroundColor: colors.canvas,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        />
+        <View pointerEvents="none" style={{ position: "absolute", top: -offset, left: -offset }}>
+          <CosmeticFilm art={drawn} size={box} />
+        </View>
       </View>
     );
   }

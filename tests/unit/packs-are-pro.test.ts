@@ -32,13 +32,13 @@ describe("buying a pack", () => {
     expect(read("src/components/packs/pack-shop.tsx")).toContain(
       "Packs are Pro · See Pro",
     );
-    expect(read("src/app/shop/page.tsx")).toContain("pro={canWear}");
     expect(read("mobile/src/pack-shop.tsx")).toContain(
       '<Button label="Packs are Pro" onPress={onPro} />',
     );
-    expect(read("mobile/src/screens/shop.tsx")).toContain(
-      'onPro={() => navigation.navigate("Pro")}',
-    );
+    /* Neither shop mounts packs any more (2026-12-03, the founder: "i have
+       another idea for how ppl will get packs in the future and it's not
+       through here"); the pack components keep their door to Pro for
+       wherever packs land next. */
   });
 
   it("does not tell a free player they can unlock cosmetics", () => {

@@ -1974,24 +1974,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                       </View>
                     </Card>
                   )
-                ) : item.kind === "pack" ? (
-                  <Card key={`pack-${index}`}>
-                    <Muted>In the shop</Muted>
-                    <Title>{item.name}</Title>
-                    <Body>{item.description}</Body>
-                    <Muted>
-                      {item.balance >= item.priceEmbers
-                        ? `${item.priceEmbers} Embers`
-                        : `${item.priceEmbers} Embers · you have ${item.balance}`}
-                    </Muted>
-                    <Button
-                      label={
-                        item.balance >= item.priceEmbers ? "Open a pack" : "See the store"
-                      }
-                      variant="secondary"
-                      onPress={() => navigation.navigate("Store")}
-                    />
-                  </Card>
                 ) : item.kind === "shop" ? (
                   <Card key={`shop-${index}`}>
                     <Title>Worth spending Embers on</Title>

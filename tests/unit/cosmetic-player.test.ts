@@ -76,21 +76,32 @@ describe("the app's side of it", () => {
   });
 
   it("draws nothing rather than pointing the player somewhere else", () => {
-    expect(film).toContain("if (failed || !player) return null;");
+    expect(film).toContain("if (failed || !source) return null;");
+    /* A file off our origin is neither bundled nor playable. */
+    expect(film).toContain("const player = svg ? null : playerUrl(art, fit);");
   });
 
-  it("never builds a document of its own again", () => {
+  it("builds a document only for a drawing it carries, on our own origin", () => {
     /*
      * The bug this whole page exists for. Handing the WebView an HTML
-     * STRING gives it an opaque origin on iOS, and an opaque-origin
-     * document is not a reliable place to fetch an https subresource
-     * from - so an uploaded SVG rendered on the website, rendered in
-     * Chromium when tested, and drew nothing on the founder's phone.
-     * The app points at a real URL now and never composes markup.
+     * STRING with no base gives it an opaque origin on iOS, and an
+     * opaque-origin document is not a reliable place to fetch an https
+     * subresource from - so an uploaded SVG rendered on the website,
+     * rendered in Chromium when tested, and drew nothing on the
+     * founder's phone. Uploaded files still go through the player.
+     *
+     * The one exception (2026-12-04, the founder's "pop in"): the
+     * drawings that ship in the repo are bundled into the app and drawn
+     * inline - they fetch nothing - and even they get our origin as
+     * their base, never an opaque one.
      */
-    expect(film).not.toContain("<!doctype html");
+    expect(film).toContain("source={source}");
+    expect(film).toContain("{ uri: player }");
+    expect(film).toContain("{ html: filmPage(svg), baseUrl: FILM_BASE }");
+    expect(film).toContain("return SHIPPED_SVGS[parsed.pathname] ?? null;");
+    expect(film).toContain("const FILM_BASE = `${API_BASE}/cosmetic-film`;");
+    /* No document without a base, anywhere. */
     expect(film).not.toMatch(/source=\{\{\s*html/);
-    expect(film).toContain("source={{ uri: player }}");
   });
 });
 

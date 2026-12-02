@@ -58,10 +58,12 @@ describe("the Pro switch", () => {
     expect(read("src/app/profile/page.tsx")).toMatch(
       /\{SHOP_ENABLED \? \(\s*<Link\s*href="\/shop"/,
     );
-    /* The Feed's pack and shop cards, for both, from the server. */
+    /* The Feed's shop card, for both, from the server. (Its pack card
+       went with the shop's Packs tab, 2026-12-03.) */
     expect(read("src/lib/feed/repository.ts")).toContain(
-      "SHOP_ENABLED ? packItem(balance) : Promise.resolve([] as PackItem[])",
+      "SHOP_ENABLED ? shopItem(playerId, balance) : Promise.resolve([] as ShopItem[])",
     );
+    expect(read("src/lib/feed/repository.ts")).not.toContain("packItem(");
     /* Settings' Pro card. */
     expect(read("mobile/src/screens/settings.tsx")).toContain(
       "{PRO_ENABLED ? <ProCard /> : null}",

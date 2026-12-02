@@ -1,3 +1,5 @@
+import { preload } from "react-dom";
+
 import { RiveArt } from "@/components/players/rive-art";
 import type { CosmeticArtFileRef } from "@/components/players/cosmetic-art";
 import { cn } from "@/lib/cn";
@@ -68,6 +70,15 @@ export function CosmeticFilm({
       />
     );
   }
+
+  /*
+   * Asked for in the document's head, not when this <img> is reached.
+   * A drawing is the whole of what this layer shows, so the sooner it is
+   * fetched the sooner the picture is dressed - the founder's "id like
+   * it to just load faster basically". React dedupes the hint, so a
+   * page of avatars wearing the same ring asks once.
+   */
+  preload(art.url, { as: "image", fetchPriority: "high" });
 
   return (
     /* eslint-disable-next-line @next/next/no-img-element */

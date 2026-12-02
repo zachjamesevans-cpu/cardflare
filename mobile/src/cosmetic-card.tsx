@@ -140,6 +140,16 @@ export function CosmeticCard({
   /* Skia and a slug we have art for, or the legacy frame keeps the card. */
   const edge = drawsBorder(border) ? border : null;
   const edgeFilm = edge ? shippedArt(edge) : null;
+  /*
+   * A shipped border (the Ice) sits on its Skia edge, as the website's
+   * drawing sits on its CSS one - but the edge alone is the OLD look,
+   * and showing it until the drawing arrived was the founder's pop-in.
+   * So the edge waits for the drawing, keyed by it.
+   */
+  const [edgeReadyFor, setEdgeReadyFor] = useState<string | null>(null);
+  const edgeShown = !edgeFilm || edgeReadyFor === edgeFilm.url;
+  const edgeFilmUrl = edgeFilm?.url ?? null;
+  const onEdgeReady = useCallback(() => setEdgeReadyFor(edgeFilmUrl), [edgeFilmUrl]);
   /* An animation's own edge (the flame) stands in for a border's when
      none is worn; a worn border outranks it, as the website's
      `--cfa-edge` is the border's whenever a border sets one. */
@@ -268,11 +278,11 @@ export function CosmeticCard({
         height,
         borderRadius: EDGE_RADIUS,
         backgroundColor: colors.elevated,
-        ...(edge ? (borderStyle(edge) ?? {}) : {}),
+        ...(edge && edgeShown ? (borderStyle(edge) ?? {}) : {}),
       }}
     >
       {edge ? (
-        <CardEdge border={edge} width={width} height={height} />
+        edgeShown ? <CardEdge border={edge} width={width} height={height} /> : null
       ) : (
         <AnimationEdge animation={animation} width={width} height={height} />
       )}
@@ -305,7 +315,13 @@ export function CosmeticCard({
             overflow: "hidden",
           }}
         >
-          <CosmeticFilm art={edgeFilm} width={width} height={height} fit="fill" />
+          <CosmeticFilm
+            art={edgeFilm}
+            width={width}
+            height={height}
+            fit="fill"
+            onReady={onEdgeReady}
+          />
         </View>
       ) : null}
     </View>

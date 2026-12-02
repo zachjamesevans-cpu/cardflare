@@ -42,8 +42,6 @@ import {
   isLocalRadius,
   type LocalRadius,
 } from "@/lib/local/shared";
-import { SERIES } from "@/lib/packs";
-import { shopSeries } from "@/lib/packs/catalog";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { threadsOnFlaresFor } from "@/lib/local/threads";
 import { blockedSet } from "@/lib/players/safety";
@@ -760,24 +758,6 @@ export interface NearbyStoresItem {
 }
 
 /**
- * A pack in the shop, and the Embers to open it with.
- *
- * Evergreen: true with nobody else in the product, which is the whole
- * reason it is here. See PRODUCT.md's round-two note - it sits below
- * everything derived, it is capped at one, and it never displaces a room.
- */
-export interface PackItem {
-  kind: "pack";
-  slug: string;
-  name: string;
-  description: string;
-  priceEmbers: number;
-  artUrl: string | null;
-  /** What the reader has to spend, so the item knows if it is reachable. */
-  balance: number;
-}
-
-/**
  * Cosmetics worth a look, with what they cost.
  *
  * PRODUCT.md names this as one of three reasons the Feed earns its place:
@@ -878,7 +858,6 @@ export type FeedItem =
   | RecentItem
   | TradedItem
   | AddedItem
-  | PackItem
   | ShopItem
   | NearbyStoresItem
   | SuggestionItem
@@ -887,10 +866,10 @@ export type FeedItem =
 /**
  * What the reader has to spend.
  *
- * Only the two evergreen items use it, and only to say whether the thing
- * they are showing is reachable today: an item that offers a pack somebody
- * cannot afford is an advert, and one that knows the difference is a
- * suggestion.
+ * Only the evergreen shop item uses it, and only to say whether the
+ * thing it is showing is reachable today: an item that offers what
+ * somebody cannot afford is an advert, and one that knows the
+ * difference is a suggestion.
  */
 async function embersBalance(playerId: string): Promise<number> {
   const { data } = await getSupabaseAdmin()
@@ -1043,7 +1022,6 @@ function reasonFor(item: FeedItem): string {
       if (item.needsLocation) return "Tell us roughly where you are";
 
       return item.source === "postal" ? "Near your ZIP code" : "Near you right now";
-    case "pack":
     case "shop":
       return "Yours to spend Embers on";
     case "start":
@@ -2891,39 +2869,6 @@ async function nearbyStoreItems(
   ];
 }
 /**
- * A pack worth opening, and what the reader has to open it with.
- *
- * The first of the two evergreen items - see PRODUCT.md's round-two note.
- * True with nobody else in the product, which is exactly why it is here
- * and exactly why it sits at the bottom: a shop is what the Feed falls
- * back on, never what it is for.
- *
- * The NEWEST live pack rather than the cheapest, because "there is a new
- * one" is news and "there is a cheap one" is inventory.
- */
-async function packItem(balance: number): Promise<PackItem[]> {
-  /* The newest pack that can actually be BOUGHT: a set that is live but
-     not released, short of items or not adding up used to be advertised
-     here and could not be opened (lib/packs/catalog.ts). */
-  /* A set built in the console is news; Origin, on sale forever and in
-     every new account's hands already, is not. */
-  const pack = (await shopSeries()).find((series) => !(series.id in SERIES));
-  if (!pack) return [];
-
-  return [
-    {
-      kind: "pack",
-      slug: pack.id,
-      name: pack.name,
-      description: pack.description,
-      priceEmbers: pack.priceEmbers,
-      artUrl: pack.artUrl,
-      balance,
-    },
-  ];
-}
-
-/**
  * Cosmetics to look at, with what they cost.
  *
  * PRODUCT.md's third reason the Feed earns its place is that it "gives the
@@ -3230,7 +3175,6 @@ async function buildFeed(
     elsewhere,
     traded,
     matched,
-    pack,
     shop,
     nearbyStores,
     wantedFromYou,
@@ -3294,8 +3238,12 @@ async function buildFeed(
     ),
     tradedItems(locals.map((local) => local.storeId)),
     suggestionItem(playerId, wanted, new Set(followed.keys())),
-    /* The shop's two cards only while it is on sale (pro-enabled.ts). */
-    SHOP_ENABLED ? packItem(balance) : Promise.resolve([] as PackItem[]),
+    /*
+     * The shop's card only while it is on sale (pro-enabled.ts). There
+     * was a pack card too, until packs left the shop (2026-12-03): the
+     * founder has "another idea for how ppl will get packs in the
+     * future and it's not through here".
+     */
     SHOP_ENABLED ? shopItem(playerId, balance) : Promise.resolve([] as ShopItem[]),
     nearbyStoreItems(playerId, locals, device),
     /* The lead item, and the one that needs nothing from anybody else
@@ -3469,7 +3417,6 @@ async function buildFeed(
        than at the top pretending to be tonight. */
     ...upcoming.filter((item) => item.nextEventAt === null),
     ...nearbyStores,
-    ...pack,
     ...shop,
   ];
 

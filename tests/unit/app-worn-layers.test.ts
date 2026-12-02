@@ -62,20 +62,20 @@ describe("a worn cosmetic, around a picture", () => {
     expect(at(block, "art={auraArt}")).toBeGreaterThan(at(block, "{face}"));
   });
 
-  it("lays a wrap ring over the face, with its Skia band standing in until it loads", () => {
+  it("lays a wrap ring over the face, with nothing old standing in while it loads", () => {
     /* The founder asked for Discord-style wraps that cover the rim
        (src/lib/players/wrap-rings.ts). Over the face is the point; the
        drawing masks its own middle out, so the face stays clear. */
     const start = at(avatar, "if (ringFilm || auraArt) {");
     const block = avatar.slice(start, avatar.indexOf("const worn =", start));
 
-    expect(at(block, '{ringFilm && wrap && film !== "failed" && (')).toBeGreaterThan(
+    expect(at(block, "{ringFilm && wrap && !filmFailed && (")).toBeGreaterThan(
       at(block, "{face}"),
     );
-    /* A slow or failed film is never a bare avatar. */
-    expect(
-      at(block, '{wrap && film !== "ready" && hasRingArt(ring) && ('),
-    ).toBeLessThan(at(block, "{face}"));
+    /* The old Skia band used to stand in until the film loaded, and that
+       was the founder's pop-in: "it loads the old inferno and ice for a
+       second before showing the new one". Never again. */
+    expect(block).not.toContain("<WornRing");
     expect(avatar).toContain("const wrap = wrapsPicture(ring, ringFilm);");
   });
 

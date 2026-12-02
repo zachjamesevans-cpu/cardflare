@@ -70,7 +70,7 @@ describe("the shared rules", () => {
   it("are the only place the shop's words live", () => {
     const shop = read("mobile/src/screens/shop.tsx");
     for (const word of [
-      "SHOP_TABS",
+      "toSpendLabel(",
       "FIND_YOUR_STYLE",
       "SORT_LABEL",
       "endsInLabel",
@@ -92,6 +92,34 @@ describe("the shared rules", () => {
     }
   });
 
+  it("is one page: no tabs, no Packs, no Locker (2026-12-03)", () => {
+    /* The founder: "remove 'packs' and 'locker' tab from here... i have
+       another idea for how ppl will get packs in the future and it's not
+       through here, and locker is effectively the same button as we have
+       with the magic wand on profile." */
+    const shop = read("mobile/src/screens/shop.tsx");
+    for (const gone of [
+      "SHOP_TABS",
+      'accessibilityRole="tablist"',
+      "PackShopSection",
+      "<Locker",
+      "pagingEnabled",
+    ]) {
+      expect(shop, gone).not.toContain(gone);
+    }
+    expect(existsSync(resolve(ROOT, "mobile/src/shop-locker.tsx"))).toBe(false);
+    /* The Feed's pack card, which sent people to the Packs tab, is gone too. */
+    expect(read("mobile/src/screens/home.tsx")).not.toContain('item.kind === "pack"');
+  });
+
+  it("puts the balance on the header's right, beside the title, compact", () => {
+    const shop = read("mobile/src/screens/shop.tsx");
+    expect(shop).toContain(
+      "<HeaderBalance amount={balance} label={toSpendLabel(balance)} />",
+    );
+    expect(read("mobile/src/header.tsx")).toContain("export function HeaderBalance(");
+  });
+
   it("has no Embers tab and sells no Embers", () => {
     const shop = read("mobile/src/screens/shop.tsx");
     expect(shop).not.toContain("EmbersTab");
@@ -108,9 +136,7 @@ describe("the Shop route", () => {
   it("exists, and the old Store name lands on it", () => {
     expect(app).toContain('<Stack.Screen name="Shop"');
     expect(app).toContain('<Stack.Screen name="Store"');
-    expect(
-      app.match(/<ShopScreen initialTab=\{route\.params\?\.tab\} \/>/g),
-    ).toHaveLength(2);
+    expect(app.match(/\{\(\) => <ShopScreen \/>\}/g)).toHaveLength(2);
     expect(app).not.toContain("StoreScreen");
   });
 
@@ -175,7 +201,7 @@ describe("demo mode's shop", async () => {
       ].sort(),
     );
     for (const bundle of shop.bundles) expect(bundle.items).toHaveLength(3);
-    /* Everything else is yours, in the Locker, so buying can be shown. */
+    /* Everything else is yours already, so buying can be shown. */
     expect(shop.items.find((item) => item.slug === "ring-inferno")?.owned).toBe(false);
     expect(shop.locker.find((item) => item.slug === "ring-galaxy")?.owned).toBe(true);
     /* Both sets at $9.99 while none of either is owned. */
@@ -455,7 +481,7 @@ describe("cosmetics through StoreKit", async () => {
  * The founder (2026-12-02): "everytime i test a cosmetic, it shows my
  * hearts animated card thing... in this screen it should only show the
  * actual thing it's trying to show off". The app's previews start from
- * an empty look, as the website's do; only the Locker shows what is worn.
+ * an empty look, as the website's do.
  */
 describe("the shop's previews show only what they sell", () => {
   const art = read("mobile/src/shop-art.tsx");
@@ -476,11 +502,8 @@ describe("the shop's previews show only what they sell", () => {
     }
   });
 
-  it("tiles draw only their own pieces; the Locker keeps the whole look", () => {
+  it("tiles draw only their own pieces", () => {
     const shop = read("mobile/src/screens/shop.tsx");
     expect(shop).not.toMatch(/<(ItemArt|BundleArt)[^>]*look=/);
-    expect(read("mobile/src/shop-locker.tsx")).toContain(
-      "<LookPreview owner={owner} look={look}",
-    );
   });
 });
