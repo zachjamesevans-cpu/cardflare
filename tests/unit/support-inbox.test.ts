@@ -83,7 +83,9 @@ describe("who may answer", () => {
 
   it("can be resolved, and a player writing again opens it", () => {
     const server = read("src/lib/support/support.ts");
-    expect(server).toMatch(/status: "open",\s*last_message_at: now,\s*resolved_at: null/);
+    expect(server).toMatch(
+      /status: "open",\s*last_message_at: now,\s*resolved_at: null/,
+    );
     expect(read("supabase/migrations/20261130090000_support_inbox.sql")).toContain(
       "check (status in ('open', 'resolved'))",
     );
@@ -111,5 +113,38 @@ describe("getting in touch", () => {
     expect(read("mobile/src/screens/local.tsx")).toContain("<MySupportRows");
     expect(read("src/app/local/page.tsx")).toContain("<SupportTabs");
     expect(read("src/app/local/page.tsx")).toContain("<MySupportRows rows={mine} />");
+  });
+});
+
+describe("the chat, Instagram's way (2026-12-01)", () => {
+  it("shows who you are talking to by face, cardflare as a green heart", () => {
+    const app = read("mobile/src/screens/support.tsx");
+    expect(app).toContain("<CardFlareFace size={30} />");
+    expect(read("mobile/src/support.tsx")).toContain('<Ionicons name="heart"');
+    expect(read("src/components/support/support-rows.tsx")).toContain("<Heart");
+  });
+
+  it("labels the bubbles for staff only: no 'You', no reason for a player", () => {
+    expect(read("mobile/src/screens/support.tsx")).toMatch(
+      /\{staff \? \(\s*<Text style=\{\{ color: colors\.textMuted, fontSize: 11 \}\}>/,
+    );
+    expect(read("src/components/support/support-thread.tsx")).toContain(
+      '{mode.kind === "staff" && (',
+    );
+  });
+
+  it("keeps the message box clear of the home indicator", () => {
+    expect(read("mobile/src/screens/support.tsx")).toContain(
+      "paddingBottom: gutter + insets.bottom,",
+    );
+  });
+});
+
+describe("resolving (2026-12-01)", () => {
+  it("is felt: a tap when pressed, success when the server agrees", () => {
+    const app = read("mobile/src/screens/support.tsx");
+    const toggle = app.slice(app.indexOf("const toggleResolved"));
+    expect(toggle).toContain("Haptics.impactAsync(");
+    expect(toggle).toContain("Haptics.NotificationFeedbackType.Success");
   });
 });

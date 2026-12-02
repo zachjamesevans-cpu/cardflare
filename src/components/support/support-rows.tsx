@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, LifeBuoy } from "lucide-react";
+import { BadgeCheck, Heart } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { PlayerAvatar } from "@/components/players/player-avatar";
@@ -21,7 +21,8 @@ export function MySupportRows({ rows }: { rows: SupportConversation[] }) {
           className="flex items-center gap-3 p-3 hover:bg-elevated"
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-            <LifeBuoy className="size-5" aria-hidden="true" />
+            {/* cardflare's face: a green heart (2026-12-01). */}
+            <Heart className="size-5 fill-current" aria-hidden="true" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-center gap-1 font-semibold text-text-primary">
