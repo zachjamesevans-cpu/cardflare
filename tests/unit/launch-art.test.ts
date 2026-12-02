@@ -1,0 +1,154 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { sanitizeSvg } from "@/lib/admin/svg-file";
+import { tsxToArt } from "@/lib/admin/tsx-to-art";
+import {
+  hasShippedArt,
+  isShippedFile,
+  SHIPPED_ART,
+  sceneFilmHeight,
+  shippedArt,
+} from "@/lib/players/shipped-art";
+
+/**
+ * Snow, Falling Embers and Ice, redrawn for launch (2026-12-03). The
+ * founder: "making the snow scene better and more accurate, and the card
+ * border more icy... fix the falling embers scene... needs to look
+ * insane." This pins the plumbing: the drawings ship and match their
+ * sources, both platforms read one list, and every surface that draws a
+ * scene or a border falls back to the drawing by slug.
+ */
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+
+describe("the shipped-art list", () => {
+  it("is the same file on both platforms", () => {
+    expect(read("mobile/src/shipped-art.ts")).toBe(
+      read("src/lib/players/shipped-art.ts"),
+    );
+  });
+
+  it("points at drawings that ship", () => {
+    for (const path of Object.values(SHIPPED_ART)) {
+      expect(existsSync(join(process.cwd(), "public", path))).toBe(true);
+    }
+  });
+
+  it("knows its own and nothing else", () => {
+    expect(hasShippedArt("scene-snow")).toBe(true);
+    expect(hasShippedArt("scene-falling-embers")).toBe(true);
+    expect(hasShippedArt("border-ice")).toBe(true);
+    expect(hasShippedArt("scene-rain")).toBe(false);
+    expect(hasShippedArt("toString")).toBe(false);
+    expect(hasShippedArt(null)).toBe(false);
+    expect(shippedArt("border-ice")).toEqual({
+      kind: "svg",
+      url: "/cosmetics/border-ice.svg",
+      artboard: null,
+      stateMachine: null,
+    });
+    expect(
+      isShippedFile({ url: "https://www.cardflare.gg/cosmetics/scene-snow.svg" }),
+    ).toBe(true);
+    expect(isShippedFile({ url: "/api/avatars/cosmetics/x.svg" })).toBe(false);
+    expect(isShippedFile(null)).toBe(false);
+  });
+});
+
+describe("a shipped scene's box", () => {
+  it("covers the top of a tall block, never more than 4:3", () => {
+    /* The app's profile block holds the whole card grid. */
+    expect(sceneFilmHeight(393, 2400)).toBe(524);
+    expect(sceneFilmHeight(390, 300)).toBe(300);
+    expect(read("src/components/players/worn.tsx")).toContain(
+      "aspect-[3/4] max-h-full w-full",
+    );
+    expect(read("mobile/src/cosmetic-paint.tsx")).toContain(
+      "height={sceneFilmHeight(width, height)}",
+    );
+  });
+});
+
+describe.each([
+  ["scene-snow", "xMidYMin slice"],
+  ["scene-falling-embers", "xMidYMax slice"],
+  ["border-ice", "none"],
+])("the shipped %s drawing", (slug, fit) => {
+  const source = read(`src/cosmetics/${slug}.tsx`);
+  const shipped = read(`public/cosmetics/${slug}.svg`);
+
+  it("matches what its source converts to today", () => {
+    const rebuilt = tsxToArt(source, renderToStaticMarkup);
+    expect(rebuilt.ok).toBe(true);
+    if (!rebuilt.ok) return;
+    expect(rebuilt.kind).toBe("svg");
+
+    const clean = sanitizeSvg(rebuilt.markup);
+    expect(clean.ok).toBe(true);
+    if (!clean.ok) return;
+
+    expect(shipped).toBe(clean.svg);
+  });
+
+  it("is light enough to sit behind a profile", () => {
+    expect(new TextEncoder().encode(shipped).length).toBeLessThan(80_000);
+  });
+
+  it("places itself in any box, and animates without script", () => {
+    /* No width or height: the film draws it with object-fit fill and
+       this attribute decides the fit. */
+    expect(shipped).toContain(`preserveAspectRatio="${fit}"`);
+    expect(shipped.slice(0, shipped.indexOf(">"))).not.toMatch(/\s(width|height)=/);
+    expect(shipped).toContain("@keyframes");
+    expect(shipped).not.toMatch(/<script|on[a-z]+=/i);
+    expect(shipped).toContain("prefers-reduced-motion");
+    /* Cheap to play: no filters on anything that moves. */
+    expect(shipped).not.toContain("<filter");
+  });
+});
+
+describe("the catalogue switch", () => {
+  const sql = read("supabase/migrations/20261203180000_launch_art.sql");
+
+  it("makes all three drawings, carrying only their own art", () => {
+    expect(sql).toContain("art_kind = 'svg'");
+    for (const [slug, path] of Object.entries(SHIPPED_ART)) {
+      expect(sql).toContain(`when '${slug}' then '${path}'`);
+    }
+    expect(sql).toContain("rive_path = null");
+    expect(sql).toContain("html_path = null");
+    expect(sql).toContain(
+      "where slug in ('scene-snow', 'scene-falling-embers', 'border-ice')",
+    );
+  });
+});
+
+describe("every surface draws the drawing", () => {
+  it("on the website, by slug when no file came", () => {
+    const worn = read("src/components/players/worn.tsx");
+    expect(worn).toContain("const film = rive?.scene ?? shippedArt(worn.scene);");
+    expect(worn).toContain("const film = rive?.[kind] ?? shippedArt(worn[kind]);");
+    expect(read("src/components/players/cosmetic-art.tsx")).toContain(
+      "const shipped = isShippedFile(art) ? art : shippedArt(slug);",
+    );
+    expect(read("src/app/cosmetic-player/page.tsx")).toContain('fitParam === "fill"');
+  });
+
+  it("in the app, by slug, in a film that fills its box", () => {
+    expect(read("mobile/src/cosmetic-paint.tsx")).toContain(
+      "const film = shippedArt(scene);",
+    );
+    expect(read("mobile/src/cosmetic-card.tsx")).toContain(
+      "const edgeFilm = edge ? shippedArt(edge) : null;",
+    );
+    expect(read("mobile/src/cosmetic-film.tsx")).toContain(
+      'if (fit) query.set("fit", fit);',
+    );
+    expect(read("mobile/src/screens/customize.tsx")).toContain(
+      "item.art && !hasShippedArt(item.slug)",
+    );
+  });
+});

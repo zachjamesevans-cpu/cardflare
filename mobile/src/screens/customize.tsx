@@ -16,6 +16,7 @@ import { CosmeticCard } from "../cosmetic-card";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { drawsBorder } from "../cosmetic-border";
 import { CosmeticFilm, type ArtFile } from "../cosmetic-film";
+import { hasShippedArt } from "../shipped-art";
 import { shippedRingArt, wrapsPicture } from "../wrap-rings";
 import { usePendingLook, type LookDraft } from "../look-save";
 import {
@@ -658,7 +659,9 @@ export function Wardrobe({
                     ringArt={item.art ?? null}
                     size={PREVIEW}
                   />
-                ) : item.art ? (
+                ) : item.art && !hasShippedArt(item.slug) ? (
+                  /* A shipped scene or border (shipped-art.ts) is
+                     previewed on its scaffold below, not as a square. */
                   <CosmeticFilm art={item.art} size={PREVIEW * 1.5} />
                 ) : (
                   <CosmeticPreview kind={section.kind} slug={item.slug} />

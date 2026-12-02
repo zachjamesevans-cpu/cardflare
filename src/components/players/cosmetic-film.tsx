@@ -28,7 +28,12 @@ export function CosmeticFilm({
   className,
 }: {
   art: CosmeticArtFileRef;
-  fit?: "cover" | "contain";
+  /**
+   * `fill` hands the whole box to a drawing and lets its own
+   * preserveAspectRatio place it - how the shipped scenes and the ice
+   * border fit any box (src/lib/players/shipped-art.ts).
+   */
+  fit?: "cover" | "contain" | "fill";
   className?: string;
 }) {
   if (art.kind === "rive") {
@@ -37,7 +42,7 @@ export function CosmeticFilm({
         url={art.url}
         artboard={art.artboard}
         stateMachine={art.stateMachine}
-        fit={fit}
+        fit={fit === "contain" ? "contain" : "cover"}
         className={className}
       />
     );
@@ -72,7 +77,11 @@ export function CosmeticFilm({
       aria-hidden="true"
       className={cn(
         "pointer-events-none block size-full",
-        fit === "cover" ? "object-cover" : "object-contain",
+        fit === "cover"
+          ? "object-cover"
+          : fit === "fill"
+            ? "object-fill"
+            : "object-contain",
         className,
       )}
     />

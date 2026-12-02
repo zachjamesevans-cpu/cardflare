@@ -18,7 +18,9 @@ import {
   WornPattern,
   drawsAnimationEdge,
 } from "./cosmetic-paint";
+import { CosmeticFilm } from "./cosmetic-film";
 import { getFoilKit, travellingFrame } from "./foil";
+import { shippedArt } from "./shipped-art";
 import { colors } from "./theme";
 
 /**
@@ -137,6 +139,7 @@ export function CosmeticCard({
   const frameColor = frame ? FRAME_COLOR[frame] : null;
   /* Skia and a slug we have art for, or the legacy frame keeps the card. */
   const edge = drawsBorder(border) ? border : null;
+  const edgeFilm = edge ? shippedArt(edge) : null;
   /* An animation's own edge (the flame) stands in for a border's when
      none is worn; a worn border outranks it, as the website's
      `--cfa-edge` is the border's whenever a border sets one. */
@@ -287,6 +290,24 @@ export function CosmeticCard({
       >
         {face(width - EDGE * 2, height - EDGE * 2, FACE_RADIUS)}
       </View>
+      {/* A shipped border (the Ice: shipped-art.ts) lays its drawing
+          over the edge and the rim of the card, as the website does. */}
+      {edgeFilm ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width,
+            height,
+            borderRadius: EDGE_RADIUS,
+            overflow: "hidden",
+          }}
+        >
+          <CosmeticFilm art={edgeFilm} width={width} height={height} fit="fill" />
+        </View>
+      ) : null}
     </View>
   ) : (
     <View

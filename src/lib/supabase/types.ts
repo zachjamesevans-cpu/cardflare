@@ -1515,6 +1515,8 @@ export type CosmeticRow = {
   drop_slug?: string | null;
   /** Its money price in US cents, on a price point, or null (20261203150000). */
   price_cents?: number | null;
+  /** Whether the shop sells it (20261203170000). Off keeps it for owners. */
+  in_shop?: boolean;
 };
 
 /**

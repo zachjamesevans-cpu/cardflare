@@ -1,0 +1,78 @@
+/**
+ * Shipped art: catalogue cosmetics whose drawing lives in the repo
+ * (launch, 2026-12-03). Shared by the website and the app, twinned word
+ * for word at mobile/src/shipped-art.ts.
+ *
+ * The founder, on the launch six: "making the snow scene better and
+ * more accurate, and the card border more icy, and then fix the falling
+ * embers scene... its just basically fire emojis with red dots in the
+ * background". A tiled CSS glyph cannot be a snowfall, so these three
+ * are drawings (src/cosmetics/*.tsx, built into public/cosmetics by
+ * `npm run cosmetics:svg`), each animating itself.
+ *
+ * The slug is enough: a surface that has no file from the catalogue for
+ * one of these (the migration has not run, a preview drawn by slug)
+ * still draws the drawing. The `.cfa-` CSS for each stays as the
+ * stand-in a phone shows while the drawing loads.
+ *
+ * How each sits: a SCENE is laid over its whole block, and a BORDER is
+ * laid over the card it frames, ON TOP of the CSS edge (which keeps the
+ * card's padding and glow). Both are drawn with object-fit `fill`, so
+ * the drawing's own preserveAspectRatio decides the fit: snow covers
+ * from the top, embers from the bottom, the ice frame stretches to the
+ * card.
+ *
+ * Pure: no server, no React, so both platforms and the tests read the
+ * same file.
+ */
+
+/** The art each shipped cosmetic draws with, in public/cosmetics. */
+export const SHIPPED_ART: Record<string, string> = {
+  "scene-snow": "/cosmetics/scene-snow.svg",
+  "scene-falling-embers": "/cosmetics/scene-falling-embers.svg",
+  "border-ice": "/cosmetics/border-ice.svg",
+};
+
+/**
+ * How tall a shipped scene may be, as a multiple of its width.
+ *
+ * A profile block can be thousands of points tall - on the phone it
+ * holds the whole card grid - and a scene stretched over all of it
+ * would scale by HEIGHT, three times too big, with the fire buried
+ * under the cards. So a scene covers the top of its block, never more
+ * than 4:3 tall, where the cover, the picture and the name are. The
+ * drawings fade out before their bottom edge so the cut never shows.
+ */
+export const SCENE_MAX_ASPECT = 4 / 3;
+
+/** The height a shipped scene is drawn at, over a block this size. */
+export function sceneFilmHeight(width: number, height: number): number {
+  return Math.min(height, Math.round(width * SCENE_MAX_ASPECT));
+}
+
+/** Whether this slug draws from a shipped drawing. */
+export function hasShippedArt(slug: string | null | undefined): boolean {
+  return Boolean(slug && Object.prototype.hasOwnProperty.call(SHIPPED_ART, slug));
+}
+
+/** The shipped drawing for a slug, or null for any other slug. */
+export function shippedArt(slug: string | null | undefined): {
+  kind: "svg";
+  url: string;
+  artboard: null;
+  stateMachine: null;
+} | null {
+  if (!slug || !hasShippedArt(slug)) return null;
+  return { kind: "svg", url: SHIPPED_ART[slug], artboard: null, stateMachine: null };
+}
+
+/**
+ * Whether an art file IS one of these drawings - the catalogue hands
+ * some surfaces the file rather than the slug, sometimes stamped with
+ * our origin. Those are drawn to fill their box, not cropped to it.
+ */
+export function isShippedFile(art: { url: string } | null | undefined): boolean {
+  if (!art) return false;
+  const path = art.url.replace(/^[a-z]+:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  return Object.values(SHIPPED_ART).includes(path);
+}

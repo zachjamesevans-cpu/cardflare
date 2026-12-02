@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import { CosmeticFilm } from "@/components/players/cosmetic-film";
+import { isShippedFile, shippedArt } from "@/lib/players/shipped-art";
 import { shippedRingArt, wrapsPicture } from "@/lib/players/wrap-rings";
 
 /** The uploaded file behind a cosmetic, when it has one. */
@@ -58,6 +59,41 @@ export function CosmeticArt({
             <span className="cfx-ring-film cfx-ring-film-wrap" aria-hidden="true">
               <CosmeticFilm art={art} />
             </span>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  /*
+   * A shipped drawing (Snow, Falling Embers, the Ice border - see
+   * src/lib/players/shipped-art.ts) is shown on the scaffold it will
+   * dress, as worn: a scene behind the mini profile, the ice over a
+   * card's CSS edge. By slug when the catalogue sent no file.
+   */
+  const shipped = isShippedFile(art) ? art : shippedArt(slug);
+  if (shipped && kind === "scene") {
+    return (
+      <div className={cn("cfx-panel", cssArt, className)}>
+        <span className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <CosmeticFilm art={shipped} fit="fill" />
+        </span>
+        <div className="cfx-panel-profile" aria-hidden="true" />
+      </div>
+    );
+  }
+  if (shipped && kind === "border") {
+    return (
+      <div className={cn("mx-auto w-24", className)}>
+        <div className={cn("cfx-card", cssArt)}>
+          <div className="cfx-card-face">
+            <span className="cfx-card-fx" aria-hidden="true" />
+          </div>
+          <span
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+            aria-hidden="true"
+          >
+            <CosmeticFilm art={shipped} fit="fill" />
           </span>
         </div>
       </div>

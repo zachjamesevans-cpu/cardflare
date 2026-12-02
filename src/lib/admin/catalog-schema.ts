@@ -16,6 +16,11 @@ export const cosmeticStatusSchema = z.object({
   status: z.enum(["live", "draft"]),
 });
 
+export const cosmeticInShopSchema = z.object({
+  slug,
+  inShop: z.enum(["on", "off"]),
+});
+
 export const deleteCosmeticSchema = z.object({ slug });
 
 /*

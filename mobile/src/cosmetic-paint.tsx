@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -30,6 +30,8 @@ import {
   type Timing,
 } from "./cosmetic-art-data";
 import { EDGE_RADIUS } from "./cosmetic-border";
+import { CosmeticFilm, type ArtFile } from "./cosmetic-film";
+import { sceneFilmHeight, shippedArt } from "./shipped-art";
 import {
   LINEAR,
   TILT_PERSPECTIVE,
@@ -1518,7 +1520,67 @@ export function WornScene({
 }) {
   const kit = getPaintKit();
   const art = scene && hasSceneArt(scene) ? SCENE_ART[scene] : undefined;
-  if (!kit || !art || width <= 0 || height <= 0) return null;
+  const film = shippedArt(scene);
+  if (width <= 0 || height <= 0) return null;
+
+  /* Snow and Falling Embers are drawings (shipped-art.ts), played in a
+     film like the wrap rings; the Skia scene stands in until it loads,
+     and stays if it never does. */
+  if (film) {
+    return (
+      <ShippedScene
+        film={film}
+        standIn={kit && art ? <kit.Scene art={art} width={width} height={height} radius={radius} /> : null}
+        width={width}
+        height={height}
+        radius={radius}
+      />
+    );
+  }
+
+  if (!kit || !art) return null;
 
   return <kit.Scene art={art} width={width} height={height} radius={radius} />;
+}
+
+/** A shipped scene's drawing over the block, with its stand-in under it until ready. */
+function ShippedScene({
+  film,
+  standIn,
+  width,
+  height,
+  radius,
+}: {
+  film: ArtFile;
+  standIn: ReactNode;
+  width: number;
+  height: number;
+  radius: number;
+}) {
+  const [ready, setReady] = useState(false);
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width,
+        height,
+        borderRadius: radius,
+        overflow: "hidden",
+      }}
+    >
+      {ready ? null : standIn}
+      {/* The top of the block only: see SCENE_MAX_ASPECT. */}
+      <CosmeticFilm
+        art={film}
+        width={width}
+        height={sceneFilmHeight(width, height)}
+        fit="fill"
+        onReady={() => setReady(true)}
+      />
+    </View>
+  );
 }

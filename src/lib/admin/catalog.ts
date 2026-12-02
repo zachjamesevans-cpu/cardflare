@@ -65,6 +65,8 @@ export interface CatalogEntry {
   artKind: "css" | "rive" | "svg" | "html";
   /** The file to draw, when this one was dropped in. */
   art: CosmeticArtFile | null;
+  /** The shop sells it (in_shop). Off keeps it for everyone who owns it. */
+  inShop: boolean;
 }
 
 /**
@@ -114,6 +116,7 @@ export async function catalogForConsole(): Promise<CatalogEntry[]> {
     inSets: sets.get(row.slug) ?? [],
     artKind: row.art_kind,
     art: artFileOf(row),
+    inShop: row.in_shop !== false,
   }));
 }
 
@@ -329,6 +332,23 @@ export async function renameCosmetic(
 }
 
 /** Flips one cosmetic between the catalogue and the shop floor. */
+/** Puts a cosmetic in the shop, or takes it out. Owners keep it either way. */
+export async function setCosmeticInShop(
+  slug: string,
+  inShop: boolean,
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  const { error } = await getSupabaseAdmin()
+    .from("cosmetics")
+    .update({ in_shop: inShop })
+    .eq("slug", slug);
+  if (error) {
+    console.error("Could not change whether the shop sells it", error);
+    return false;
+  }
+  return true;
+}
+
 export async function setCosmeticStatus(
   slug: string,
   status: "live" | "draft",
