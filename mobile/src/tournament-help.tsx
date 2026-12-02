@@ -13,9 +13,14 @@ import { colors, radius, spacing } from "./theme";
 export function TournamentHelpModal({
   open,
   onClose,
+  title = ROOM_HELP_TITLE,
+  lines = ROOM_HELP_LINES,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Another short explainer in the same sheet: cardflare Ultra's (2026-12-01). */
+  title?: string;
+  lines?: readonly string[];
 }) {
   return (
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
@@ -32,7 +37,7 @@ export function TournamentHelpModal({
           borderColor: colors.border,
         }}
       >
-        <HelpList title={ROOM_HELP_TITLE} lines={ROOM_HELP_LINES} />
+        <HelpList title={title} lines={lines} />
         <Tap
           onPress={onClose}
           style={{

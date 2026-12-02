@@ -29,7 +29,6 @@ export const STAT_FLOOR = 10;
 export const DIRECTIONS = "Directions";
 export const SHARE = "Share";
 export const NO_POSTS = "No posts yet.";
-export const PAST_EVENTS = "Past events";
 export const TRADE_ROOM_OPEN = "Trade room open";
 /* The tabs, posts first (2026-12-01). */
 export const STORE_TAB_ICONS = {
@@ -155,3 +154,20 @@ export function openLine(
   if (at < today.close) return `Open now · closes ${clock(today.close)}`;
   return "Closed now";
 }
+
+/*
+ * The ⓘ beside "cardflare Ultra store" (2026-12-01): what it means for a
+ * player, quickly. The founder: "a super quick explanation of wat that
+ * even means such as more embers and how much, etc. and cardflare ultra
+ * gets them flarecast". Player-facing: no price, no trial. The Embers
+ * are ember-rules.ts's EMBERS_CHECK_IN and EMBERS_CHECK_IN_ULTRA.
+ */
+export const ULTRA_HELP_LABEL = "What is cardflare Ultra?";
+export const ULTRA_HELP_TITLE = "cardflare Ultra";
+export const ULTRA_HELP_LINES = [
+  "This store runs on cardflare's top plan.",
+  "5 Embers for checking in here, instead of 1.",
+  "FlareCast on the store's TV: the tournament clocks and what people in the room are looking for, on the wall.",
+  "The store's singles are matched to everyone's Flares in the room.",
+  "The store can post updates to its followers.",
+] as const;

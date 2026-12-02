@@ -65,8 +65,6 @@ export function UnreadCount({
           paddingHorizontal: 4,
           borderRadius: 9,
           backgroundColor: colors.accent,
-          borderWidth: 1.5,
-          borderColor: ring,
           alignItems: "center",
           justifyContent: "center",
         },

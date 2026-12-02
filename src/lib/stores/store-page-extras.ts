@@ -7,7 +7,7 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 /**
  * The rest of a store's page (2026-12-01). The founder: "click on dragon's
  * lair ... and see a fully fleshed out page. maybe tabs for events and the
- * feed?", then yes to: a stats line, Events · Posts · About, past nights,
+ * feed?", then yes to: a stats line, Events · Posts · About,
  * and regulars as the people you follow plus a count.
  *
  * Every number is counted, never estimated, and the page hides one under
@@ -29,28 +29,19 @@ export interface StoreRegular {
   avatarUrl: string | null;
 }
 
-export interface PastNight {
-  eventId: string;
-  name: string;
-  startsAt: string;
-}
-
 export interface StorePageExtras {
   stats: StorePageStats;
   /** People the viewer follows who call it their local, and how many do in all. */
   regulars: { faces: StoreRegular[]; total: number };
-  past: PastNight[];
   posts: StorePostItem[];
 }
 
 const EMPTY: StorePageExtras = {
   stats: { followers: 0, trades: 0, nights: 0 },
   regulars: { faces: [], total: 0 },
-  past: [],
   posts: [],
 };
 
-const PAST_SHOWN = 6;
 const FACES_SHOWN = 6;
 
 export async function storePageExtras(
@@ -62,7 +53,7 @@ export async function storePageExtras(
   const nowIso = new Date().toISOString();
 
   try {
-    const [followers, events, past, posts, follows] = await Promise.all([
+    const [followers, events, posts, follows] = await Promise.all([
       admin
         .from("player_locals")
         .select("player_id", { count: "exact", head: true })
@@ -73,14 +64,6 @@ export async function storePageExtras(
         .eq("store_id", storeId)
         .is("cancelled_at", null)
         .lt("starts_at", nowIso),
-      admin
-        .from("events")
-        .select("id, name, starts_at")
-        .eq("store_id", storeId)
-        .is("cancelled_at", null)
-        .lt("starts_at", nowIso)
-        .order("starts_at", { ascending: false })
-        .limit(PAST_SHOWN),
       storePagePosts(storeId, viewerId),
       viewerId
         ? admin.from("player_follows").select("followed_id").eq("follower_id", viewerId)
@@ -126,11 +109,6 @@ export async function storePageExtras(
         nights: ranIds.length,
       },
       regulars: { faces, total: followers.count ?? 0 },
-      past: (past.data ?? []).map((row) => ({
-        eventId: row.id,
-        name: row.name,
-        startsAt: row.starts_at,
-      })),
       posts,
     };
   } catch (error) {
