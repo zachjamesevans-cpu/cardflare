@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeSvg } from "../src/lib/admin/svg-file";
+import { appSvgModule } from "./app-svg-module";
 import { tsxToArt } from "../src/lib/admin/tsx-to-art";
 
 /**
@@ -48,6 +49,12 @@ function main(): void {
     writeFileSync(target, svg);
     console.log(`${file} -> ${target} (${svg.length} bytes)`);
   }
+
+  /* The app carries its own copy of the shipped drawings, so a film
+     draws without a network round trip (scripts/app-svg-module.ts). */
+  const bundled = join(process.cwd(), "mobile/src/shipped-art-svgs.ts");
+  writeFileSync(bundled, appSvgModule());
+  console.log(`-> ${bundled}`);
 }
 
 main();

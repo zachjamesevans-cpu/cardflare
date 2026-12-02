@@ -470,7 +470,8 @@ describe("card animations and profile scenes, in the app", () => {
       "const flame = edge === null && drawsAnimationEdge(animation);",
     );
     expect(card).toContain("<AnimationEdge animation={animation}");
-    expect(card).toMatch(/edge \? \(\s*<CardEdge border=\{edge\}/);
+    /* A shipped border's edge waits for its drawing (no old-look pop-in). */
+    expect(card).toMatch(/edge \? \(\s*edgeShown \? <CardEdge border=\{edge\}/);
   });
 
   it("dresses every showcase card, and only showcase cards", () => {

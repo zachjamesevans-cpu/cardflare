@@ -15,14 +15,7 @@ import {
   eventUpdateTitle,
   eventUpdateWhen,
 } from "@/lib/feed/event-update-copy";
-import {
-  CalendarClock,
-  ClipboardList,
-  Flame,
-  MapPin,
-  PackageCheck,
-  Sparkles,
-} from "lucide-react";
+import { CalendarClock, ClipboardList, Flame, MapPin, Sparkles } from "lucide-react";
 
 import { agoFrom, FlareFeedCard } from "@/components/feed/flare-feed-card";
 import { FlareFeedCardCompact } from "@/components/feed/flare-feed-card-compact";
@@ -653,31 +646,6 @@ export function Item({
             </Link>
           </div>
         ))}
-      </Card>
-    );
-  }
-
-  if (item.kind === "pack") {
-    const affordable = item.balance >= item.priceEmbers;
-
-    return (
-      <Card className="flex flex-col gap-3 p-4">
-        <div className="flex flex-col gap-0.5">
-          <p className="text-sm font-medium text-accent">In the Embers shop</p>
-          <p className="text-lg font-semibold text-text-primary">{item.name}</p>
-          <p className="text-sm text-text-secondary">{item.description}</p>
-        </div>
-
-        <p className="flex items-center gap-1.5 text-sm text-text-secondary">
-          <PackageCheck className="size-4 shrink-0 text-text-muted" aria-hidden />
-          {item.priceEmbers} Embers
-          {/* Only said when it changes what you can do about it. */}
-          {affordable ? "" : ` · you have ${item.balance}`}
-        </p>
-
-        <Link href="/shop" className={buttonStyles("secondary", "sm")}>
-          {affordable ? "Open a pack" : "See the store"}
-        </Link>
       </Card>
     );
   }

@@ -76,7 +76,14 @@ describe("the gesture handler", () => {
        renders before the navigator exists and its splash reads the
        insets (2026-11-22, a fresh install crashed without it). */
     expect(src.root).toMatch(
-      /export default function App\(\) \{\s*return \(\s*<GestureHandlerRootView style=\{\{ flex: 1 \}\}>[\s\S]*?<SafeAreaProvider>\s*<AppGates \/>\s*<\/SafeAreaProvider>\s*<\/GestureHandlerRootView>/,
+      /export default function App\(\) \{\s*return \(\s*<GestureHandlerRootView style=\{\{ flex: 1 \}\}>[\s\S]*?<SafeAreaProvider>\s*<AppGates \/>[\s\S]*?<\/SafeAreaProvider>\s*<\/GestureHandlerRootView>/,
+    );
+    /* Beside the gates, and nothing else: the one invisible WebView
+       that starts the web content process at launch, so the first worn
+       ring is not also the first WebView (cosmetic-film.tsx, the
+       founder's "pop in", 2026-12-04). */
+    expect(src.root).toMatch(
+      /<AppGates \/>[\s\S]*?<FilmWarmup \/>\s*<\/SafeAreaProvider>/,
     );
   });
 });

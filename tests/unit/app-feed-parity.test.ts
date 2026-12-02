@@ -46,7 +46,7 @@ const KINDS = [
   "recent",
   "traded",
   "added",
-  "pack",
+  /* "pack" left with the shop's Packs tab (2026-12-03). */
   "shop",
   "suggest",
   "start",
@@ -90,8 +90,8 @@ describe("the home screen's furniture", () => {
      * whole history is one platform growing furniture the other did not.
      */
     /*
-     * The row itself, not the words. "Embers store" still appears on the
-     * pack item and "Customize" is still a route the cosmetics item
+     * The row itself, not the words. "Embers store" appeared on the
+     * pack item (gone with the Packs tab) and "Customize" is still a route the cosmetics item
      * navigates to — both are Feed posts rather than shortcuts, and
      * asserting on the strings alone would fail on those.
      */

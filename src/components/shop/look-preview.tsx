@@ -19,7 +19,7 @@ import type { ArtMap, Look, ShopOwner } from "./types";
  *
  * The same worn pieces the profile draws (players/worn.tsx and
  * PlayerAvatar), so a try-on is exactly what everyone will see. Used
- * by the item and bundle sheets, the Locker, and - compact - as the
+ * by the item and bundle sheets and - compact - as the
  * art on a bundle's tile.
  */
 export function LookPreview({

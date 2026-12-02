@@ -190,14 +190,13 @@ export function PlayerAvatar({
   const ringFilm = ringArt ?? shippedRingArt(ring);
   const wrap = wrapsPicture(ring, ringFilm);
 
-  /* Whether that drawing has loaded, keyed by its URL so a new ring
-     starts again rather than inheriting the last one's answer. */
+  /* Whether the wrap ring's drawing failed to load, keyed by its URL so
+     a new ring starts again rather than inheriting the last one's
+     answer. A failed film is taken off the face; a loading one is
+     simply not there yet (cosmetic-film.tsx fades it in). */
   const filmKey = ringFilm?.url ?? "";
-  const [filmState, setFilmState] = useState<{
-    key: string;
-    state: "loading" | "ready" | "failed";
-  }>({ key: filmKey, state: "loading" });
-  const film = filmState.key === filmKey ? filmState.state : "loading";
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const filmFailed = failedKey === filmKey;
 
   /*
    * One band, and the newest choice wins: a dropped-in file beats a
@@ -287,9 +286,13 @@ export function PlayerAvatar({
    * A WRAP ring is the one exception (wrap-rings.ts): Discord-style art
    * that covers the picture's outer rim on purpose, so it goes OVER the
    * face. The drawing masks its own middle out at WRAP_HOLE, which is
-   * what keeps the face clear here, where there is no CSS mask. Until
-   * its page has loaded - or if it never does - the ring's Skia band
-   * stands in under the face, so a slow film is never a bare avatar.
+   * what keeps the face clear here, where there is no CSS mask.
+   *
+   * NOTHING OLD STANDS IN WHILE IT LOADS. It used to be the ring's Skia
+   * band, and that was the founder's pop-in: "it loads the old inferno
+   * and ice for a second before showing the new one". The drawing is
+   * bundled now and fades in as soon as it has drawn; until then the
+   * picture is just the picture.
    */
   if (ringFilm || auraArt) {
     const { box: filmBox, offset } = filmLayer(size);
@@ -310,11 +313,8 @@ export function PlayerAvatar({
             <CosmeticFilm art={ringFilm} size={filmBox} />
           </View>
         )}
-        {wrap && film !== "ready" && hasRingArt(ring) && (
-          <WornRing ring={ring} size={size} />
-        )}
         {face}
-        {ringFilm && wrap && film !== "failed" && (
+        {ringFilm && wrap && !filmFailed && (
           <View
             pointerEvents="none"
             style={{ position: "absolute", top: -offset, left: -offset }}
@@ -322,14 +322,7 @@ export function PlayerAvatar({
             <CosmeticFilm
               art={ringFilm}
               size={filmBox}
-              onReady={() =>
-                setFilmState((now) =>
-                  now.key === filmKey && now.state === "failed"
-                    ? now
-                    : { key: filmKey, state: "ready" },
-                )
-              }
-              onFailed={() => setFilmState({ key: filmKey, state: "failed" })}
+              onFailed={() => setFailedKey(filmKey)}
             />
           </View>
         )}

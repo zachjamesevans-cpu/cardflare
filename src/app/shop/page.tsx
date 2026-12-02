@@ -1,39 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Flame } from "lucide-react";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { PackShop } from "@/components/packs/pack-shop";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import { BoughtBanner, type Bought } from "@/components/shop/bought-banner";
-import { Locker } from "@/components/shop/locker";
 import { ShopFloor } from "@/components/shop/shop-floor";
 import type { ArtMap, Look, ShopOwner } from "@/components/shop/types";
 import { BackLink } from "@/components/ui/back-link";
-import { Card } from "@/components/ui/card";
 import { areasForUser } from "@/lib/auth/areas";
 import { getViewer } from "@/lib/auth/session";
-import { cn } from "@/lib/cn";
-import { oddsByRarity, oddsPerItem } from "@/lib/packs";
-import { shopSeries } from "@/lib/packs/catalog";
-import { packItemLabels } from "@/lib/packs/labels";
-import { listSealedPacks } from "@/lib/packs/repository";
 import { playerForUser } from "@/lib/players/accounts";
 import { artFilesFor } from "@/lib/players/art-files";
-import { resolveEquipped, wardrobeFor } from "@/lib/players/cosmetics";
+import { resolveEquipped } from "@/lib/players/cosmetics";
 import { getEquips } from "@/lib/players/equips";
 import { checkMilestones } from "@/lib/players/milestones";
 import { needsSetup, ownProfile } from "@/lib/players/profile";
 import { shopFront, type ShopFront } from "@/lib/shop/shop";
-import { tierAllows } from "@/lib/tiers";
 import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
 import {
-  PACKS_INTRO,
   SHOP_KINDS,
-  SHOP_TABS,
   SHOP_TITLE,
-  TO_SPEND,
+  toSpendLabel,
   type ShopKind,
 } from "@/lib/shop/shop-rules";
 
@@ -44,24 +32,22 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-type TabKey = "shop" | "packs" | "locker";
-const TAB_KEYS: Record<(typeof SHOP_TABS)[number], TabKey> = {
-  Shop: "shop",
-  Packs: "packs",
-  Locker: "locker",
-};
-
 /**
  * The shop (2026-12-03). The founder: "i think our shop should work
  * like discord for cosmetics... opening packs would be good too... a
  * full stop cosmetic overhaul including how cosmetics are applied."
  *
- * Three tabs, the app's same three in the same order (shop-rules.ts
- * SHOP_TABS): the Shop floor (drop, bundles, Find your style), Packs,
- * and the Locker where what you own is worn. Embers are never sold:
+ * One page, no tabs (2026-12-03), the app's same page: the founder,
+ * "remove 'packs' and 'locker' tab from here... i have another idea for
+ * how ppl will get packs in the future and it's not through here, and
+ * locker is effectively the same button as we have with the magic wand
+ * on profile." A gift waiting, the drop, bundles, Find your style; an
+ * old link to either tab just lands here. Wearing what
+ * you own is Edit profile's job. Embers are never sold:
  * every cosmetic is bought with Embers earned trading OR outright with
  * money (Stripe checkout, back here at ?bought=1&item=… or &bundle=…).
- * The balance pill is the spendable balance, never the earned badge.
+ * The balance - a flame and a number, right of the title - is the
+ * spendable balance, never the earned badge.
  *
  * Same guards the old store had: signed in, a player, setup done.
  */
@@ -69,7 +55,6 @@ export default async function ShopPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    tab?: string;
     bought?: string;
     item?: string;
     bundle?: string;
@@ -97,9 +82,6 @@ export default async function ShopPage({
   if (!profile) redirect("/profile/settings");
 
   const asked = await searchParams;
-  const tab: TabKey = (Object.values(TAB_KEYS) as string[]).includes(asked.tab ?? "")
-    ? (asked.tab as TabKey)
-    : "shop";
   const initialKind = (SHOP_KINDS as readonly string[]).includes(asked.kind ?? "")
     ? (asked.kind as ShopKind)
     : null;
@@ -150,73 +132,30 @@ export default async function ShopPage({
              * Deliberately NOT an EmberBadge: that one says "earned".
              * This is the balance, what there is to spend.
              */}
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-elevated px-3 py-1 text-sm font-semibold text-accent tabular-nums">
+            <span
+              role="img"
+              aria-label={toSpendLabel(front.balance)}
+              className="inline-flex shrink-0 items-center gap-1 text-base font-extrabold text-accent tabular-nums"
+            >
               <Flame className="size-4" aria-hidden="true" />
-              {front.balance.toLocaleString("en-US")}
-              <span className="font-medium text-text-muted">{TO_SPEND}</span>
+              <span aria-hidden="true">{front.balance.toLocaleString("en-US")}</span>
             </span>
           </div>
 
-          <nav
-            aria-label={SHOP_TITLE}
-            className="flex rounded-full border border-border bg-elevated p-[3px]"
-          >
-            {SHOP_TABS.map((label) => {
-              const key = TAB_KEYS[label];
-              return (
-                <Link
-                  key={key}
-                  href={key === "shop" ? "/shop" : `/shop?tab=${key}`}
-                  aria-current={key === tab ? "page" : undefined}
-                  className={cn(
-                    "flex-1 rounded-full py-2 text-center text-sm font-bold transition-colors",
-                    key === tab
-                      ? "bg-accent text-accent-contrast"
-                      : "text-text-secondary hover:text-text-primary",
-                  )}
-                >
-                  {label}
-                </Link>
-              );
-            })}
-          </nav>
-
           {bought && <BoughtBanner bought={bought} />}
 
-          {tab === "shop" && (
-            <ShopFloor
-              items={front.items}
-              bundles={front.bundles}
-              drop={front.drop}
-              gifts={front.gifts}
-              locker={front.locker}
-              look={look}
-              art={art}
-              owner={owner}
-              balance={front.balance}
-              initialKind={initialKind}
-            />
-          )}
-
-          {tab === "packs" && (
-            <PacksTab
-              playerId={playerId}
-              earned={profile.embersEarned}
-              balance={profile.embersBalance}
-              equipped={profile.equipped}
-              canWear={tierAllows(profile.tier, "cosmetics")}
-            />
-          )}
-
-          {tab === "locker" && (
-            <Locker
-              locker={front.locker}
-              bundles={front.bundles}
-              look={look}
-              art={art}
-              owner={owner}
-            />
-          )}
+          <ShopFloor
+            items={front.items}
+            bundles={front.bundles}
+            drop={front.drop}
+            gifts={front.gifts}
+            locker={front.locker}
+            look={look}
+            art={art}
+            owner={owner}
+            balance={front.balance}
+            initialKind={initialKind}
+          />
 
           <TabBarSpacer />
         </div>
@@ -258,57 +197,4 @@ function boughtFrom(
     };
   }
   return null;
-}
-
-/** The Packs tab: every series on sale, bought and opened in place. */
-async function PacksTab({
-  playerId,
-  earned,
-  balance,
-  equipped,
-  canWear,
-}: {
-  playerId: string;
-  earned: number;
-  balance: number;
-  equipped: Parameters<typeof wardrobeFor>[2];
-  /* Cosmetics, packs included, are for everyone while the shop is
-     open (tiers/index.ts); the tier still answers. */
-  canWear: boolean;
-}) {
-  const [sealed, onSale, wardrobe] = await Promise.all([
-    listSealedPacks(playerId),
-    shopSeries(),
-    wardrobeFor(playerId, { earned, balance }, equipped),
-  ]);
-  /* The odds table mixes kinds: names that collide get their kind back. */
-  const labels = packItemLabels([
-    ...wardrobe.avatarFrames.map((item) => ({ ...item, kind: "frame" })),
-    ...wardrobe.cardFrames.map((item) => ({ ...item, kind: "frame" })),
-    ...wardrobe.holos.map((item) => ({ ...item, kind: "holo" })),
-    ...wardrobe.effects.map((item) => ({ ...item, kind: "effect" })),
-  ]);
-
-  return (
-    <Card className="flex flex-col gap-5 p-4 sm:p-6">
-      <p className="text-sm text-text-secondary">{PACKS_INTRO}</p>
-      {onSale.map((series) => (
-        <PackShop
-          key={series.id}
-          pro={canWear}
-          series={{
-            id: series.id,
-            name: series.name,
-            setNumber: series.setNumber,
-            priceEmbers: series.priceEmbers,
-            slots: series.slots,
-            odds: oddsByRarity(series),
-            oddsDetail: oddsPerItem(series),
-          }}
-          sealed={sealed}
-          names={{ ...series.names, ...labels }}
-        />
-      ))}
-    </Card>
-  );
 }

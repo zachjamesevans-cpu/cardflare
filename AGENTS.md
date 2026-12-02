@@ -105,6 +105,16 @@ it - never a hand-placed inset or a second mask.
 wrap variant, and fail if `PlayerAvatar` or the profile editor stops
 asking `wrapsPicture`.
 
+**The app carries the shipped drawings in its bundle.** Every file in
+`WRAP_RINGS` and `SHIPPED_ART` is copied into
+`mobile/src/shipped-art-svgs.ts` by `npm run cosmetics:svg`, and
+`CosmeticFilm` draws those inline (`baseUrl` on our origin, nothing
+fetched) instead of loading `/cosmetic-player` from the live site. A
+film stays invisible until it has drawn and then fades in; the old
+Skia look never stands in for a shipped slug - that stand-in was the
+founder's "pop in" (2026-12-04). `tests/unit/app-shipped-svgs.test.ts`
+fails if the module drifts from public/cosmetics.
+
 - The runtime's WebAssembly is served from **our** origin
   (`public/rive/rive.wasm`, copied from the installed package by
   `scripts/copy-rive-wasm.mjs` in `prebuild`/`predev`, gitignored so it

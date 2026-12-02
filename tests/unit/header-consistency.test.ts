@@ -83,14 +83,27 @@ describe("the app's header", () => {
     expect(word).toContain("color: colors.accent");
   });
 
+  it("draws the balance figure in the same slot height, flame and number only", () => {
+    const figure = header.slice(header.indexOf("export function HeaderBalance("));
+    expect(figure).toContain("height: HEADER.slot");
+    expect(figure).toContain('name="flame"');
+    expect(figure).toContain("accessibilityLabel={label}");
+  });
+
   it("gives every screen's header button the shared one, so none sizes its own", () => {
     for (const path of filesUnder("mobile/src/screens")) {
       const source = spoken(read(path));
       let at = source.indexOf("headerRight:");
       while (at !== -1) {
         const block = source.slice(at, at + 400);
-        /* The glyph button, or the shared word one (Edit profile's Done). */
-        expect(block, path).toMatch(/<HeaderButton|<HeaderTextButton/);
+        /*
+         * The glyph button, the shared word one (Edit profile's Done), or
+         * the shared balance figure (the Shop's flame and number, moved
+         * up from a row of its own - the founder, 2026-12-03: "move the
+         * balance thing somewhere better"). All three are the slot's
+         * height, so the bar never shifts.
+         */
+        expect(block, path).toMatch(/<HeaderButton|<HeaderTextButton|<HeaderBalance/);
         expect(block, path).not.toContain("<Ionicons");
         at = source.indexOf("headerRight:", at + 1);
       }

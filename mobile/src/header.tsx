@@ -243,3 +243,38 @@ export function HeaderTextButton({ label, onPress }: { label: string; onPress: (
     </Tap>
   );
 }
+
+/**
+ * A small figure on the header's right instead of a button: the Shop's
+ * balance (2026-12-03). The founder: "move the balance thing somewhere
+ * better" - it had a whole row to itself above the shop. A flame and the
+ * number, the slot's height so the bar does not shift; the words are for
+ * a screen reader, which gets "25000 Embers to spend".
+ */
+export function HeaderBalance({ amount, label }: { amount: number; label: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={label}
+      style={{
+        height: HEADER.slot,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        paddingHorizontal: 6,
+      }}
+    >
+      <Ionicons name="flame" size={16} color={colors.accent} />
+      <Text
+        style={{
+          color: colors.accent,
+          fontSize: 15,
+          fontWeight: "800",
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {amount.toLocaleString("en-US")}
+      </Text>
+    </View>
+  );
+}

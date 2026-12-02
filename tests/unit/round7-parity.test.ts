@@ -295,12 +295,11 @@ describe("a store page shows its upcoming nights", () => {
 });
 
 describe("the pack copy and the poster's game line", () => {
-  it("says the first pack was on the house, on both", () => {
+  it("no longer sells packs in the shop, on both", () => {
+    /* The founder (2026-12-03): "remove 'packs'... i have another idea for
+       how ppl will get packs in the future and it's not through here." */
     for (const source of [web.embersStore, app.embersStore]) {
-      expect(source).toContain(
-        "Sealed packs of cosmetics, opened like the real thing.",
-      );
-      expect(source).toMatch(/Your first one\s+was\s+on the house\./);
+      expect(source).not.toContain("Sealed packs of cosmetics");
       expect(source).not.toContain("Every new account");
     }
   });

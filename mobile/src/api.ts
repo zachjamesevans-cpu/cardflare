@@ -4473,16 +4473,6 @@ export type FeedItem =
       /** How we placed them, so a wrong ZIP is visible rather than mysterious. */
       source?: "device" | "postal";
     }
-  /** A pack in the Embers store. Evergreen — true with nobody else here. */
-  | {
-      kind: "pack";
-      slug: string;
-      name: string;
-      description: string;
-      priceEmbers: number;
-      artUrl: string | null;
-      balance: number;
-    }
   /** Cosmetics worth a look, and what they cost. Evergreen. */
   | {
       kind: "shop";

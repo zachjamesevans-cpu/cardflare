@@ -30,8 +30,7 @@ export type ArtMap = Record<string, CosmeticArtFileRef>;
  * (2026-12-02): "everytime i test a cosmetic, it shows my hearts
  * animated card thing... in this screen it should only show the actual
  * thing it's trying to show off". So Try it on, a bundle and every tile
- * start from nothing, never from what the viewer wears; only the Locker
- * shows the whole worn look. The app's twin is shop-art.tsx onlyThese.
+ * start from nothing, never from what the viewer wears. The app's twin is shop-art.tsx onlyThese.
  */
 export function onlyThese(pieces: { kind: ShopKind; slug: string }[]): Look {
   return wearing({}, pieces);
