@@ -53,10 +53,10 @@ describe("the Pro switch", () => {
     const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
     /* The shop icon on your profile. */
     expect(read("mobile/src/screens/profile.tsx")).toMatch(
-      /\{SHOP_ENABLED \? \(\s*<HeaderButton\s*icon="storefront-outline"/,
+      /\{SHOP_ENABLED \? \(\s*<View ref=\{tourShop\} collapsable=\{false\}>\s*<HeaderButton\s*icon="storefront-outline"/,
     );
     expect(read("src/app/profile/page.tsx")).toMatch(
-      /\{SHOP_ENABLED \? \(\s*<Link\s*href="\/shop"/,
+      /\{SHOP_ENABLED \? \(\s*<Link\s*href="\/shop"\s*data-tour="profile:shop"/,
     );
     /* The Feed's shop card, for both, from the server. (Its pack card
        went with the shop's Packs tab, 2026-12-03.) */

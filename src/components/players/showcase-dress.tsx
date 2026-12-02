@@ -273,7 +273,12 @@ export function OwnShowcase({
         background={equips.background ?? null}
         backgroundArt={equips.background ? (allArt[equips.background] ?? null) : null}
       >
-        <ul className={SHOWCASE_GRID} aria-label={SHOWCASE_WORDS.tab}>
+        {/* The profile tour's last stop: "Tap a showcase card to dress it." */}
+        <ul
+          className={SHOWCASE_GRID}
+          aria-label={SHOWCASE_WORDS.tab}
+          data-tour="profile:showcase"
+        >
           {cards.map((card) => (
             <li key={card.id} className="flex min-w-0 flex-col gap-1">
               <button

@@ -88,6 +88,7 @@ async function takeTour(id: TourId): Promise<boolean> {
 /** The round ones are icons; the others are rows and panels. */
 const ROUND: ReadonlySet<string> = new Set([
   "profile:share",
+  "profile:shop",
   "profile:wand",
   "binder:share",
   "binder:settings",

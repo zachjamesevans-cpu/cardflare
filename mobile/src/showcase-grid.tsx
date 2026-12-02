@@ -24,6 +24,7 @@ import { WornBackground } from "./cosmetic-paint";
 import { PROFILE_INSET } from "./profile-tabs";
 import { DressSheet, type DressOptions } from "./showcase-dress-sheet";
 import { takeShowcaseAdded } from "./showcase-pick";
+import { useTourTarget } from "./tour";
 import {
   DRESS_ROWS,
   SHOWCASE_WORDS,
@@ -257,6 +258,7 @@ export function OwnShowcase({
      up (add-to-showcase.tsx). Back in front after an add, read again. */
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const startAdding = () => navigation.navigate("ShowcaseSearch");
+  const tourShowcase = useTourTarget("profile", "showcase");
   useFocusEffect(
     useCallback(() => {
       if (takeShowcaseAdded()) onChanged();
@@ -434,54 +436,57 @@ export function OwnShowcase({
         </View>
       ) : cards.length > 0 ? (
         <>
-          <ShowcasePanel background={equips.background ?? null}>
-            <Grid>
-              {cards.map((card) => (
-                <View key={card.id} style={{ width: tile, gap: spacing(1) }}>
+          {/* The profile tour's last stop: "Tap a showcase card to dress it." */}
+          <View ref={tourShowcase} collapsable={false}>
+            <ShowcasePanel background={equips.background ?? null}>
+              <Grid>
+                {cards.map((card) => (
+                  <View key={card.id} style={{ width: tile, gap: spacing(1) }}>
+                    <Tap
+                      onPress={() => {
+                        setFailed(null);
+                        loadOptions();
+                        setOpenId(card.id);
+                      }}
+                      accessibilityLabel={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
+                    >
+                      <ShowcaseFace
+                        card={card}
+                        worn={wornOnCard(card.dress)}
+                        legacy={legacy}
+                        width={tile}
+                      />
+                    </Tap>
+                    <Name>{card.name}</Name>
+                  </View>
+                ))}
+                {/* The way in, at the end of the grid: a "+" the size of
+                    a card. Gone when the showcase is full. */}
+                {room ? (
                   <Tap
-                    onPress={() => {
-                      setFailed(null);
-                      loadOptions();
-                      setOpenId(card.id);
+                    onPress={startAdding}
+                    accessibilityLabel={SHOWCASE_WORDS.addCard}
+                    style={{
+                      width: tile,
+                      height: Math.round((tile * 84) / 60),
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderStyle: "dashed",
+                      borderColor: colors.borderStrong,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: spacing(1),
                     }}
-                    accessibilityLabel={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
                   >
-                    <ShowcaseFace
-                      card={card}
-                      worn={wornOnCard(card.dress)}
-                      legacy={legacy}
-                      width={tile}
-                    />
+                    <Ionicons name="add" size={26} color={colors.textSecondary} />
+                    <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: "600" }}>
+                      Add
+                    </Text>
                   </Tap>
-                  <Name>{card.name}</Name>
-                </View>
-              ))}
-              {/* The way in, at the end of the grid: a "+" the size of
-                  a card. Gone when the showcase is full. */}
-              {room ? (
-                <Tap
-                  onPress={startAdding}
-                  accessibilityLabel={SHOWCASE_WORDS.addCard}
-                  style={{
-                    width: tile,
-                    height: Math.round((tile * 84) / 60),
-                    borderRadius: 6,
-                    borderWidth: 1,
-                    borderStyle: "dashed",
-                    borderColor: colors.borderStrong,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: spacing(1),
-                  }}
-                >
-                  <Ionicons name="add" size={26} color={colors.textSecondary} />
-                  <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: "600" }}>
-                    Add
-                  </Text>
-                </Tap>
-              ) : null}
-            </Grid>
-          </ShowcasePanel>
+                ) : null}
+              </Grid>
+            </ShowcasePanel>
+          </View>
           <Text style={{ color: colors.textMuted, fontSize: 12 }}>
             {room ? SHOWCASE_WORDS.hint : SHOWCASE_WORDS.full}
           </Text>

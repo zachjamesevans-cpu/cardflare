@@ -1,20 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import {
-  Check,
-  Hand,
-  Heart,
-  Lock,
-  LockKeyhole,
-  MessageCircle,
-  Plus,
-  UserRound,
-} from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Hand, Heart, Link2, LockKeyhole, MessageCircle, Plus } from "lucide-react";
+import type { CSSProperties } from "react";
 
 import { BinderCover } from "@/components/binder/binder-cover";
 import { FlareStatus } from "@/components/feed/flare-feed-card";
+import { WornCardShell } from "@/components/players/worn";
 import type { BinderCoverId } from "@/lib/binder/covers";
 import {
   INTRO_ART,
@@ -23,13 +15,9 @@ import {
   INTRO_COMMENT_COUNT,
   INTRO_LIKES,
   INTRO_OFFERED,
-  INTRO_OFFER_SENT,
   INTRO_PEOPLE,
-  INTRO_PRIVATE,
-  INTRO_PUBLIC,
   INTRO_SHARE_LINK,
-  INTRO_SHARE_MESSAGE,
-  INTRO_WANT,
+  INTRO_SHOWCASE_BORDER,
   INTRO_YOU,
   introChat,
   introShareTitle,
@@ -88,7 +76,7 @@ export function IntroScene({
 }: {
   card: IntroCard["key"];
   game: IntroGame;
-  /** The player's handle, for the share scene's link title. */
+  /** The player's handle, for the binders scene's link title. */
   handle?: string | null;
 }) {
   const names = INTRO_ART[game];
@@ -99,8 +87,8 @@ export function IntroScene({
     >
       {card === "post" && <PostScene game={game} names={names} />}
       {card === "nearby" && <NearbyScene game={game} names={names} />}
-      {card === "binders" && <BindersScene />}
-      {card === "share" && <ShareScene game={game} names={names} handle={handle} />}
+      {card === "binders" && <BindersScene game={game} names={names} handle={handle} />}
+      {card === "showcase" && <ShowcaseScene game={game} names={names} />}
       {card === "trade" && <TradeScene game={game} names={names} />}
     </div>
   );
@@ -198,8 +186,9 @@ function NearbyScene({ game, names }: SceneProps) {
   );
 }
 
-/* 3. Your binders: three covers fanned out, named, one locked private. */
-function BindersScene() {
+/* 3. Your binders: three covers fanned out, named, one locked private,
+   and under them the link that sends the first to anyone. */
+function BindersScene({ game, names, handle }: SceneProps & { handle: string | null }) {
   const tilt = [-8, 0, 8];
   return (
     <>
@@ -235,78 +224,67 @@ function BindersScene() {
           </span>
         ))}
       </div>
+      {/* The link card a message draws for a binder link. */}
       <div
-        className={`flex justify-center gap-4 text-xs font-semibold text-text-secondary ${ANIMATE}`}
-        style={play("cf-flare-in", 1100)}
+        className={`flex items-center gap-2 rounded-xl border border-border bg-elevated p-2 ${ANIMATE}`}
+        style={play("cf-flare-in", 1000)}
       >
-        <span className="flex items-center gap-1">
-          <UserRound className="size-3.5 text-accent" />
-          {INTRO_PUBLIC}
-        </span>
-        <span className="flex items-center gap-1">
-          <Lock className="size-3.5" />
-          {INTRO_PRIVATE}
+        <Link2 className="size-4 shrink-0 text-accent" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[13px] font-bold text-text-primary">
+            {introShareTitle(handle)}
+          </span>
+          <span className="truncate text-[11px] text-text-muted">
+            {INTRO_SHARE_LINK}
+          </span>
+        </div>
+        <span className="flex gap-[3px]">
+          {([1, 2, 3] as const).map((n, index) => (
+            <Art key={n} src={art(game, n)} alt={names[index]} width={18} />
+          ))}
         </span>
       </div>
     </>
   );
 }
 
-/* 4. The trade binder's link, sent in a message; the friend who opens
-   it wants a card, and the offer goes. */
-function ShareScene({ game, names, handle }: SceneProps & { handle: string | null }) {
-  const [sent, setSent] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSent(true), 1900);
-    return () => window.clearTimeout(timer);
-  }, []);
-
+/* 4. Your showcase: three cards on the profile's shelf, the middle one
+   raised and dressed in a real catalogue border, the Ice, drawn by the
+   same WornCardShell the showcase grid uses. */
+function ShowcaseScene({ game, names }: SceneProps) {
   return (
-    <>
-      <div
-        className={`flex w-[264px] max-w-full flex-col gap-1.5 self-end rounded-2xl rounded-br-sm bg-accent p-1.5 ${ANIMATE}`}
-        style={play("cf-flare-in", 150)}
-      >
-        <p className="px-1.5 pt-0.5 text-sm font-semibold text-accent-contrast">
-          {INTRO_SHARE_MESSAGE}
-        </p>
-        <div className="flex items-center gap-2 rounded-xl bg-surface p-2">
-          <BinderCover
-            cover={INTRO_BINDERS[0].cover as BinderCoverId}
-            size="xs"
-            plain
-          />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-[13px] font-bold text-text-primary">
-              {introShareTitle(handle)}
-            </span>
-            <span className="truncate text-[11px] text-text-muted">
-              {INTRO_SHARE_LINK}
-            </span>
-            <span className="mt-0.5 flex gap-[3px]">
-              {([1, 2, 3] as const).map((n, index) => (
-                <Art key={n} src={art(game, n)} alt={names[index]} width={18} />
-              ))}
-            </span>
-          </div>
-        </div>
-      </div>
-      <div
-        className={`flex items-center gap-2.5 ${ANIMATE}`}
-        style={play("cf-flare-in", 800)}
-      >
-        <Face name={INTRO_PEOPLE[1].name} size={26} />
-        <Art src={art(game, 1)} alt={names[0]} width={44} />
+    <div className="flex h-[170px] items-center justify-center gap-2.5">
+      {([1, 2, 3] as const).map((n, index) => (
+        /* The entrance outside, the lift inside: the animation would
+           otherwise overwrite the transform. */
         <span
-          className={`flex items-center gap-1 rounded-full border border-accent px-2.5 py-1.5 text-xs font-extrabold transition-colors ${
-            sent ? "bg-accent text-accent-contrast" : "text-accent"
-          }`}
+          key={n}
+          className={ANIMATE}
+          style={play("cf-flare-in", 150 + index * 170)}
         >
-          {sent ? <Check className="size-3.5" /> : <Hand className="size-3.5" />}
-          {sent ? INTRO_OFFER_SENT : INTRO_WANT}
+          <span
+            className="block"
+            style={{ transform: `translateY(${index === 1 ? -8 : 6}px)` }}
+          >
+            {index === 1 ? (
+              <span
+                className={`block w-[92px] ${ANIMATE}`}
+                style={play("cf-intro-pop", 800)}
+              >
+                <WornCardShell
+                  worn={{ border: INTRO_SHOWCASE_BORDER }}
+                  className="w-full"
+                >
+                  <Art src={art(game, n)} alt={names[index]} width={92} />
+                </WornCardShell>
+              </span>
+            ) : (
+              <Art src={art(game, n)} alt={names[index]} width={72} />
+            )}
+          </span>
         </span>
-      </div>
-    </>
+      ))}
+    </div>
   );
 }
 

@@ -9,6 +9,7 @@ import {
   INTRO_ART,
   INTRO_CARDS,
   INTRO_SHARE_LINK,
+  TOURS,
   introGame,
   introShareTitle,
 } from "../../src/lib/onboarding/intro";
@@ -38,7 +39,7 @@ describe("the intro's words", () => {
       "post",
       "nearby",
       "binders",
-      "share",
+      "showcase",
       "trade",
     ]);
     const words = INTRO_CARDS.flatMap((card) =>
@@ -208,14 +209,18 @@ describe("the intro's cards", () => {
     expect(nearby?.body).toBe(
       "Players near you check their binders and offer it to you.",
     );
-    /* The founder's own line for the share card. */
-    const share = INTRO_CARDS.find((card) => card.key === "share");
-    expect(share?.body).toBe(
-      "Want someone to see your trade binder? Send them a link.",
-    );
-    expect(INTRO_CARDS.find((card) => card.key === "binders")?.title).toBe(
-      "Your binders, your way",
-    );
+    /* Binders and the share link, one card (2026-12-02). */
+    const binders = INTRO_CARDS.find((card) => card.key === "binders");
+    expect(binders?.title).toBe("Your binders, your way");
+    expect(binders?.body).toBe("Name them, pick a cover, send anyone a link.");
+  });
+
+  it("show off the showcase, fourth, before the payoff", () => {
+    expect(INTRO_CARDS[3]).toEqual({
+      key: "showcase",
+      title: "Show off your best",
+      body: "Pin your proudest cards to your profile and dress them with borders and holos.",
+    });
   });
 
   it("swipe both ways, one at a time, on both platforms", () => {
@@ -256,6 +261,17 @@ describe("the intro's scenes", () => {
     expect(read("src/components/onboarding/intro-scenes.tsx")).toContain(
       "<FlareStatus />",
     );
+    /* The showcase card wears a real catalogue border, by the showcase's
+       own pieces: CosmeticCard in the app, WornCardShell on the web. */
+    expect(app).toContain("border={INTRO_SHOWCASE_BORDER}");
+    expect(read("src/components/onboarding/intro-scenes.tsx")).toContain(
+      "worn={{ border: INTRO_SHOWCASE_BORDER }}",
+    );
+    /* The old share scene is gone from both. */
+    expect(app).not.toContain("ShareScene");
+    expect(read("src/components/onboarding/intro-scenes.tsx")).not.toContain(
+      "ShareScene",
+    );
   });
 
   it("wear the picked game's art, bundled on both platforms", () => {
@@ -291,12 +307,43 @@ describe("the spotlight's hole", () => {
   });
 });
 
-describe("the share card's link", () => {
+describe("the binders card's link", () => {
   it("is a real link's shape, not the handle", () => {
     /* app/b/[binderId] takes an eight-letter share code. */
     expect(INTRO_SHARE_LINK).toMatch(/^cardflare\.gg\/b\/[a-z0-9]{8}$/);
     expect(introShareTitle("samtrades")).toBe("@samtrades · Trades");
     expect(introShareTitle("@samtrades")).toBe("@samtrades · Trades");
     expect(introShareTitle(null)).toBe("@yourname · Trades");
+  });
+});
+
+describe("the profile tour", () => {
+  it("adds the shop and the showcase, keeping every stop it had", () => {
+    expect(TOURS.profile.map((stop) => stop.key)).toEqual([
+      "binders",
+      "share",
+      "shop",
+      "wand",
+      "tabs",
+      "showcase",
+    ]);
+    const line = (key: string) => TOURS.profile.find((stop) => stop.key === key)?.line;
+    expect(line("shop")).toBe(
+      "Borders, rings and scenes. Earn Embers, or buy outright.",
+    );
+    expect(line("showcase")).toBe("Tap a showcase card to dress it.");
+  });
+
+  it("has a target for each new stop on both platforms", () => {
+    expect(read("src/app/profile/page.tsx")).toContain('data-tour="profile:shop"');
+    expect(read("src/components/players/showcase-dress.tsx")).toContain(
+      'data-tour="profile:showcase"',
+    );
+    expect(read("mobile/src/screens/profile.tsx")).toContain(
+      'useTourTarget("profile", "shop")',
+    );
+    expect(read("mobile/src/showcase-grid.tsx")).toContain(
+      'useTourTarget("profile", "showcase")',
+    );
   });
 });

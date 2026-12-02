@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
 import { Image, Text, View, type ImageSourcePropType } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInRight, ZoomIn } from "react-native-reanimated";
 
 import { BinderCover } from "./binder-cover";
+import { CosmeticCard } from "./cosmetic-card";
 import type { BinderCoverId } from "./binder-covers";
 import { FlareStatus } from "./flare-feed-card";
 import { INTRO_IMAGES } from "./intro-art";
@@ -14,13 +14,9 @@ import {
   INTRO_COMMENT_COUNT,
   INTRO_LIKES,
   INTRO_OFFERED,
-  INTRO_OFFER_SENT,
   INTRO_PEOPLE,
-  INTRO_PRIVATE,
-  INTRO_PUBLIC,
   INTRO_SHARE_LINK,
-  INTRO_SHARE_MESSAGE,
-  INTRO_WANT,
+  INTRO_SHOWCASE_BORDER,
   INTRO_YOU,
   introChat,
   introShareTitle,
@@ -55,7 +51,7 @@ export function IntroScene({
 }: {
   card: IntroCard["key"];
   game: IntroGame;
-  /** The player's handle, for the share scene's link title. */
+  /** The player's handle, for the binders scene's link title. */
   handle?: string | null;
 }) {
   const art = INTRO_IMAGES[game];
@@ -78,8 +74,8 @@ export function IntroScene({
     >
       {card === "post" ? <PostScene art={art} /> : null}
       {card === "nearby" ? <NearbyScene art={art[2]} /> : null}
-      {card === "binders" ? <BindersScene /> : null}
-      {card === "share" ? <ShareScene art={art} handle={handle} /> : null}
+      {card === "binders" ? <BindersScene art={art} handle={handle} /> : null}
+      {card === "showcase" ? <ShowcaseScene art={art} /> : null}
       {card === "trade" ? <TradeScene art={art[2]} name={names[2]} /> : null}
     </View>
   );
@@ -242,8 +238,15 @@ function NearbyScene({ art }: { art: ImageSourcePropType }) {
   );
 }
 
-/* 3. Your binders: three covers fanned out, named, one locked private. */
-function BindersScene() {
+/* 3. Your binders: three covers fanned out, named, one locked private,
+   and under them the link that sends the first to anyone. */
+function BindersScene({
+  art,
+  handle,
+}: {
+  art: readonly ImageSourcePropType[];
+  handle?: string | null;
+}) {
   const tilt = [-8, 0, 8];
   return (
     <>
@@ -297,137 +300,81 @@ function BindersScene() {
           </Animated.View>
         ))}
       </View>
-      {/* The two choices a binder has: shown, or kept to yourself. */}
+      {/* The link card a message draws for a binder link. */}
       <Animated.View
-        entering={FadeIn.delay(1100)}
-        style={{ flexDirection: "row", justifyContent: "center", gap: spacing(4) }}
+        entering={FadeInDown.delay(1000)}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing(2),
+          padding: spacing(2),
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.elevated,
+        }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <Ionicons name="person-circle-outline" size={15} color={colors.accent} />
-          <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600" }}>
-            {INTRO_PUBLIC}
+        <Ionicons name="link" size={16} color={colors.accent} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}
+          >
+            {introShareTitle(handle)}
+          </Text>
+          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11 }}>
+            {INTRO_SHARE_LINK}
           </Text>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <Ionicons name="lock-closed-outline" size={14} color={colors.textSecondary} />
-          <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600" }}>
-            {INTRO_PRIVATE}
-          </Text>
+        <View style={{ flexDirection: "row", gap: 3 }}>
+          {art.map((source, index) => (
+            <Art key={index} source={source} width={18} />
+          ))}
         </View>
       </Animated.View>
     </>
   );
 }
 
-/* 4. The trade binder's link, sent in a message; the friend who opens
-   it wants a card, and the offer goes. */
-function ShareScene({
-  art,
-  handle,
-}: {
-  art: readonly ImageSourcePropType[];
-  handle?: string | null;
-}) {
-  const [sent, setSent] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setSent(true), 1900);
-    return () => clearTimeout(timer);
-  }, []);
-
+/* 4. Your showcase: three cards on the profile's shelf, the middle one
+   raised and dressed in a real catalogue border, the Ice, drawn by the
+   same CosmeticCard the showcase grid uses. */
+function ShowcaseScene({ art }: { art: readonly ImageSourcePropType[] }) {
+  /* The bundled art as a URI, which is what a card face takes. */
+  const uri = (source: ImageSourcePropType) => Image.resolveAssetSource(source)?.uri ?? null;
   return (
-    <>
-      <Animated.View
-        entering={FadeInDown.delay(150)}
-        style={{
-          alignSelf: "flex-end",
-          width: 264,
-          borderRadius: 16,
-          borderBottomRightRadius: 4,
-          backgroundColor: colors.accent,
-          padding: spacing(1.5),
-          gap: spacing(1.5),
-        }}
-      >
-        <Text
-          style={{
-            color: colors.accentContrast,
-            fontSize: 14,
-            fontWeight: "600",
-            paddingHorizontal: spacing(1.5),
-            paddingTop: spacing(0.5),
-          }}
-        >
-          {INTRO_SHARE_MESSAGE}
-        </Text>
-        {/* The link card a message draws for a binder link. */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing(2),
-            padding: spacing(2),
-            borderRadius: 12,
-            backgroundColor: colors.surface,
-          }}
-        >
-          <BinderCover cover={INTRO_BINDERS[0].cover as BinderCoverId} size="xs" plain />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text
-              numberOfLines={1}
-              style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}
-            >
-              {introShareTitle(handle)}
-            </Text>
-            <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 11 }}>
-              {INTRO_SHARE_LINK}
-            </Text>
-            <View style={{ flexDirection: "row", gap: 3, marginTop: 2 }}>
-              {art.map((source, index) => (
-                <Art key={index} source={source} width={18} />
-              ))}
-            </View>
+    <View
+      style={{
+        height: 170,
+        flexDirection: "row",
+        justifyContent: "center",
+        alignItems: "center",
+        gap: spacing(2.5),
+      }}
+    >
+      {art.map((source, index) => (
+        /* The entrance outside, the lift inside: a layout animation
+           overwrites the transform of the view it runs on. */
+        <Animated.View key={index} entering={FadeInDown.delay(150 + index * 170).springify()}>
+          <View style={{ transform: [{ translateY: index === 1 ? -8 : 6 }] }}>
+          {index === 1 ? (
+            <Animated.View entering={ZoomIn.delay(800).springify()}>
+              <CosmeticCard
+                imageUrl={uri(source)}
+                width={92}
+                frame={null}
+                holo={null}
+                effect={null}
+                border={INTRO_SHOWCASE_BORDER}
+              />
+            </Animated.View>
+          ) : (
+            <Art source={source} width={72} />
+          )}
           </View>
-        </View>
-      </Animated.View>
-
-      {/* The friend's side: a card in the binder, and the binder page's
-          own button. */}
-      <Animated.View
-        entering={FadeInDown.delay(800)}
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing(2.5) }}
-      >
-        <Face name={INTRO_PEOPLE[1].name} size={26} />
-        <Art source={art[0]} width={44} />
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 5,
-            paddingHorizontal: spacing(2.5),
-            paddingVertical: spacing(1.5),
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: colors.accent,
-            backgroundColor: sent ? colors.accent : "transparent",
-          }}
-        >
-          <Ionicons
-            name={sent ? "checkmark" : "hand-left-outline"}
-            size={13}
-            color={sent ? colors.accentContrast : colors.accent}
-          />
-          <Text
-            style={{
-              color: sent ? colors.accentContrast : colors.accent,
-              fontSize: 12,
-              fontWeight: "800",
-            }}
-          >
-            {sent ? INTRO_OFFER_SENT : INTRO_WANT}
-          </Text>
-        </View>
-      </Animated.View>
-    </>
+        </Animated.View>
+      ))}
+    </View>
   );
 }
 
