@@ -43,7 +43,9 @@ import {
 } from "../search-lab-games";
 import { leadArt, SEARCH_DEBOUNCE_MS } from "./search";
 import { Tap } from "../ui";
+import { matchScore, rankBy, readQuery, topOrder, type TopSection } from "../search-rank";
 import { colors, gutter, radius, spacing } from "../theme";
+import { VerifiedMark } from "../verified-mark";
 
 /**
  * SEARCH, the UI experiment's version (src/ui-experiment.ts). The Search
@@ -90,6 +92,8 @@ export function SearchLabScreen({
 
   const [query, setQuery] = useState("");
   const [game, setGame] = useState<GameSlug | null>(null);
+  /* People or Stores on their own (2026-12-01): the chips after All. */
+  const [only, setOnly] = useState<"people" | "stores" | null>(null);
   const [cards, setCards] = useState<Answer<CardHit>>({ state: "idle" });
   const [players, setPlayers] = useState<FoundPlayer[]>([]);
   const [stores, setStores] = useState<FoundStore[]>([]);
@@ -118,7 +122,10 @@ export function SearchLabScreen({
     page.current?.scrollTo({ y: 0, animated: true });
   });
 
-  const text = query.trim();
+  /* "@" means people (search-rank.ts readQuery). */
+  const read = readQuery(query);
+  const text = read.text;
+  const scope = read.playersOnly ? "people" : only;
   const searching = text.length >= 2;
   const tile = Math.floor((width - gutter * 2 - GRID_GAP * 2) / 3);
 
@@ -127,23 +134,38 @@ export function SearchLabScreen({
     void lastSearchGame().then((stored) => setGame(labScope(stored)));
   }, []);
 
-  const run = useCallback(async (words: string, scope: GameSlug | null) => {
-    const ticket = ++asked.current;
-    setCards({ state: "loading" });
-    const [found, people, places] = await Promise.allSettled([
-      searchCards(words, scope),
-      searchPlayersByName(words),
-      searchStores(words),
-    ]);
-    if (ticket !== asked.current) return;
-    setCards(
-      found.status === "fulfilled"
-        ? { state: "done", items: found.value.cards }
-        : { state: "error" },
-    );
-    setPlayers(people.status === "fulfilled" ? people.value.players.slice(0, 3) : []);
-    setStores(places.status === "fulfilled" ? places.value.stores.slice(0, 3) : []);
-  }, []);
+  const run = useCallback(
+    async (words: string, inGame: GameSlug | null, kind: "people" | "stores" | null) => {
+      const ticket = ++asked.current;
+      setCards({ state: "loading" });
+      /* A game chip is that game's cards; People or Stores is that list;
+         All is everything. Names ranked by how well they match. */
+      const [found, people, places] = await Promise.allSettled([
+        kind ? Promise.resolve({ cards: [] as CardHit[] }) : searchCards(words, inGame),
+        kind === "stores" || inGame ? Promise.resolve({ players: [] }) : searchPlayersByName(words),
+        kind === "people" || inGame ? Promise.resolve({ stores: [] }) : searchStores(words),
+      ]);
+      if (ticket !== asked.current) return;
+      setCards(
+        found.status === "fulfilled"
+          ? { state: "done", items: found.value.cards }
+          : { state: "error" },
+      );
+      setPlayers(
+        people.status === "fulfilled"
+          ? rankBy(people.value.players, (person) =>
+              matchScore(words, [person.displayName, person.handle]),
+            )
+          : [],
+      );
+      setStores(
+        places.status === "fulfilled"
+          ? rankBy(places.value.stores, (store) => matchScore(words, [store.name]))
+          : [],
+      );
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!searching) {
@@ -153,13 +175,18 @@ export function SearchLabScreen({
       setStores([]);
       return;
     }
-    const timer = setTimeout(() => void run(text, game), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => void run(text, game, scope), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, game, searching, run]);
+  }, [text, game, scope, searching, run]);
 
   const choose = (next: GameSlug | null) => {
     setGame(next);
+    setOnly(null);
     void rememberSearchGame(next ?? "all");
+  };
+  const chooseOnly = (next: "people" | "stores") => {
+    setOnly(next);
+    setGame(null);
   };
 
   const open = (card: RecentCard) => {
@@ -170,7 +197,7 @@ export function SearchLabScreen({
 
   const refresh = async () => {
     setRefreshing(true);
-    if (searching) await run(text, game);
+    if (searching) await run(text, game, scope);
     else setRecent(await readRecentCards());
     setRefreshing(false);
   };
@@ -218,7 +245,7 @@ export function SearchLabScreen({
             ref={field}
             value={query}
             onChangeText={setQuery}
-            placeholder="Find your next card..."
+            placeholder="Search cards, players, stores"
             placeholderTextColor={colors.textMuted}
             returnKeyType="search"
             autoCorrect={false}
@@ -243,7 +270,12 @@ export function SearchLabScreen({
         </View>
       </View>
 
-      <GameChips game={game} onChoose={choose} />
+      <GameChips
+        game={game}
+        only={adding ? null : scope}
+        onChoose={choose}
+        onOnly={adding ? undefined : chooseOnly}
+      />
 
       {searching ? (
         <Results
@@ -251,11 +283,13 @@ export function SearchLabScreen({
           tile={tile}
           query={text}
           game={game}
+          only={adding ? null : scope}
           players={adding ? [] : players}
           stores={adding ? [] : stores}
           onOpen={open}
           onAllGames={() => choose(null)}
-          onRetry={() => void run(text, game)}
+          onSeeAll={chooseOnly}
+          onRetry={() => void run(text, game, scope)}
           onPlayer={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
           onStore={(storeId) => navigation.navigate("StoreProfile", { storeId })}
         />
@@ -328,14 +362,30 @@ export function SearchLabScreen({
 /** All, then every game: one with no cards yet says so and cannot be chosen. */
 function GameChips({
   game,
+  only,
   onChoose,
+  onOnly,
 }: {
   game: GameSlug | null;
+  only: "people" | "stores" | null;
   onChoose: (game: GameSlug | null) => void;
+  /** People and Stores, after All (2026-12-01); absent in Add cards. */
+  onOnly?: (kind: "people" | "stores") => void;
 }) {
-  const chips: { key: string; label: string; value: GameSlug | null; soon: boolean }[] =
-    [
+  const chips: {
+    key: string;
+    label: string;
+    value: GameSlug | null;
+    soon: boolean;
+    kind?: "people" | "stores";
+  }[] = [
       { key: "all", label: "All", value: null, soon: false },
+      ...(onOnly
+        ? [
+            { key: "people", label: "People", value: null, soon: false, kind: "people" as const },
+            { key: "stores", label: "Stores", value: null, soon: false, kind: "stores" as const },
+          ]
+        : []),
       ...LAB_GAMES.map((entry) => ({
         key: entry.slug,
         label: entry.name,
@@ -349,10 +399,10 @@ function GameChips({
   const where = useRef(new Map<string, { x: number; width: number }>());
   const { width: screen } = useWindowDimensions();
   const reveal = useCallback(() => {
-    const spot = where.current.get(game ?? "all");
+    const spot = where.current.get(only ?? game ?? "all");
     if (!spot) return;
     row.current?.scrollTo({ x: Math.max(0, spot.x + spot.width / 2 - screen / 2), animated: true });
-  }, [game, screen]);
+  }, [game, only, screen]);
   useEffect(reveal, [reveal]);
 
   return (
@@ -363,7 +413,9 @@ function GameChips({
       contentContainerStyle={{ paddingHorizontal: gutter, gap: spacing(2) }}
     >
       {chips.map((chip) => {
-        const on = chip.value === game;
+        const on = chip.kind
+          ? only === chip.kind
+          : only === null && chip.value === game;
         return (
           <View
             key={chip.key}
@@ -375,7 +427,7 @@ function GameChips({
           >
           <Tap
             disabled={chip.soon}
-            onPress={() => onChoose(chip.value)}
+            onPress={() => (chip.kind ? onOnly?.(chip.kind) : onChoose(chip.value))}
             accessibilityRole="button"
             accessibilityState={{ selected: on, disabled: chip.soon }}
             accessibilityLabel={chip.soon ? `${chip.label}, coming soon` : chip.label}
@@ -476,10 +528,12 @@ function Results({
   tile,
   query,
   game,
+  only,
   players,
   stores,
   onOpen,
   onAllGames,
+  onSeeAll,
   onRetry,
   onPlayer,
   onStore,
@@ -488,149 +542,179 @@ function Results({
   tile: number;
   query: string;
   game: GameSlug | null;
+  only: "people" | "stores" | null;
   players: FoundPlayer[];
   stores: FoundStore[];
   onOpen: (card: RecentCard) => void;
   onAllGames: () => void;
+  onSeeAll: (kind: "people" | "stores") => void;
   onRetry: () => void;
   onPlayer: (playerId: string) => void;
   onStore: (storeId: string) => void;
 }) {
   /* Cards already on your Flares wear a small flame (my-flares.ts). */
   useMyFlares();
-  return (
-    <View style={{ gap: spacing(5) }}>
+  /* All: a few of each, a strong name match above the cards (2026-12-01:
+     "Kaito" or "Dragon's Lair" first, "Luffy" keeps its cards first). On
+     People or Stores, the whole list; on a game, its cards alone. */
+  const LIMIT = 3;
+  const shownPlayers = game ? [] : only === "stores" ? [] : only ? players : players.slice(0, LIMIT);
+  const shownStores = game ? [] : only === "people" ? [] : only ? stores : stores.slice(0, LIMIT);
+  const best = (list: number[]) => (list.length ? Math.max(...list) : 0);
+  const order: TopSection[] = only
+    ? [only === "people" ? "players" : "stores"]
+    : game
+      ? ["cards"]
+      : topOrder(
+          best(players.map((person) => matchScore(query, [person.displayName, person.handle]))),
+          best(stores.map((store) => matchScore(query, [store.name]))),
+        );
+  const nothing =
+    only === "people"
+      ? players.length === 0
+      : only === "stores"
+        ? stores.length === 0
+        : false;
+  const sections: Record<TopSection, React.ReactNode> = {
+    cards: (
       <View style={{ gap: spacing(3) }}>
-        <Heading title="Cards" />
-        {answer.state === "loading" || answer.state === "idle" ? (
-          <Grid>
-            {Array.from({ length: 6 }, (_, index) => (
-              <View key={index} style={{ width: tile, gap: spacing(1.5) }}>
-                <View
-                  style={{
-                    width: tile,
-                    height: Math.round(tile * ASPECT),
-                    borderRadius: 8,
-                    backgroundColor: colors.elevated,
-                  }}
-                />
-                <View
-                  style={{
-                    width: tile * 0.8,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: colors.elevated,
-                  }}
-                />
-                <View
-                  style={{
-                    width: tile * 0.5,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: colors.surface,
-                  }}
-                />
-              </View>
-            ))}
-          </Grid>
-        ) : answer.state === "error" ? (
-          <Notice
-            line="Search couldn't reach cardflare. Check your connection."
-            action="Try again"
-            onAction={onRetry}
-          />
-        ) : answer.items.length === 0 ? (
-          <Notice
-            line={noCardsLine(query, game)}
-            action={game ? "Search all games" : undefined}
-            onAction={game ? onAllGames : undefined}
-          />
-        ) : (
-          <Grid>
-            {answer.items.map((hit) => {
-              const lead =
-                hit.printings.find((p) => p.id === hit.basePrintingId) ??
-                hit.printings[0];
-              const card: RecentCard = {
-                cardId: hit.id,
-                name: hit.name,
-                cardNumber: hit.cardNumber,
-                label: lead?.label ?? null,
-                imageUrl: leadArt(hit),
-                game: hit.game ?? null,
-              };
-              const count = hit.printings.length;
-              return (
-                <View key={hit.id} style={{ width: tile, gap: spacing(1) }}>
-                  <View>
-                    <Tap
-                      onPress={() => onOpen(card)}
-                      accessibilityLabel={`Open ${hit.name}`}
-                    >
-                      <Art uri={card.imageUrl} width={tile} name={hit.name} />
-                    </Tap>
-                    {/* Already on your Flares, any art of it: the founder,
-                        "it'll have a logo or something when you search for
-                        it that you already have it on your list." */}
-                    {cardFlared(hit.id) ? (
-                      <FlaredTag style={{ position: "absolute", bottom: 5, right: 5 }} />
-                    ) : null}
-                    {/* How many printings, on the card itself: the founder,
-                        "a small icon with number of printings on the card
-                        itself, instead of a whole row". One printing, none. */}
-                    {count > 1 ? (
-                      <View
-                        pointerEvents="none"
-                        accessibilityLabel={`${count} printings`}
-                        style={{
-                          position: "absolute",
-                          left: 5,
-                          bottom: 5,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 3,
-                          paddingHorizontal: 6,
-                          height: 20,
-                          /* The Flared tag's rounding: the two pair up. */
-                          borderRadius: 6,
-                          backgroundColor: "rgba(0,0,0,0.78)",
-                        }}
-                      >
-                        <Ionicons name="layers" size={11} color={colors.textPrimary} />
-                        <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: "800" }}>
-                          {count}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {/* One line each, so every tile is the same height and
-                      the rows line up. */}
-                  <Text numberOfLines={1} style={tileName()}>
-                    {displayCardName(hit.name, hit.cardNumber)}
-                  </Text>
-                  <Text numberOfLines={1} style={tileMeta()}>
-                    {[
-                      hit.cardNumber,
-                      !game && hit.game ? gameShortName(hit.game) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                  <Text numberOfLines={1} style={tileMeta()}>
-                    {lead?.label ?? " "}
-                  </Text>
+          <Heading title="Cards" />
+          {answer.state === "loading" || answer.state === "idle" ? (
+            <Grid>
+              {Array.from({ length: 6 }, (_, index) => (
+                <View key={index} style={{ width: tile, gap: spacing(1.5) }}>
+                  <View
+                    style={{
+                      width: tile,
+                      height: Math.round(tile * ASPECT),
+                      borderRadius: 8,
+                      backgroundColor: colors.elevated,
+                    }}
+                  />
+                  <View
+                    style={{
+                      width: tile * 0.8,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: colors.elevated,
+                    }}
+                  />
+                  <View
+                    style={{
+                      width: tile * 0.5,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: colors.surface,
+                    }}
+                  />
                 </View>
-              );
-            })}
-          </Grid>
-        )}
-      </View>
-
-      {players.length > 0 ? (
+              ))}
+            </Grid>
+          ) : answer.state === "error" ? (
+            <Notice
+              line="Search couldn't reach cardflare. Check your connection."
+              action="Try again"
+              onAction={onRetry}
+            />
+          ) : answer.items.length === 0 ? (
+            <Notice
+              line={noCardsLine(query, game)}
+              action={game ? "Search all games" : undefined}
+              onAction={game ? onAllGames : undefined}
+            />
+          ) : (
+            <Grid>
+              {answer.items.map((hit) => {
+                const lead =
+                  hit.printings.find((p) => p.id === hit.basePrintingId) ??
+                  hit.printings[0];
+                const card: RecentCard = {
+                  cardId: hit.id,
+                  name: hit.name,
+                  cardNumber: hit.cardNumber,
+                  label: lead?.label ?? null,
+                  imageUrl: leadArt(hit),
+                  game: hit.game ?? null,
+                };
+                const count = hit.printings.length;
+                return (
+                  <View key={hit.id} style={{ width: tile, gap: spacing(1) }}>
+                    <View>
+                      <Tap
+                        onPress={() => onOpen(card)}
+                        accessibilityLabel={`Open ${hit.name}`}
+                      >
+                        <Art uri={card.imageUrl} width={tile} name={hit.name} />
+                      </Tap>
+                      {/* Already on your Flares, any art of it: the founder,
+                          "it'll have a logo or something when you search for
+                          it that you already have it on your list." */}
+                      {cardFlared(hit.id) ? (
+                        <FlaredTag style={{ position: "absolute", bottom: 5, right: 5 }} />
+                      ) : null}
+                      {/* How many printings, on the card itself: the founder,
+                          "a small icon with number of printings on the card
+                          itself, instead of a whole row". One printing, none. */}
+                      {count > 1 ? (
+                        <View
+                          pointerEvents="none"
+                          accessibilityLabel={`${count} printings`}
+                          style={{
+                            position: "absolute",
+                            left: 5,
+                            bottom: 5,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 3,
+                            paddingHorizontal: 6,
+                            height: 20,
+                            /* The Flared tag's rounding: the two pair up. */
+                            borderRadius: 6,
+                            backgroundColor: "rgba(0,0,0,0.78)",
+                          }}
+                        >
+                          <Ionicons name="layers" size={11} color={colors.textPrimary} />
+                          <Text style={{ color: colors.textPrimary, fontSize: 11, fontWeight: "800" }}>
+                            {count}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    {/* One line each, so every tile is the same height and
+                        the rows line up. */}
+                    <Text numberOfLines={1} style={tileName()}>
+                      {displayCardName(hit.name, hit.cardNumber)}
+                    </Text>
+                    <Text numberOfLines={1} style={tileMeta()}>
+                      {[
+                        hit.cardNumber,
+                        !game && hit.game ? gameShortName(hit.game) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                    <Text numberOfLines={1} style={tileMeta()}>
+                      {lead?.label ?? " "}
+                    </Text>
+                  </View>
+                );
+              })}
+            </Grid>
+          )}
+        </View>
+  
+      ),
+    players: (
+      <>
+      {shownPlayers.length > 0 ? (
         <View style={{ gap: spacing(2) }}>
-          <Heading title="Players" />
+          <Heading
+            title="People"
+            action={!only && players.length > LIMIT ? `See all ${players.length}` : undefined}
+            onAction={!only && players.length > LIMIT ? () => onSeeAll("people") : undefined}
+          />
           <View style={listBox()}>
-            {players.map((person, index) => (
+            {shownPlayers.map((person, index) => (
               <Tap
                 key={person.playerId}
                 onPress={() => onPlayer(person.playerId)}
@@ -663,11 +747,19 @@ function Results({
         </View>
       ) : null}
 
-      {stores.length > 0 ? (
+      </>
+    ),
+    stores: (
+      <>
+      {shownStores.length > 0 ? (
         <View style={{ gap: spacing(2) }}>
-          <Heading title="Stores" />
+          <Heading
+            title="Stores"
+            action={!only && stores.length > LIMIT ? `See all ${stores.length}` : undefined}
+            onAction={!only && stores.length > LIMIT ? () => onSeeAll("stores") : undefined}
+          />
           <View style={listBox()}>
-            {stores.map((store, index) => (
+            {shownStores.map((store, index) => (
               <Tap
                 key={store.storeId}
                 onPress={() => onStore(store.storeId)}
@@ -679,17 +771,40 @@ function Results({
                   size={20}
                   color={colors.textSecondary}
                 />
-                <Text
-                  numberOfLines={1}
-                  style={{ flex: 1, color: colors.textPrimary, fontWeight: "700" }}
-                >
-                  {store.name}
-                </Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ flexShrink: 1, color: colors.textPrimary, fontWeight: "700" }}
+                    >
+                      {store.name}
+                    </Text>
+                    {store.verified ? <VerifiedMark size={14} /> : null}
+                  </View>
+                  {store.city || store.region ? (
+                    <Text numberOfLines={1} style={tileMeta()}>
+                      {[store.city, store.region].filter(Boolean).join(", ")}
+                    </Text>
+                  ) : null}
+                </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
               </Tap>
             ))}
           </View>
         </View>
+      ) : null}
+      </>
+    ),
+  };
+  return (
+    <View style={{ gap: spacing(5) }}>
+      {order.map((section) => (
+        <View key={section}>{sections[section]}</View>
+      ))}
+      {nothing ? (
+        <Notice
+          line={only === "people" ? `No one called "${query}" yet.` : `No store called "${query}" yet.`}
+        />
       ) : null}
     </View>
   );

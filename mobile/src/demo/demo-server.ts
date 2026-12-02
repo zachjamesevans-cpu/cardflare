@@ -333,6 +333,46 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     if (parts.length === 4 && parts[2] === "support" && (parts[3] === "support" || parts[3] === "suggestions")) {
       return { value: { thread: demoMyThread(parts[3]) } };
     }
+    /* Search's People and Stores (2026-12-01): the made-up people and
+       Dragon's Lair answer, so "Kaito" or "Dragon" works in a demo. */
+    if (route === "/api/players/search" || route === "/api/v1/stores/search") {
+      const q = decodeURIComponent(/[?&]q=([^&]*)/.exec(path)?.[1] ?? "")
+        .toLowerCase()
+        .replace(/^@/, "")
+        .trim();
+      if (route === "/api/players/search") {
+        const players = Object.values(PEOPLE)
+          .filter(
+            (person) =>
+              q.length > 0 &&
+              (person.displayName.toLowerCase().includes(q) || person.handle.includes(q)),
+          )
+          .map((person) => ({
+            playerId: person.playerId,
+            displayName: person.displayName,
+            handle: person.handle,
+            avatarUrl: person.avatarUrl,
+            frame: null,
+            ring: null,
+            aura: null,
+          }));
+        return { value: { players } };
+      }
+      const lair = `${DEMO_STORE.storeName} austin tx`.toLowerCase();
+      const stores =
+        q.length > 0 && lair.includes(q)
+          ? [
+              {
+                storeId: DEMO_STORE.storeId,
+                name: DEMO_STORE.storeName,
+                city: "Austin",
+                region: "TX",
+                verified: true,
+              },
+            ]
+          : [];
+      return { value: { stores } };
+    }
     if (route === "/api/v1/stores/here") return { value: { store: DEMO_STORE } };
     /* Dragon's Lair's page (demo-events.ts). */
     if (parts.length === 4 && parts[2] === "stores" && demoIsStore(parts[3])) {
