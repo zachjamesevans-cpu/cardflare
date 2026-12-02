@@ -1,17 +1,19 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 /**
  * The app's Shop (2026-12-03): the founder's "i think our shop should
  * work like discord for cosmetics... opening packs would be good too...
- * what if ppl can buy embers as an in app purchase?", and "in demo mode i
- * get everything to show off how it all works".
+ * "let people buy any cosmetic with embers, but if they want to buy them
+ * outright with money they can", and "in demo mode i get everything to
+ * show off how it all works".
  *
  * Pinned here: the shared rules are the website's word for word; the
  * Shop route exists and the old Store name still lands on it; demo mode
- * answers every shop move on the phone; and an Embers purchase is only
- * finished with StoreKit after the server has confirmed it.
+ * answers every shop move on the phone, money too; and a cosmetic paid
+ * for through StoreKit is only finished after the server has confirmed
+ * it, from an intent written before the sheet opened.
  */
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -27,11 +29,29 @@ type DemoAnswerFn = (
 ) => { value: unknown } | null;
 type DemoSawFn = (method: string, path: string, value: unknown) => unknown;
 
-/* embers-iap.ts reaches the network through api.ts and asks demo mode
-   whether it is on; both are stood in for here. */
-const confirmAppleEmbers = vi.fn();
+/* cosmetic-iap.ts reaches the network through api.ts, keeps its intents
+   in AsyncStorage and asks demo mode whether it is on; all stood in for. */
+const confirmAppleCosmetic = vi.fn();
+class FakeApiError extends Error {
+  constructor(public status: number) {
+    super(`http-${status}`);
+  }
+}
 vi.mock("../../mobile/src/api", () => ({
-  confirmAppleEmbers: (id: string) => confirmAppleEmbers(id),
+  ApiError: FakeApiError,
+  confirmAppleCosmetic: (id: string, target: unknown) => confirmAppleCosmetic(id, target),
+}));
+const storage = new Map<string, string>();
+vi.mock("../../mobile/node_modules/@react-native-async-storage/async-storage", () => ({
+  default: {
+    getItem: async (key: string) => storage.get(key) ?? null,
+    setItem: async (key: string, value: string) => {
+      storage.set(key, value);
+    },
+    removeItem: async (key: string) => {
+      storage.delete(key);
+    },
+  },
 }));
 vi.mock("../../mobile/src/demo/demo-mode", async (original) => ({
   ...((await original()) as object),
@@ -57,8 +77,20 @@ describe("the shared rules", () => {
     ]) {
       expect(shop).toContain(word);
     }
-    expect(read("mobile/src/shop-sheets.tsx")).toContain("boughtLine(item.name)");
-    expect(read("mobile/src/shop-embers.tsx")).toContain("BOUGHT_EMBERS_NOTE");
+    const sheets = read("mobile/src/shop-sheets.tsx");
+    expect(sheets).toContain("boughtLine(item.name)");
+    for (const word of ["buyMoneyLabel(", "embersLabel(", "NOT_ENOUGH", "PAY_PENDING", "PAY_UNCONFIRMED", "PAY_UNAVAILABLE"]) {
+      expect(sheets).toContain(word);
+    }
+  });
+
+  it("has no Embers tab and sells no Embers", () => {
+    const shop = read("mobile/src/screens/shop.tsx");
+    expect(shop).not.toContain("EmbersTab");
+    expect(existsSync(resolve(ROOT, "mobile/src/shop-embers.tsx"))).toBe(false);
+    expect(existsSync(resolve(ROOT, "mobile/src/embers-iap.ts"))).toBe(false);
+    expect(read("mobile/src/shop-sheets.tsx")).not.toContain("toEmbers");
+    expect(read("mobile/src/api.ts")).not.toContain("confirmAppleEmbers");
   });
 });
 
@@ -80,8 +112,9 @@ describe("the Shop route", () => {
     );
   });
 
-  it("finishes unfinished Embers purchases once the tabs open", () => {
-    expect(app).toContain("startEmbersSync()");
+  it("settles unfinished cosmetic purchases once the tabs open", () => {
+    expect(app).toContain("startCosmeticSync()");
+    expect(app).not.toContain("startEmbersSync");
   });
 });
 
@@ -100,9 +133,10 @@ describe("demo mode's shop", async () => {
       owned: boolean;
       worn: boolean;
       price: number;
+      money: { cents: number; appleProductId: string } | null;
     }[];
     locker: { slug: string }[];
-    bundles: { slug: string; owned: boolean }[];
+    bundles: { slug: string; owned: boolean; money: { cents: number } | null }[];
     gifts: unknown[];
   };
   const front = () =>
@@ -120,6 +154,8 @@ describe("demo mode's shop", async () => {
     /* Everything is yours but the drop, so buying can be shown. */
     expect(shop.items.find((item) => item.slug === "ring-inferno")?.owned).toBe(false);
     expect(shop.items.find((item) => item.slug === "ring-galaxy")?.owned).toBe(true);
+    /* Both sets at $9.99 while none of either is owned. */
+    for (const bundle of shop.bundles) expect(bundle.money?.cents, bundle.slug).toBe(999);
   });
 
   it("draws every demo cosmetic from real art", () => {
@@ -183,62 +219,204 @@ describe("demo mode's shop", async () => {
     expect(Array.isArray(bought.packs)).toBe(true);
   });
 
-  it("credits demo Embers without StoreKit", () => {
+  it("prices everything in money too, as the migration does", () => {
+    const shop = front() as Front & { emberPacks?: unknown };
+    expect(shop.emberPacks).toBeUndefined();
+    const cents = (slug: string) => shop.items.find((item) => item.slug === slug)?.money?.cents;
+    expect(cents("ring-galaxy")).toBe(499);
+    expect(cents("scene-aurora")).toBe(499);
+    expect(cents("aura-hearts")).toBe(299);
+    expect(cents("border-galaxy")).toBe(299);
+    expect(cents("bg-galaxy")).toBe(299);
+    expect(cents("pattern-prism")).toBe(199);
+    expect(cents("anim-holo-flare")).toBe(199);
+    expect(cents("name-gold-name")).toBe(199);
+    expect(cents("title-collector")).toBe(99);
+    expect(cents("badge-vendor")).toBe(99);
+    expect(cents("border-holographic-chrome")).toBe(499);
+    for (const item of shop.items) expect(item.money, item.slug).not.toBeNull();
+  });
+
+  it("buys outright on the spot, without StoreKit or Embers", () => {
     const before = front().balance;
-    const answer = demoAnswer("POST", "/api/v1/embers/apple", {
-      transactionId: "demo:embers-550",
-    })?.value as { embers: number };
-    expect(answer.embers).toBe(550);
-    expect(front().balance).toBe(before + 550);
-    const iap = read("mobile/src/embers-iap.ts");
-    const buy = iap.slice(iap.indexOf("export async function buyEmbers"));
+    /* Earlier tests (and a random pack) own some of the drop by now. */
+    const pick = front().items.find((item) => !item.owned);
+    expect(pick).toBeTruthy();
+    const answer = demoAnswer("POST", "/api/v1/shop/apple", {
+      transactionId: `demo:${pick!.money!.appleProductId}`,
+      slug: pick!.slug,
+    })?.value as { ok: boolean; slugs: string[] };
+    expect(answer).toMatchObject({ ok: true, slugs: [pick!.slug] });
+    expect(front().items.find((item) => item.slug === pick!.slug)?.owned).toBe(true);
+    const set = demoAnswer("POST", "/api/v1/shop/apple", {
+      transactionId: "demo:gg.cardflare.app.cosmetic.999",
+      bundle: "frost-set",
+    })?.value as { ok: boolean; slugs: string[] };
+    expect(set.ok).toBe(true);
+    expect(set.slugs).not.toContain(pick!.slug);
+    expect(front().bundles.find((bundle) => bundle.slug === "frost-set")?.owned).toBe(true);
+    expect(front().balance).toBe(before);
+    const iap = read("mobile/src/cosmetic-iap.ts");
+    const buy = iap.slice(iap.indexOf("export async function buyWithMoney"));
     expect(buy.indexOf("if (demoOn())")).toBeLessThan(buy.indexOf("await store()"));
   });
 });
 
-describe("Embers through StoreKit", async () => {
-  const IAP = "../../mobile/src/embers-iap";
-  const { confirmThenFinish } = (await import(/* @vite-ignore */ IAP)) as {
-    confirmThenFinish: (
-      iap: { finishTransaction: (args: unknown) => Promise<unknown> },
-      purchase: { productId: string; transactionId: string },
-    ) => Promise<number | null>;
+describe("cosmetics through StoreKit", async () => {
+  const IAP = "../../mobile/src/cosmetic-iap";
+  type P = { productId: string; transactionId: string; purchaseState?: string };
+  type Fake = Record<string, (...args: never[]) => unknown>;
+  const mod = (await import(/* @vite-ignore */ IAP)) as {
+    confirmThenFinish: (iap: Fake, purchase: P, target: unknown) => Promise<{ kind: string }>;
+    finishUnfinishedCosmetics: (iap: Fake) => Promise<number>;
+    purchaseWith: (
+      iap: Fake,
+      playerId: string,
+      target: unknown,
+      point: { cents: number; label: string; appleProductId: string },
+    ) => Promise<{ kind: string }>;
+    readIntents: () => Promise<{ productId: string; target: unknown }[]>;
+    rememberIntent: (intent: { productId: string; target: unknown; at: number }) => Promise<void>;
   };
-  const purchase = {
-    productId: "gg.cardflare.app.embers.550",
-    transactionId: "2000000123",
-  };
+  const PRODUCT = "gg.cardflare.app.cosmetic.499";
+  const point = { cents: 499, label: "$4.99", appleProductId: PRODUCT };
+  const purchase: P = { productId: PRODUCT, transactionId: "2000000123" };
 
   it("finishes the transaction only after the server confirms it", async () => {
     const order: string[] = [];
-    confirmAppleEmbers.mockImplementationOnce(async () => {
+    confirmAppleCosmetic.mockImplementationOnce(async () => {
       order.push("confirm");
-      return { ok: true, embers: 550 };
+      return { ok: true, slugs: ["ring-inferno"] };
     });
     const finishTransaction = vi.fn(async () => {
       order.push("finish");
     });
-    expect(await confirmThenFinish({ finishTransaction }, purchase)).toBe(550);
+    expect(
+      await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "ring-inferno" }),
+    ).toEqual({ kind: "bought", slugs: ["ring-inferno"] });
     expect(order).toEqual(["confirm", "finish"]);
+    expect(confirmAppleCosmetic).toHaveBeenLastCalledWith("2000000123", { slug: "ring-inferno" });
     expect(finishTransaction).toHaveBeenCalledWith({ purchase, isConsumable: true });
   });
 
-  it("leaves it unfinished when the server says no or cannot be reached", async () => {
+  it("leaves it unfinished when the server cannot be reached, finishes a 400", async () => {
     const finishTransaction = vi.fn(async () => {});
-    confirmAppleEmbers.mockImplementationOnce(async () => ({ ok: false }));
-    expect(await confirmThenFinish({ finishTransaction }, purchase)).toBeNull();
-    confirmAppleEmbers.mockImplementationOnce(async () => {
-      throw new Error("offline");
+    confirmAppleCosmetic.mockImplementationOnce(async () => {
+      throw new FakeApiError(503);
     });
-    await expect(confirmThenFinish({ finishTransaction }, purchase)).rejects.toThrow();
+    await expect(
+      mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" }),
+    ).rejects.toThrow();
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({ ok: false }));
+    expect((await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" })).kind).toBe(
+      "unconfirmed",
+    );
     expect(finishTransaction).not.toHaveBeenCalled();
+    confirmAppleCosmetic.mockImplementationOnce(async () => {
+      throw new FakeApiError(400);
+    });
+    expect((await mod.confirmThenFinish({ finishTransaction }, purchase, { slug: "x" })).kind).toBe(
+      "refused",
+    );
+    expect(finishTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for the four consumables and carries the player", () => {
-    const iap = read("mobile/src/embers-iap.ts");
+  it("writes the intent before the payment sheet opens", async () => {
+    storage.clear();
+    let seen: unknown[] = [];
+    const listeners: ((p: P) => void)[] = [];
+    const finishTransaction = vi.fn(async () => {});
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({ ok: true, slugs: ["scene-snow"] }));
+    const iap = {
+      purchaseUpdatedListener: (fn: (p: P) => void) => {
+        listeners.push(fn);
+        return { remove: () => {} };
+      },
+      purchaseErrorListener: () => ({ remove: () => {} }),
+      finishTransaction,
+      requestPurchase: async (args: unknown) => {
+        seen = await mod.readIntents();
+        expect(args).toMatchObject({
+          request: { apple: { sku: PRODUCT, appAccountToken: "player-uuid" } },
+          type: "in-app",
+        });
+        setTimeout(() => listeners.forEach((fn) => fn({ productId: PRODUCT, transactionId: "77" })), 0);
+      },
+    };
+    const outcome = await mod.purchaseWith(iap as never, "player-uuid", { slug: "scene-snow" }, point);
+    expect(seen).toEqual([expect.objectContaining({ productId: PRODUCT, target: { slug: "scene-snow" } })]);
+    expect(outcome.kind).toBe("bought");
+    expect(confirmAppleCosmetic).toHaveBeenLastCalledWith("77", { slug: "scene-snow" });
+    expect(finishTransaction).toHaveBeenCalledTimes(1);
+    /* Settled: nothing left to settle next launch. */
+    expect(await mod.readIntents()).toEqual([]);
+  });
+
+  it("settles a closed-app purchase from its intent, and never one without", async () => {
+    storage.clear();
+    confirmAppleCosmetic.mockReset();
+    const finishTransaction = vi.fn(async () => {});
+    const stranger: P = { productId: "gg.cardflare.app.cosmetic.199", transactionId: "88" };
+    const pending: P = { productId: PRODUCT, transactionId: "90", purchaseState: "pending" };
+    const iap = {
+      getAvailablePurchases: async () => [stranger, pending, purchase],
+      finishTransaction,
+    };
+    /* No intent at all: nothing is confirmed or finished. */
+    expect(await mod.finishUnfinishedCosmetics(iap)).toBe(0);
+    expect(confirmAppleCosmetic).not.toHaveBeenCalled();
+    expect(finishTransaction).not.toHaveBeenCalled();
+
+    await mod.rememberIntent({ productId: PRODUCT, target: { bundle: "inferno-set" }, at: Date.now() });
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({ ok: true, slugs: ["ring-inferno"] }));
+    expect(await mod.finishUnfinishedCosmetics(iap)).toBe(1);
+    expect(confirmAppleCosmetic).toHaveBeenCalledTimes(1);
+    expect(confirmAppleCosmetic).toHaveBeenCalledWith("2000000123", { bundle: "inferno-set" });
+    expect(finishTransaction).toHaveBeenCalledTimes(1);
+    expect(finishTransaction).toHaveBeenCalledWith({ purchase, isConsumable: true });
+    expect(await mod.readIntents()).toEqual([]);
+  });
+
+  it("asks for the six consumables lazily and carries the player", () => {
+    const iap = read("mobile/src/cosmetic-iap.ts");
     expect(iap).toContain('type: "in-app"');
     expect(iap).toContain("appAccountToken: playerId");
     expect(iap).toContain('await import("expo-iap")');
     expect(iap).not.toMatch(/^import .* from "expo-iap"/m);
+    expect(iap).toContain("PRICE_POINTS");
+  });
+});
+
+/**
+ * The founder (2026-12-02): "everytime i test a cosmetic, it shows my
+ * hearts animated card thing... in this screen it should only show the
+ * actual thing it's trying to show off". The app's previews start from
+ * an empty look, as the website's do; only the Locker shows what is worn.
+ */
+describe("the shop's previews show only what they sell", () => {
+  const art = read("mobile/src/shop-art.tsx");
+  const sheets = read("mobile/src/shop-sheets.tsx");
+
+  it("onlyThese starts from an empty look, and bare drops the frame", () => {
+    expect(art).toMatch(/export function onlyThese[\s\S]*?const look: Look = \{\};/);
+    expect(art).toMatch(/export function bare[\s\S]*?frame: null/);
+  });
+
+  it("Try it on and the bundle sheet never start from the worn look", () => {
+    const previews = sheets.match(/<LookPreview[^>]*\/>/g) ?? [];
+    expect(previews).toHaveLength(2);
+    for (const preview of previews) {
+      expect(preview).toContain("owner={bare(owner)}");
+      expect(preview).toMatch(/look=\{onlyThese\(/);
+      expect(preview).not.toContain("...look");
+    }
+  });
+
+  it("tiles draw only their own pieces; the Locker keeps the whole look", () => {
+    const shop = read("mobile/src/screens/shop.tsx");
+    expect(shop).not.toMatch(/<(ItemArt|BundleArt)[^>]*look=/);
+    expect(read("mobile/src/shop-locker.tsx")).toContain(
+      "<LookPreview owner={owner} look={look}",
+    );
   });
 });

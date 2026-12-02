@@ -1513,6 +1513,8 @@ export type CosmeticRow = {
   rarity?: "common" | "uncommon" | "rare" | "epic" | "legendary";
   /** The drop it belongs to, or null. */
   drop_slug?: string | null;
+  /** Its money price in US cents, on a price point, or null (20261203150000). */
+  price_cents?: number | null;
 };
 
 /**
@@ -1703,6 +1705,8 @@ export type ShopBundleRow = {
   status: "live" | "draft";
   position: number;
   created_at: string;
+  /** Its money price in US cents, or null. */
+  price_cents?: number | null;
 };
 
 export type PlayerWishlistRow = {
@@ -1730,6 +1734,22 @@ export type EmberPurchaseRow = {
   provider_ref: string;
   pack_id: string;
   embers: number;
+  amount_cents: number | null;
+  currency: string | null;
+  environment: string | null;
+  refunded_at: string | null;
+};
+
+/** A cosmetic or a bundle bought with money. provider_ref is unique. */
+export type CosmeticPurchaseRow = {
+  id: string;
+  created_at: string;
+  player_id: string;
+  provider: "apple" | "stripe";
+  provider_ref: string;
+  cosmetic_slug: string | null;
+  bundle_slug: string | null;
+  granted: string[];
   amount_cents: number | null;
   currency: string | null;
   environment: string | null;
@@ -2469,6 +2489,11 @@ export type Database = {
             EmberPurchaseRow,
             "player_id" | "provider" | "provider_ref" | "pack_id" | "embers"
           >
+      >;
+      cosmetic_purchases: Table<
+        CosmeticPurchaseRow,
+        Partial<CosmeticPurchaseRow> &
+          Pick<CosmeticPurchaseRow, "player_id" | "provider" | "provider_ref">
       >;
       trade_binder_moves: Table<
         TradeBinderMoveRow,

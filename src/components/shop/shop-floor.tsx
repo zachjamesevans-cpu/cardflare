@@ -38,7 +38,7 @@ import { ItemSheet } from "./item-sheet";
 import { ItemTile } from "./item-tile";
 import { LookPreview } from "./look-preview";
 import { Price } from "./price";
-import { wearing, type ArtMap, type Look, type ShopOwner } from "./types";
+import { bare, onlyThese, type ArtMap, type Look, type ShopOwner } from "./types";
 
 type Open =
   | { type: "item"; slug: string; gift: boolean }
@@ -61,6 +61,7 @@ export function ShopFloor({
   look,
   art,
   owner,
+  balance,
   initialKind,
 }: {
   items: ShopItem[];
@@ -71,6 +72,8 @@ export function ShopFloor({
   look: Look;
   art: ArtMap;
   owner: ShopOwner;
+  /** The spendable balance, for the sheets' Embers button. */
+  balance: number;
   initialKind: ShopKind | null;
 }) {
   const router = useRouter();
@@ -224,8 +227,8 @@ export function ShopFloor({
                   className="group flex w-72 cursor-pointer flex-col overflow-hidden rounded-[var(--radius-card)] border border-gold/45 bg-surface text-left shadow-[0_0_32px_-12px_var(--color-gold)] transition-colors hover:border-gold/70 sm:w-80"
                 >
                   <LookPreview
-                    owner={owner}
-                    look={wearing({}, piecesOf(bundle))}
+                    owner={bare(owner)}
+                    look={onlyThese(piecesOf(bundle))}
                     art={art}
                     compact
                     className="h-44 rounded-none border-0 border-b border-border"
@@ -247,6 +250,7 @@ export function ShopFloor({
                       <Price
                         price={bundle.price}
                         fullPrice={bundle.fullPrice}
+                        money={bundle.money}
                         className="text-sm"
                       />
                     )}
@@ -373,6 +377,7 @@ export function ShopFloor({
         look={look}
         art={art}
         wished={openItem ? isWished(openItem) : false}
+        balance={balance}
         onWish={wish}
         startWithGift={open?.type === "item" && open.gift}
         onClose={() => setOpen(null)}
@@ -381,8 +386,8 @@ export function ShopFloor({
         bundle={openBundle}
         items={bySlug}
         owner={owner}
-        look={look}
         art={art}
+        balance={balance}
         onClose={() => setOpen(null)}
       />
     </div>

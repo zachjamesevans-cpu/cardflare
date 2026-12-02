@@ -36,16 +36,18 @@ import {
   type ShopFront,
   type ShopItem,
 } from "../api";
+import { buyWithMoney, priceLabels, type MoneyOutcome } from "../cosmetic-iap";
 import { packItemLabels } from "../pack-labels";
 import { PackShopSection } from "../pack-shop";
 import { BundleArt, ItemArt, RARITY_COLOR, type Look, type ShopOwner } from "../shop-art";
-import { EmbersTab } from "../shop-embers";
 import { Locker } from "../shop-locker";
 import {
   BundleSheet,
   Heart,
   ItemSheet,
+  MoneyLabel,
   Price,
+  Prices,
   type ShopSheetActions,
 } from "../shop-sheets";
 import {
@@ -80,19 +82,23 @@ import { Muted, Tap } from "../ui";
 /**
  * The Shop (2026-12-03), the website's /shop: the founder's "i think our
  * shop should work like discord for cosmetics... opening packs would be
- * good too... what if ppl can buy embers as an in app purchase?"
+ * good too...", and then (same day) "let people buy any cosmetic with
+ * embers, but if they want to buy them outright with money they can".
+ * Embers are earned, never sold; every cosmetic and set has both prices.
  *
- * Four tabs, swiped or tapped, in the website's order and words:
+ * Three tabs, swiped or tapped, in the website's order and words:
  *
  * - Shop: a gift waiting, the featured drop (its sets first, then its
  *   pieces, with a live countdown), then Find your style - every
  *   cosmetic on sale in a two-column grid with sort, shuffle, kind
- *   chips and hearts. A tile opens Try it on: YOU, wearing your look
- *   with that one thing swapped in.
+ *   chips and hearts. A tile opens Try it on: YOU, wearing only that
+ *   one thing, none of the rest of your look.
  * - Packs: sealed packs, bought and torn open (pack-shop.tsx).
  * - Locker: how cosmetics are applied now - you pinned at the top, a
  *   row per kind of what you own, a tap wears it (shop-locker.tsx).
- * - Embers: Embers for money, through the App Store (shop-embers.tsx).
+ *
+ * Buying outright goes through the App Store at one of a few price
+ * points (cosmetic-iap.ts).
  *
  * Every word is in shop-rules.ts, the website's twin.
  */
@@ -124,6 +130,21 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
   const [sorting, setSorting] = useState(false);
   const [giftGone, setGiftGone] = useState(false);
   const [now, setNow] = useState(Date.now());
+  /* Apple's price strings for the points, once the store answers. */
+  const [moneyLabels, setMoneyLabels] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    priceLabels()
+      .then((labels) => alive && setMoneyLabels(labels))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const moneyLabel = useCallback(
+    (point: { appleProductId: string; label: string }) => moneyLabels[point.appleProductId] ?? point.label,
+    [moneyLabels],
+  );
 
   /* The look the server has: profile first, then the shop's own ticks. */
   const lookFrom = useCallback((front: ShopFront, me: Profile | null): Look => {
@@ -262,7 +283,27 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
     return ok;
   }, []);
 
+  /** A money purchase's ending: the floor re-read when it landed. */
+  const afterMoney = async (outcome: MoneyOutcome): Promise<MoneyOutcome> => {
+    if (outcome.kind === "bought") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      await refreshShop();
+    } else if (outcome.kind !== "cancelled") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    }
+    return outcome;
+  };
+
   const actions: ShopSheetActions = {
+    balance: shop?.balance ?? 0,
+    buyMoney: async (item) => {
+      if (!item.money || !profile?.playerId) return { kind: "unavailable" };
+      return afterMoney(await buyWithMoney(profile.playerId, { slug: item.slug }, item.money));
+    },
+    buyBundleMoney: async (bundle) => {
+      if (!bundle.money || !profile?.playerId) return { kind: "unavailable" };
+      return afterMoney(await buyWithMoney(profile.playerId, { bundle: bundle.slug }, bundle.money));
+    },
     buy: async (item) => {
       const { outcome } = await shopBuy(item.slug);
       if (outcome === "bought" || outcome === "owned") {
@@ -319,11 +360,6 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
       setOpenBundle(null);
       navigation.navigate("Pro");
     },
-    toEmbers: () => {
-      setOpenItem(null);
-      setOpenBundle(null);
-      go(SHOP_TABS.indexOf("Embers"));
-    },
   };
 
   /* ---- Drawing ---------------------------------------------------- */
@@ -350,6 +386,7 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
     });
 
   return (
+    <MoneyLabel.Provider value={moneyLabel}>
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       {/* The balance: what you can spend, never the earned badge. */}
       <View
@@ -538,11 +575,6 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
             }}
           />
         </View>
-
-        {/* Embers */}
-        <View style={{ width: pagerWidth }}>
-          <EmbersTab playerId={profile?.playerId ?? ""} onAdded={refreshShop} />
-        </View>
       </ScrollView>
 
       {item ? (
@@ -574,6 +606,7 @@ export function ShopScreen({ initialTab }: { initialTab?: ShopTab }) {
         onClose={() => setSorting(false)}
       />
     </View>
+    </MoneyLabel.Provider>
   );
 }
 
@@ -743,7 +776,7 @@ function DropHero({
                   </Text>
                 ) : (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-                    <Price price={each.price} />
+                    <Prices price={each.price} money={each.money} />
                     {saving ? (
                       <Text style={{ color: colors.success, fontSize: 14, fontWeight: "800" }}>{saving}</Text>
                     ) : null}
@@ -787,7 +820,7 @@ function DropHero({
 function TileStatus({ item, worn }: { item: ShopItem; worn: boolean }) {
   if (worn) return <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "800" }}>{WEARING}</Text>;
   if (item.owned) return <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>{OWNED}</Text>;
-  return <Price price={item.price} size={14} />;
+  return <Prices price={item.price} money={item.money} size={14} />;
 }
 
 /** The grid: sort, shuffle, kind chips, two tiles a row. */

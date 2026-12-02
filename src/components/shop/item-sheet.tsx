@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Gift, Heart, Loader2 } from "lucide-react";
 
@@ -17,9 +16,7 @@ import {
 import {
   ADD_WISH,
   boughtLine,
-  buyLabel,
   CANNOT_GIFT,
-  GET_EMBERS,
   GIFT,
   GIFT_NOTE,
   giftSentLine,
@@ -39,13 +36,14 @@ import {
   WEAR,
   WEARING,
 } from "@/lib/shop/shop-rules";
+import { BuyButtons } from "./buy-buttons";
 import { GiftPicker, type GiftPerson } from "./gift-picker";
 import { LookPreview } from "./look-preview";
 import { Price } from "./price";
 import { RARITY_TEXT } from "./rarity";
-import { wearing, type ArtMap, type Look, type ShopOwner } from "./types";
+import { bare, onlyThese, type ArtMap, type Look, type ShopOwner } from "./types";
 
-type Note = { tone: "good" | "bad"; text: string; embersLink?: boolean } | null;
+type Note = { tone: "good" | "bad"; text: string } | null;
 
 /** What a buy came back with, said plainly. */
 function buyNote(outcome: ShopBuyOutcome, item: ShopItem): Note {
@@ -54,7 +52,7 @@ function buyNote(outcome: ShopBuyOutcome, item: ShopItem): Note {
     case "owned":
       return { tone: "good", text: boughtLine(item.name) };
     case "too-expensive":
-      return { tone: "bad", text: NOT_ENOUGH, embersLink: true };
+      return { tone: "bad", text: NOT_ENOUGH };
     case "locked":
       return { tone: "bad", text: lockedLine(item.requiresEarned ?? 0) };
     case "not-for-sale":
@@ -65,9 +63,11 @@ function buyNote(outcome: ShopBuyOutcome, item: ShopItem): Note {
 }
 
 /**
- * One cosmetic, up close: tried on the viewer, with Buy, Wear, the
+ * One cosmetic, up close: tried on the viewer, with Buy (money or
+ * Embers, BuyButtons), Wear, the
  * wishlist heart and Gift. Nothing is worn by looking; the preview is
- * the viewer's current look with this one piece swapped in.
+ * this one piece alone on the viewer's picture, name and card, with
+ * nothing else they wear (onlyThese), so it is obvious what it is.
  */
 export function ItemSheet({
   item,
@@ -75,6 +75,7 @@ export function ItemSheet({
   look,
   art,
   wished,
+  balance,
   onWish,
   startWithGift = false,
   onClose,
@@ -84,6 +85,8 @@ export function ItemSheet({
   look: Look;
   art: ArtMap;
   wished: boolean;
+  /** The spendable balance, to say when Embers will not cover it. */
+  balance: number;
   onWish: (slug: string, wished: boolean) => void;
   startWithGift?: boolean;
   onClose: () => void;
@@ -104,6 +107,7 @@ export function ItemSheet({
           look={look}
           art={art}
           wished={wished}
+          balance={balance}
           onWish={onWish}
           startWithGift={startWithGift}
         />
@@ -118,6 +122,7 @@ function ItemBody({
   look,
   art,
   wished,
+  balance,
   onWish,
   startWithGift,
 }: {
@@ -126,6 +131,7 @@ function ItemBody({
   look: Look;
   art: ArtMap;
   wished: boolean;
+  balance: number;
   onWish: (slug: string, wished: boolean) => void;
   startWithGift: boolean;
 }) {
@@ -173,8 +179,7 @@ function ItemBody({
         setGiftNote("");
         router.refresh();
       } else if (outcome === "they-own-it") setNote({ tone: "bad", text: THEY_OWN_IT });
-      else if (outcome === "too-expensive")
-        setNote({ tone: "bad", text: NOT_ENOUGH, embersLink: true });
+      else if (outcome === "too-expensive") setNote({ tone: "bad", text: NOT_ENOUGH });
       else if (outcome === "not-allowed") setNote({ tone: "bad", text: CANNOT_GIFT });
       else if (outcome === "not-for-sale") setNote({ tone: "bad", text: NOT_FOR_SALE });
       else setNote({ tone: "bad", text: TRY_AGAIN });
@@ -188,8 +193,8 @@ function ItemBody({
           {TRY_IT_ON}
         </p>
         <LookPreview
-          owner={owner}
-          look={wearing(look, [{ kind: item.kind, slug: item.slug }])}
+          owner={bare(owner)}
+          look={onlyThese([{ kind: item.kind, slug: item.slug }])}
           art={art}
         />
         <p className="text-xs text-text-muted">{PREVIEW_NOTE}</p>
@@ -210,7 +215,7 @@ function ItemBody({
             {wornNow ? WEARING : OWNED}
           </span>
         ) : (
-          <Price price={item.price} className="shrink-0 text-lg" />
+          <Price price={item.price} money={item.money} className="shrink-0 text-lg" />
         )}
       </div>
 
@@ -228,16 +233,11 @@ function ItemBody({
               : "border-warning/40 bg-warning/10 text-warning",
           )}
         >
-          {note.text}{" "}
-          {note.embersLink && (
-            <Link href="/shop?tab=embers" className="underline underline-offset-4">
-              {GET_EMBERS}
-            </Link>
-          )}
+          {note.text}
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {ownedNow ? (
           <Button
             type="button"
@@ -250,10 +250,14 @@ function ItemBody({
             {wornNow ? TAKE_OFF : WEAR}
           </Button>
         ) : (
-          <Button type="button" className="flex-1" disabled={pending} onClick={buy}>
-            {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-            {buyLabel(item.price)}
-          </Button>
+          <BuyButtons
+            target={{ slug: item.slug }}
+            money={item.money}
+            price={item.price}
+            balance={balance}
+            pending={pending}
+            onEmbers={buy}
+          />
         )}
         <button
           type="button"

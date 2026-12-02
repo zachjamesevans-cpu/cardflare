@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { PackShop } from "@/components/packs/pack-shop";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
-import { EmbersShop } from "@/components/shop/embers-shop";
+import { BoughtBanner, type Bought } from "@/components/shop/bought-banner";
 import { Locker } from "@/components/shop/locker";
 import { ShopFloor } from "@/components/shop/shop-floor";
 import type { ArtMap, Look, ShopOwner } from "@/components/shop/types";
@@ -25,14 +25,10 @@ import { resolveEquipped, wardrobeFor } from "@/lib/players/cosmetics";
 import { getEquips } from "@/lib/players/equips";
 import { checkMilestones } from "@/lib/players/milestones";
 import { needsSetup, ownProfile } from "@/lib/players/profile";
-import { shopFront } from "@/lib/shop/shop";
+import { shopFront, type ShopFront } from "@/lib/shop/shop";
 import { tierAllows } from "@/lib/tiers";
 import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
 import {
-  BOUGHT_EMBERS_NOTE,
-  EMBERS_INTRO,
-  emberPackById,
-  embersAddedLine,
   PACKS_INTRO,
   SHOP_KINDS,
   SHOP_TABS,
@@ -48,12 +44,11 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-type TabKey = "shop" | "packs" | "locker" | "embers";
+type TabKey = "shop" | "packs" | "locker";
 const TAB_KEYS: Record<(typeof SHOP_TABS)[number], TabKey> = {
   Shop: "shop",
   Packs: "packs",
   Locker: "locker",
-  Embers: "embers",
 };
 
 /**
@@ -61,17 +56,25 @@ const TAB_KEYS: Record<(typeof SHOP_TABS)[number], TabKey> = {
  * like discord for cosmetics... opening packs would be good too... a
  * full stop cosmetic overhaul including how cosmetics are applied."
  *
- * Four tabs, the app's same four in the same order (shop-rules.ts
+ * Three tabs, the app's same three in the same order (shop-rules.ts
  * SHOP_TABS): the Shop floor (drop, bundles, Find your style), Packs,
- * the Locker where what you own is worn, and Embers for money. The
- * balance pill is the spendable balance, never the earned badge.
+ * and the Locker where what you own is worn. Embers are never sold:
+ * every cosmetic is bought with Embers earned trading OR outright with
+ * money (Stripe checkout, back here at ?bought=1&item=… or &bundle=…).
+ * The balance pill is the spendable balance, never the earned badge.
  *
  * Same guards the old store had: signed in, a player, setup done.
  */
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; bought?: string; kind?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    bought?: string;
+    item?: string;
+    bundle?: string;
+    kind?: string;
+  }>;
 }) {
   if (!SHOP_ENABLED) redirect("/profile");
   const viewer = await getViewer();
@@ -100,7 +103,6 @@ export default async function ShopPage({
   const initialKind = (SHOP_KINDS as readonly string[]).includes(asked.kind ?? "")
     ? (asked.kind as ShopKind)
     : null;
-  const bought = asked.bought ? emberPackById(asked.bought) : null;
 
   const [front, equips, worn, areas] = await Promise.all([
     shopFront(playerId),
@@ -116,6 +118,7 @@ export default async function ShopPage({
     ...Object.values(equips ?? {}),
   ]);
   const art: ArtMap = Object.fromEntries(files);
+  const bought = asked.bought === "1" ? boughtFrom(front, asked) : null;
   const look: Look = { ...(equips ?? {}) };
   const owner: ShopOwner = {
     playerId: profile.playerId,
@@ -178,6 +181,8 @@ export default async function ShopPage({
             })}
           </nav>
 
+          {bought && <BoughtBanner bought={bought} />}
+
           {tab === "shop" && (
             <ShopFloor
               items={front.items}
@@ -188,6 +193,7 @@ export default async function ShopPage({
               look={look}
               art={art}
               owner={owner}
+              balance={front.balance}
               initialKind={initialKind}
             />
           )}
@@ -212,23 +218,6 @@ export default async function ShopPage({
             />
           )}
 
-          {tab === "embers" && (
-            <div className="flex flex-col gap-4">
-              {bought && (
-                <p
-                  role="status"
-                  className="flex items-center gap-2 rounded-[var(--radius-control)] border border-success/40 bg-success/10 px-3 py-2 text-sm font-semibold text-success"
-                >
-                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  {embersAddedLine(bought.embers + bought.bonus)}
-                </p>
-              )}
-              <p className="text-sm text-text-secondary">{EMBERS_INTRO}</p>
-              <EmbersShop packs={front.emberPacks} />
-              <p className="text-xs text-text-muted">{BOUGHT_EMBERS_NOTE}</p>
-            </div>
-          )}
-
           <TabBarSpacer />
         </div>
       </AppShell>
@@ -236,6 +225,39 @@ export default async function ShopPage({
       <PlayerTabBar />
     </>
   );
+}
+
+/**
+ * What Stripe sent the buyer back for. Owned only once the webhook has
+ * handed it over, which can be a few seconds behind the redirect.
+ */
+function boughtFrom(
+  front: ShopFront,
+  asked: { item?: string; bundle?: string },
+): Bought | null {
+  if (asked.item) {
+    const owned = front.locker.find((entry) => entry.slug === asked.item);
+    const item = owned ?? front.items.find((entry) => entry.slug === asked.item);
+    if (!item) return null;
+    return {
+      type: "item",
+      name: item.name,
+      owned: Boolean(owned) || item.owned,
+      kind: item.kind,
+      slug: item.slug,
+    };
+  }
+  if (asked.bundle) {
+    const bundle = front.bundles.find((entry) => entry.slug === asked.bundle);
+    if (!bundle) return null;
+    return {
+      type: "bundle",
+      name: bundle.name,
+      owned: bundle.owned,
+      slug: bundle.slug,
+    };
+  }
+  return null;
 }
 
 /** The Packs tab: every series on sale, bought and opened in place. */

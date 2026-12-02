@@ -1,0 +1,399 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { ApiError, confirmAppleCosmetic, type CosmeticTarget } from "./api";
+import { demoOn } from "./demo/demo-mode";
+import { PRICE_POINTS, type PricePoint } from "./shop-rules";
+
+/**
+ * Cosmetics bought with money, through StoreKit (2026-12-03). Embers
+ * are never sold: every cosmetic and bundle can be bought with Embers
+ * OR outright, and "outright" is one of six consumables in App Store
+ * Connect (PRICE_POINTS), each shared by every cosmetic at that price.
+ *
+ * The same shape as pro.ts, on purpose. The phone never decides
+ * anything: a purchase is a POKE that hands the server Apple's
+ * transaction id AND what it was for; the server asks Apple what was
+ * paid and hands that cosmetic over once
+ * (src/lib/shop/cosmetic-purchases.ts). Only THEN is the transaction
+ * finished. An unfinished consumable is redelivered by StoreKit on the
+ * next launch, so a lost confirm costs a retry, never the cosmetic
+ * somebody paid for.
+ *
+ * Because one product serves many cosmetics, the transaction alone
+ * cannot say what it bought. So the INTENT - product, target, when - is
+ * written to the phone before the payment sheet opens, and a purchase
+ * that lands while the app is closed (an Ask to Buy approved overnight,
+ * a confirm lost to the network) is settled from it on the next launch.
+ * A transaction with no intent is left alone, unfinished: guessing
+ * would hand somebody the wrong thing.
+ *
+ * expo-iap is imported lazily, so a build without the native module, or
+ * a simulator without a store, answers "unavailable" instead of
+ * crashing. Demo mode never reaches StoreKit at all: the founder shows
+ * the app off in person, and a real payment sheet is no part of that.
+ */
+
+type Iap = typeof import("expo-iap");
+type Purchase = Awaited<ReturnType<Iap["getAvailablePurchases"]>>[number];
+
+export const COSMETIC_PRODUCT_IDS = PRICE_POINTS.map((point) => point.appleProductId);
+
+/* ---------------------------------------------------------------- */
+/* What each purchase was for, kept on the phone.                    */
+/* ---------------------------------------------------------------- */
+
+export interface CosmeticIntent {
+  productId: string;
+  target: CosmeticTarget;
+  /** When the sheet was opened, ms. Oldest is settled first. */
+  at: number;
+  /** The transaction it was matched to, once one was seen. */
+  transactionId?: string;
+}
+
+const INTENTS_KEY = "cardflare.cosmetic-intents";
+/* Ask to Buy can sit for days; a month is far past any of it. */
+const INTENT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export async function readIntents(): Promise<CosmeticIntent[]> {
+  try {
+    const raw = await AsyncStorage.getItem(INTENTS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return (parsed as CosmeticIntent[]).filter(
+      (intent) =>
+        intent &&
+        typeof intent.productId === "string" &&
+        intent.target &&
+        typeof intent.at === "number" &&
+        now - intent.at < INTENT_TTL_MS,
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function writeIntents(intents: CosmeticIntent[]): Promise<void> {
+  await AsyncStorage.setItem(INTENTS_KEY, JSON.stringify(intents));
+}
+
+export async function rememberIntent(intent: CosmeticIntent): Promise<void> {
+  const intents = await readIntents();
+  await writeIntents([...intents, intent]);
+}
+
+async function forgetIntent(intent: CosmeticIntent): Promise<void> {
+  const intents = await readIntents();
+  await writeIntents(intents.filter((each) => !(each.at === intent.at && each.productId === intent.productId)));
+}
+
+/**
+ * The intent a transaction settles: the one already matched to its id,
+ * else the oldest unmatched one for its product (which is then matched,
+ * so a retry lands on the same cosmetic). Null when nothing was asked
+ * for on this phone.
+ */
+export async function intentFor(purchase: { productId: string; transactionId?: string | null }): Promise<CosmeticIntent | null> {
+  const id = purchase.transactionId ?? null;
+  if (!id) return null;
+  const intents = await readIntents();
+  const matched = intents.find((intent) => intent.transactionId === id);
+  if (matched) return matched;
+  const open = intents
+    .filter((intent) => intent.productId === purchase.productId && !intent.transactionId)
+    .sort((a, b) => a.at - b.at)[0];
+  if (!open) return null;
+  open.transactionId = id;
+  await writeIntents(intents).catch(() => {});
+  return open;
+}
+
+/* ---------------------------------------------------------------- */
+/* The store.                                                        */
+/* ---------------------------------------------------------------- */
+
+let loaded: Iap | null | undefined;
+let connected = false;
+
+async function store(): Promise<Iap | null> {
+  /* Demo mode: never a payment sheet, never a store. */
+  if (demoOn()) return null;
+  if (loaded === undefined) {
+    try {
+      loaded = await import("expo-iap");
+    } catch {
+      loaded = null;
+    }
+  }
+  if (!loaded) return null;
+  if (!connected) {
+    try {
+      await loaded.initConnection();
+      connected = true;
+    } catch {
+      return null;
+    }
+  }
+  return loaded;
+}
+
+/**
+ * Apple's own price strings by product id ("$4.99", "4,99 €"), falling
+ * back to each point's own label for any the store did not answer.
+ * Demo mode, and a phone with no store, get the labels.
+ */
+export async function priceLabels(): Promise<Record<string, string>> {
+  const labels: Record<string, string> = Object.fromEntries(
+    PRICE_POINTS.map((point) => [point.appleProductId, point.label]),
+  );
+  const iap = await store();
+  if (!iap) return labels;
+  try {
+    const products = await iap.fetchProducts({ skus: COSMETIC_PRODUCT_IDS, type: "in-app" });
+    for (const product of products ?? []) {
+      if (COSMETIC_PRODUCT_IDS.includes(product.id) && product.displayPrice) {
+        labels[product.id] = product.displayPrice;
+      }
+    }
+  } catch {
+    /* The labels stand. */
+  }
+  return labels;
+}
+
+/* ---------------------------------------------------------------- */
+/* Buying.                                                           */
+/* ---------------------------------------------------------------- */
+
+export type MoneyOutcome =
+  /** Apple charged them and the server handed it over. */
+  | { kind: "bought"; slugs: string[] }
+  | { kind: "cancelled" }
+  /** Ask to Buy, or a payment Apple has to check first. */
+  | { kind: "pending" }
+  /** Paid, but the server could not confirm yet: settled next launch. */
+  | { kind: "unconfirmed" }
+  /** Paid, and the server can never honour it as asked: support. */
+  | { kind: "refused" }
+  | { kind: "unavailable" }
+  | { kind: "failed"; message: string };
+
+type Confirmed = { kind: "bought"; slugs: string[] } | { kind: "refused" } | { kind: "unconfirmed" };
+
+const PURCHASE_WAIT_MS = 2 * 60 * 1000;
+
+/* True while a sheet's own buy is in flight, so the app-wide listener
+   below leaves that purchase to buyWithMoney. */
+let buying = false;
+
+function isCosmetic(purchase: { productId: string }): boolean {
+  return COSMETIC_PRODUCT_IDS.includes(purchase.productId);
+}
+
+function isPending(purchase: Purchase): boolean {
+  return "purchaseState" in purchase && purchase.purchaseState === "pending";
+}
+
+/**
+ * The one door every cosmetic transaction goes through: the server
+ * confirms it for its target, THEN StoreKit is told it was delivered.
+ * A 400 is Apple having charged for something the server can never
+ * honour as asked (sold out, wrong price): retrying would not change
+ * that, so it is finished and the person is sent to support. Anything
+ * else that fails leaves it unfinished, to come back next launch.
+ */
+export async function confirmThenFinish(
+  iap: Pick<Iap, "finishTransaction">,
+  purchase: Purchase,
+  target: CosmeticTarget,
+): Promise<Confirmed> {
+  const id = purchase.transactionId ?? null;
+  if (!id) return { kind: "unconfirmed" };
+  let slugs: string[];
+  try {
+    const result = await confirmAppleCosmetic(id, target);
+    if (!result.ok) return { kind: "unconfirmed" };
+    slugs = result.slugs ?? [];
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 400) {
+      await iap.finishTransaction({ purchase, isConsumable: true });
+      return { kind: "refused" };
+    }
+    throw caught;
+  }
+  await iap.finishTransaction({ purchase, isConsumable: true });
+  return { kind: "bought", slugs };
+}
+
+/**
+ * Settles one transaction from what the phone remembers it was for. No
+ * intent: nothing is done and it stays unfinished.
+ */
+export async function settle(iap: Pick<Iap, "finishTransaction">, purchase: Purchase): Promise<Confirmed | null> {
+  if (!isCosmetic(purchase) || isPending(purchase)) return null;
+  const intent = await intentFor(purchase);
+  if (!intent) return null;
+  const outcome = await confirmThenFinish(iap, purchase, intent.target);
+  if (outcome.kind !== "unconfirmed") await forgetIntent(intent).catch(() => {});
+  return outcome;
+}
+
+/**
+ * The StoreKit exchange itself, for one point and one target: the
+ * intent is written FIRST, then the sheet opens, and the purchase that
+ * comes back is confirmed before it is finished.
+ */
+export async function purchaseWith(
+  iap: Pick<Iap, "requestPurchase" | "purchaseUpdatedListener" | "purchaseErrorListener" | "finishTransaction">,
+  playerId: string,
+  target: CosmeticTarget,
+  point: PricePoint,
+): Promise<MoneyOutcome> {
+  const intent: CosmeticIntent = { productId: point.appleProductId, target, at: Date.now() };
+  try {
+    await rememberIntent(intent);
+  } catch {
+    /* Without a note of what it is for, a closed app could not settle
+       it later: do not take the money. */
+    return { kind: "failed", message: "Purchase failed." };
+  }
+
+  buying = true;
+  return new Promise<MoneyOutcome>((resolve) => {
+    let done = false;
+    const finish = (outcome: MoneyOutcome) => {
+      if (done) return;
+      done = true;
+      buying = false;
+      clearTimeout(timer);
+      updated.remove();
+      failed.remove();
+      /* Nothing was charged: the intent has nothing to settle. */
+      if (outcome.kind === "cancelled" || outcome.kind === "failed" || outcome.kind === "unavailable") {
+        void forgetIntent(intent).catch(() => {});
+      }
+      resolve(outcome);
+    };
+
+    const timer = setTimeout(() => finish({ kind: "unconfirmed" }), PURCHASE_WAIT_MS);
+
+    const updated = iap.purchaseUpdatedListener((purchase) => {
+      if (purchase.productId !== point.appleProductId) return;
+      if (isPending(purchase)) {
+        finish({ kind: "pending" });
+        return;
+      }
+      void (async () => {
+        /* Matched to this transaction now, so a retry next launch
+           settles the same cosmetic. */
+        if (purchase.transactionId) {
+          const intents = await readIntents();
+          /* An older transaction redelivered mid-buy belongs to the
+             intent it was matched to: leave it to the app-wide sync. */
+          const other = intents.find(
+            (each) => each.transactionId === purchase.transactionId && each.at !== intent.at,
+          );
+          if (other) return;
+          const mine = intents.find((each) => each.at === intent.at && each.productId === intent.productId);
+          if (mine && !mine.transactionId) {
+            mine.transactionId = purchase.transactionId;
+            await writeIntents(intents).catch(() => {});
+          }
+        }
+        const outcome = await confirmThenFinish(iap, purchase, target);
+        if (outcome.kind !== "unconfirmed") await forgetIntent(intent).catch(() => {});
+        finish(outcome);
+      })().catch(() => finish({ kind: "unconfirmed" }));
+    });
+
+    const failed = iap.purchaseErrorListener((error) => {
+      finish(
+        error.code === "user-cancelled"
+          ? { kind: "cancelled" }
+          : error.code === "deferred-payment"
+            ? { kind: "pending" }
+            : { kind: "failed", message: error.message ?? "Purchase failed." },
+      );
+    });
+
+    iap
+      .requestPurchase({
+        request: { apple: { sku: point.appleProductId, appAccountToken: playerId } },
+        type: "in-app",
+      })
+      .catch(() => finish({ kind: "unavailable" }));
+  });
+}
+
+/**
+ * Buys one cosmetic or one bundle with money at its price point.
+ * `appAccountToken` carries the playerId (a UUID), which comes back
+ * inside Apple's signed transaction, so the server can tell whose it is
+ * without trusting the phone.
+ */
+export async function buyWithMoney(
+  playerId: string,
+  target: CosmeticTarget,
+  point: PricePoint,
+): Promise<MoneyOutcome> {
+  /* Demo mode: an instant, made-up purchase answered on the phone
+     (demo-server.ts). No payment sheet, ever. */
+  if (demoOn()) {
+    try {
+      const result = await confirmAppleCosmetic(`demo:${point.appleProductId}`, target);
+      return result.ok ? { kind: "bought", slugs: result.slugs ?? [] } : { kind: "failed", message: "Purchase failed." };
+    } catch {
+      return { kind: "failed", message: "Purchase failed." };
+    }
+  }
+  const iap = await store();
+  if (!iap) return { kind: "unavailable" };
+  return purchaseWith(iap, playerId, target, point);
+}
+
+/**
+ * Settles what was paid for and never delivered: a confirm lost to the
+ * network, the app killed mid-purchase, an Ask to Buy approved later.
+ * Returns how many were handed over now.
+ */
+export async function finishUnfinishedCosmetics(
+  iap: Pick<Iap, "getAvailablePurchases" | "finishTransaction">,
+): Promise<number> {
+  let settled = 0;
+  try {
+    const waiting = (await iap.getAvailablePurchases()) ?? [];
+    for (const purchase of waiting.filter(isCosmetic)) {
+      try {
+        const outcome = await settle(iap, purchase);
+        if (outcome?.kind === "bought") settled += 1;
+      } catch {
+        /* Next launch tries again. */
+      }
+    }
+  } catch {
+    return settled;
+  }
+  return settled;
+}
+
+let listening = false;
+
+/**
+ * Once per launch, signed in: settle what is waiting, and keep
+ * listening for cosmetic transactions that arrive outside a sheet's own
+ * buy (an Ask to Buy approved while the app is open).
+ */
+export async function startCosmeticSync(): Promise<number> {
+  const iap = await store();
+  if (!iap) return 0;
+  const settled = await finishUnfinishedCosmetics(iap).catch(() => 0);
+  if (!listening) {
+    listening = true;
+    iap.purchaseUpdatedListener((purchase) => {
+      if (buying) return;
+      void settle(iap, purchase).catch(() => {});
+    });
+  }
+  return settled;
+}

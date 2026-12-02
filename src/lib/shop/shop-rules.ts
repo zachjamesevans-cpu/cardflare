@@ -176,68 +176,74 @@ export function endsInLabel(endsAt: string | null, now = Date.now()): string | n
 }
 
 /* ---------------------------------------------------------------- */
-/* Embers for money.                                                 */
+/* Money prices (2026-12-03).                                         */
 /* ---------------------------------------------------------------- */
 
 /**
- * The Embers bundles. Bigger ones carry a bonus. Bought Embers go to
- * the spendable balance only, never the badge: the badge says how much
- * someone has TRADED, and money cannot buy that.
+ * Every cosmetic and bundle can be bought with Embers OR with money.
+ * Embers are never sold: they are earned trading and spent here, so
+ * there is one meaning of the word. The founder: "let people buy any
+ * cosmetic with embers, but if they want to buy them outright with
+ * money they can... so we don't have people buying embers and getting
+ * confused about earned embers".
+ *
+ * Money prices sit on a few price points. In the app each point is ONE
+ * consumable product in App Store Connect, shared by every cosmetic at
+ * that price: the app says which cosmetic it is buying, the server
+ * checks the transaction with Apple and hands over that cosmetic. A new
+ * cosmetic needs no App Store Connect change. On the website Stripe
+ * charges the same price directly.
  */
-export interface EmberPack {
-  id: string;
-  embers: number;
-  /** Embers on top of the base rate, shown as "+50 bonus". */
-  bonus: number;
-  /** US cents, for the website's checkout. Apple prices its own. */
-  priceCents: number;
-  /** What the website shows; the app shows the App Store's own string. */
-  priceLabel: string;
-  /** The consumable product created in App Store Connect. */
+export interface PricePoint {
+  cents: number;
+  label: string;
+  /** The consumable product in App Store Connect. */
   appleProductId: string;
 }
 
-export const EMBER_PACKS: EmberPack[] = [
-  {
-    id: "embers-100",
-    embers: 100,
-    bonus: 0,
-    priceCents: 99,
-    priceLabel: "$0.99",
-    appleProductId: "gg.cardflare.app.embers.100",
-  },
-  {
-    id: "embers-550",
-    embers: 550,
-    bonus: 50,
-    priceCents: 499,
-    priceLabel: "$4.99",
-    appleProductId: "gg.cardflare.app.embers.550",
-  },
-  {
-    id: "embers-1200",
-    embers: 1200,
-    bonus: 200,
-    priceCents: 999,
-    priceLabel: "$9.99",
-    appleProductId: "gg.cardflare.app.embers.1200",
-  },
-  {
-    id: "embers-2600",
-    embers: 2600,
-    bonus: 600,
-    priceCents: 1999,
-    priceLabel: "$19.99",
-    appleProductId: "gg.cardflare.app.embers.2600",
-  },
+export const PRICE_POINTS: PricePoint[] = [
+  { cents: 99, label: "$0.99", appleProductId: "gg.cardflare.app.cosmetic.099" },
+  { cents: 199, label: "$1.99", appleProductId: "gg.cardflare.app.cosmetic.199" },
+  { cents: 299, label: "$2.99", appleProductId: "gg.cardflare.app.cosmetic.299" },
+  { cents: 499, label: "$4.99", appleProductId: "gg.cardflare.app.cosmetic.499" },
+  { cents: 999, label: "$9.99", appleProductId: "gg.cardflare.app.cosmetic.999" },
+  { cents: 1999, label: "$19.99", appleProductId: "gg.cardflare.app.cosmetic.1999" },
 ];
 
-export function emberPackById(id: string): EmberPack | null {
-  return EMBER_PACKS.find((pack) => pack.id === id) ?? null;
+export function pricePoint(cents: number | null | undefined): PricePoint | null {
+  if (!cents) return null;
+  return PRICE_POINTS.find((point) => point.cents === cents) ?? null;
 }
 
-export function emberPackByProduct(productId: string): EmberPack | null {
-  return EMBER_PACKS.find((pack) => pack.appleProductId === productId) ?? null;
+export function pricePointByProduct(productId: string): PricePoint | null {
+  return PRICE_POINTS.find((point) => point.appleProductId === productId) ?? null;
+}
+
+/** The highest price point at or below `cents`, or the lowest one. */
+export function snapToPricePoint(cents: number): PricePoint {
+  let best = PRICE_POINTS[0];
+  for (const point of PRICE_POINTS) if (point.cents <= cents) best = point;
+  return best;
+}
+
+/**
+ * What a bundle costs in money for you: its own price when you own none
+ * of it; otherwise what is left at the bundle's rate, snapped down to a
+ * price point (Apple only sells the points). Null when you own it all.
+ */
+export function bundleMoneyFor(
+  bundle: { priceCents: number | null; items: string[] },
+  itemCents: (slug: string) => number,
+  owns: (slug: string) => boolean,
+): PricePoint | null {
+  if (!bundle.priceCents) return null;
+  const unowned = bundle.items.filter((slug) => !owns(slug));
+  if (unowned.length === 0) return null;
+  if (unowned.length === bundle.items.length) return pricePoint(bundle.priceCents);
+  const full = bundle.items.reduce((sum, slug) => sum + itemCents(slug), 0);
+  const left = unowned.reduce((sum, slug) => sum + itemCents(slug), 0);
+  const rate = full > 0 ? bundle.priceCents / full : 1;
+  return snapToPricePoint(Math.round(left * rate));
 }
 
 /* ---------------------------------------------------------------- */
@@ -245,7 +251,7 @@ export function emberPackByProduct(productId: string): EmberPack | null {
 /* ---------------------------------------------------------------- */
 
 export const SHOP_TITLE = "Shop";
-export const SHOP_TABS = ["Shop", "Packs", "Locker", "Embers"] as const;
+export const SHOP_TABS = ["Shop", "Packs", "Locker"] as const;
 export type ShopTab = (typeof SHOP_TABS)[number];
 
 export const FIND_YOUR_STYLE = "Find your style";
@@ -256,8 +262,6 @@ export const TAKE_OFF = "Take off";
 export const WEAR_SET = "Wear the set";
 export const GIFT = "Gift";
 export const OWNED = "Owned";
-export const BOUGHT_EMBERS_NOTE =
-  "Bought Embers are for the shop. Your badge only counts Embers you earn trading.";
 
 export function buyLabel(price: number): string {
   return `Buy for ${price.toLocaleString("en-US")}`;
@@ -275,9 +279,24 @@ export function boughtLine(name: string): string {
   return `${name} is yours. Wear it now?`;
 }
 
-export function embersAddedLine(embers: number): string {
-  return `+${embers.toLocaleString("en-US")} Embers added`;
+/** The money button: "Buy for $4.99". */
+export function buyMoneyLabel(label: string): string {
+  return `Buy for ${label}`;
 }
+
+/** The Embers button beside it: "600 Embers". */
+export function embersLabel(price: number): string {
+  return `${price.toLocaleString("en-US")} Embers`;
+}
+
+export const OR = "or";
+
+/** Back from Stripe before the webhook has handed it over. */
+export function onItsWayLine(name: string): string {
+  return `${name} is on its way. It lands in your Locker in a few seconds.`;
+}
+
+export const REFRESH = "Refresh";
 
 /* Words the shop's screens share, added with the website's /shop. */
 
@@ -286,7 +305,8 @@ export const ALL = "All";
 export const NONE = "None";
 export const DISMISS = "Dismiss";
 export const TRY_IT_ON = "Try it on";
-export const PREVIEW_NOTE = "A preview on you. Nothing changes until you wear it.";
+export const PREVIEW_NOTE =
+  "Just this, without the rest of your look. Nothing changes until you wear it.";
 export const IN_THIS_SET = "In this set";
 export const FIND_YOUR_STYLE_INFO =
   "Everything on sale. Tap one to try it on you. The heart keeps it on your wishlist.";
@@ -295,9 +315,8 @@ export const FIND_ONE = "Find one in the shop";
 export const LOCKER_INTRO = "Tap to wear it. It saves as you tap.";
 export const PACKS_INTRO =
   "Sealed packs of cosmetics, opened like the real thing. Your first one was on the house.";
-export const EMBERS_INTRO = "Top up your Embers to spend in the shop.";
-export const GET_EMBERS = "Get Embers";
-export const NOT_ENOUGH = "Not enough Embers for that yet.";
+export const NOT_ENOUGH =
+  "Not enough Embers for that yet. Buy it outright, or earn more trading.";
 export const TRY_AGAIN = "That did not go through. Try again in a moment.";
 export const NOT_FOR_SALE = "That is not for sale any more.";
 export const ADD_WISH = "Add to wishlist";
@@ -312,14 +331,13 @@ export function lockedLine(earned: number): string {
   return `Unlocks at ${earned.toLocaleString("en-US")} earned Embers. Earn them trading.`;
 }
 
-export function bonusLabel(bonus: number): string {
-  return `+${bonus.toLocaleString("en-US")} bonus`;
-}
+/* Words for paying with money (StoreKit in the app, Stripe on the web). */
 
-/* Words the app's Embers tab adds (StoreKit). */
-
-export const EMBERS_UNAVAILABLE = "Buying Embers isn't available on this device yet.";
-export const EMBERS_PENDING =
-  "Waiting on Apple to approve it. Your Embers land when it does.";
-export const EMBERS_UNCONFIRMED =
-  "Paid. We could not confirm it yet; your Embers land the next time you open the shop.";
+export const PAY_UNAVAILABLE = "Paying with money isn't available on this device yet.";
+export const PAY_PENDING =
+  "Waiting on Apple to approve it. It lands in your Locker when it does.";
+export const PAY_UNCONFIRMED =
+  "Paid. We could not confirm it yet; it lands in your Locker the next time you open the shop.";
+/** Charged, and it can never be honoured as asked (the app's 400). */
+export const PAY_SUPPORT =
+  "Paid, but we could not add it. Contact support and we will put it right.";

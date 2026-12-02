@@ -9,7 +9,7 @@ import type { RoomTimerWire } from "./room-timer-wire";
 
 import { API_BASE } from "./config";
 import type { ArtFile } from "./cosmetic-film";
-import type { EmberPack, Rarity, ShopKind } from "./shop-rules";
+import type { PricePoint, Rarity, ShopKind } from "./shop-rules";
 import { demoReady, demoOn, forgetDemo, noteAdmin } from "./demo/demo-mode";
 import { demoAnswer, demoSaw } from "./demo/demo-server";
 import type { BinderCoverId } from "./binder-covers";
@@ -5655,7 +5655,7 @@ export const answerTradeOffer = (
   );
 
 /* ------------------------------------------------------------------ */
-/* The shop (2026-12-03): drops, bundles, the locker, Embers for money */
+/* The shop (2026-12-03): drops, bundles, the locker, Embers or money */
 /* ------------------------------------------------------------------ */
 
 
@@ -5677,6 +5677,8 @@ export interface ShopItem {
   sortOrder: number;
   /** Lifetime-earned Embers needed before it can be bought, or null. */
   requiresEarned: number | null;
+  /** Its money price, or null when it can only be bought with Embers. */
+  money: PricePoint | null;
   /**
    * The drawing behind it when it is not catalogue art (an SVG ring like
    * Inferno or Frozen, or a dropped-in file), or null. Optional because
@@ -5696,6 +5698,8 @@ export interface ShopBundle {
   /** What the pieces you still need would cost one by one. */
   fullPrice: number;
   owned: boolean;
+  /** What it costs you in money, less what you own, or null. */
+  money: PricePoint | null;
 }
 
 export interface ShopDrop {
@@ -5725,7 +5729,6 @@ export interface ShopFront {
   items: ShopItem[];
   /** What the player can wear: everything they own, free ones too. */
   locker: ShopItem[];
-  emberPacks: EmberPack[];
   /** Gifts not yet seen, newest first. */
   gifts: ShopGift[];
 }
@@ -5791,14 +5794,20 @@ export const shopWearBundle = (bundle: string) =>
 export const shopGiftsSeen = () =>
   call<{ ok: true }>("POST", "/api/v1/shop", { action: "gifts-seen" });
 
+/** What a money purchase is for: one cosmetic, or one bundle. */
+export type CosmeticTarget = { slug: string } | { bundle: string };
+
 /**
- * A StoreKit Embers purchase, handed to the server by its transaction
- * id. A POKE like syncApplePurchase: the server asks Apple what the
- * transaction is and credits the pack once.
+ * A StoreKit price-point purchase, handed to the server with what it
+ * was for. A POKE like syncApplePurchase: the server asks Apple what the
+ * transaction is and hands over the cosmetic (or the set) once.
+ * Answers `{ ok: true, slugs }`. A 400 (`ApiError` status 400) means
+ * Apple charged but it cannot be honoured as asked: stop retrying,
+ * finish it, send them to support. A 503 means try again later.
  */
-export const confirmAppleEmbers = (transactionId: string) =>
-  call<{ ok: boolean; embers?: number; reason?: string }>(
+export const confirmAppleCosmetic = (transactionId: string, target: CosmeticTarget) =>
+  call<{ ok: boolean; slugs?: string[]; reason?: string }>(
     "POST",
-    "/api/v1/embers/apple",
-    { transactionId },
+    "/api/v1/shop/apple",
+    { transactionId, ...target },
   );

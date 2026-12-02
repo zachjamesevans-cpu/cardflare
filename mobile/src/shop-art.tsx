@@ -68,6 +68,26 @@ export const RARITY_COLOR: Record<Rarity, string> = {
 const slot = (look: Look, kind: ShopKind) => look[kind] ?? null;
 
 /**
+ * A shop preview's look: these pieces and nothing else. The founder
+ * (2026-12-02): "everytime i test a cosmetic, it shows my hearts
+ * animated card thing... in this screen it should only show the actual
+ * thing it's trying to show off". So Try it on, a bundle and every tile
+ * start from nothing, never from what the viewer wears; only the Locker
+ * shows the whole worn look. The website's twin is
+ * src/components/shop/types.ts onlyThese.
+ */
+export function onlyThese(pieces: { kind: ShopKind; slug: string }[]): Look {
+  const look: Look = {};
+  for (const piece of pieces) look[piece.kind] = piece.slug;
+  return look;
+}
+
+/** The viewer undressed for a shop preview: no old-style frame either. */
+export function bare(owner: ShopOwner): ShopOwner {
+  return { ...owner, frame: null };
+}
+
+/**
  * The whole look, as it will be seen: the scene behind everything, the
  * avatar wearing its ring and aura, the name in its style with the badge
  * and the title, and a showcase card on its background wearing its

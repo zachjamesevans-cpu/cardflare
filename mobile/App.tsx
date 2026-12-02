@@ -88,7 +88,7 @@ import { SignInScreen } from "./src/screens/sign-in";
 import { WelcomeScreen, forgetWelcome, hasSeenWelcome } from "./src/screens/welcome";
 import { onSignedOut, storedAccessToken } from "./src/api";
 import { startProSync } from "./src/pro";
-import { startEmbersSync } from "./src/embers-iap";
+import { startCosmeticSync } from "./src/cosmetic-iap";
 import { ProMark } from "./src/pro-mark";
 import { firstBootError } from "./src/boot-errors";
 import { colors } from "./src/theme";
@@ -284,7 +284,7 @@ export type StackParams = {
   Lab: undefined;
   /** Demo mode's shot list: development builds only (src/demo/demo-mode.ts). */
   DemoShots: undefined;
-  /** The shop, the website's /shop: Shop, Packs, Locker, Embers. */
+  /** The shop, the website's /shop: Shop, Packs, Locker. */
   Shop: { tab?: ShopTab } | undefined;
   /** The old Embers store's name: lands on the Shop, so old links work. */
   Store: { tab?: ShopTab } | undefined;
@@ -1028,8 +1028,9 @@ function AppGates() {
     if (gate !== "open") return;
     void storedAccessToken().then((token) => {
       if (token) void startProSync().catch(() => {});
-      /* Embers bought and never delivered (embers-iap.ts) land too. */
-      if (token) void startEmbersSync().catch(() => {});
+      /* Cosmetics paid for and never delivered (cosmetic-iap.ts) land
+         too, each settled from what the phone noted it was for. */
+      if (token) void startCosmeticSync().catch(() => {});
     });
   }, [gate]);
 

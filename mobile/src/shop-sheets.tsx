@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -23,12 +23,12 @@ import {
   type ShopBuyOutcome,
   type ShopItem,
 } from "./api";
+import type { MoneyOutcome } from "./cosmetic-iap";
 import { PlayerAvatar } from "./player-avatar";
 import { ProMark } from "./pro-mark";
-import { ItemArt, LookPreview, RARITY_COLOR, type Look, type ShopOwner } from "./shop-art";
+import { bare, ItemArt, LookPreview, onlyThese, RARITY_COLOR, type Look, type ShopOwner } from "./shop-art";
 import {
   CANNOT_GIFT,
-  GET_EMBERS,
   GIFT,
   GIFT_NOTE,
   GIFT_TO,
@@ -36,7 +36,12 @@ import {
   KIND_SINGULAR,
   NOT_ENOUGH,
   NOT_FOR_SALE,
+  OR,
   OWNED,
+  PAY_PENDING,
+  PAY_SUPPORT,
+  PAY_UNAVAILABLE,
+  PAY_UNCONFIRMED,
   PREVIEW_NOTE,
   RARITY_LABEL,
   SEND_GIFT,
@@ -48,20 +53,30 @@ import {
   WEAR_SET,
   WEARING,
   boughtLine,
-  buyLabel,
   bundleSize,
+  buyMoneyLabel,
+  embersLabel,
   giftSentLine,
   lockedLine,
   savingLabel,
+  type PricePoint,
 } from "./shop-rules";
 import { SwipeToClose } from "./sheet-swipe";
 import { colors, radius, spacing } from "./theme";
 import { Button, ErrorLine, Input, Muted, SheetClose, Tap } from "./ui";
 
 /**
+ * How a price point is said here: Apple's own string for this
+ * storefront when the store answered ("4,99 €"), else the point's label.
+ * The Shop screen provides it (cosmetic-iap.ts priceLabels).
+ */
+export const MoneyLabel = createContext<(point: PricePoint) => string>((point) => point.label);
+
+/**
  * The shop's two sheets (2026-12-03): one cosmetic, and one bundle.
- * Both open on "Try it on" - you, wearing your look with this swapped
- * in, a preview that changes nothing until Wear. The website's /shop
+ * Both open on "Try it on" - your picture, name and card wearing only
+ * this (onlyThese, none of what you already wear), a preview that
+ * changes nothing until Wear. The website's /shop
  * dialogs say the same words in the same order.
  */
 
@@ -69,14 +84,17 @@ import { Button, ErrorLine, Input, Muted, SheetClose, Tap } from "./ui";
 export type GiftPerson = Omit<FollowedPlayer, "partners">;
 
 export interface ShopSheetActions {
+  /** Embers to spend, so the Embers button knows when it is short. */
+  balance: number;
   buy: (item: ShopItem) => Promise<ShopBuyOutcome>;
   buyBundle: (bundle: ShopBundle) => Promise<ShopBuyOutcome>;
+  /** Bought outright, at its price point, through the App Store. */
+  buyMoney: (item: ShopItem) => Promise<MoneyOutcome>;
+  buyBundleMoney: (bundle: ShopBundle) => Promise<MoneyOutcome>;
   wear: (item: ShopItem, on: boolean) => Promise<boolean>;
   wearBundle: (bundle: ShopBundle) => Promise<boolean>;
   wish: (item: ShopItem, on: boolean) => void;
   gift: (item: ShopItem, to: GiftPerson, note: string | null) => Promise<GiftOutcome>;
-  /** The Embers tab, for "Not enough Embers". */
-  toEmbers: () => void;
   /** The Pro screen, for an account whose tier may not wear cosmetics. */
   toPro: () => void;
 }
@@ -154,6 +172,135 @@ export function Price({ price, size = 15, muted = false }: { price: number; size
   );
 }
 
+/** Both prices, compactly: "🔥600 · $4.99". The money part only when
+    it can be bought outright. */
+export function Prices({
+  price,
+  money,
+  size = 15,
+}: {
+  price: number;
+  money: PricePoint | null;
+  size?: number;
+}) {
+  const label = useContext(MoneyLabel);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
+      <Price price={price} size={size} />
+      {money ? (
+        <Text
+          style={{
+            color: colors.textPrimary,
+            fontSize: size,
+            fontWeight: "800",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          <Text style={{ color: colors.textMuted, fontWeight: "600" }}>{"· "}</Text>
+          {label(money)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** What a money outcome says, in the shop's words; null for a quiet one. */
+function moneyLine(outcome: MoneyOutcome): string | null {
+  switch (outcome.kind) {
+    case "bought":
+    case "cancelled":
+      return null;
+    case "pending":
+      return PAY_PENDING;
+    case "unconfirmed":
+      return PAY_UNCONFIRMED;
+    case "unavailable":
+      return PAY_UNAVAILABLE;
+    case "refused":
+      return PAY_SUPPORT;
+    default:
+      return TRY_AGAIN;
+  }
+}
+
+/**
+ * The two ways to buy: outright first ("Buy for $4.99", Apple's price
+ * string), then "🔥 600 Embers", greyed with a line under it when the
+ * balance is short. Only the Embers button when it has no money price.
+ */
+function BuyButtons({
+  price,
+  money,
+  balance,
+  busy,
+  onMoney,
+  onEmbers,
+}: {
+  price: number;
+  money: PricePoint | null;
+  balance: number;
+  busy: "money" | "embers" | null;
+  onMoney: () => void;
+  onEmbers: () => void;
+}) {
+  const label = useContext(MoneyLabel);
+  const short = balance < price;
+  const solo = !money;
+  return (
+    <View style={{ gap: spacing(2) }}>
+      {money ? (
+        <Button
+          label={buyMoneyLabel(label(money))}
+          onPress={onMoney}
+          busy={busy === "money"}
+          disabled={busy !== null}
+        />
+      ) : null}
+      {money ? (
+        <Text style={{ alignSelf: "center", color: colors.textMuted, fontSize: 13, fontWeight: "600" }}>{OR}</Text>
+      ) : null}
+      <Tap
+        onPress={onEmbers}
+        disabled={short || busy !== null}
+        accessibilityRole="button"
+        accessibilityLabel={embersLabel(price)}
+        accessibilityState={{ disabled: short || busy !== null }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing(1.5),
+          minHeight: 48,
+          borderRadius: radius.control,
+          paddingVertical: spacing(3),
+          paddingHorizontal: spacing(5),
+          backgroundColor: solo ? colors.accent : colors.elevated,
+          borderWidth: solo ? 0 : 1,
+          borderColor: colors.border,
+          opacity: short ? 0.45 : busy === "embers" ? 0.7 : 1,
+        }}
+      >
+        {busy === "embers" ? (
+          <ActivityIndicator size="small" color={solo ? colors.accentContrast : colors.textPrimary} />
+        ) : (
+          <Ionicons name="flame" size={16} color={solo ? colors.accentContrast : colors.accent} />
+        )}
+        <Text
+          style={{
+            color: solo ? colors.accentContrast : colors.textPrimary,
+            fontSize: 15,
+            fontWeight: "700",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {embersLabel(price)}
+        </Text>
+      </Tap>
+      {short ? <Muted>{NOT_ENOUGH}</Muted> : null}
+    </View>
+  );
+}
+
 /** The heart: the wishlist. */
 export function Heart({ on, onPress, size = 20 }: { on: boolean; onPress: () => void; size?: number }) {
   return (
@@ -223,26 +370,37 @@ export function ItemSheet({
 }) {
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState<"money" | "embers" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [poor, setPoor] = useState(false);
   const [notPro, setNotPro] = useState(false);
   const [justBought, setJustBought] = useState(false);
   const [gifting, setGifting] = useState(false);
   const worn = look[item.kind] === item.slug;
 
   const buy = async () => {
-    setBusy(true);
+    setPaying("embers");
     setMessage(null);
     const outcome = await actions.buy(item).catch(() => "failed" as const);
-    setBusy(false);
+    setPaying(null);
     if (outcome === "bought") {
       setJustBought(true);
       setMessage(boughtLine(item.name));
       return;
     }
-    setPoor(outcome === "too-expensive");
+    setJustBought(false);
     setNotPro(outcome === "not-allowed");
     setMessage(refusal(outcome, item));
+  };
+
+  const buyMoney = async () => {
+    setPaying("money");
+    setMessage(null);
+    const outcome = await actions
+      .buyMoney(item)
+      .catch((): MoneyOutcome => ({ kind: "failed", message: "" }));
+    setPaying(null);
+    setJustBought(outcome.kind === "bought");
+    setMessage(outcome.kind === "bought" ? boughtLine(item.name) : moneyLine(outcome));
   };
 
   const wear = async (on: boolean) => {
@@ -269,7 +427,7 @@ export function ItemSheet({
         </Text>
         <SheetClose onPress={onClose} />
       </View>
-      <LookPreview owner={owner} look={{ ...look, [item.kind]: item.slug }} width={width - spacing(8)} />
+      <LookPreview owner={bare(owner)} look={onlyThese([item])} width={width - spacing(8)} />
       <Muted>{PREVIEW_NOTE}</Muted>
 
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing(3) }}>
@@ -283,11 +441,11 @@ export function ItemSheet({
         <Text style={{ color: colors.textSecondary, fontSize: 15, lineHeight: 21 }}>{item.description}</Text>
       ) : null}
 
-      {!item.owned ? <Price price={item.price} size={20} /> : (
+      {item.owned ? (
         <Text style={{ color: worn ? colors.accent : colors.textSecondary, fontSize: 15, fontWeight: "700" }}>
           {worn ? WEARING : OWNED}
         </Text>
-      )}
+      ) : null}
 
       {message ? (
         <Text
@@ -303,13 +461,19 @@ export function ItemSheet({
 
       <View style={{ gap: spacing(2) }}>
         {!item.owned ? (
-          <Button label={buyLabel(item.price)} onPress={() => void buy()} busy={busy} />
+          <BuyButtons
+            price={item.price}
+            money={item.money}
+            balance={actions.balance}
+            busy={paying}
+            onMoney={() => void buyMoney()}
+            onEmbers={() => void buy()}
+          />
         ) : worn ? (
           <Button label={TAKE_OFF} variant="secondary" onPress={() => void wear(false)} busy={busy} />
         ) : (
           <Button label={WEAR} onPress={() => void wear(true)} busy={busy} />
         )}
-        {poor ? <Button label={GET_EMBERS} variant="secondary" onPress={actions.toEmbers} /> : null}
         {notPro ? <ProDoor onPress={actions.toPro} /> : null}
         <Button label={GIFT} variant="secondary" onPress={() => setGifting(true)} />
       </View>
@@ -317,7 +481,7 @@ export function ItemSheet({
   );
 }
 
-/** A bundle: every piece on you at once, the price for what is left. */
+/** A bundle: its pieces on you together, nothing else, the price for what is left. */
 export function BundleSheet({
   bundle,
   pieces,
@@ -335,24 +499,32 @@ export function BundleSheet({
 }) {
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState<"money" | "embers" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [good, setGood] = useState(false);
-  const [poor, setPoor] = useState(false);
   const [notPro, setNotPro] = useState(false);
   const saving = savingLabel(bundle.price, bundle.fullPrice);
-  const swapped: Look = { ...look };
-  for (const piece of pieces) swapped[piece.kind] = piece.slug;
   const allWorn = pieces.length > 0 && pieces.every((piece) => look[piece.kind] === piece.slug);
 
   const buy = async () => {
-    setBusy(true);
+    setPaying("embers");
     setMessage(null);
     const outcome = await actions.buyBundle(bundle).catch(() => "failed" as const);
-    setBusy(false);
+    setPaying(null);
     setGood(outcome === "bought");
-    setPoor(outcome === "too-expensive");
     setNotPro(outcome === "not-allowed");
     setMessage(outcome === "bought" ? boughtLine(bundle.name) : refusal(outcome, {}));
+  };
+
+  const buyMoney = async () => {
+    setPaying("money");
+    setMessage(null);
+    const outcome = await actions
+      .buyBundleMoney(bundle)
+      .catch((): MoneyOutcome => ({ kind: "failed", message: "" }));
+    setPaying(null);
+    setGood(outcome.kind === "bought");
+    setMessage(outcome.kind === "bought" ? boughtLine(bundle.name) : moneyLine(outcome));
   };
 
   const wearSet = async () => {
@@ -373,7 +545,7 @@ export function BundleSheet({
         </Text>
         <SheetClose onPress={onClose} />
       </View>
-      <LookPreview owner={owner} look={swapped} width={width - spacing(8)} />
+      <LookPreview owner={bare(owner)} look={onlyThese(pieces)} width={width - spacing(8)} />
       <Muted>{PREVIEW_NOTE}</Muted>
 
       <View style={{ gap: spacing(1) }}>
@@ -454,13 +626,19 @@ export function BundleSheet({
 
       <View style={{ gap: spacing(2) }}>
         {!bundle.owned ? (
-          <Button label={buyLabel(bundle.price)} onPress={() => void buy()} busy={busy} />
+          <BuyButtons
+            price={bundle.price}
+            money={bundle.money}
+            balance={actions.balance}
+            busy={paying}
+            onMoney={() => void buyMoney()}
+            onEmbers={() => void buy()}
+          />
         ) : allWorn ? (
           <Text style={{ color: colors.accent, fontSize: 15, fontWeight: "700" }}>{WEARING}</Text>
         ) : (
           <Button label={WEAR_SET} onPress={() => void wearSet()} busy={busy} />
         )}
-        {poor ? <Button label={GET_EMBERS} variant="secondary" onPress={actions.toEmbers} /> : null}
         {notPro ? <ProDoor onPress={actions.toPro} /> : null}
       </View>
     </Sheet>
