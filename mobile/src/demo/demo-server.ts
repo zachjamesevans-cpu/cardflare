@@ -301,10 +301,18 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     if (parts.length === 4 && parts[2] === "stores" && demoIsStore(parts[3])) {
       return { value: { store: demoStoreProfile() } };
     }
-    if (route === "/api/v1/stores/peek") return { value: demoPeek() };
+    if (route === "/api/v1/stores/peek") {
+      const peek = demoPeek();
+      /* A store's page: wants only, no clocks (as the server answers). */
+      if (/[?&]wants=1/.test(path)) {
+        const cards = peek.cards.filter((card) => card.intent === "want");
+        return { value: { ...peek, cards, flareCount: cards.length, timers: [] } };
+      }
+      return { value: peek };
+    }
     /* Who's going to the OP-12 Prerelease (demo-events.ts). */
     if (parts.length === 5 && parts[2] === "rooms" && parts[4] === "going" && demoIsGoing(parts[3])) {
-      return { value: demoGoing() };
+      return { value: demoGoing(parts[3]) };
     }
     if (parts.length === 4 && parts[2] === "rooms" && demoIsRoom(parts[3])) {
       return { value: demoRoom(parts[3]) };
@@ -452,7 +460,7 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
   /* Going to the OP-12 Prerelease, on and off (demo-events.ts). */
   if (parts[2] === "nights" && parts[3] && demoIsGoingEvent(parts[3]) && parts[4] === "going") {
-    return { value: demoSetGoing(method !== "DELETE") };
+    return { value: demoSetGoing(parts[3], method !== "DELETE") };
   }
   /* CardFlare Support writes (demo-support.ts). */
   if (route === "/api/v1/support") {

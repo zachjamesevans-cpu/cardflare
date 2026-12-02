@@ -9,10 +9,15 @@
 export type StoreTab = "events" | "posts" | "about";
 
 export const STORE_TABS: { id: StoreTab; label: string }[] = [
-  { id: "events", label: "Events" },
   { id: "posts", label: "Posts" },
+  { id: "events", label: "Events" },
   { id: "about", label: "About" },
 ];
+
+/** Posts first, unless the store has never posted: then Events. */
+export function firstStoreTab(postCount: number): StoreTab {
+  return postCount > 0 ? "posts" : "events";
+}
 
 export function isStoreTab(value: unknown): value is StoreTab {
   return value === "events" || value === "posts" || value === "about";
@@ -26,6 +31,15 @@ export const SHARE = "Share";
 export const NO_POSTS = "No posts yet.";
 export const PAST_EVENTS = "Past events";
 export const TRADE_ROOM_OPEN = "Trade room open";
+/* The tabs, posts first (2026-12-01). */
+export const STORE_TAB_ICONS = {
+  posts: "megaphone-outline",
+  events: "calendar-outline",
+  about: "information-circle-outline",
+} as const;
+/* From away, the room shows only what people want (2026-12-01): who is
+   there and what they carry stays inside the shop. */
+export const ROOM_AT_THE_STORE = "Open the room from the app when you're at the store.";
 export const OPEN_TRADE_ROOM = "Open trade room";
 
 function compact(n: number): string {
@@ -99,4 +113,45 @@ export function groupNights<T extends { name: string; startsAt: string }>(
     });
   }
   return out;
+}
+
+/** "9 pm", "9:30 pm": the way a sign on the door says it. */
+function clock(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  const suffix = h >= 12 ? "pm" : "am";
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return m === 0
+    ? `${hour} ${suffix}`
+    : `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+/**
+ * "Open now · closes 9 pm", "Closed · opens 12 pm", "Closed today", in
+ * the store's own zone, for the header (2026-12-01). Hours are Sunday
+ * first, "HH:MM", null for a closed day.
+ */
+export function openLine(
+  hours: ({ open: string; close: string } | null)[] | null | undefined,
+  timeZone: string,
+  now: Date = new Date(),
+): string | null {
+  if (!hours || hours.length !== 7) return null;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone,
+    })
+      .formatToParts(now)
+      .map((part) => [part.type, part.value]),
+  );
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
+  const today = day >= 0 ? hours[day] : null;
+  if (!today) return "Closed today";
+  const at = `${parts.hour}:${parts.minute}`;
+  if (at < today.open) return `Closed · opens ${clock(today.open)}`;
+  if (at < today.close) return `Open now · closes ${clock(today.close)}`;
+  return "Closed now";
 }

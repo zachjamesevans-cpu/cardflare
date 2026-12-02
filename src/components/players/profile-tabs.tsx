@@ -126,22 +126,40 @@ function insideSidewaysScroller(
   return false;
 }
 
+/** Another page's own tabs on the profile's strip: a store's (2026-12-01). */
+export interface CustomTab {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+}
+
 export function ProfileTabs({
   yours,
   initial,
   panes,
+  custom,
+  defaultTab,
+  listLabel,
 }: {
   /** The owner's six tabs, or a visitor's four. */
   yours: boolean;
   /** The tab the page opens on: from the address, Flares by default. */
-  initial: ProfileTab;
+  initial: string;
   /** The sections, server-rendered, one per tab. */
-  panes: Partial<Record<ProfileTab, ReactNode>>;
+  panes: Partial<Record<string, ReactNode>>;
+  /** Tabs of another page's own, in place of a profile's. */
+  custom?: CustomTab[];
+  /** The tab that leaves the address clean; a profile's is Flares. */
+  defaultTab?: string;
+  /** What a screen reader calls the strip. */
+  listLabel?: string;
 }) {
-  const tabs = profileTabsFor(yours);
-  const [active, setActive] = useState<ProfileTab>(
-    tabs.includes(initial) ? initial : DEFAULT_PROFILE_TAB,
-  );
+  const tabs: string[] = custom ? custom.map((tab) => tab.key) : profileTabsFor(yours);
+  const home = defaultTab ?? DEFAULT_PROFILE_TAB;
+  const info = (tab: string) =>
+    custom?.find((entry) => entry.key === tab) ?? TABS[tab as ProfileTab];
+  const edge = (tab: string) => !custom && EDGE_TO_EDGE.includes(tab as ProfileTab);
+  const [active, setActive] = useState<string>(tabs.includes(initial) ? initial : home);
   const index = Math.max(0, tabs.indexOf(active));
   const baseId = useId();
 
@@ -153,8 +171,8 @@ export function ProfileTabs({
    * whole profile for a height that only the DOM needs to know.
    */
   const hydrated = useHydrated();
-  const paneRefs = useRef<Partial<Record<ProfileTab, HTMLDivElement | null>>>({});
-  const tabRefs = useRef<Partial<Record<ProfileTab, HTMLButtonElement | null>>>({});
+  const paneRefs = useRef<Partial<Record<string, HTMLDivElement | null>>>({});
+  const tabRefs = useRef<Partial<Record<string, HTMLButtonElement | null>>>({});
   const trackRef = useRef<HTMLDivElement>(null);
 
   /* The window is as tall as the open pane, and follows it as it
@@ -178,14 +196,14 @@ export function ProfileTabs({
   useEffect(() => {
     const url = new URL(window.location.href);
     const current = url.searchParams.get("tab");
-    const next = active === DEFAULT_PROFILE_TAB ? null : active;
+    const next = active === home ? null : active;
     if (current === next) return;
     if (next) url.searchParams.set("tab", next);
     else url.searchParams.delete("tab");
     window.history.replaceState(window.history.state, "", url.toString());
-  }, [active]);
+  }, [active, home]);
 
-  const select = useCallback((tab: ProfileTab, focus = false) => {
+  const select = useCallback((tab: string, focus = false) => {
     setActive(tab);
     if (focus) tabRefs.current[tab]?.focus();
   }, []);
@@ -247,14 +265,14 @@ export function ProfileTabs({
           underline that slides to whichever tab is on. */}
       <div
         role="tablist"
-        data-tour="profile:tabs"
-        aria-label={yours ? "Your profile" : "This profile"}
+        data-tour={custom ? undefined : "profile:tabs"}
+        aria-label={listLabel ?? (yours ? "Your profile" : "This profile")}
         onKeyDown={onKeyDown}
         className="relative flex w-full border-b border-border"
       >
         {tabs.map((tab) => {
           const on = tab === active;
-          const Icon = TABS[tab].icon;
+          const Icon = info(tab).icon;
           return (
             <button
               key={tab}
@@ -266,7 +284,7 @@ export function ProfileTabs({
               id={`${baseId}-tab-${tab}`}
               aria-selected={on}
               aria-controls={`${baseId}-pane-${tab}`}
-              aria-label={TABS[tab].label}
+              aria-label={info(tab).label}
               tabIndex={on ? 0 : -1}
               onClick={() => select(tab)}
               className={cn(
@@ -319,10 +337,7 @@ export function ProfileTabs({
                 aria-hidden={!on}
                 inert={!on}
                 hidden={!on && !hydrated}
-                className={cn(
-                  "w-full shrink-0 pt-4",
-                  !EDGE_TO_EDGE.includes(tab) && "px-4 sm:px-0",
-                )}
+                className={cn("w-full shrink-0 pt-4", !edge(tab) && "px-4 sm:px-0")}
               >
                 {panes[tab] ?? null}
               </div>

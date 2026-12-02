@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   directionsUrl,
+  firstStoreTab,
   groupNights,
   regularsLine,
   STAT_FLOOR,
@@ -24,8 +25,11 @@ const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");
 
 describe("the tabs", () => {
-  it("are Events, Posts, About, Events first", () => {
-    expect(STORE_TABS.map((tab) => tab.label)).toEqual(["Events", "Posts", "About"]);
+  it("are Posts, Events, About", () => {
+    /* Posts first (2026-12-01), Events when a store has never posted. */
+    expect(STORE_TABS.map((tab) => tab.label)).toEqual(["Posts", "Events", "About"]);
+    expect(firstStoreTab(3)).toBe("posts");
+    expect(firstStoreTab(0)).toBe("events");
   });
 
   it("are word for word the same on both platforms", () => {
@@ -100,10 +104,93 @@ describe("both platforms", () => {
       read("mobile/src/screens/store-profile.tsx"),
     ]) {
       expect(source).toContain("TRADE_ROOM_OPEN");
-      expect(source).toContain("STORE_TABS.map(");
+      expect(source).toMatch(/<StorePageTabs|<ProfileTabs<StoreTab>/);
       expect(source).toContain("<StorePostCard");
       expect(source).toContain("groupNights(");
       expect(source).toContain("regularsLine(");
     }
+  });
+});
+
+describe("safety from away (2026-12-01)", () => {
+  it("shows a room from outside as wants only, naming nobody", async () => {
+    const { remoteFlares } = await import("@/lib/events/remote-view");
+    const shown = remoteFlares([
+      { intent: "want", displayName: "Maya", playerSessionId: "s1", cardId: "a" },
+      { intent: "showcase", displayName: "Maya", playerSessionId: "s1", cardId: "b" },
+      { intent: "want", displayName: "Leo", playerSessionId: "s2", cardId: "c" },
+      { intent: "want", displayName: "Maya", playerSessionId: "s1", cardId: "d" },
+    ]);
+    expect(shown.map((entry) => entry.cardId)).toEqual(["a", "c", "d"]);
+    expect(shown.every((entry) => entry.displayName === null)).toBe(true);
+    expect(shown.map((entry) => entry.playerSessionId)).toEqual([
+      "someone-1",
+      "someone-2",
+      "someone-1",
+    ]);
+  });
+
+  it("drops the roster, the headcount and the offers from the outside answer", () => {
+    const route = read("src/app/api/v1/rooms/[code]/route.ts");
+    expect(route).toContain("roster: [],");
+    expect(route).toContain("room: { ...notJoined.room, hereNow: 0 },");
+    expect(route).toContain("offers: [],");
+    expect(read("src/app/e/[code]/page.tsx")).toMatch(
+      /flares=\{remoteFlares\(entries\)\}\s*roster=\{\[\]\}/,
+    );
+  });
+
+  it("gives a store's page wants only and no clocks", () => {
+    expect(read("src/lib/stores/store-peek.ts")).toContain(
+      'wantsOnly ? all.filter((entry) => entry.intent === "want") : all',
+    );
+    expect(read("src/app/api/v1/stores/peek/route.ts")).toContain(
+      "wantsOnly ? { ...peek, timers: [] } : peek",
+    );
+    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
+      "getStorePeek(storeId, code, true)",
+    );
+    expect(read("src/app/s/[storeId]/page.tsx")).not.toContain("<RoomTimers");
+    expect(read("mobile/src/screens/store-profile.tsx")).not.toContain(
+      "<RoomTimersCard",
+    );
+  });
+
+  it("opens the room from a store's page only for someone checked in there", () => {
+    const app = read("mobile/src/screens/store-profile.tsx");
+    expect(app).toContain("const hereNow = hereStore?.storeId === storeId;");
+    expect(app).toContain("night.live && night.joinCode && hereNow ? (");
+  });
+
+  it("shows Who's going only to people going", () => {
+    expect(read("src/lib/events/going-list.ts")).toContain(
+      "if (!ids.includes(viewerId)) {",
+    );
+  });
+});
+
+describe("the header", () => {
+  it("says whether it is open, without opening About", async () => {
+    const { openLine } = await import("@/lib/stores/store-page-copy");
+    const week = [
+      null,
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "21:00" },
+      { open: "12:00", close: "23:00" },
+      { open: "10:00", close: "23:00" },
+    ];
+    /* Friday 4 Dec 2026, in UTC. */
+    expect(openLine(week, "UTC", new Date("2026-12-04T15:00:00Z"))).toBe(
+      "Open now · closes 11 pm",
+    );
+    expect(openLine(week, "UTC", new Date("2026-12-04T09:00:00Z"))).toBe(
+      "Closed · opens 12 pm",
+    );
+    expect(openLine(week, "UTC", new Date("2026-12-04T23:30:00Z"))).toBe("Closed now");
+    expect(openLine(week, "UTC", new Date("2026-12-06T15:00:00Z"))).toBe(
+      "Closed today",
+    );
   });
 });

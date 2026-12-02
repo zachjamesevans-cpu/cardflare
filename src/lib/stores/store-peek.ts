@@ -47,6 +47,12 @@ export async function storePeek(
   rawCode: string,
   /** The viewer's games (room-games.ts): their cards lead the strip. */
   yours: readonly string[] = [],
+  /**
+   * Wants only, for a store's page seen from anywhere (2026-12-01): what
+   * people are looking for says nothing worth stealing; a showcase of
+   * what they carry does.
+   */
+  wantsOnly = false,
 ): Promise<StorePeek> {
   const code = normalizeJoinCode(rawCode);
   if (!isValidJoinCode(code)) return EMPTY_PEEK;
@@ -60,7 +66,8 @@ export async function storePeek(
     return { ...EMPTY_PEEK, timers };
   }
 
-  const flares = await listRoomFlares(room.id);
+  const all = await listRoomFlares(room.id);
+  const flares = wantsOnly ? all.filter((entry) => entry.intent === "want") : all;
   /* Your games first, wants before offers within each. */
   const mine = (entry: { game: string | null }) =>
     yours.length === 0 || (entry.game !== null && yours.includes(entry.game));

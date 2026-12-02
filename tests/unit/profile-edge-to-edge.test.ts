@@ -87,7 +87,7 @@ describe("the app's profile runs edge to edge", () => {
     expect(app.tabs).toContain("export const PROFILE_INSET = spacing(4);");
     expect(app.tabs).toContain('EDGE_TO_EDGE: readonly ProfileTab[] = ["flares"]');
     expect(app.tabs).toMatch(
-      /paddingHorizontal:\s*EDGE_TO_EDGE\.includes\(pane\.key\)\s*\?\s*0\s*:\s*PROFILE_INSET/,
+      /paddingHorizontal:\s*edgeOf\(pane\)\s*\?\s*0\s*:\s*PROFILE_INSET/,
     );
     expect(app.flares).toContain("paddingHorizontal: PROFILE_INSET");
     expect(app.flares).toContain("window.width;");
@@ -127,6 +127,7 @@ describe("the website's profile is full-bleed below sm", () => {
     expect(web.tabs).toContain(
       'const EDGE_TO_EDGE: readonly ProfileTab[] = ["flares"]',
     );
-    expect(web.tabs).toContain('!EDGE_TO_EDGE.includes(tab) && "px-4 sm:px-0"');
+    expect(web.tabs).toContain('!edge(tab) && "px-4 sm:px-0"');
+    expect(web.tabs).toContain("!custom && EDGE_TO_EDGE.includes(tab as ProfileTab)");
   });
 });

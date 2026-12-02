@@ -262,15 +262,16 @@ describe("a store page shows its upcoming nights", () => {
     expect(read("src/lib/stores/store-page-copy.ts")).toContain(
       '{ id: "events", label: "Events" }',
     );
-    expect(web.storePage).toContain("STORE_TABS.map(");
-    expect(web.storePage).toContain("{OPEN_TRADE_ROOM}");
+    expect(web.storePage).toContain("<StorePageTabs");
+    expect(web.storePage).toContain("{ROOM_AT_THE_STORE}");
     /* The words live in the shared empty copy, with the line that
        points at Follow (tests/unit/empty-copy-parity.test.ts). */
     expect(web.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(web.storePage).toContain("storeNightsEmptyHint(following)");
     expect(read("src/lib/copy/empty-copy.ts")).toContain('"Nothing scheduled yet."');
     expect(web.storePage).toContain("groupNights(store.upcoming, store.timeZone)");
-    expect(web.storePage).toContain("href={`/e/${night.joinCode}`}");
+    /* A night on now opens in the app at the store, not from here (2026-12-01). */
+    expect(web.storePage).not.toContain("href={`/e/${night.joinCode}`}");
     /* The empty state only for a claimed store. */
     expect(web.storePage).toMatch(
       /store\.upcoming\.length === 0 \? \(\s*store\.unclaimed \?/,
@@ -283,7 +284,7 @@ describe("a store page shows its upcoming nights", () => {
   });
 
   it("in the app", () => {
-    expect(app.storePage).toContain("STORE_TABS.map(");
+    expect(app.storePage).toContain("<ProfileTabs<StoreTab>");
     expect(app.storePage).toContain("OPEN_TRADE_ROOM");
     expect(app.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(app.storePage).toContain("storeNightsEmptyHint(store.following === true)");

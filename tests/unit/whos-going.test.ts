@@ -93,21 +93,23 @@ describe("who may look", () => {
     expect(read("src/components/feed/store-post-card.tsx")).toContain(
       "href={`/e/${item.event.code}/going`}",
     );
-    expect(read("mobile/src/store-post-card.tsx")).toContain(
-      'navigation.navigate("WhosGoing", { code: item.event.code })',
+    expect(read("mobile/src/store-post-card.tsx")).toContain("code={item.event.code}");
+    expect(read("mobile/src/night-going.tsx")).toContain(
+      'navigation.navigate("WhosGoing", { code })',
     );
   });
 });
 
 describe("Going on a store's post (2026-12-01)", () => {
   it("is on and off, and never opens a room", () => {
-    const app = read("mobile/src/store-post-card.tsx");
+    expect(read("mobile/src/store-post-card.tsx")).toContain("<NightGoing");
+    const app = read("mobile/src/night-going.tsx");
     expect(app).toContain("const next = !going;");
     expect(app).toContain("await setGoing(eventId, next)");
     expect(app).not.toContain("disabled={going}");
-    expect(app).not.toContain("onRsvp");
+    expect(read("mobile/src/store-post-card.tsx")).not.toContain("onRsvp");
     expect(read("mobile/src/screens/home.tsx")).not.toContain("rsvpToCode");
-    const web = read("src/components/feed/store-post-going.tsx");
+    const web = read("src/components/events/night-going.tsx");
     expect(web).toContain("await goingAction(eventId, next)");
     expect(read("src/components/feed/store-post-card.tsx")).not.toContain("rsvpAction");
   });

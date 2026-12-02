@@ -23,7 +23,6 @@ import {
 import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "../empty-copy";
 import { FollowStoreButton } from "../follow-store-button";
 import { gameShortName } from "../games";
-import { GoingButton } from "../going-button";
 import { RemoteImage } from "../remote-image";
 import { CoverBanner } from "../showcase-zoom";
 import { openRoom } from "../open-room";
@@ -48,8 +47,10 @@ import { API_BASE } from "../config";
 import { VerifiedMark } from "../verified-mark";
 import { CommentsSheet } from "../comments-sheet";
 import { PlayerAvatar } from "../player-avatar";
-import { RoomTimersCard } from "../room-timers";
+import { NightGoing } from "../night-going";
+import { ProfileTabs } from "../profile-tabs";
 import { StorePostCard } from "../store-post-card";
+import { useStoreHere } from "../youre-here";
 import {
   DIRECTIONS,
   directionsUrl,
@@ -60,7 +61,10 @@ import {
   regularsLine,
   SHARE,
   statsLine,
-  STORE_TABS,
+  firstStoreTab,
+  openLine,
+  ROOM_AT_THE_STORE,
+  STORE_TAB_ICONS,
   TRADE_ROOM_OPEN,
   type StoreTab,
 } from "../store-page-copy";
@@ -103,97 +107,22 @@ const LOGO = 64;
  *
  * Pulling down reads the store again.
  */
-/** A round button with a word under it: Directions, Share. */
-function IconAction({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Tap
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{
-        width: 48,
-        height: 48,
-        borderRadius: radius.control,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.elevated,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Ionicons name={icon} size={20} color={colors.textPrimary} />
-    </Tap>
-  );
-}
-
-/** Events · Posts · About. */
-function StoreTabsBar({
-  current,
-  onChange,
-}: {
-  current: StoreTab;
-  onChange: (tab: StoreTab) => void;
-}) {
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        gap: spacing(1),
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.elevated,
-        padding: spacing(1),
-      }}
-    >
-      {STORE_TABS.map((entry) => {
-        const on = entry.id === current;
-        return (
-          <Tap
-            key={entry.id}
-            onPress={() => onChange(entry.id)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            style={{
-              flex: 1,
-              alignItems: "center",
-              borderRadius: 999,
-              paddingVertical: spacing(2),
-              backgroundColor: on ? colors.accent : "transparent",
-            }}
-          >
-            <Text
-              style={{
-                color: on ? colors.accentContrast : colors.textSecondary,
-                fontWeight: "700",
-                fontSize: 14,
-              }}
-            >
-              {entry.label}
-            </Text>
-          </Tap>
-        );
-      })}
-    </View>
-  );
-}
-
-/** The room behind the page, while one is on: its clocks and the door. */
+/**
+ * The room behind the page, while one is on (2026-12-01). From anywhere:
+ * the cards people there are looking for, and nothing else - no clocks,
+ * no headcount, no names, no showcases. The founder: "may be a safety
+ * issue if someone sees theres a stacked room of people with expensive
+ * cards". The door is only for someone checked in at this store.
+ */
 function LiveStrip({
   storeId,
   code,
+  here,
   onOpen,
 }: {
   storeId: string;
   code: string;
+  here: boolean;
   onOpen: () => void;
 }) {
   const [peek, setPeek] = useState<StorePeek | null>(null);
@@ -201,19 +130,20 @@ function LiveStrip({
     useCallback(() => {
       let live = true;
       const load = () =>
-        getStorePeek(storeId, code)
+        getStorePeek(storeId, code, true)
           .then((next) => {
             if (live) setPeek(next);
           })
           .catch(() => {});
       load();
-      const id = setInterval(load, 20_000);
+      const id = setInterval(load, 30_000);
       return () => {
         live = false;
         clearInterval(id);
       };
     }, [storeId, code]),
   );
+  const wants = (peek?.cards ?? []).filter((card) => card.intent === "want");
   return (
     <View
       style={{
@@ -230,12 +160,26 @@ function LiveStrip({
         <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 16, fontWeight: "800" }}>
           {TRADE_ROOM_OPEN}
         </Text>
-        {peek && peek.flareCount > 0 ? (
-          <Muted>{`${peek.flareCount} looking for`}</Muted>
-        ) : null}
       </View>
-      <RoomTimersCard timers={peek?.timers} />
-      <Button label={`${OPEN_TRADE_ROOM} →`} onPress={onOpen} />
+      {wants.length > 0 ? (
+        <View style={{ gap: spacing(1.5) }}>
+          <Muted>{`Looking for · ${peek?.flareCount ?? wants.length} Flares`}</Muted>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing(1.5) }}
+          >
+            {wants.map((card) => (
+              <CardImage key={card.id} imageUrl={card.imageUrl} width={52} name={card.cardName} cardNumber="" />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+      {here ? (
+        <Button label={`${OPEN_TRADE_ROOM} →`} onPress={onOpen} />
+      ) : (
+        <Muted>{ROOM_AT_THE_STORE}</Muted>
+      )}
     </View>
   );
 }
@@ -261,10 +205,11 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     }).format(new Date(iso));
   const [failed, setFailed] = useState(false);
   const [claiming, setClaiming] = useState(false);
-  /* Events · Posts · About (2026-12-01), Events first. */
-  const [tab, setTab] = useState<StoreTab>("events");
   const [showPast, setShowPast] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  /* Checked in at this store: the banner's store is this one. */
+  const hereStore = useStoreHere();
+  const hereNow = hereStore?.storeId === storeId;
   /* The store's name in the bar, once it is known. */
   const storeName = store?.name;
   useEffect(() => {
@@ -364,6 +309,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
   }
 
   const page = store.page;
+  const hoursLine = openLine(store.hours ?? null, store.timeZone ?? "UTC");
   const stats = page ? statsLine(page.stats) : null;
   const zone = store.timeZone ?? undefined;
 
@@ -446,7 +392,8 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             {store.verified ? <VerifiedMark size={20} /> : null}
           </View>
 
-          {store.ultra || store.founding ? (
+          {/* Ultra stays; the founding badge is off the page (2026-12-01). */}
+          {store.ultra ? (
             <View
               style={{
                 flexDirection: "row",
@@ -468,66 +415,112 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                   cardflare <Text style={{ color: colors.accent }}>Ultra</Text> store
                 </Text>
               ) : null}
-              {store.founding ? <FoundingMark /> : null}
             </View>
           ) : null}
 
           {store.city || store.region ? (
             <Body>{[store.city, store.region].filter(Boolean).join(", ")}</Body>
           ) : null}
+          {/* "Open now · closes 9 pm", without opening About. */}
+          {hoursLine ? (
+            <Text
+              style={{
+                color: hoursLine.startsWith("Open") ? colors.success : colors.textSecondary,
+                fontSize: 14,
+                fontWeight: "600",
+              }}
+            >
+              {hoursLine}
+            </Text>
+          ) : null}
           {store.unclaimed ? <Muted>Unclaimed listing</Muted> : null}
           {/* "1.2k followers · 312 trades here", only numbers worth saying. */}
           {stats ? <Muted>{stats}</Muted> : null}
         </View>
 
-        {/* Follow, Directions, Share. A guest's Follow starts sign-up. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-          <View style={{ flex: 1 }}>
-            {signedIn === null ? null : signedIn && store.following !== undefined ? (
-              <FollowStoreButton
-                key={`${store.storeId}:${store.following}`}
-                storeId={store.storeId}
-                initial={store.following}
-              />
-            ) : (
-              <Button label="Follow" onPress={() => navigation.navigate("CreateAccount")} />
-            )}
-          </View>
+        {/* Follow on its own row; Directions and Share under it. A
+            guest's Follow starts sign-up. */}
+        {signedIn === null ? null : signedIn && store.following !== undefined ? (
+          <FollowStoreButton
+            key={`${store.storeId}:${store.following}`}
+            storeId={store.storeId}
+            initial={store.following}
+            size="wide"
+          />
+        ) : (
+          <Button label="Follow" onPress={() => navigation.navigate("CreateAccount")} />
+        )}
+        <View style={{ flexDirection: "row", gap: spacing(2) }}>
           {store.address ? (
-            <IconAction
-              icon="navigate-outline"
-              label={DIRECTIONS}
+            <View style={{ flex: 1 }}>
+              <Button
+                label={DIRECTIONS}
+                variant="secondary"
+                onPress={() =>
+                  void Linking.openURL(directionsUrl(store.address ?? "", Platform.OS === "ios"))
+                }
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Button
+              label={SHARE}
+              variant="secondary"
               onPress={() =>
-                void Linking.openURL(
-                  directionsUrl(store.address ?? "", Platform.OS === "ios"),
-                )
+                void Share.share({
+                  message: `${store.name} on cardflare`,
+                  url: `${API_BASE}/s/${store.storeId}`,
+                })
               }
             />
-          ) : null}
-          <IconAction
-            icon="share-outline"
-            label={SHARE}
-            onPress={() =>
-              void Share.share({ message: `${store.name} on cardflare`, url: `${API_BASE}/s/${store.storeId}` })
-            }
-          />
+          </View>
         </View>
       </Card>
 
-      {/* The room, while one is on: its clocks, how many are looking for
-          something, and the door. The banner's strip, on the page. */}
+      {/* The room, while one is on: what people there are looking for,
+          and the door only for someone checked in here. Never who is
+          inside or what they carry (2026-12-01). */}
       {store.board?.liveNow && store.board.joinCode ? (
         <LiveStrip
           storeId={store.storeId}
           code={store.board.joinCode}
+          here={hereNow}
           onOpen={() => void join(store.board?.joinCode ?? "")}
         />
       ) : null}
       <ErrorLine message={joinError} />
 
-      <StoreTabsBar current={tab} onChange={setTab} />
-
-      {tab === "events" ? (
+      {/* Posts · Events · About (2026-12-01): the profile's own strip,
+          swiped or tapped between. Posts first, Events when the store
+          has never posted. */}
+      <ProfileTabs<StoreTab>
+        tour={false}
+        initial={firstStoreTab(page?.posts.length ?? 0)}
+        panes={[
+          {
+            key: "posts",
+            label: "Posts",
+            icon: STORE_TAB_ICONS.posts,
+            content: (
+        <View style={{ gap: spacing(3) }}>
+          {(page?.posts ?? []).length === 0 ? <Muted>{NO_POSTS}</Muted> : null}
+          {(page?.posts ?? []).map((post) => (
+            <StorePostCard
+              key={post.postId}
+              item={post}
+              onOpenStore={() => {}}
+              onLike={(liked) => likePost(post.postId, liked)}
+              onOpenThread={() => setCommentsFor(post.postId)}
+            />
+          ))}
+        </View>
+            ),
+          },
+          {
+            key: "events",
+            label: "Events",
+            icon: STORE_TAB_ICONS.events,
+            content: (
         <View style={{ gap: spacing(3) }}>
           {(store.upcoming ?? []).length === 0 ? (
             store.unclaimed ? (
@@ -558,28 +551,17 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                     gap: spacing(3),
                   }}
                 >
-                  {night.goingCount !== undefined && night.phase !== null ? (
-                    <GoingButton
+                  {night.phase !== null ? (
+                    <NightGoing
                       eventId={night.eventId}
+                      code={night.joinCode}
                       youGoing={night.youGoing ?? false}
-                      goingCount={night.goingCount}
-                      size="chip"
+                      goingCount={night.goingCount ?? 0}
                     />
                   ) : null}
-                  {night.joinCode ? (
-                    <Tap
-                      onPress={() =>
-                        navigation.navigate("WhosGoing", { code: night.joinCode ?? "" })
-                      }
-                      accessibilityRole="link"
-                    >
-                      <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>
-                        {"Who's going ›"}
-                      </Text>
-                    </Tap>
-                  ) : null}
                 </View>
-                {night.live && night.joinCode ? (
+                {/* The room opens only for someone checked in here. */}
+                {night.live && night.joinCode && hereNow ? (
                   <AsyncButton
                     label={OPEN_TRADE_ROOM}
                     pendingLabel="Opening…"
@@ -607,24 +589,13 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             </View>
           ) : null}
         </View>
-      ) : null}
-
-      {tab === "posts" ? (
-        <View style={{ gap: spacing(3) }}>
-          {(page?.posts ?? []).length === 0 ? <Muted>{NO_POSTS}</Muted> : null}
-          {(page?.posts ?? []).map((post) => (
-            <StorePostCard
-              key={post.postId}
-              item={post}
-              onOpenStore={() => {}}
-              onLike={(liked) => likePost(post.postId, liked)}
-              onOpenThread={() => setCommentsFor(post.postId)}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      {tab === "about" ? (
+            ),
+          },
+          {
+            key: "about",
+            label: "About",
+            icon: STORE_TAB_ICONS.about,
+            content: (
         <Card>
           {store.description ? <Body>{store.description}</Body> : null}
 
@@ -761,7 +732,10 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             </Muted>
           ) : null}
         </Card>
-      ) : null}
+            ),
+          },
+        ]}
+      />
 
       {store.unclaimed ? (
         <Card>
@@ -956,37 +930,3 @@ function ClaimForm({
   );
 }
 
-/**
- * The Founding Store mark: one of the ten stores that got cardflare off
- * the ground, Ultra for life. An accent outline rather than a fill, so it
- * sits beside the Ultra line without shouting over the name.
- */
-function FoundingMark() {
-  return (
-    <View
-      accessibilityLabel="Founding Store"
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing(1),
-        borderColor: colors.accent,
-        borderWidth: 1,
-        borderRadius: 999,
-        paddingHorizontal: spacing(2),
-        paddingVertical: 2,
-      }}
-    >
-      <Ionicons name="sparkles" size={12} color={colors.accent} />
-      <Text
-        style={{
-          color: colors.accent,
-          fontSize: 11,
-          fontWeight: "700",
-          letterSpacing: 0.6,
-        }}
-      >
-        Founding Store
-      </Text>
-    </View>
-  );
-}

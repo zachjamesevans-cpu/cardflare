@@ -7,6 +7,7 @@ import { CalendarClock, MapPin } from "lucide-react";
 import { FlareComposer } from "@/components/flares/flare-composer";
 import { AccountPitch } from "@/components/players/account-pitch";
 import { FlareBoard } from "@/components/lists/list-entries";
+import { remoteFlares } from "@/lib/events/remote-view";
 import { EarlyBanner } from "@/components/events/early-banner";
 import { EventDetails } from "@/components/events/event-details";
 import { FlaresAtNight, OffersNote } from "@/components/events/flares-at-night";
@@ -661,7 +662,15 @@ async function RoomBody({
         </RoomBoardCard>
       );
     }
-    return <ReadOnlyBoard flares={entries} roster={roster} imagesEnabled={images} />;
+    /* From outside the room: wants only, nobody named (2026-12-01,
+       src/lib/events/remote-view.ts). */
+    return (
+      <ReadOnlyBoard
+        flares={remoteFlares(entries)}
+        roster={[]}
+        imagesEnabled={images}
+      />
+    );
   };
 
   /*
@@ -871,7 +880,8 @@ async function RoomBody({
 
       {/* Who is going and the venue are planning. In the room the
           header counts the players and the store is its first line. */}
-      {!roomView && readable && scheduled && (
+      {/* Who's going, for the people going (2026-12-01). */}
+      {!roomView && readable && scheduled && inRoom && (
         <PlayersGoing roster={roster} code={normalized} />
       )}
 

@@ -102,8 +102,9 @@ describe("the website's targets", () => {
     for (const key of ["binders", "share", "wand"]) {
       expect(page, key).toContain(`data-tour="profile:${key}"`);
     }
+    /* The profile's strip; a store's page reuses it without the tour. */
     expect(read("src/components/players/profile-tabs.tsx")).toContain(
-      'data-tour="profile:tabs"',
+      'data-tour={custom ? undefined : "profile:tabs"}',
     );
     expect(read("src/components/events/flares-at-night.tsx")).toContain(
       'data-tour="room:board"',

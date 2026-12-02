@@ -8,6 +8,7 @@ import type { StackParams } from "../../App";
 import { ApiError, getWhosGoing, type GoingList, type GoingPerson } from "../api";
 import { BinderCover } from "../binder-cover";
 import {
+  GOING_LOCKED,
   hasLine,
   moreBindersLine,
   NO_TRADE_BINDER,
@@ -65,7 +66,17 @@ export function WhosGoingScreen({ code }: { code: string }) {
       {list ? (
         <>
           <Title>{list.event.name}</Title>
-          {list.people.length === 0 ? <Muted>{NOBODY_GOING_YET}</Muted> : null}
+          {/* Not going yourself: how many, and nobody named (2026-12-01). */}
+          {list.locked ? (
+            <Card>
+              <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
+                {`${list.count ?? 0} going`}
+              </Text>
+              <Muted>{GOING_LOCKED}</Muted>
+            </Card>
+          ) : list.people.length === 0 ? (
+            <Muted>{NOBODY_GOING_YET}</Muted>
+          ) : null}
           {list.people.map((person) => (
             <GoingRow key={person.playerId} person={person} navigation={navigation} />
           ))}

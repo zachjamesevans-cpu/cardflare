@@ -403,13 +403,13 @@ export function demoEventFeed(): FeedEntry[] {
         startsAt: saturday.toISOString(),
         opensAt: ago(10),
         timeZone: "America/Chicago",
-        playersIn: GOING_SEEDS.length + (youGoing ? 1 : 0),
+        playersIn: nightCount(DEMO_NIGHTS[0]),
         open: true,
       },
       likes: 12,
       comments: 0,
       liked: false,
-      going: youGoing,
+      going: youGoingTo(GOING_EVENT_ID),
       section: "people",
       tab: "following",
     },
@@ -503,16 +503,34 @@ export function demoPickupBinder(): Binder {
 const GOING_CODE = "DEMOOP12";
 const GOING_EVENT_ID = "demo-event-op12";
 
-/* Your own Going, flipped by the post's button (2026-12-01). */
-let youGoing = false;
+/* Dragon's Lair's nights, each answering Going and Who's going
+   (2026-12-01): "undefined going" was a night demo mode never answered. */
+const DEMO_NIGHTS = [
+  { id: GOING_EVENT_ID, code: GOING_CODE, name: "OP-12 Prerelease", size: 12 },
+  { id: "demo-event-locals-1", code: "DEMOLOC1", name: "Friday Locals", size: 9 },
+  { id: "demo-event-league-1", code: "DEMOLEAG", name: "Pokémon League", size: 6 },
+  { id: "demo-event-locals-2", code: "DEMOLOC2", name: "Friday Locals", size: 3 },
+  { id: "demo-event-locals-3", code: "DEMOLOC3", name: "Friday Locals", size: 1 },
+];
+
+/* The nights you said Going to, flipped by any of the buttons. */
+const yourNights = new Set<string>();
+const youGoingTo = (eventId: string) => yourNights.has(eventId);
+const nightCount = (night: (typeof DEMO_NIGHTS)[number]) =>
+  night.size + (youGoingTo(night.id) ? 1 : 0);
 
 export function demoIsGoingEvent(eventId: string): boolean {
-  return eventId === GOING_EVENT_ID;
+  return DEMO_NIGHTS.some((night) => night.id === eventId);
 }
 
-export function demoSetGoing(going: boolean): { youGoing: boolean; goingCount: number; posted: number } {
-  youGoing = going;
-  return { youGoing, goingCount: GOING_SEEDS.length + (going ? 1 : 0), posted: 0 };
+export function demoSetGoing(
+  eventId: string,
+  going: boolean,
+): { youGoing: boolean; goingCount: number; posted: number } {
+  if (going) yourNights.add(eventId);
+  else yourNights.delete(eventId);
+  const night = DEMO_NIGHTS.find((entry) => entry.id === eventId);
+  return { youGoing: going, goingCount: night ? nightCount(night) : 0, posted: 0 };
 }
 
 /* Your trade binder, as Who's going shows it in demo mode. */
@@ -545,11 +563,16 @@ const GOING_SEEDS: GoingSeed[] = [
 const goingBinderId = (who: DemoPersonKey) => `demo-going-${who}`;
 
 export function demoIsGoing(code: string): boolean {
-  return code.toUpperCase() === GOING_CODE;
+  return DEMO_NIGHTS.some((night) => night.code === code.toUpperCase());
 }
 
-export function demoGoing(): GoingList {
-  const people: GoingPerson[] = GOING_SEEDS.map((seed) => {
+export function demoGoing(code: string): GoingList {
+  const night = DEMO_NIGHTS.find((entry) => entry.code === code.toUpperCase()) ?? DEMO_NIGHTS[0];
+  const event = { id: night.id, name: night.name, code: night.code };
+  const youGoing = youGoingTo(night.id);
+  /* Only people going see who else is (2026-12-01), as the server does. */
+  if (!youGoing) return { event, people: [], locked: true, count: nightCount(night) };
+  const people: GoingPerson[] = GOING_SEEDS.slice(0, night.size).map((seed) => {
     const person = PEOPLE[seed.who];
     return {
       playerId: person.playerId,
@@ -607,7 +630,7 @@ export function demoGoing(): GoingList {
         a.index - b.index,
     )
     .map(({ person }) => person);
-  return { event: { id: "demo-event-op12", name: "OP-12 Prerelease", code: GOING_CODE }, people: sorted };
+  return { event, people: sorted, locked: false, count: sorted.length };
 }
 
 /** A going person's binder, opened from its tile. */
@@ -747,12 +770,16 @@ export function demoStoreProfile(): PublicStore {
       timeZone: "America/Chicago",
     },
     upcoming: [
-      night("demo-event-locals-1", "Friday Locals", nextDay(5, 18), "DEMOLOC1", 9),
-      { ...night(GOING_EVENT_ID, "OP-12 Prerelease", nextDay(6, 19), GOING_CODE, GOING_SEEDS.length + (youGoing ? 1 : 0)), youGoing },
-      night("demo-event-league-1", "Pokémon League", nextDay(0, 13), "DEMOLEAG", 6),
-      night("demo-event-locals-2", "Friday Locals", nextDay(5, 18, 1), "DEMOLOC2", 3),
-      night("demo-event-locals-3", "Friday Locals", nextDay(5, 18, 2), "DEMOLOC3", 1),
-    ].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+      { night: DEMO_NIGHTS[1], at: nextDay(5, 18) },
+      { night: DEMO_NIGHTS[0], at: nextDay(6, 19) },
+      { night: DEMO_NIGHTS[2], at: nextDay(0, 13) },
+      { night: DEMO_NIGHTS[3], at: nextDay(5, 18, 1) },
+      { night: DEMO_NIGHTS[4], at: nextDay(5, 18, 2) },
+    ].map(({ night: entry, at }) => ({
+      ...night(entry.id, entry.name, at, entry.code, nightCount(entry)),
+      youGoing: youGoingTo(entry.id),
+    }))
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
     attribution: null,
     page: {
       stats: { followers: 1240, trades: 312, nights: 48 },

@@ -78,9 +78,14 @@ export const THEIR_TABS: ProfileTab[] = ["flares", "hunts"];
 /** The first tab, on both profiles. */
 export const DEFAULT_TAB: ProfileTab = "flares";
 
-export interface ProfilePane {
-  key: ProfileTab;
+export interface ProfilePane<K extends string = ProfileTab> {
+  key: K;
   content: ReactNode;
+  /* A store's page reuses the strip with its own tabs (2026-12-01):
+     their words and glyphs ride on the pane. A profile's come from TABS. */
+  label?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  edgeToEdge?: boolean;
 }
 
 /**
@@ -104,14 +109,26 @@ const ICON = 20;
 /** How long the underline and the pane's height take to settle. */
 const SLIDE_MS = 200;
 
-export function ProfileTabs({
+export function ProfileTabs<K extends string = ProfileTab>({
   panes,
   onChange,
+  initial,
+  tour = true,
 }: {
-  panes: ProfilePane[];
+  panes: ProfilePane<K>[];
   /** A different tab is in front: the owner may fetch for it. */
-  onChange?: (tab: ProfileTab) => void;
+  onChange?: (tab: K) => void;
+  /** The tab in front at the start; a profile's is DEFAULT_TAB. */
+  initial?: K;
+  /** The profile tour points at this strip; a store's page does not. */
+  tour?: boolean;
 }) {
+  const labelOf = (pane: ProfilePane<K>) =>
+    pane.label ?? TABS[pane.key as unknown as ProfileTab]?.label ?? pane.key;
+  const iconOf = (pane: ProfilePane<K>) =>
+    pane.icon ?? TABS[pane.key as unknown as ProfileTab]?.icon ?? "ellipse-outline";
+  const edgeOf = (pane: ProfilePane<K>) =>
+    pane.edgeToEdge ?? EDGE_TO_EDGE.includes(pane.key as unknown as ProfileTab);
   const count = panes.length;
   /* The screen's width, edge to edge: one page of the pager, measured. */
   const [width, setWidth] = useState(0);
@@ -125,13 +142,15 @@ export function ProfileTabs({
   const window = useWindowDimensions();
   const root = useRef<View>(null);
   /* The profile tour's last stop points at the strip (tour.tsx). */
-  const strip = useTourTarget("profile", "tabs");
+  const tourStrip = useTourTarget("profile", "tabs");
+  const plainStrip = useRef<View>(null);
+  const strip = tour ? tourStrip : plainStrip;
   const [top, setTop] = useState(0);
   const fill = top > 0 ? Math.max(0, Math.round(window.height - top)) : 0;
   const [active, setActive] = useState(() =>
     Math.max(
       0,
-      panes.findIndex((pane) => pane.key === DEFAULT_TAB),
+      panes.findIndex((pane) => pane.key === (initial ?? DEFAULT_TAB)),
     ),
   );
   /* Each pane's own height, so the track can be exactly as tall as
@@ -151,7 +170,7 @@ export function ProfileTabs({
    * is always drawn. Kept by the tab's key, not its place, so a list
    * that changes under it keeps what was drawn.
    */
-  const [drawn, setDrawn] = useState<ReadonlySet<ProfileTab>>(() => {
+  const [drawn, setDrawn] = useState<ReadonlySet<K>>(() => {
     const first = panes[active];
     return new Set(first ? [first.key] : []);
   });
@@ -182,7 +201,7 @@ export function ProfileTabs({
   /** Draw every pane from `low` to `high`, if any of them is not yet. */
   const reveal = useCallback((low: number, high: number) => {
     setDrawn((current) => {
-      let next: Set<ProfileTab> | null = null;
+      let next: Set<K> | null = null;
       for (let index = Math.max(0, low); index <= high; index += 1) {
         const pane = panesRef.current[index];
         if (!pane || current.has(pane.key)) continue;
@@ -316,7 +335,7 @@ export function ProfileTabs({
               key={pane.key}
               onPress={() => go(index)}
               accessibilityRole="tab"
-              accessibilityLabel={TABS[pane.key].label}
+              accessibilityLabel={labelOf(pane)}
               accessibilityState={{ selected }}
               style={{
                 flex: 1,
@@ -327,7 +346,7 @@ export function ProfileTabs({
               }}
             >
               <Ionicons
-                name={TABS[pane.key].icon}
+                name={iconOf(pane)}
                 size={ICON}
                 color={selected ? colors.textPrimary : colors.textMuted}
               />
@@ -341,7 +360,7 @@ export function ProfileTabs({
                   fontWeight: selected ? "700" : "500",
                 }}
               >
-                {TABS[pane.key].label}
+                {labelOf(pane)}
               </Text>
             </Pressable>
           );
@@ -390,14 +409,14 @@ export function ProfileTabs({
                   /* At least down to the screen's foot, so an empty pane
                      still turns on a swipe anywhere below the strip. */
                   minHeight: fill,
-                  paddingHorizontal: EDGE_TO_EDGE.includes(pane.key)
+                  paddingHorizontal: edgeOf(pane)
                     ? 0
                     : PROFILE_INSET,
                   /* Room under the strip for the panes that are rows, not
                      a grid: Hunts' first row sat on the underline - the
                      founder: "look how close the top of that text box is
                      to the actual hunts tab. it's wild." */
-                  paddingTop: EDGE_TO_EDGE.includes(pane.key) ? 0 : spacing(4),
+                  paddingTop: edgeOf(pane) ? 0 : spacing(4),
                 }}
                 accessibilityElementsHidden={index !== active}
                 importantForAccessibility={

@@ -178,9 +178,11 @@ describe("the Going button", () => {
   });
 
   it("is the one button, used on the night's header, the Feed, the store and the list", () => {
-    for (const source of [home, store, nights]) {
+    for (const source of [home, nights]) {
       expect(source).toContain('import { GoingButton } from "../going-button";');
     }
+    /* A store's page uses the toggle a store's post uses (2026-12-01). */
+    expect(store).toContain('import { NightGoing } from "../night-going";');
     expect(header).toContain('import { GoingButton } from "./going-button";');
     expect(header).toContain("<GoingButton");
     /* The room draws the header, and the header draws the button. */
@@ -275,8 +277,7 @@ describe("the API client", () => {
 
   it("puts Going on the Feed's upcoming card and the store's nights", () => {
     expect(home).toContain("item.nextEventId && item.goingCount !== undefined ? (");
-    expect(store).toContain(
-      "night.goingCount !== undefined && night.phase !== null ? (",
-    );
+    expect(store).toContain("night.phase !== null ? (");
+    expect(store).toContain("goingCount={night.goingCount ?? 0}");
   });
 });

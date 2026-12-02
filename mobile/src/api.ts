@@ -4918,10 +4918,10 @@ export interface StorePeek {
   timers: RoomTimerWire[];
 }
 
-export const getStorePeek = (storeId: string, code: string) =>
+export const getStorePeek = (storeId: string, code: string, wantsOnly = false) =>
   call<StorePeek>(
     "GET",
-    `/api/v1/stores/peek?store=${encodeURIComponent(storeId)}&code=${encodeURIComponent(code)}`,
+    `/api/v1/stores/peek?store=${encodeURIComponent(storeId)}&code=${encodeURIComponent(code)}${wantsOnly ? "&wants=1" : ""}`,
   );
 
 /** A store in the picker's first step. */
@@ -5539,6 +5539,9 @@ export interface GoingPerson {
 export interface GoingList {
   event: { id: string; name: string; code: string };
   people: GoingPerson[];
+  /** Not going yourself: nobody listed, only how many (2026-12-01). Absent from an older server. */
+  locked?: boolean;
+  count?: number;
 }
 
 /** Everyone going to a night. Signed in only: a guest gets a 401. */

@@ -236,7 +236,8 @@ describe("the Founding Store mark", () => {
   });
 
   it("is threaded from the public store to every header", () => {
-    expect(read("src/app/s/[storeId]/page.tsx")).toContain("founding={store.founding}");
+    /* Off the public store page (2026-12-01); the setup preview keeps it. */
+    expect(read("src/app/s/[storeId]/page.tsx")).toContain("founding={false}");
     expect(read("src/app/store/setup/page.tsx")).toContain("founding={founding}");
   });
 });
