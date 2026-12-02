@@ -157,11 +157,6 @@ export function savingLabel(price: number, fullPrice: number): string | null {
   return `-${Math.round((1 - price / fullPrice) * 100)}%`;
 }
 
-/** "3pc" — a bundle's size, the way Discord's tiles say it. */
-export function bundleSize(count: number): string {
-  return `${count}pc`;
-}
-
 /** "Ends in 12d 4h", "Ends in 3h 20m", "Ends in 45m"; null once over. */
 export function endsInLabel(endsAt: string | null, now = Date.now()): string | null {
   if (!endsAt) return null;

@@ -16,7 +16,6 @@ import {
 } from "@/lib/shop/shop-actions";
 import {
   ALL,
-  bundleSize,
   DISMISS,
   FIND_YOUR_STYLE,
   FIND_YOUR_STYLE_INFO,
@@ -235,9 +234,6 @@ export function ShopFloor({
                   />
                   <span className="flex flex-col gap-1 px-3 py-2.5">
                     <span className="flex items-center gap-2">
-                      <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">
-                        {bundleSize(bundle.items.length)}
-                      </span>
                       <span className="truncate font-semibold text-text-primary">
                         {bundle.name}
                       </span>

@@ -53,7 +53,6 @@ import {
   WEAR_SET,
   WEARING,
   boughtLine,
-  bundleSize,
   buyMoneyLabel,
   embersLabel,
   giftSentLine,
@@ -550,7 +549,7 @@ export function BundleSheet({
 
       <View style={{ gap: spacing(1) }}>
         <Text style={{ color: colors.textPrimary, fontSize: 24, fontWeight: "800" }}>
-          {`${bundleSize(bundle.items.length)} ${bundle.name}`}
+          {bundle.name}
         </Text>
         <Text style={{ color: colors.textSecondary, fontSize: 15 }}>{bundle.tagline}</Text>
       </View>

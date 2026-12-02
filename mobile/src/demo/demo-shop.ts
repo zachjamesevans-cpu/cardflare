@@ -162,7 +162,7 @@ const BUNDLES = [
   },
   {
     slug: "frost-set",
-    name: "Frost",
+    name: "Frost Collection",
     tagline: "Ring, card border and scene. Everything frozen.",
     items: ["ring-frozen", "border-ice", "scene-snow"],
     price: 1500,

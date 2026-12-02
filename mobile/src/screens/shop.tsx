@@ -55,7 +55,6 @@ import {
   SORT_LABEL,
   WEAR,
   WEARING,
-  bundleSize,
   endsInLabel,
   giftedLine,
   savingLabel,
@@ -577,7 +576,7 @@ function DropHero({
             <Tap
               key={each.slug}
               onPress={() => onBundle(each)}
-              accessibilityLabel={`${bundleSize(each.items.length)} ${each.name}`}
+              accessibilityLabel={each.name}
               style={{
                 width: BUNDLE_TILE.w,
                 height: BUNDLE_TILE.h,
@@ -596,7 +595,7 @@ function DropHero({
               />
               <View style={{ padding: spacing(3), gap: spacing(1) }}>
                 <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "900" }}>
-                  {`${bundleSize(each.items.length)} ${each.name}`}
+                  {each.name}
                 </Text>
                 {each.owned ? (
                   <Text style={{ color: worn ? colors.accent : colors.textSecondary, fontSize: 14, fontWeight: "700" }}>
