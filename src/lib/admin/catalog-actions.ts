@@ -44,7 +44,7 @@ async function isAdmin(): Promise<boolean> {
 function refresh() {
   revalidatePath("/admin/packs");
   /* The store reads the catalogue, so a status flip changes it too. */
-  revalidatePath("/profile/store");
+  revalidatePath("/shop");
   /* And the profile, where a name shows under whatever is worn. */
   revalidatePath("/profile");
 }

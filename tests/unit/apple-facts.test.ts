@@ -208,15 +208,18 @@ describe("parseStatusResponse", () => {
 });
 
 describe("the cosmetics capability ladder", () => {
-  it("lets every paid tier wear cosmetics and free wear none", () => {
-    expect(tierAllows("free", "cosmetics")).toBe(false);
+  /* The shop is open without Pro (2026-12-03, shop-enabled.ts): while
+     Pro is off sale, free accounts wear cosmetics too. */
+  it("lets every tier wear cosmetics while the shop is open without Pro", () => {
+    expect(tierAllows("free", "cosmetics")).toBe(true);
     expect(tierAllows("pro", "cosmetics")).toBe(true);
     expect(tierAllows("ultra", "cosmetics")).toBe(true);
     expect(tierAllows("max", "cosmetics")).toBe(true);
   });
 
   it("treats an unknown or missing tier as free", () => {
-    expect(tierAllows(null, "cosmetics")).toBe(false);
-    expect(tierAllows("mystery", "cosmetics")).toBe(false);
+    expect(tierAllows(null, "cosmetics")).toBe(tierAllows("free", "cosmetics"));
+    expect(tierAllows("mystery", "cosmetics")).toBe(tierAllows("free", "cosmetics"));
+    expect(tierAllows(null, "cardScanner")).toBe(false);
   });
 });

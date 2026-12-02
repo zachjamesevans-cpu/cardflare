@@ -655,12 +655,12 @@ export function Wardrobe({
             ))}
           </View>
           {owned.length === 0 ? (
-            <Muted>Nothing here yet. Find some in the Embers shop.</Muted>
+            <Muted>Nothing here yet. Find some in the shop.</Muted>
           ) : null}
           {/* Buying stays in the shop: this is the door to it. */}
           <Tap
             onPress={() => navigation.navigate("Store")}
-            accessibilityLabel="More in the Embers shop"
+            accessibilityLabel="More in the shop"
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -676,7 +676,7 @@ export function Wardrobe({
             <Text
               style={{ flex: 1, color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}
             >
-              More in the Embers shop
+              More in the shop
             </Text>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </Tap>

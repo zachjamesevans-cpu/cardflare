@@ -384,7 +384,7 @@ describe("the panes' contents, own and theirs", () => {
   it("Embers: the earned tile and the store door as they were, owner only", () => {
     expect(web.ownProfile).toContain("Earned, all time");
     expect(web.ownProfile).toContain("{profile.embersEarned.toLocaleString()}");
-    expect(web.ownProfile).toContain('href="/profile/store"');
+    expect(web.ownProfile).toContain('href="/shop"');
     expect(web.ownProfile).toMatch(/>\s*Embers shop\s*</);
     expect(web.ownProfile).toContain("{profile.embersBalance.toLocaleString()}");
     expect(web.ownProfile).toContain("to spend");

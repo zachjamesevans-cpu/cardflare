@@ -1976,7 +1976,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                   )
                 ) : item.kind === "pack" ? (
                   <Card key={`pack-${index}`}>
-                    <Muted>In the Embers shop</Muted>
+                    <Muted>In the shop</Muted>
                     <Title>{item.name}</Title>
                     <Body>{item.description}</Body>
                     <Muted>

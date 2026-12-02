@@ -81,12 +81,14 @@ import { ThreadScreen } from "./src/screens/thread";
 import { HandshakeLinkScreen, ScanScreen } from "./src/screens/scan";
 import { SettingsScreen } from "./src/screens/settings";
 import { DeckPasteScreen } from "./src/screens/deck-paste";
-import { StoreScreen } from "./src/screens/store";
+import { ShopScreen } from "./src/screens/shop";
+import type { ShopTab } from "./src/shop-rules";
 import { ProScreen } from "./src/screens/pro";
 import { SignInScreen } from "./src/screens/sign-in";
 import { WelcomeScreen, forgetWelcome, hasSeenWelcome } from "./src/screens/welcome";
 import { onSignedOut, storedAccessToken } from "./src/api";
 import { startProSync } from "./src/pro";
+import { startEmbersSync } from "./src/embers-iap";
 import { ProMark } from "./src/pro-mark";
 import { firstBootError } from "./src/boot-errors";
 import { colors } from "./src/theme";
@@ -282,8 +284,10 @@ export type StackParams = {
   Lab: undefined;
   /** Demo mode's shot list: development builds only (src/demo/demo-mode.ts). */
   DemoShots: undefined;
-  /** The Embers store, the website's /profile/store. */
-  Store: undefined;
+  /** The shop, the website's /shop: Shop, Packs, Locker, Embers. */
+  Shop: { tab?: ShopTab } | undefined;
+  /** The old Embers store's name: lands on the Shop, so old links work. */
+  Store: { tab?: ShopTab } | undefined;
   /** Getting dressed, the website's /profile/customize. Two wands, two
       menus: profile cosmetics or showcase cosmetics. */
   Customize: { area?: "profile" | "showcase" } | undefined;
@@ -1024,6 +1028,8 @@ function AppGates() {
     if (gate !== "open") return;
     void storedAccessToken().then((token) => {
       if (token) void startProSync().catch(() => {});
+      /* Embers bought and never delivered (embers-iap.ts) land too. */
+      if (token) void startEmbersSync().catch(() => {});
     });
   }, [gate]);
 
@@ -1314,11 +1320,14 @@ function AppGates() {
               />
             )}
           </Stack.Screen>
-          <Stack.Screen
-            name="Store"
-            component={StoreScreen}
-            options={{ title: "Embers shop" }}
-          />
+          <Stack.Screen name="Shop" options={{ title: "Shop" }}>
+            {({ route }) => <ShopScreen initialTab={route.params?.tab} />}
+          </Stack.Screen>
+          {/* The Embers store became the Shop; its old name still lands
+              there, so every navigate("Store") and old link works. */}
+          <Stack.Screen name="Store" options={{ title: "Shop" }}>
+            {({ route }) => <ShopScreen initialTab={route.params?.tab} />}
+          </Stack.Screen>
           {/* Customize is a tab of Edit profile now; the old route lands
               on it, so every link to it still works. */}
           <Stack.Screen name="Customize" options={{ title: "Edit profile" }}>

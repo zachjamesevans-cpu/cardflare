@@ -1,6 +1,7 @@
 import { subscriptionFacts } from "@/lib/billing/reconcile";
 import type { StripeSubscriptionObject } from "@/lib/billing/stripe";
 import { verifyStripeSignature } from "@/lib/billing/stripe-webhook";
+import { creditStripeEmbers } from "@/lib/shop/ember-purchases";
 import { notifyTrialChange, trialChangeFor } from "@/lib/billing/trial-alerts";
 import {
   markStripeSubscriptionCanceled,
@@ -39,6 +40,9 @@ type StripeEvent = {
       cancel_at_period_end?: boolean;
       current_period_end?: number | null;
       metadata?: Record<string, string>;
+      payment_status?: string;
+      amount_total?: number | null;
+      currency?: string | null;
     };
     /** Stripe sends the old values of whatever changed, on an update. */
     previous_attributes?: { status?: string };
@@ -96,6 +100,15 @@ export async function POST(request: Request): Promise<Response> {
           event.data.previous_attributes?.status,
         );
         if (change) await notifyTrialChange(change, subscription.metadata.store_id);
+      }
+      break;
+    }
+
+    /* Embers bought on the website (2026-12-03): a one-off payment, so
+       this is the only event that carries it. Not ours: ignored. */
+    case "checkout.session.completed": {
+      if (!(await creditStripeEmbers(event.data.object))) {
+        return new Response("Could not credit the Embers", { status: 500 });
       }
       break;
     }

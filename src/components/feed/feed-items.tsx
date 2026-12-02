@@ -675,7 +675,7 @@ export function Item({
           {affordable ? "" : ` · you have ${item.balance}`}
         </p>
 
-        <Link href="/profile/store" className={buttonStyles("secondary", "sm")}>
+        <Link href="/shop" className={buttonStyles("secondary", "sm")}>
           {affordable ? "Open a pack" : "See the store"}
         </Link>
       </Card>

@@ -43,7 +43,6 @@ const web = {
   notify: read("src/lib/notifications/notify.ts"),
   profile: read("src/app/profile/page.tsx"),
   settings: read("src/app/profile/settings/settings-content.tsx"),
-  embersStore: read("src/app/profile/store/page.tsx"),
   zoom: read("src/components/cards/card-image-zoom.tsx"),
 };
 
@@ -56,7 +55,7 @@ const app = {
   historyScreen: read("mobile/src/screens/trade-history.tsx"),
   logTrade: read("mobile/src/screens/log-trade.tsx"),
   feedCard: read("mobile/src/flare-feed-card.tsx"),
-  embersStore: read("mobile/src/screens/store.tsx"),
+  embersStore: read("mobile/src/screens/shop.tsx") + read("mobile/src/shop-rules.ts"),
   ui: read("mobile/src/ui.tsx"),
   api: read("mobile/src/api.ts"),
 };
@@ -242,9 +241,9 @@ describe("copy the audit sent back", () => {
     expect(web.logTrade).toContain(PLACE);
     expect(app.logTrade).toContain(PLACE);
 
-    const BORDER = "Buying a border unlocks it for your profile and your cards.";
-    expect(web.embersStore).toContain(BORDER);
-    expect(app.embersStore).toContain(BORDER);
+    /* The old store's per-shelf blurbs ("Buying a border unlocks
+       it...") went with it: the shop's words live in shop-rules.ts,
+       twinned for both (tests/unit/shop-web.test.ts). */
 
     /*
      * The zoom's offer is a bar at the FOOT of the panel on both: one

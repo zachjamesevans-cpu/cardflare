@@ -208,7 +208,7 @@ describe("the profile page, top to bottom, on both platforms", () => {
     expect(web.ownProfile).toContain("<ShareProfileButton");
     expect(web.ownProfile).toContain('data-tour="profile:wand"');
     /* The Embers shop is its own icon again, beside the wand. */
-    expect(web.ownProfile).toContain('href="/profile/store"');
+    expect(web.ownProfile).toContain('href="/shop"');
     expect(app.ownProfile).toContain('"settings-outline"');
   });
 

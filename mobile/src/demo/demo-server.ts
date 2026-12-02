@@ -34,6 +34,22 @@ import {
 } from "./demo-support";
 import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./demo-offers";
 import { PEOPLE } from "./demo-people";
+import { EMBER_PACKS } from "../shop-rules";
+import {
+  demoAddEmbers,
+  demoBalance,
+  demoBundlePieces,
+  demoBuyPack,
+  demoGiftsSeen,
+  demoOpenPack,
+  demoOwns,
+  demoPacks,
+  demoShopBuy,
+  demoShopBuyBundle,
+  demoShopFront,
+  demoShopGift,
+  demoShopWish,
+} from "./demo-shop";
 import {
   demoAnswerTrade,
   demoAnswerBinders,
@@ -106,6 +122,31 @@ const droppedOfferings = new Set<string>();
  */
 const wornHere = new Map<string, string | null>();
 const artBySlug = new Map<string, unknown>();
+/* What the real server last said you wear, under wornHere: the shop's
+   "Wearing" ticks and its locker read the two together. */
+const realEquips: Record<string, string | null> = {};
+/* The real wardrobe's cosmetics, by slug, for the shop's Locker. */
+const wardrobeSeen = new Map<string, { slug: string; kind: string; name: string; description: string }>();
+
+/** Everything the real account owns or wears that demo's catalogue lacks. */
+function lockerExtras() {
+  const extras = new Map(wardrobeSeen);
+  for (const [kind, slug] of Object.entries(realEquips)) {
+    if (!slug || extras.has(slug)) continue;
+    const name = slug
+      .split("-")
+      .slice(1)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+    extras.set(slug, { slug, kind, name, description: "" });
+  }
+  return [...extras.values()];
+}
+
+/** What you wear right now in demo mode: the real look, then this session's. */
+function wornNow(): Record<string, string | null> {
+  return { ...realEquips, ...Object.fromEntries(wornHere) };
+}
 
 const isDemoId = (id: string) => id.startsWith("demo-");
 
@@ -239,11 +280,30 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   if (route === "/api/v1/customize" && Array.isArray(body.sections)) {
     const sections = body.sections as {
       kind: string;
-      items: { slug: string; equipped: boolean; art?: unknown }[];
+      items: {
+        slug: string;
+        name?: string;
+        description?: string;
+        equipped: boolean;
+        owned?: boolean;
+        art?: unknown;
+      }[];
     }[];
+    Object.assign(realEquips, body.equips ?? {});
     for (const section of sections) {
       for (const item of section.items) {
         if (item.art) artBySlug.set(item.slug, item.art);
+        if (item.owned || item.equipped) {
+          wardrobeSeen.set(item.slug, {
+            slug: item.slug,
+            kind: section.kind,
+            name: item.name ?? item.slug,
+            description: item.description ?? "",
+          });
+        }
+        /* Demo owns everything but the Fire & Ice drop (demo-shop.ts),
+           so the wardrobe and the shop's locker agree. */
+        item.owned = demoOwns(item.slug);
         if (wornHere.has(section.kind)) item.equipped = item.slug === wornHere.get(section.kind);
       }
     }
@@ -258,7 +318,11 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       stats?: Record<string, number>;
       equips?: Record<string, string | null> | null;
       wear?: Record<string, unknown> | null;
+      embersBalance?: number;
     };
+    Object.assign(realEquips, profile.equips ?? {});
+    /* The shop's balance, so a demo purchase shows everywhere. */
+    profile.embersBalance = demoBalance();
     if (wornHere.size > 0) {
       profile.equips = { ...profile.equips, ...Object.fromEntries(wornHere) };
       const wear: Record<string, unknown> = {
@@ -283,6 +347,11 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
         following: named.length + FOLLOWING_CROWD,
       };
     }
+  }
+
+  /* Packs: the real sets, with demo's own sealed packs to tear open. */
+  if (route === "/api/v1/packs") {
+    return demoPacks(body as Parameters<typeof demoPacks>[0]);
   }
 
   if (route === "/api/v1/hunts" && Array.isArray(body.hunts)) {
@@ -517,8 +586,61 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       if (parts[3] === "people") return { value: demoPeople(parts[2]) };
       if (parts[3] === "binders") return { value: { binders: [] } };
     }
+    /* The shop floor is made up on the phone (demo-shop.ts). */
+    if (route === "/api/v1/shop") return { value: { ok: true, shop: demoShopFront(wornNow(), lockerExtras()) } };
     /* Everything else is real: your profile, your binders, the catalogue. */
     return null;
+  }
+
+  /* --- The shop: every action, answered here ---------------------- */
+  if (route === "/api/v1/shop") {
+    const slug = typeof input.slug === "string" ? input.slug : "";
+    switch (input.action) {
+      case "buy":
+        return ok({ outcome: demoShopBuy(slug) });
+      case "buy-bundle":
+        return ok({ outcome: demoShopBuyBundle(String(input.bundle ?? "")) });
+      case "wish":
+        return ok({ wished: demoShopWish(slug, Boolean(input.wished)) });
+      case "gift":
+        return ok({ outcome: demoShopGift(slug) });
+      case "wear":
+        /* The same overlay Customize writes: the profile wears it too. */
+        if (typeof input.kind === "string") {
+          wornHere.set(input.kind, typeof input.slug === "string" ? input.slug : null);
+        }
+        return ok();
+      case "wear-bundle": {
+        const pieces = demoBundlePieces(String(input.bundle ?? ""));
+        for (const [kind, piece] of pieces) wornHere.set(kind, piece);
+        return { value: { ok: pieces.length > 0 } };
+      }
+      case "gifts-seen":
+        demoGiftsSeen();
+        return ok();
+      default:
+        return ok();
+    }
+  }
+  if (route === "/api/v1/embers/apple") {
+    /* Demo's "purchase": embers-iap.ts never opens StoreKit in demo and
+       sends "demo:<pack id>" here instead, credited on the spot. */
+    const id = String(input.transactionId ?? "").replace(/^demo:/, "");
+    const pack = EMBER_PACKS.find((each) => each.id === id);
+    if (pack) demoAddEmbers(pack.embers);
+    return ok({ embers: pack?.embers ?? 0 });
+  }
+  if (route === "/api/v1/packs") {
+    if (input.action === "buy") {
+      const bought = demoBuyPack(String(input.series ?? ""));
+      if (!bought) return ok({ packs: demoPacks(null).packs });
+      return ok(bought);
+    }
+    if (input.action === "open") {
+      const opened = demoOpenPack(String(input.packId ?? ""));
+      if (opened) return { value: opened };
+    }
+    return ok({ packs: demoPacks(null).packs });
   }
 
   /* --- Writes: never sent ----------------------------------------- */

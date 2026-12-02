@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PRO_ENABLED } from "@/lib/billing/pro-enabled";
+import { SHOP_ENABLED } from "@/lib/shop/shop-enabled";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Flame, Settings, Store, Wand2 } from "lucide-react";
@@ -224,14 +224,14 @@ export default async function ProfilePage({
               {/* The Embers shop, its own icon - the founder: "the embers
                   shop should be its own icon along with the top right
                   icons on profile". */}
-              {PRO_ENABLED ? (
+              {SHOP_ENABLED ? (
                 <Link
-                  href="/profile/store"
-                  title="Embers shop"
+                  href="/shop"
+                  title="Shop"
                   className="flex size-10 items-center justify-center rounded-full border border-border bg-surface/80 text-text-secondary backdrop-blur transition-colors hover:border-border-strong hover:text-text-primary"
                 >
                   <Store className="size-5" aria-hidden="true" />
-                  <span className="sr-only">Embers shop</span>
+                  <span className="sr-only">Shop</span>
                 </Link>
               ) : null}
               {/* The wand: Edit profile, which holds what you wear now
@@ -482,7 +482,7 @@ export default async function ProfilePage({
                         of the profile WERE the profile. This is the
                         door. */}
                     <Link
-                      href="/profile/store"
+                      href="/shop"
                       className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-6 shadow-[var(--shadow-card)] transition-colors hover:border-border-strong"
                     >
                       <span className="flex flex-col gap-1">

@@ -1,0 +1,332 @@
+import { View } from "react-native";
+
+import type { ArtFile } from "./cosmetic-film";
+import { CosmeticCard } from "./cosmetic-card";
+import { WornBackground, WornScene } from "./cosmetic-paint";
+import { PlayerAvatar } from "./player-avatar";
+import type { Rarity, ShopKind } from "./shop-rules";
+import { colors, radius, spacing } from "./theme";
+import { WornBadge, WornName, WornTitle } from "./worn-name";
+
+/**
+ * The shop's drawings (2026-12-03), all made of the parts the profile
+ * already draws with - PlayerAvatar's ring and aura, CosmeticCard's
+ * border, holo and animation, WornScene, WornBackground, WornName - so
+ * what a tile shows is exactly what the profile shows. No art of its
+ * own: the art lives in cosmetic-*.tsx and is drawn here, never redrawn.
+ *
+ * Everything is drawn ON THE VIEWER: their picture in the ring, their
+ * name in the name style, their showcase card in the border. The
+ * founder wanted to "see cosmetics for cool things", and a ring around
+ * a grey dot is not a cool thing.
+ */
+
+/** Who the art is drawn on: the viewer, from their own profile. */
+export interface ShopOwner {
+  playerId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  /** The older avatar frame, drawn as the profile draws it. */
+  frame: string | null;
+  /** A card of theirs to dress, if they have one on show. */
+  cardImage: string | null;
+  /** A dropped-in ring or aura file they wear, by slug. */
+  ringArt?: { slug: string; art: ArtFile } | null;
+  auraArt?: { slug: string; art: ArtFile } | null;
+}
+
+/** Every slot, as the slug worn in it or null. */
+export type Look = Partial<Record<ShopKind, string | null>>;
+
+/** One accent per rarity, from the theme. */
+export const RARITY_COLOR: Record<Rarity, string> = {
+  common: colors.textSecondary,
+  uncommon: colors.success,
+  rare: colors.frost,
+  epic: colors.rose,
+  legendary: colors.gold,
+};
+
+const slot = (look: Look, kind: ShopKind) => look[kind] ?? null;
+
+/**
+ * The whole look, as it will be seen: the scene behind everything, the
+ * avatar wearing its ring and aura, the name in its style with the badge
+ * and the title, and a showcase card on its background wearing its
+ * border, holo and animation. The Try it on preview, the bundle preview
+ * and the locker's pinned preview are all this one drawing.
+ */
+export function LookPreview({
+  owner,
+  look,
+  width,
+  height = 230,
+}: {
+  owner: ShopOwner;
+  look: Look;
+  width: number;
+  height?: number;
+}) {
+  const card = Math.round(Math.min(height * 0.46, width * 0.24));
+  const swatch = { w: Math.round(card * 1.6), h: Math.round((card * 84) / 60) + spacing(5) };
+  const avatar = Math.round(Math.min(height * 0.36, 96));
+  const ring = slot(look, "ring");
+  const aura = slot(look, "aura");
+  const background = slot(look, "background");
+
+  return (
+    <View
+      style={{
+        width,
+        height,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        overflow: "hidden",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-around",
+        paddingHorizontal: spacing(3),
+      }}
+    >
+      {/* The scene plays across the whole panel, behind you. */}
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
+        <WornScene scene={slot(look, "scene")} width={width} height={height} radius={radius.card} />
+      </View>
+
+      <View style={{ alignItems: "center", gap: spacing(1.5), flexShrink: 1 }}>
+        <PlayerAvatar
+          displayName={owner.displayName}
+          seed={owner.playerId}
+          avatarUrl={owner.avatarUrl}
+          frame={owner.frame}
+          ring={ring}
+          aura={aura}
+          ringArt={owner.ringArt && owner.ringArt.slug === ring ? owner.ringArt.art : null}
+          auraArt={owner.auraArt && owner.auraArt.slug === aura ? owner.auraArt.art : null}
+          size={avatar}
+        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
+          <WornName
+            name={owner.displayName}
+            nameplate={slot(look, "nameplate")}
+            fontSize={17}
+            baseStyle={{ fontSize: 17, fontWeight: "800", color: colors.textPrimary }}
+          />
+          <WornBadge badge={slot(look, "badge")} />
+        </View>
+        <WornTitle title={slot(look, "title")} />
+      </View>
+
+      {/* The showcase: a card of yours on its background. */}
+      <View
+        style={{
+          width: swatch.w,
+          height: swatch.h,
+          borderRadius: radius.control,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.canvas,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {background ? (
+          <View style={{ position: "absolute", left: 0, top: 0 }}>
+            <WornBackground background={background} width={swatch.w} height={swatch.h} radius={0} />
+          </View>
+        ) : null}
+        <CosmeticCard
+          imageUrl={owner.cardImage}
+          width={card}
+          frame={null}
+          holo={null}
+          effect={null}
+          border={slot(look, "border")}
+          pattern={slot(look, "pattern")}
+          animation={slot(look, "animation")}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * One cosmetic, drawn where it goes, filling a tile of `width` by
+ * `height`: a ring or aura on your picture, a border, holo or animation
+ * on your card, a scene behind a mini you, a background behind a card,
+ * a name style on your name, a title or badge under it.
+ */
+export function ItemArt({
+  owner,
+  kind,
+  slug,
+  width,
+  height,
+}: {
+  owner: ShopOwner;
+  kind: ShopKind;
+  slug: string;
+  width: number;
+  height: number;
+}) {
+  const box = {
+    width,
+    height,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    overflow: "hidden" as const,
+  };
+
+  if (kind === "ring" || kind === "aura") {
+    const size = Math.round(Math.min(width, height) * 0.58);
+    return (
+      <View style={box}>
+        <PlayerAvatar
+          displayName={owner.displayName}
+          seed={owner.playerId}
+          avatarUrl={owner.avatarUrl}
+          ring={kind === "ring" ? slug : null}
+          aura={kind === "aura" ? slug : null}
+          /* A dropped-in ring or aura is a file, not catalogue art. */
+          ringArt={kind === "ring" && owner.ringArt?.slug === slug ? owner.ringArt.art : null}
+          auraArt={kind === "aura" && owner.auraArt?.slug === slug ? owner.auraArt.art : null}
+          size={size}
+        />
+      </View>
+    );
+  }
+
+  if (kind === "border" || kind === "pattern" || kind === "animation") {
+    const card = Math.round(Math.min(width * 0.5, ((height - spacing(3)) * 60) / 84));
+    return (
+      <View style={box}>
+        <CosmeticCard
+          imageUrl={owner.cardImage}
+          width={card}
+          frame={null}
+          holo={null}
+          effect={null}
+          border={kind === "border" ? slug : null}
+          pattern={kind === "pattern" ? slug : null}
+          animation={kind === "animation" ? slug : null}
+        />
+      </View>
+    );
+  }
+
+  if (kind === "background") {
+    const card = Math.round(((height * 0.62) * 60) / 84);
+    return (
+      <View style={box}>
+        <View style={{ position: "absolute", left: 0, top: 0 }}>
+          <WornBackground background={slug} width={width} height={height} radius={0} />
+        </View>
+        <CosmeticCard imageUrl={owner.cardImage} width={card} frame={null} holo={null} effect={null} />
+      </View>
+    );
+  }
+
+  if (kind === "scene") {
+    const size = Math.round(Math.min(width, height) * 0.4);
+    return (
+      <View style={box}>
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
+          <WornScene scene={slug} width={width} height={height} radius={0} />
+        </View>
+        <PlayerAvatar
+          displayName={owner.displayName}
+          seed={owner.playerId}
+          avatarUrl={owner.avatarUrl}
+          size={size}
+        />
+      </View>
+    );
+  }
+
+  /* Name styles, titles and badges: on your name, as the profile has them. */
+  return (
+    <View style={[box, { gap: spacing(1.5), paddingHorizontal: spacing(2) }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
+        <WornName
+          name={owner.displayName}
+          nameplate={kind === "nameplate" ? slug : null}
+          fontSize={kind === "nameplate" ? 22 : 16}
+          baseStyle={{
+            fontSize: kind === "nameplate" ? 22 : 16,
+            fontWeight: "800",
+            color: kind === "nameplate" ? colors.textPrimary : colors.textSecondary,
+          }}
+        />
+        {kind === "badge" ? <WornBadge badge={slug} /> : null}
+      </View>
+      {kind === "title" ? <WornTitle title={slug} /> : null}
+    </View>
+  );
+}
+
+/**
+ * A bundle's art, layered: its scene behind everything, a card of yours
+ * wearing its border leaning in at the back, and you in front wearing
+ * its ring and aura. Discord's bundle tile, made of the real pieces.
+ */
+export function BundleArt({
+  owner,
+  pieces,
+  width,
+  height,
+}: {
+  owner: ShopOwner;
+  pieces: { kind: ShopKind; slug: string }[];
+  width: number;
+  height: number;
+}) {
+  const of = (kind: ShopKind) => pieces.find((piece) => piece.kind === kind)?.slug ?? null;
+  const card = Math.round(height * 0.5 * (60 / 84));
+  const avatar = Math.round(Math.min(width, height) * 0.4);
+  return (
+    <View
+      style={{
+        width,
+        height,
+        overflow: "hidden",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-evenly",
+      }}
+    >
+      {of("background") ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
+          <WornBackground background={of("background")} width={width} height={height} radius={0} />
+        </View>
+      ) : null}
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
+        <WornScene scene={of("scene")} width={width} height={height} radius={0} />
+      </View>
+      <View style={{ marginTop: height * 0.18 }}>
+        <PlayerAvatar
+          displayName={owner.displayName}
+          seed={owner.playerId}
+          avatarUrl={owner.avatarUrl}
+          ring={of("ring")}
+          aura={of("aura")}
+          size={avatar}
+        />
+      </View>
+      <View style={{ marginBottom: height * 0.12, transform: [{ rotate: "8deg" }] }}>
+        <CosmeticCard
+          imageUrl={owner.cardImage}
+          width={card}
+          frame={null}
+          holo={null}
+          effect={null}
+          border={of("border")}
+          pattern={of("pattern")}
+          animation={of("animation")}
+        />
+      </View>
+    </View>
+  );
+}

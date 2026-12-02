@@ -35,7 +35,8 @@ const web = {
   settings: read("src/app/profile/settings/settings-content.tsx"),
   ownProfile: read("src/app/profile/page.tsx"),
   storePage: read("src/app/s/[storeId]/page.tsx"),
-  embersStore: read("src/app/profile/store/page.tsx"),
+  /* The shop (2026-12-03): the page and the words it draws. */
+  embersStore: read("src/app/shop/page.tsx") + read("src/lib/shop/shop-rules.ts"),
   adminReports: read("src/app/admin/reports/page.tsx"),
   reportQueue: read("src/components/admin/report-queue.tsx"),
   feedTile: read("src/components/feed/feed-tile.tsx"),
@@ -55,7 +56,7 @@ const app = {
   settings: read("mobile/src/screens/settings.tsx"),
   ownProfile: read("mobile/src/screens/profile.tsx"),
   storePage: read("mobile/src/screens/store-profile.tsx"),
-  embersStore: read("mobile/src/screens/store.tsx"),
+  embersStore: read("mobile/src/screens/shop.tsx") + read("mobile/src/shop-rules.ts"),
   api: read("mobile/src/api.ts"),
 };
 

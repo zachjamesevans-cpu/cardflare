@@ -79,18 +79,40 @@ const AURA_SHAPES = new Set([
   "bubble",
   "bolt",
   "shard",
+  "ember",
+  "crystal",
 ]);
 
 const AURA_CURATION = {
-  "aura-sparks": { colors: ["#ffd27a", "#ff8c2e"], count: 14, scale: 0.035 },
+  /* Fire & Ice (2026-12): flame-tongue embers, alternately orange and
+     white-hot, a few more of them and a touch bigger. */
+  "aura-sparks": { colors: ["#ff7a24", "#ffe7a3"], count: 18, scale: 0.042 },
   "aura-bubbles": { colors: ["#bfe4ff", "#eaf7ff"], count: 11, scale: 0.05 },
   "aura-hearts": { colors: ["#ff8fb1", "#ffd0dd"], count: 10, scale: 0.045 },
   "aura-sakura": { colors: ["#f59ac0", "#ffd3e3"], count: 16, scale: 0.055 },
   "aura-holo-shards": { colors: ["#a5b4fc", "#7fe3d4"], count: 12, scale: 0.04 },
-  "aura-snow": { colors: ["#eaf7ff", "#bfe4ff"], count: 14, scale: 0.035 },
+  /* Fire & Ice: six-armed crystals, white and glacier blue. */
+  "aura-snow": { colors: ["#f4fbff", "#a9dcff"], count: 16, scale: 0.045 },
   "aura-stars": { colors: ["#ffe08a", "#fff6d5"], count: 13, scale: 0.035 },
   "aura-static": { colors: ["#a5b4fc", "#eaf7ff"], count: 16, scale: 0.028 },
 };
+
+/**
+ * Borders whose edge-only `::after` overlay the app draws.
+ *
+ * The web layers some borders' glints, frost and molten seams on an
+ * `::after` masked to the edge band. The app paints that overlay with
+ * the holo-pattern renderer, masked to the same band - but only for the
+ * borders listed here, each checked on a phone when it was added, so
+ * that Lightning, Galaxy and the rest keep drawing exactly as they did
+ * until somebody looks at theirs. The Fire & Ice drop (2026-12) is the
+ * first three.
+ */
+const BORDER_OVERLAYS = new Set([
+  "border-holographic-chrome",
+  "border-ice",
+  "border-lava-cracks",
+]);
 
 /* ---------------------------------------------------------------- */
 /* A very small CSS reader                                           */
@@ -566,6 +588,15 @@ function borders() {
         })()
       : null;
 
+    /* The edge-only overlay, for a border that has been checked. */
+    const overlaySel = `.cfa-${slug}::after`;
+    const overlay = BORDER_OVERLAYS.has(slug)
+      ? {
+          layers: paintStack(overlaySel),
+          motion: motionOf(decl(overlaySel, "animation")),
+        }
+      : null;
+
     out[slug] = {
       base: paint,
       glow,
@@ -573,6 +604,7 @@ function borders() {
       motion,
       spread,
       textures,
+      ...(overlay ? { overlay } : {}),
     };
   }
   return out;
@@ -1408,7 +1440,9 @@ export type AuraShape =
   | "flake"
   | "bubble"
   | "bolt"
-  | "shard";
+  | "shard"
+  | "ember"
+  | "crystal";
 
 /** One ring's art. \`spinSeconds\` null means it does not turn. */
 export interface RingArt {
@@ -1483,6 +1517,12 @@ export interface BorderArt {
    * border on a phone is a fact in the data instead of a surprise.
    */
   textures: string[];
+  /**
+   * The web's edge-only \`::after\` (glints, frost, molten seams),
+   * bottom layer first, drawn masked to the edge band. Present only for
+   * the borders the generator's BORDER_OVERLAYS lists.
+   */
+  overlay?: { layers: PaintLayer[]; motion: BorderMotion | null };
 }
 
 export const RING_ART: Record<string, RingArt> = ${literal(RING)};

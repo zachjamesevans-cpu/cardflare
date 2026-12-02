@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { PRO_ENABLED } from "../pro-enabled";
+import { SHOP_ENABLED } from "../shop-enabled";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -102,7 +103,7 @@ export function EditProfileScreen({ initialTab = "profile" }: { initialTab?: Edi
   const [chosenTab, setTab] = useState<EditTab>(initialTab);
   /* Look and Showcase dress you in the shop's cosmetics: hidden with
      it while Pro is off (pro-enabled.ts), so it is Profile alone. */
-  const tab: EditTab = PRO_ENABLED ? chosenTab : "profile";
+  const tab: EditTab = SHOP_ENABLED ? chosenTab : "profile";
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
@@ -261,7 +262,7 @@ export function EditProfileScreen({ initialTab = "profile" }: { initialTab?: Edi
       }}
     >
       {/* The tabs. */}
-      {PRO_ENABLED ? (
+      {SHOP_ENABLED ? (
       <View
         accessibilityRole="tablist"
         style={{
@@ -342,7 +343,7 @@ export function EditProfileScreen({ initialTab = "profile" }: { initialTab?: Edi
             auraArt={shown.wear?.auraArt ?? null}
             size={CIRCLE}
           />
-          {PRO_ENABLED ? (
+          {SHOP_ENABLED ? (
           <Tap
             onPress={() => setTab("look")}
             accessibilityLabel="Avatar effects"

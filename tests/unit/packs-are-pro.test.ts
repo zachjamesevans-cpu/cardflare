@@ -32,11 +32,11 @@ describe("buying a pack", () => {
     expect(read("src/components/packs/pack-shop.tsx")).toContain(
       "Packs are Pro · See Pro",
     );
-    expect(read("src/app/profile/store/page.tsx")).toContain("pro={canWear}");
+    expect(read("src/app/shop/page.tsx")).toContain("pro={canWear}");
     expect(read("mobile/src/pack-shop.tsx")).toContain(
       '<Button label="Packs are Pro" onPress={onPro} />',
     );
-    expect(read("mobile/src/screens/store.tsx")).toContain(
+    expect(read("mobile/src/screens/shop.tsx")).toContain(
       'onPro={() => navigation.navigate("Pro")}',
     );
   });

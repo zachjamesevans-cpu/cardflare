@@ -9,6 +9,7 @@ import type { RoomTimerWire } from "./room-timer-wire";
 
 import { API_BASE } from "./config";
 import type { ArtFile } from "./cosmetic-film";
+import type { EmberPack, Rarity, ShopKind } from "./shop-rules";
 import { demoReady, demoOn, forgetDemo, noteAdmin } from "./demo/demo-mode";
 import { demoAnswer, demoSaw } from "./demo/demo-server";
 import type { BinderCoverId } from "./binder-covers";
@@ -5651,4 +5652,147 @@ export const answerTradeOffer = (
     "POST",
     `/api/v1/offers/${encodeURIComponent(offerId)}`,
     answer,
+  );
+
+/* ------------------------------------------------------------------ */
+/* The shop (2026-12-03): drops, bundles, the locker, Embers for money */
+/* ------------------------------------------------------------------ */
+
+
+/** One cosmetic on the shop floor or in the locker: the server's ShopItem. */
+export interface ShopItem {
+  slug: string;
+  kind: ShopKind;
+  name: string;
+  description: string;
+  price: number;
+  rarity: Rarity;
+  owned: boolean;
+  wished: boolean;
+  /** Worn right now. */
+  worn: boolean;
+  /** Part of a drop: "new". */
+  isNew: boolean;
+  dropSlug: string | null;
+  sortOrder: number;
+  /** Lifetime-earned Embers needed before it can be bought, or null. */
+  requiresEarned: number | null;
+}
+
+export interface ShopBundle {
+  slug: string;
+  name: string;
+  tagline: string;
+  dropSlug: string | null;
+  items: string[];
+  /** What it costs YOU, less what you already own of it. 0 = all owned. */
+  price: number;
+  /** What the pieces you still need would cost one by one. */
+  fullPrice: number;
+  owned: boolean;
+}
+
+export interface ShopDrop {
+  slug: string;
+  name: string;
+  tagline: string;
+  endsAt: string | null;
+  bundles: string[];
+  items: string[];
+}
+
+export interface ShopGift {
+  id: string;
+  fromName: string;
+  slug: string;
+  name: string;
+  note: string | null;
+  at: string;
+}
+
+export interface ShopFront {
+  balance: number;
+  earned: number;
+  drop: ShopDrop | null;
+  bundles: ShopBundle[];
+  /** What is for sale. */
+  items: ShopItem[];
+  /** What the player can wear: everything they own, free ones too. */
+  locker: ShopItem[];
+  emberPacks: EmberPack[];
+  /** Gifts not yet seen, newest first. */
+  gifts: ShopGift[];
+}
+
+export type ShopBuyOutcome =
+  | "bought"
+  | "owned"
+  | "too-expensive"
+  | "locked"
+  | "not-for-sale"
+  | "not-allowed"
+  | "failed";
+
+export type GiftOutcome =
+  | "sent"
+  | "they-own-it"
+  | "too-expensive"
+  | "not-for-sale"
+  | "not-allowed"
+  | "failed";
+
+/** The whole floor for this player: GET /api/v1/shop. */
+export const getShop = () =>
+  call<{ ok: true; shop: ShopFront }>("GET", "/api/v1/shop").then((r) => r.shop);
+
+export const shopBuy = (slug: string) =>
+  call<{ ok: true; outcome: ShopBuyOutcome }>("POST", "/api/v1/shop", {
+    action: "buy",
+    slug,
+  });
+
+export const shopBuyBundle = (bundle: string) =>
+  call<{ ok: true; outcome: ShopBuyOutcome }>("POST", "/api/v1/shop", {
+    action: "buy-bundle",
+    bundle,
+  });
+
+/** The heart. Answers whether it is wished now. */
+export const shopWish = (slug: string, wished: boolean) =>
+  call<{ ok: true; wished: boolean }>("POST", "/api/v1/shop", {
+    action: "wish",
+    slug,
+    wished,
+  });
+
+export const shopGift = (slug: string, to: string, note: string | null) =>
+  call<{ ok: true; outcome: GiftOutcome }>("POST", "/api/v1/shop", {
+    action: "gift",
+    slug,
+    to,
+    note,
+  });
+
+/** Wear one cosmetic, or take a kind off with null. */
+export const shopWear = (kind: ShopKind, slug: string | null) =>
+  call<{ ok: boolean }>("POST", "/api/v1/shop", { action: "wear", kind, slug });
+
+/** "Wear the set": every owned piece of a bundle, each in its slot. */
+export const shopWearBundle = (bundle: string) =>
+  call<{ ok: boolean }>("POST", "/api/v1/shop", { action: "wear-bundle", bundle });
+
+/** The gift banner, dismissed. */
+export const shopGiftsSeen = () =>
+  call<{ ok: true }>("POST", "/api/v1/shop", { action: "gifts-seen" });
+
+/**
+ * A StoreKit Embers purchase, handed to the server by its transaction
+ * id. A POKE like syncApplePurchase: the server asks Apple what the
+ * transaction is and credits the pack once.
+ */
+export const confirmAppleEmbers = (transactionId: string) =>
+  call<{ ok: boolean; embers?: number; reason?: string }>(
+    "POST",
+    "/api/v1/embers/apple",
+    { transactionId },
   );

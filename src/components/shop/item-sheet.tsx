@@ -1,0 +1,305 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Gift, Heart, Loader2 } from "lucide-react";
+
+import { Button, buttonStyles } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
+import type { ShopBuyOutcome, ShopItem } from "@/lib/shop/shop";
+import {
+  buyShopItemAction,
+  giftShopItemAction,
+  wearShopItemAction,
+} from "@/lib/shop/shop-actions";
+import {
+  ADD_WISH,
+  boughtLine,
+  buyLabel,
+  CANNOT_GIFT,
+  GET_EMBERS,
+  GIFT,
+  GIFT_NOTE,
+  giftSentLine,
+  KIND_SINGULAR,
+  lockedLine,
+  NOT_ENOUGH,
+  NOT_FOR_SALE,
+  OWNED,
+  PREVIEW_NOTE,
+  RARITY_LABEL,
+  REMOVE_WISH,
+  SEND_GIFT,
+  TAKE_OFF,
+  THEY_OWN_IT,
+  TRY_AGAIN,
+  TRY_IT_ON,
+  WEAR,
+  WEARING,
+} from "@/lib/shop/shop-rules";
+import { GiftPicker, type GiftPerson } from "./gift-picker";
+import { LookPreview } from "./look-preview";
+import { Price } from "./price";
+import { RARITY_TEXT } from "./rarity";
+import { wearing, type ArtMap, type Look, type ShopOwner } from "./types";
+
+type Note = { tone: "good" | "bad"; text: string; embersLink?: boolean } | null;
+
+/** What a buy came back with, said plainly. */
+function buyNote(outcome: ShopBuyOutcome, item: ShopItem): Note {
+  switch (outcome) {
+    case "bought":
+    case "owned":
+      return { tone: "good", text: boughtLine(item.name) };
+    case "too-expensive":
+      return { tone: "bad", text: NOT_ENOUGH, embersLink: true };
+    case "locked":
+      return { tone: "bad", text: lockedLine(item.requiresEarned ?? 0) };
+    case "not-for-sale":
+      return { tone: "bad", text: NOT_FOR_SALE };
+    default:
+      return { tone: "bad", text: TRY_AGAIN };
+  }
+}
+
+/**
+ * One cosmetic, up close: tried on the viewer, with Buy, Wear, the
+ * wishlist heart and Gift. Nothing is worn by looking; the preview is
+ * the viewer's current look with this one piece swapped in.
+ */
+export function ItemSheet({
+  item,
+  owner,
+  look,
+  art,
+  wished,
+  onWish,
+  startWithGift = false,
+  onClose,
+}: {
+  item: ShopItem | null;
+  owner: ShopOwner;
+  look: Look;
+  art: ArtMap;
+  wished: boolean;
+  onWish: (slug: string, wished: boolean) => void;
+  startWithGift?: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet
+      open={item !== null}
+      onClose={onClose}
+      title={item?.name ?? ""}
+      className="w-[min(96vw,32rem)]"
+    >
+      {item && (
+        /* Keyed so a fresh item starts with a fresh sheet. */
+        <ItemBody
+          key={item.slug}
+          item={item}
+          owner={owner}
+          look={look}
+          art={art}
+          wished={wished}
+          onWish={onWish}
+          startWithGift={startWithGift}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function ItemBody({
+  item,
+  owner,
+  look,
+  art,
+  wished,
+  onWish,
+  startWithGift,
+}: {
+  item: ShopItem;
+  owner: ShopOwner;
+  look: Look;
+  art: ArtMap;
+  wished: boolean;
+  onWish: (slug: string, wished: boolean) => void;
+  startWithGift: boolean;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [note, setNote] = useState<Note>(null);
+  /* Ownership and wearing, ahead of the refreshed page. */
+  const [ownedNow, setOwnedNow] = useState(item.owned);
+  const [wornNow, setWornNow] = useState(look[item.kind] === item.slug);
+  const [gifting, setGifting] = useState(startWithGift);
+  const [to, setTo] = useState<GiftPerson | null>(null);
+  const [giftNote, setGiftNote] = useState("");
+
+  const buy = () =>
+    startTransition(async () => {
+      setNote(null);
+      const outcome = await buyShopItemAction(item.slug);
+      setNote(buyNote(outcome, item));
+      if (outcome === "bought" || outcome === "owned") setOwnedNow(true);
+      router.refresh();
+    });
+
+  const wear = (on: boolean) =>
+    startTransition(async () => {
+      setNote(null);
+      const done = await wearShopItemAction(item.kind, on ? item.slug : null);
+      if (done) setWornNow(on);
+      else setNote({ tone: "bad", text: TRY_AGAIN });
+      router.refresh();
+    });
+
+  const send = () => {
+    if (!to) return;
+    startTransition(async () => {
+      setNote(null);
+      const outcome = await giftShopItemAction(
+        item.slug,
+        to.playerId,
+        giftNote.trim() || null,
+      );
+      if (outcome === "sent") {
+        setNote({ tone: "good", text: giftSentLine(to.displayName, item.name) });
+        setGifting(false);
+        setTo(null);
+        setGiftNote("");
+        router.refresh();
+      } else if (outcome === "they-own-it") setNote({ tone: "bad", text: THEY_OWN_IT });
+      else if (outcome === "too-expensive")
+        setNote({ tone: "bad", text: NOT_ENOUGH, embersLink: true });
+      else if (outcome === "not-allowed") setNote({ tone: "bad", text: CANNOT_GIFT });
+      else if (outcome === "not-for-sale") setNote({ tone: "bad", text: NOT_FOR_SALE });
+      else setNote({ tone: "bad", text: TRY_AGAIN });
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+          {TRY_IT_ON}
+        </p>
+        <LookPreview
+          owner={owner}
+          look={wearing(look, [{ kind: item.kind, slug: item.slug }])}
+          art={art}
+        />
+        <p className="text-xs text-text-muted">{PREVIEW_NOTE}</p>
+      </div>
+
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-xl font-bold text-text-primary">{item.name}</h2>
+          <p className="text-sm">
+            <span className={cn("font-semibold", RARITY_TEXT[item.rarity])}>
+              {RARITY_LABEL[item.rarity]}
+            </span>
+            <span className="text-text-muted"> · {KIND_SINGULAR[item.kind]}</span>
+          </p>
+        </div>
+        {ownedNow ? (
+          <span className="shrink-0 text-sm font-semibold text-text-secondary">
+            {wornNow ? WEARING : OWNED}
+          </span>
+        ) : (
+          <Price price={item.price} className="shrink-0 text-lg" />
+        )}
+      </div>
+
+      {item.description && (
+        <p className="text-sm text-text-secondary">{item.description}</p>
+      )}
+
+      {note && (
+        <p
+          role="status"
+          className={cn(
+            "rounded-[var(--radius-control)] border px-3 py-2 text-sm font-semibold",
+            note.tone === "good"
+              ? "border-success/40 bg-success/10 text-success"
+              : "border-warning/40 bg-warning/10 text-warning",
+          )}
+        >
+          {note.text}{" "}
+          {note.embersLink && (
+            <Link href="/shop?tab=embers" className="underline underline-offset-4">
+              {GET_EMBERS}
+            </Link>
+          )}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {ownedNow ? (
+          <Button
+            type="button"
+            className="flex-1"
+            disabled={pending}
+            onClick={() => wear(!wornNow)}
+            variant={wornNow ? "secondary" : "primary"}
+          >
+            {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            {wornNow ? TAKE_OFF : WEAR}
+          </Button>
+        ) : (
+          <Button type="button" className="flex-1" disabled={pending} onClick={buy}>
+            {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            {buyLabel(item.price)}
+          </Button>
+        )}
+        <button
+          type="button"
+          aria-pressed={wished}
+          aria-label={wished ? REMOVE_WISH : ADD_WISH}
+          onClick={() => onWish(item.slug, !wished)}
+          className={cn(buttonStyles("secondary", "md"), "px-3.5")}
+        >
+          <Heart
+            className={cn(
+              "size-5",
+              wished ? "fill-rose text-rose" : "text-text-secondary",
+            )}
+            aria-hidden="true"
+          />
+        </button>
+        <button
+          type="button"
+          aria-expanded={gifting}
+          onClick={() => setGifting((open) => !open)}
+          className={buttonStyles("secondary", "md")}
+        >
+          <Gift className="size-4" aria-hidden="true" />
+          {GIFT}
+        </button>
+      </div>
+
+      {gifting && (
+        <div className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-border bg-elevated/50 p-3">
+          <GiftPicker picked={to} onPick={setTo} />
+          <label className="flex flex-col gap-1 text-sm text-text-secondary">
+            <span className="sr-only">{GIFT_NOTE}</span>
+            <input
+              value={giftNote}
+              maxLength={140}
+              onChange={(event) => setGiftNote(event.target.value)}
+              placeholder={GIFT_NOTE}
+              className="h-10 rounded-[var(--radius-control)] border border-border bg-surface px-3 text-text-primary placeholder:text-text-muted"
+            />
+          </label>
+          <Button type="button" disabled={!to || pending} onClick={send}>
+            <Gift className="size-4" aria-hidden="true" />
+            {SEND_GIFT} · {item.price.toLocaleString("en-US")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

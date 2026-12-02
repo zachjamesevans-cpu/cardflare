@@ -254,7 +254,7 @@ describe("back is a plain chevron on a player's pages", () => {
        drops unsaved picks. */
     "src/components/players/look-draft.tsx",
     "src/app/profile/settings/settings-content.tsx",
-    "src/app/profile/store/page.tsx",
+    "src/app/shop/page.tsx",
     "src/app/profile/binders/[binderId]/page.tsx",
     "src/app/profile/password/page.tsx",
     "src/app/cards/[cardId]/page.tsx",

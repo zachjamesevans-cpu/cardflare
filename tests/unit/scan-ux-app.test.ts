@@ -417,7 +417,7 @@ describe("the PRO mark", () => {
   const files = {
     pro: read("mobile/src/screens/pro.tsx"),
     settings: read("mobile/src/screens/settings.tsx"),
-    store: read("mobile/src/screens/store.tsx"),
+    store: read("mobile/src/shop-sheets.tsx"),
     customize: read("mobile/src/screens/customize.tsx"),
     editProfile: read("mobile/src/screens/edit-profile.tsx"),
     trades: read("mobile/src/trade-history.tsx"),
