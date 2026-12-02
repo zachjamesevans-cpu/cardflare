@@ -2399,7 +2399,7 @@ export interface PeekProfile {
     holo: string | null;
     /** The owner's caption, or null. Absent from an older server. */
     note?: string | null;
-    /** The card's own dressing; a kind left out wears `equips`. */
+    /** The card's own dressing; a kind left out is None. */
     dress?: CardDress;
   }[];
 }

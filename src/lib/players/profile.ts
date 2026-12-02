@@ -13,7 +13,7 @@ import {
   wearingNeedsPro,
   type Equipped,
 } from "./cosmetics";
-import { avatarWearFor, setEquip } from "./equips";
+import { avatarWearFor } from "./equips";
 import { SHOWCASE_NOTE_MAX } from "./showcase-note";
 import {
   CARD_DRESS_KINDS,
@@ -922,9 +922,15 @@ export async function dressShowcaseKind(
 }
 
 /**
- * Apply to all cards: these become the profile's border, holo and
- * animation, and every card's own picks are cleared so the whole
- * showcase wears them - and a card added later does too.
+ * Apply to all cards: these border, holo and animation picks are
+ * written into every showcase card's own `dress`. The profile's own
+ * equips are not touched - a showcase card wears only what it was
+ * given (showcase-dress.ts wornOnCard), so a card added later starts
+ * plain. The founder (2026-12-02): "it still is defaulting to showing
+ * the hearts on my cards automatically."
+ *
+ * Every slug goes through the same test as one row on one card: in the
+ * catalogue, of that kind, owned, and wearable on this tier.
  */
 export async function dressWholeShowcase(
   playerId: string,
@@ -932,18 +938,36 @@ export async function dressWholeShowcase(
 ): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
 
+  const admin = getSupabaseAdmin();
+  const owned = await ownedCosmetics(playerId);
+  const dress: Record<CardDressKind, string | null> = {
+    border: null,
+    pattern: null,
+    animation: null,
+  };
   for (const kind of CARD_DRESS_KINDS) {
-    const outcome = await setEquip(playerId, kind, look[kind] ?? null);
-    if (outcome !== "equipped" && outcome !== "cleared") return false;
+    const slug = look[kind] ?? null;
+    if (slug !== null) {
+      const { data: item } = await admin
+        .from("cosmetics")
+        .select("slug, kind, cost_embers, status")
+        .eq("slug", slug)
+        .eq("kind", kind)
+        .maybeSingle();
+      if (!item) return false;
+      if (!ownsCosmetic(item, owned)) return false;
+      if (wearingNeedsPro(item) && !(await tierMayWear(playerId))) return false;
+    }
+    dress[kind] = slug;
   }
 
-  const { error } = await getSupabaseAdmin()
+  const { error } = await admin
     .from("player_showcase")
-    .update({ dress: {} })
+    .update({ dress })
     .eq("player_id", playerId);
 
   if (error) {
-    console.error("Could not clear the cards' own dressing", error);
+    console.error("Could not dress every showcase card", error);
     return false;
   }
   return true;

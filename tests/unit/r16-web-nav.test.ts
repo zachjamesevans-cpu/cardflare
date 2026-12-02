@@ -166,7 +166,7 @@ describe("search", () => {
       'const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;',
     );
     expect(web.search).toContain(
-      "onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, game))",
+      "onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, inGame))",
     );
     expect(web.search).toContain(
       "onlyPlayers || adding ? none<FoundStore>() : quietly(searchStoresAction(text))",
@@ -174,7 +174,12 @@ describe("search", () => {
   });
 
   it("shows the recent searches before typing, with a Clear", () => {
-    inOrder(web.search, ["{!typing && recent.length > 0 && (", ">", "Recent", "Clear"]);
+    inOrder(web.search, [
+      "{!typing && !picking && recent.length > 0 && (",
+      ">",
+      "Recent",
+      "Clear",
+    ]);
     expect(web.search).toContain("onClick={clearRecent}");
     expect(web.search).toContain("onClick={() => search(item)}");
     /* Remembered when a result is opened or the field submitted. */

@@ -78,12 +78,24 @@ type Answer<T> =
 export function SearchLabScreen({
   adding = false,
   bottomInset,
+  onPickCard,
 }: {
   /** As "Add cards" in the composer (add-cards.tsx): cards only. */
   adding?: boolean;
   /** Room to keep clear at the foot, where the tab bar would be. */
   bottomInset?: number;
+  /**
+   * Pick a card rather than open it: the Showcase's "Add a card"
+   * (add-to-showcase.tsx). Cards only, a tap on a result hands back the
+   * card and the printing on show, and a game's tile chooses that game
+   * here instead of leaving for its hub. The website's EverythingSearch
+   * takes the same `onPickCard`.
+   */
+  onPickCard?: (cardId: string, printingId: string | null) => void;
 } = {}) {
+  const picking = onPickCard !== undefined;
+  /* Players and stores are not something a Flare or a showcase holds. */
+  const cardsOnly = adding || picking;
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const tabBar = useTabBarInset();
   const tabInset = bottomInset ?? tabBar;
@@ -142,8 +154,12 @@ export function SearchLabScreen({
          All is everything. Names ranked by how well they match. */
       const [found, people, places] = await Promise.allSettled([
         kind ? Promise.resolve({ cards: [] as CardHit[] }) : searchCards(words, inGame),
-        kind === "stores" || inGame ? Promise.resolve({ players: [] }) : searchPlayersByName(words),
-        kind === "people" || inGame ? Promise.resolve({ stores: [] }) : searchStores(words),
+        kind === "stores" || inGame || cardsOnly
+          ? Promise.resolve({ players: [] })
+          : searchPlayersByName(words),
+        kind === "people" || inGame || cardsOnly
+          ? Promise.resolve({ stores: [] })
+          : searchStores(words),
       ]);
       if (ticket !== asked.current) return;
       setCards(
@@ -164,7 +180,7 @@ export function SearchLabScreen({
           : [],
       );
     },
-    [],
+    [cardsOnly],
   );
 
   useEffect(() => {
@@ -189,7 +205,11 @@ export function SearchLabScreen({
     setGame(null);
   };
 
-  const open = (card: RecentCard) => {
+  const open = (card: RecentCard, printingId: string | null = null) => {
+    if (onPickCard) {
+      onPickCard(card.cardId, printingId);
+      return;
+    }
     void rememberCard(card).then(setRecent);
     navigation.navigate("Card", { cardId: card.cardId });
   };
@@ -245,12 +265,13 @@ export function SearchLabScreen({
             ref={field}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search cards, players, stores"
+            placeholder={picking ? "Find a card to add" : "Search cards, players, stores"}
             placeholderTextColor={colors.textMuted}
             returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
-            accessibilityLabel="Search cards, players and stores"
+            autoFocus={picking}
+            accessibilityLabel={picking ? "Search cards" : "Search cards, players and stores"}
             style={{
               flex: 1,
               color: colors.textPrimary,
@@ -272,9 +293,9 @@ export function SearchLabScreen({
 
       <GameChips
         game={game}
-        only={adding ? null : scope}
+        only={cardsOnly ? null : scope}
         onChoose={choose}
-        onOnly={adding ? undefined : chooseOnly}
+        onOnly={cardsOnly ? undefined : chooseOnly}
       />
 
       {searching ? (
@@ -283,9 +304,9 @@ export function SearchLabScreen({
           tile={tile}
           query={text}
           game={game}
-          only={adding ? null : scope}
-          players={adding ? [] : players}
-          stores={adding ? [] : stores}
+          only={cardsOnly ? null : scope}
+          players={cardsOnly ? [] : players}
+          stores={cardsOnly ? [] : stores}
           onOpen={open}
           onAllGames={() => choose(null)}
           onSeeAll={chooseOnly}
@@ -295,7 +316,10 @@ export function SearchLabScreen({
         />
       ) : (
         <>
-          {recent.length > 0 ? (
+          {/* Picking for the showcase: a recent card is kept without its
+              printing, and a card put up with none shows no picture, so
+              the list waits for a search. */}
+          {recent.length > 0 && !picking ? (
             <View style={{ gap: spacing(3) }}>
               <Heading
                 title="Recently viewed"
@@ -348,7 +372,15 @@ export function SearchLabScreen({
                   /* Its hub: most hunted, price moves, most searched
                      (game-hub.tsx). "Search Lorcana" there comes back
                      here with the game chosen. */
-                  onPress={() => navigation.navigate("GameHub", { game: entry.slug })}
+                  onPress={() => {
+                    if (picking) {
+                      if (!entry.catalog) return;
+                      choose(entry.slug);
+                      field.current?.focus();
+                      return;
+                    }
+                    navigation.navigate("GameHub", { game: entry.slug });
+                  }}
                 />
               ))}
             </View>
@@ -545,7 +577,8 @@ function Results({
   only: "people" | "stores" | null;
   players: FoundPlayer[];
   stores: FoundStore[];
-  onOpen: (card: RecentCard) => void;
+  /** A result tapped, with the printing whose art it showed. */
+  onOpen: (card: RecentCard, printingId: string | null) => void;
   onAllGames: () => void;
   onSeeAll: (kind: "people" | "stores") => void;
   onRetry: () => void;
@@ -641,7 +674,7 @@ function Results({
                   <View key={hit.id} style={{ width: tile, gap: spacing(1) }}>
                     <View>
                       <Tap
-                        onPress={() => onOpen(card)}
+                        onPress={() => onOpen(card, lead?.id ?? null)}
                         accessibilityLabel={`Open ${hit.name}`}
                       >
                         <Art uri={card.imageUrl} width={tile} name={hit.name} />

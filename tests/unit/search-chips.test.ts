@@ -26,7 +26,9 @@ describe("the chips", () => {
     const app = read("mobile/src/screens/search-lab.tsx");
     expect(app).toContain('{ key: "people", label: "People"');
     expect(app).toContain('{ key: "stores", label: "Stores"');
-    expect(app).toContain('placeholder="Search cards, players, stores"');
+    expect(app).toContain(
+      'placeholder={picking ? "Find a card to add" : "Search cards, players, stores"}',
+    );
     expect(read("src/components/feed/everything-search.tsx")).toContain(
       '"Search cards, players, stores"',
     );

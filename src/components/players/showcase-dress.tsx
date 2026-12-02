@@ -187,7 +187,7 @@ export function OwnShowcase({
       return;
     }
     const kind: CardDressKind = row;
-    const worn = wornOnCard(open.dress, equips);
+    const worn = wornOnCard(open.dress);
     const next = tapped(worn[kind], slug);
     if (next === worn[kind]) return;
     const id = open.id;
@@ -214,20 +214,15 @@ export function OwnShowcase({
     pick(row, slug);
   };
 
+  /* Writes this card's look into every card's own dress; the profile's
+     equips are left alone. */
   const applyAll = () => {
     if (!open) return;
-    const look = wornOnCard(open.dress, equips);
+    const look = wornOnCard(open.dress);
     const beforeCards = cards;
-    const beforeEquips = equips;
     optimistic(
-      () => {
-        setEquips((now) => ({ ...now, ...look }));
-        setCards((now) => now.map((card) => ({ ...card, dress: {} })));
-      },
-      () => {
-        setEquips(beforeEquips);
-        setCards(beforeCards);
-      },
+      () => setCards((now) => now.map((card) => ({ ...card, dress: { ...look } }))),
+      () => setCards(beforeCards),
       () => dressAllCardsAction(look),
     );
   };
@@ -292,7 +287,7 @@ export function OwnShowcase({
               >
                 <ShowcaseFace
                   card={card}
-                  worn={wornOnCard(card.dress, equips)}
+                  worn={wornOnCard(card.dress)}
                   art={allArt}
                   legacy={legacy}
                   imagesEnabled={imagesEnabled}
@@ -327,7 +322,7 @@ export function OwnShowcase({
           <DressView
             key={open.id}
             card={open}
-            worn={wornOnCard(open.dress, equips)}
+            worn={wornOnCard(open.dress)}
             background={equips.background ?? null}
             options={options}
             owned={(option) => option.owned || boughtHere.has(option.slug)}

@@ -11,11 +11,12 @@
  * Animation - plus the Background the whole showcase sits on. A tap
  * wears it there and then; a tap on the one already worn takes it off.
  *
- * Each card keeps its own choice per row in `player_showcase.dress`. A
- * row the card has never been given follows the profile's own (the
- * catalogue equip of that kind), so "Apply to all cards" is: make these
- * the profile's, and clear every card's own. A row given `null` is a
- * deliberate None, which is why "absent" and "null" are different here.
+ * Each card keeps its own choice per row in `player_showcase.dress`, and
+ * wears nothing else: a row the card has never been given is None, never
+ * the profile's own equip. The founder (2026-12-02): "it still is
+ * defaulting to showing the hearts on my cards automatically. please
+ * fix." So a card starts plain, and "Apply to all cards" writes the
+ * picks into every card's own dress, leaving the profile's equips alone.
  *
  * Pure, no imports: twinned byte for byte at mobile/src/showcase-dress.ts,
  * and tests/unit/showcase-dress.test.ts holds the two equal.
@@ -29,7 +30,7 @@ export type CardDressKind = (typeof CARD_DRESS_KINDS)[number];
 export const DRESS_ROWS = ["border", "pattern", "animation", "background"] as const;
 export type DressRow = (typeof DRESS_ROWS)[number];
 
-/** A card's own picks. Absent follows the profile; null is None. */
+/** A card's own picks. Absent and null are both None. */
 export type CardDress = Partial<Record<CardDressKind, string | null>>;
 
 /** The most cards a showcase holds: the server's SHOWCASE_LIMIT. */
@@ -51,18 +52,15 @@ export function cleanCardDress(value: unknown): CardDress {
   return out;
 }
 
-/** What a card wears, row by row: its own pick, else the profile's. */
+/** What a card wears, row by row: its own pick, else nothing. */
 export function wornOnCard(
   dress: CardDress | null | undefined,
-  profile: Partial<Record<string, string | null>> | null | undefined,
 ): Record<CardDressKind, string | null> {
   const own = dress ?? {};
-  const pick = (kind: CardDressKind): string | null =>
-    kind in own ? (own[kind] ?? null) : (profile?.[kind] ?? null);
   return {
-    border: pick("border"),
-    pattern: pick("pattern"),
-    animation: pick("animation"),
+    border: own.border ?? null,
+    pattern: own.pattern ?? null,
+    animation: own.animation ?? null,
   };
 }
 

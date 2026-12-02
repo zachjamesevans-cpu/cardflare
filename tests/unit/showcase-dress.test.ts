@@ -45,29 +45,54 @@ describe("the shared rules", () => {
     ]);
   });
 
-  it("lets a card's own pick win, follows the profile otherwise, and keeps None", () => {
-    const profile = {
-      border: "border-ice",
-      pattern: "pattern-galaxy",
-      animation: null,
-    };
-    expect(wornOnCard({}, profile)).toEqual({
-      border: "border-ice",
-      pattern: "pattern-galaxy",
-      animation: null,
-    });
-    expect(
-      wornOnCard({ border: "border-lava-cracks", pattern: null }, profile),
-    ).toEqual({
+  it("wears only the card's own picks: nothing absent falls back to the profile", () => {
+    /* The founder (2026-12-02): "it still is defaulting to showing the
+       hearts on my cards automatically." A card starts plain. */
+    expect(wornOnCard({})).toEqual({ border: null, pattern: null, animation: null });
+    expect(wornOnCard({ border: "border-lava-cracks", pattern: null })).toEqual({
       border: "border-lava-cracks",
       pattern: null,
       animation: null,
     });
-    expect(wornOnCard(undefined, null)).toEqual({
+    expect(wornOnCard(undefined)).toEqual({
       border: null,
       pattern: null,
       animation: null,
     });
+    expect(wornOnCard.length).toBe(1);
+  });
+
+  it("is never handed the profile's equips by a screen that draws a card", () => {
+    for (const path of [
+      "src/components/players/showcase-shelf.tsx",
+      "src/components/players/showcase-dress.tsx",
+      "mobile/src/showcase-grid.tsx",
+    ]) {
+      const source = read(path);
+      expect(source, path).toContain("wornOnCard(");
+      expect(source, path).not.toMatch(/wornOnCard\([^)]*,/);
+    }
+  });
+
+  it("applies to all by writing every card's dress, never the profile's equips", () => {
+    const profile = read("src/lib/players/profile.ts");
+    const fn = profile.slice(
+      profile.indexOf("export async function dressWholeShowcase"),
+      profile.indexOf("export async function moveShowcaseCard"),
+    );
+    expect(fn).not.toContain("setEquip(");
+    expect(fn).toContain(".update({ dress })");
+    expect(fn).toContain("ownsCosmetic(item, owned)");
+    for (const path of [
+      "src/components/players/showcase-dress.tsx",
+      "mobile/src/showcase-grid.tsx",
+    ]) {
+      const source = read(path);
+      const apply = source.slice(source.indexOf("const applyAll = () => {"));
+      const body = apply.slice(0, apply.indexOf("\n  };"));
+      expect(body, path).toContain("dress: { ...look }");
+      expect(body, path).not.toContain("setEquips");
+    }
   });
 
   it("wears a tapped option, and takes it off when it is tapped again", () => {
@@ -202,5 +227,42 @@ describe("the pickers put what is in the shop first", () => {
     expect(equips).toContain(
       'return row.status === "live" && row.cost_embers > 0 && row.in_shop !== false;',
     );
+  });
+});
+
+describe("Add a card is the usual search", () => {
+  /* The founder (2026-12-02): "the showcase search feature is god awful.
+     needs to pull up the usual search we have to make it simple." */
+  it("is the Search tab's own search on the web, picking instead of opening", () => {
+    const form = read("src/components/players/add-showcase-form.tsx");
+    expect(form).toContain('import("@/components/feed/everything-search")');
+    expect(form).toContain("<EverythingSearch");
+    expect(form).toContain("onPickCard={");
+    expect(form).not.toContain("CardSearch");
+    const search = read("src/components/feed/everything-search.tsx");
+    expect(search).toContain(
+      "onPickCard?: (card: CardResult, printing: CardPrinting | null) => void;",
+    );
+    expect(search).toContain("const adding = composerAdding || picking;");
+  });
+
+  it("is the Search tab's own screen in the app, picking instead of opening", () => {
+    const sheet = read("mobile/src/add-to-showcase.tsx");
+    expect(sheet).toContain("<SearchLabScreen");
+    expect(sheet).toContain("onPickCard={");
+    expect(sheet).not.toContain("searchCards(");
+    const search = read("mobile/src/screens/search-lab.tsx");
+    expect(search).toContain(
+      "onPickCard?: (cardId: string, printingId: string | null) => void;",
+    );
+    expect(search).toContain("const cardsOnly = adding || picking;");
+    expect(search).toContain("onOpen(card, lead?.id ?? null)");
+  });
+
+  it("titles the sheet the same on both", () => {
+    expect(read("src/components/players/add-showcase-form.tsx")).toContain(
+      'title="Add to showcase"',
+    );
+    expect(read("mobile/src/add-to-showcase.tsx")).toContain("Add to showcase");
   });
 });

@@ -8,17 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { addShowcaseAction } from "@/lib/players/profile-actions";
-import type { CardPrinting, CardResult } from "@/lib/cards/schema";
 
 /*
- * The search is only drawn once "Add" has been pressed, and it is the
- * largest thing this form holds, so it is loaded on that press and not
- * with the profile. The form is already open around it by then: the
- * ring stands where the field lands.
+ * The Search tab's own search, loaded on the press of "Add" and not
+ * with the profile: it is the largest thing this form holds. Client
+ * only, as the Search tab draws it (search-panel.tsx): it reads this
+ * device's storage as it first draws.
  */
-const CardSearch = dynamic(
-  () => import("@/components/cards/card-search").then((m) => m.CardSearch),
+const EverythingSearch = dynamic(
+  () => import("@/components/feed/everything-search").then((m) => m.EverythingSearch),
   {
+    ssr: false,
     loading: () => (
       <div className="flex min-h-24 items-center justify-center">
         <Spinner />
@@ -28,31 +28,26 @@ const CardSearch = dynamic(
 );
 
 /**
- * Putting a card on the Showcase: find it, tap it, it is up.
+ * Putting a card on the Showcase: the Search tab's search, picking a
+ * card instead of opening it.
  *
- * One step since the Showcase became the profile's first tab
- * (2026-12-02). Dressing it is the Dress view's job now, one tap on
- * the card once it is on the grid, so the add flow asks for nothing but
- * the card - the founder's "remove friction". It used to make you
- * choose a border and holo before the card could land.
- *
- * Tapping a specific printing puts that artwork up. Tapping the row
- * itself puts the card up with no printing chosen, which renders as the
- * placeholder - honest, and better than picking an alternate art the
- * player did not ask for.
+ * The founder (2026-12-02): "the showcase search feature is god awful.
+ * needs to pull up the usual search we have to make it simple." So this
+ * is EverythingSearch - the same field, art and rows as /search - in its
+ * `onPickCard` mode, cards only. A tap on a result puts that card up,
+ * with the printing whose art was on show, and the sheet closes back
+ * onto the profile. Dressing it is the Dress view's job, one tap on the
+ * card once it is on the grid.
  *
  * Folded behind a "+" tile at the end of the grid (`tile`), or behind
  * the empty Showcase's one button (`cta`). Either opens the search in a
- * sheet over the page. The app's AddToShowcase does the same.
+ * sheet over the page. The app's AddToShowcase is the same search
+ * (SearchLabScreen with `onPickCard`), in a sheet titled the same.
  */
 export function AddShowcaseForm({
-  imagesEnabled,
-  playerGames = [],
   tile = false,
   cta,
 }: {
-  imagesEnabled: boolean;
-  playerGames?: readonly string[];
   /** The "+" tile at the end of the grid. */
   tile?: boolean;
   /** A primary button with these words, for the empty Showcase. */
@@ -60,8 +55,8 @@ export function AddShowcaseForm({
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<{
-    card: CardResult;
-    printing: CardPrinting | null;
+    cardId: string;
+    printingId: string | null;
   } | null>(null);
   const form = useRef<HTMLFormElement>(null);
 
@@ -77,10 +72,6 @@ export function AddShowcaseForm({
 
   const body = (
     <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium text-text-secondary">
-        Search for a card to show off
-      </p>
-
       <form
         ref={form}
         action={addShowcaseAction}
@@ -90,8 +81,8 @@ export function AddShowcaseForm({
           setTimeout(close, 0);
         }}
       >
-        <input type="hidden" name="cardId" value={chosen?.card.id ?? ""} />
-        <input type="hidden" name="printingId" value={chosen?.printing?.id ?? ""} />
+        <input type="hidden" name="cardId" value={chosen?.cardId ?? ""} />
+        <input type="hidden" name="printingId" value={chosen?.printingId ?? ""} />
       </form>
 
       {chosen ? (
@@ -99,11 +90,10 @@ export function AddShowcaseForm({
           <Spinner />
         </div>
       ) : (
-        <CardSearch
-          imagesEnabled={imagesEnabled}
-          playerGames={playerGames}
-          onSelect={(card, printing) => setChosen({ card, printing: printing ?? null })}
-          autoFocus
+        <EverythingSearch
+          onPickCard={(card, printing) =>
+            setChosen({ cardId: card.id, printingId: printing?.id ?? null })
+          }
         />
       )}
     </div>

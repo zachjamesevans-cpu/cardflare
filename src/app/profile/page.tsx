@@ -27,7 +27,6 @@ import { buttonStyles } from "@/components/ui/button";
 import { areasForUser } from "@/lib/auth/areas";
 import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
-import { listPlayerGames } from "@/lib/players/games";
 import { playerForUser } from "@/lib/players/accounts";
 import { resolveEquipped } from "@/lib/players/cosmetics";
 import { customizeSections, dressedEquipsFor, wornArtFor } from "@/lib/players/equips";
@@ -145,7 +144,6 @@ export default async function ProfilePage({
     dressed,
     /* The dropped-in files behind whatever is worn, in one read. */
     dressedArt,
-    games,
   ] = await Promise.all([
     listFollowing(playerId),
     listFollowers(playerId),
@@ -157,7 +155,6 @@ export default async function ProfilePage({
     areasForUser(viewer.user.id, viewer.kind === "admin"),
     dressedRead,
     dressedRead.then(wornArtFor),
-    listPlayerGames(playerId),
   ]);
 
   const imagesEnabled = cardImagesEnabled();
@@ -337,7 +334,6 @@ export default async function ProfilePage({
                     balance={closet.balance}
                     legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
                     imagesEnabled={imagesEnabled}
-                    playerGames={games}
                   />
                 ),
                 /* The trade history card's content, inline: the totals,

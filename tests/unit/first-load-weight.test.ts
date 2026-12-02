@@ -118,8 +118,8 @@ describe("a sheet behind a tap is loaded by the tap", () => {
     ],
     [
       "src/components/players/add-showcase-form.tsx",
-      "CardSearch",
-      "@/components/cards/card-search",
+      "EverythingSearch",
+      "@/components/feed/everything-search",
     ],
     [
       "src/components/trades/log-trade-sheet.tsx",

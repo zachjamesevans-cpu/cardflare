@@ -16,7 +16,11 @@ import { VerifiedMark } from "@/components/stores/verified-mark";
 import { TextInput } from "@/components/ui/controls";
 import { searchCardsAction } from "@/lib/cards/actions";
 import { isRenderableImageUrl } from "@/lib/cards/images";
-import { pickBasePrinting, type CardResult } from "@/lib/cards/schema";
+import {
+  pickBasePrinting,
+  type CardPrinting,
+  type CardResult,
+} from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
 import { searchEmpty } from "@/lib/copy/empty-copy";
 import { gameShortName, TCG_GAMES, type GameSlug } from "@/lib/players/games-catalog";
@@ -128,17 +132,33 @@ const NO_CATALOG: ReadonlySet<string> = new Set(["flesh-and-blood"]);
 export function EverythingSearch({
   account = null,
   flaredCardIds = [],
-  game = null,
-  adding = false,
+  game: hubGame = null,
+  adding: composerAdding = false,
+  onPickCard,
 }: {
   /** As "Add cards" from the composer (/search?adding=1): cards only. */
   adding?: boolean;
+  /**
+   * Pick a card rather than open it: the Showcase's "Add a card"
+   * (add-showcase-form.tsx). Cards only; a tap on a result hands back
+   * the card and the printing whose art it showed, and a game's tile
+   * chooses that game here instead of leaving for its hub. The app's
+   * SearchLabScreen takes the same `onPickCard`.
+   */
+  onPickCard?: (card: CardResult, printing: CardPrinting | null) => void;
   account?: string | null;
   /** Cards on your open Flares: a "Flared" tag on the result. */
   flaredCardIds?: string[];
   /** Cards from one game only, from its hub's "Search Lorcana". */
   game?: GameSlug | null;
 }) {
+  const picking = onPickCard !== undefined;
+  /* Players and stores are not something a Flare or a showcase holds. */
+  const adding = composerAdding || picking;
+  /* Picking: a game chosen from its tile, here, until it is cleared. */
+  const [pickedGame, setPickedGame] = useState<GameSlug | null>(null);
+  const game = picking ? pickedGame : hubGame;
+
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found | null>(null);
   const [tab, setTab] = useState<SearchTab>("top");
@@ -160,7 +180,7 @@ export function EverythingSearch({
      Flare is cards and nothing else. */
   const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;
 
-  const search = (value: string) => {
+  const search = (value: string, inGame: GameSlug | null = game) => {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
 
@@ -174,7 +194,7 @@ export function EverythingSearch({
     const request = ++latest.current;
     timer.current = setTimeout(() => {
       void Promise.all([
-        onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, game)),
+        onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, inGame)),
         adding ? none<FoundPlayer>() : quietly(findPlayers(text)),
         onlyPlayers || adding ? none<FoundStore>() : quietly(searchStoresAction(text)),
       ]).then(([cards, players, stores]) => {
@@ -244,55 +264,76 @@ export function EverythingSearch({
             <Section key={kind} heading="Cards" visible={top} onSeeAll={more}>
               {cards.map((card) => {
                 const art = pickBasePrinting(card.printings, card.exactName)?.imageUrl;
-                return (
-                  <li key={card.id} className="border-t border-border first:border-t-0">
-                    <Link
-                      href={`/cards/${card.id}`}
-                      onClick={opened}
-                      className="flex items-center gap-3 py-2.5 underline-offset-4 hover:underline"
-                    >
-                      {/* The art thumb: the row's shape held whether or not
+                const row = (
+                  <>
+                    {/* The art thumb: the row's shape held whether or not
                           a picture exists, so the list never reflows. */}
-                      <span className="block h-14 w-10 shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated">
-                        {isRenderableImageUrl(art) && (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={art}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="size-full object-cover"
-                          />
-                        )}
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span className="truncate font-semibold text-text-primary">
-                            {card.exactName}
-                          </span>
-                          {/* Already on your Flares, any art of it: the
+                    <span className="block h-14 w-10 shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated">
+                      {isRenderableImageUrl(art) && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={art}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover"
+                        />
+                      )}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-semibold text-text-primary">
+                          {card.exactName}
+                        </span>
+                        {/* Already on your Flares, any art of it: the
                               founder, "maybe just a small rounded rectangle
                               instead". A marker, not a button. */}
-                          {flaredCardIds.includes(card.id) && (
-                            <span
-                              aria-label="On your Flares"
-                              className="shrink-0 rounded-[6px] bg-accent px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-accent-contrast"
-                            >
-                              Flared
-                            </span>
-                          )}
-                        </span>
-                        <span className="truncate text-xs text-text-muted">
-                          {card.canonicalCardNumber}
-                          {card.game && (
-                            <>
-                              <span aria-hidden="true"> · </span>
-                              {gameShortName(card.game)}
-                            </>
-                          )}
-                        </span>
+                        {flaredCardIds.includes(card.id) && (
+                          <span
+                            aria-label="On your Flares"
+                            className="shrink-0 rounded-[6px] bg-accent px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-accent-contrast"
+                          >
+                            Flared
+                          </span>
+                        )}
                       </span>
-                    </Link>
+                      <span className="truncate text-xs text-text-muted">
+                        {card.canonicalCardNumber}
+                        {card.game && (
+                          <>
+                            <span aria-hidden="true"> · </span>
+                            {gameShortName(card.game)}
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={card.id} className="border-t border-border first:border-t-0">
+                    {onPickCard ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPickCard(
+                            card,
+                            pickBasePrinting(card.printings, card.exactName) ?? null,
+                          )
+                        }
+                        aria-label={`Add ${card.exactName}`}
+                        className="flex w-full cursor-pointer items-center gap-3 py-2.5 text-left underline-offset-4 hover:underline"
+                      >
+                        {row}
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/cards/${card.id}`}
+                        onClick={opened}
+                        className="flex items-center gap-3 py-2.5 underline-offset-4 hover:underline"
+                      >
+                        {row}
+                      </Link>
+                    )}
                   </li>
                 );
               })}
@@ -382,7 +423,7 @@ export function EverythingSearch({
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          if (readQuery(query).text.length >= MIN_CHARS) remember(query);
+          if (!picking && readQuery(query).text.length >= MIN_CHARS) remember(query);
         }}
       >
         <label className="relative block">
@@ -404,8 +445,9 @@ export function EverythingSearch({
         </label>
       </form>
 
-      {/* Before typing: what this device searched for last. */}
-      {!typing && recent.length > 0 && (
+      {/* Before typing: what this device searched for last. Not while
+          picking for the showcase, as the app's pick leaves it out. */}
+      {!typing && !picking && recent.length > 0 && (
         <section className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xs font-semibold tracking-[0.14em] text-text-muted uppercase">
@@ -440,16 +482,31 @@ export function EverythingSearch({
       )}
 
       {/* A game's hub sent you here: its cards only, until this is cleared. */}
-      {game && (
-        <Link
-          href="/search"
-          className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-accent-contrast"
-        >
-          {gameShortName(game)}
-          <X className="size-3.5" aria-hidden="true" />
-          <span className="sr-only">Search every game</span>
-        </Link>
-      )}
+      {game &&
+        (picking ? (
+          /* Picking: the game was chosen here, so it is cleared here. */
+          <button
+            type="button"
+            onClick={() => {
+              setPickedGame(null);
+              search(query, null);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-accent-contrast"
+          >
+            {gameShortName(game)}
+            <X className="size-3.5" aria-hidden="true" />
+            <span className="sr-only">Search every game</span>
+          </button>
+        ) : (
+          <Link
+            href="/search"
+            className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-sm font-bold text-accent-contrast"
+          >
+            {gameShortName(game)}
+            <X className="size-3.5" aria-hidden="true" />
+            <span className="sr-only">Search every game</span>
+          </Link>
+        ))}
 
       {/* Before typing: each game's hub (src/app/games/[game]), its logo
           in cardflare green, as the app's Search draws them. */}
@@ -476,6 +533,25 @@ export function EverythingSearch({
                       {entry.shortName} · Coming soon
                     </span>
                   </span>
+                ) : picking ? (
+                  /* Picking: that game's cards, here, not its hub. */
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickedGame(entry.slug);
+                      search(query, entry.slug);
+                    }}
+                    aria-label={`Search ${entry.shortName}`}
+                    className="flex aspect-[1.6] w-full cursor-pointer items-center justify-center rounded-[var(--radius-card)] border border-border bg-surface p-4 transition-colors hover:border-border-strong"
+                  >
+                    <Image
+                      src={`/games/${entry.slug}.png`}
+                      alt=""
+                      width={600}
+                      height={260}
+                      className="max-h-full w-auto object-contain"
+                    />
+                  </button>
                 ) : (
                   <Link
                     href={`/games/${entry.slug}`}

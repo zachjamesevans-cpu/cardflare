@@ -162,7 +162,7 @@ export function TheirShowcase({
 
   /* The shelf the zoom pages along, each card in its own dressing. */
   const shelf: ZoomedCard[] = cards.map((entry) => {
-    const worn = wornOnCard(entry.dress, equips);
+    const worn = wornOnCard(entry.dress);
     return {
       id: entry.id,
       name: entry.name,
@@ -190,7 +190,7 @@ export function TheirShowcase({
               >
                 <ShowcaseFace
                   card={entry}
-                  worn={wornOnCard(entry.dress, equips)}
+                  worn={wornOnCard(entry.dress)}
                   legacy={legacy}
                   width={tile}
                 />
@@ -313,7 +313,7 @@ export function OwnShowcase({
       return;
     }
     const kind: CardDressKind = row;
-    const worn = wornOnCard(open.dress, equips);
+    const worn = wornOnCard(open.dress);
     const next = tapped(worn[kind], slug);
     if (next === worn[kind]) return;
     const id = open.id;
@@ -346,21 +346,16 @@ export function OwnShowcase({
     onChanged();
   };
 
+  /* Writes this card's look into every card's own dress; the profile's
+     equips are left alone. */
   const applyAll = () => {
     if (!open) return;
     tick();
-    const look = wornOnCard(open.dress, equips);
+    const look = wornOnCard(open.dress);
     const beforeCards = cards;
-    const beforeEquips = equips;
     optimistic(
-      () => {
-        setEquips((now) => ({ ...now, ...look }));
-        setCards((now) => now.map((card) => ({ ...card, dress: {} })));
-      },
-      () => {
-        setEquips(beforeEquips);
-        setCards(beforeCards);
-      },
+      () => setCards((now) => now.map((card) => ({ ...card, dress: { ...look } }))),
+      () => setCards(beforeCards),
       () => dressWholeShowcase(look),
     );
   };
@@ -408,7 +403,7 @@ export function OwnShowcase({
 
   return (
     <View style={{ gap: spacing(2) }}>
-      {cards.length === 0 && !adding ? (
+      {cards.length === 0 ? (
         /* The empty showcase: one clear invitation, one tap to start. */
         <View
           style={{
@@ -455,7 +450,7 @@ export function OwnShowcase({
                   >
                     <ShowcaseFace
                       card={card}
-                      worn={wornOnCard(card.dress, equips)}
+                      worn={wornOnCard(card.dress)}
                       legacy={legacy}
                       width={tile}
                     />
@@ -495,17 +490,25 @@ export function OwnShowcase({
         </>
       ) : null}
 
-      {failed && !open ? (
+      {failed && !open && !adding ? (
         <Text style={{ color: colors.danger, fontSize: 13 }}>{failed}</Text>
       ) : null}
 
       {adding && room ? (
-        <AddToShowcase busy={addBusy} onPick={add} onClose={() => setAdding(false)} />
+        <AddToShowcase
+          busy={addBusy}
+          failed={failed}
+          onPick={add}
+          onClose={() => {
+            setFailed(null);
+            setAdding(false);
+          }}
+        />
       ) : null}
 
       <DressSheet
         card={open}
-        worn={open ? wornOnCard(open.dress, equips) : null}
+        worn={open ? wornOnCard(open.dress) : null}
         background={equips.background ?? null}
         options={options}
         balance={balance}
