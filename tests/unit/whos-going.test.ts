@@ -98,3 +98,36 @@ describe("who may look", () => {
     );
   });
 });
+
+describe("Going on a store's post (2026-12-01)", () => {
+  it("is on and off, and never opens a room", () => {
+    const app = read("mobile/src/store-post-card.tsx");
+    expect(app).toContain("const next = !going;");
+    expect(app).toContain("await setGoing(eventId, next)");
+    expect(app).not.toContain("disabled={going}");
+    expect(app).not.toContain("onRsvp");
+    expect(read("mobile/src/screens/home.tsx")).not.toContain("rsvpToCode");
+    const web = read("src/components/feed/store-post-going.tsx");
+    expect(web).toContain("await goingAction(eventId, next)");
+    expect(read("src/components/feed/store-post-card.tsx")).not.toContain("rsvpAction");
+  });
+
+  it("puts you on the list with your binder, and leaves your Flares for the walk-in", () => {
+    const going = read("src/lib/events/going.ts");
+    const setGoing = going.slice(going.indexOf("export async function setGoing("));
+    expect(
+      setGoing.slice(0, setGoing.indexOf("export interface RosterBinder")),
+    ).not.toContain("postFlaresOnJoin");
+    /* Walking in is what posts them. */
+    expect(read("src/lib/stores/enter-store-room.ts")).toContain(
+      "await postFlaresOnJoin(room.id, session, playerId);",
+    );
+  });
+});
+
+describe("a friend's pickup", () => {
+  it("draws the binder as a plain cover, no Open pill", () => {
+    expect(read("mobile/src/pickup-card.tsx")).not.toContain("OPEN_BINDER");
+    expect(read("src/components/feed/feed-items.tsx")).not.toContain("OPEN_BINDER");
+  });
+});

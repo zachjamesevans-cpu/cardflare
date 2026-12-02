@@ -41,7 +41,7 @@ export function GoingPeople({ people }: { people: GoingPerson[] }) {
                 />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-semibold text-text-primary">
-                    {person.you ? `${person.displayName} (you)` : person.displayName}
+                    {person.you ? "You" : person.displayName}
                   </span>
                   {has ? (
                     <span className="text-xs font-semibold text-accent">{has}</span>

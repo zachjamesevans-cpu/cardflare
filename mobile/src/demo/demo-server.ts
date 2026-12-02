@@ -8,6 +8,8 @@ import {
   demoGoing,
   demoGoingBinder,
   demoIsGoing,
+  demoIsGoingEvent,
+  demoSetGoing,
   demoIsPickupBinder,
   demoPickupBinder,
   demoIsRoom,
@@ -442,6 +444,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
 
   if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
+  /* Going to the OP-12 Prerelease, on and off (demo-events.ts). */
+  if (parts[2] === "nights" && parts[3] && demoIsGoingEvent(parts[3]) && parts[4] === "going") {
+    return { value: demoSetGoing(method !== "DELETE") };
+  }
   /* CardFlare Support writes (demo-support.ts). */
   if (route === "/api/v1/support") {
     const reason = String(input.reason ?? "other");

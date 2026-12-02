@@ -4,9 +4,7 @@ import { CalendarClock, Megaphone, Store as StoreIcon, Users } from "lucide-reac
 import { agoFrom } from "@/components/feed/flare-feed-card";
 import { PostSocial } from "@/components/feed/post-social";
 import { VerifiedMark } from "@/components/stores/verified-mark";
-import { buttonStyles } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
-import { rsvpAction } from "@/lib/players/account-actions";
+import { StorePostGoing } from "@/components/feed/store-post-going";
 import type { StorePostItem } from "@/lib/feed/repository";
 
 /**
@@ -150,30 +148,27 @@ export function StorePostCard({ item }: { item: StorePostItem }) {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {item.event.open ? (
-              <form action={rsvpAction}>
-                <input type="hidden" name="code" value={item.event.code} />
-                <button
-                  type="submit"
-                  disabled={item.going}
-                  className={cn(buttonStyles("primary", "sm"), "cursor-pointer")}
-                >
-                  {item.going ? "Going" : "I'll be there"}
-                </button>
-              </form>
+              /* Going on and off, and the count that opens Who's going. */
+              <StorePostGoing
+                eventId={item.event.id}
+                code={item.event.code}
+                youGoing={item.going}
+                goingCount={item.event.playersIn}
+              />
             ) : (
-              <span className="text-sm font-medium text-text-secondary">
-                {opensAtLabel(item.event.opensAt, item.event.timeZone)}
-              </span>
+              <>
+                <span className="text-sm font-medium text-text-secondary">
+                  {opensAtLabel(item.event.opensAt, item.event.timeZone)}
+                </span>
+                <Link
+                  href={`/e/${item.event.code}/going`}
+                  className="flex items-center gap-1.5 rounded-[var(--radius-control)] text-sm text-text-secondary tabular-nums underline-offset-4 hover:text-text-primary hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                >
+                  <Users className="size-4 text-text-muted" aria-hidden="true" />
+                  {goingLabel(item.event.playersIn)}
+                </Link>
+              </>
             )}
-            {/* Tap for Who's going (2026-12-01): everyone, and the
-                binder they're bringing. */}
-            <Link
-              href={`/e/${item.event.code}/going`}
-              className="flex items-center gap-1.5 rounded-[var(--radius-control)] text-sm text-text-secondary tabular-nums underline-offset-4 hover:text-text-primary hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-            >
-              <Users className="size-4 text-text-muted" aria-hidden="true" />
-              {goingLabel(item.event.playersIn)}
-            </Link>
           </div>
         </div>
       )}

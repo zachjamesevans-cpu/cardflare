@@ -108,7 +108,7 @@ function GoingRow({ person, navigation }: { person: GoingPerson; navigation: Nav
             numberOfLines={1}
             style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}
           >
-            {person.you ? `${person.displayName} (you)` : person.displayName}
+            {person.you ? "You" : person.displayName}
           </Text>
           {has ? (
             <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>{has}</Text>

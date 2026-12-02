@@ -847,6 +847,8 @@ export interface StorePostItem {
   postedAt: string;
   /** The event night it is about, or null for plain news. */
   event: {
+    /** The night, for its Going toggle (2026-12-01). */
+    id: string;
     code: string;
     name: string;
     startsAt: string;
@@ -3077,6 +3079,7 @@ async function storePostItems(
     postedAt: post.postedAt,
     event: post.event
       ? {
+          id: post.event.id,
           code: post.event.code,
           name: post.event.name,
           startsAt: post.event.startsAt,

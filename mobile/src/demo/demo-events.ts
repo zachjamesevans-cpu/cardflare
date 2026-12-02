@@ -396,18 +396,19 @@ export function demoEventFeed(): FeedEntry[] {
       imageUrl: null,
       postedAt: ago(90),
       event: {
+        id: GOING_EVENT_ID,
         code: "DEMOOP12",
         name: "OP-12 Prerelease",
         startsAt: saturday.toISOString(),
         opensAt: ago(10),
         timeZone: "America/Chicago",
-        playersIn: 12,
+        playersIn: GOING_SEEDS.length + (youGoing ? 1 : 0),
         open: true,
       },
       likes: 12,
       comments: 0,
       liked: false,
-      going: false,
+      going: youGoing,
       section: "people",
       tab: "following",
     },
@@ -499,6 +500,22 @@ export function demoPickupBinder(): Binder {
 /* ------------------------------------------------------------------ */
 
 const GOING_CODE = "DEMOOP12";
+const GOING_EVENT_ID = "demo-event-op12";
+
+/* Your own Going, flipped by the post's button (2026-12-01). */
+let youGoing = false;
+
+export function demoIsGoingEvent(eventId: string): boolean {
+  return eventId === GOING_EVENT_ID;
+}
+
+export function demoSetGoing(going: boolean): { youGoing: boolean; goingCount: number; posted: number } {
+  youGoing = going;
+  return { youGoing, goingCount: GOING_SEEDS.length + (going ? 1 : 0), posted: 0 };
+}
+
+/* Your trade binder, as Who's going shows it in demo mode. */
+const YOUR_TRADE: DemoCardKey[] = ["charizardBase", "umbreonCol", "zoroSec", "shanksSec", "pikachuBase"];
 
 type GoingSeed = {
   who: DemoPersonKey;
@@ -556,11 +573,34 @@ export function demoGoing(): GoingList {
       moreBinders: seed.more ?? 0,
     };
   });
-  /* The server's order (going-list.ts sortGoing): matches, then follows. */
+  if (youGoing) {
+    people.push({
+      playerId: "demo-you",
+      displayName: "You",
+      avatarUrl: null,
+      you: true,
+      following: false,
+      has: 0,
+      binder: {
+        id: "demo-going-you",
+        name: "Trade",
+        cover: "lime",
+        count: YOUR_TRADE.length,
+        cards: YOUR_TRADE.slice(0, 4).map((key) => ({
+          cardId: DEMO_CARDS[key].cardId,
+          cardName: DEMO_CARDS[key].cardName,
+          imageUrl: DEMO_CARDS[key].imageUrl,
+        })),
+      },
+      moreBinders: 0,
+    });
+  }
+  /* The server's order (going-list.ts sortGoing): you, matches, follows. */
   const sorted = people
     .map((person, index) => ({ person, index }))
     .sort(
       (a, b) =>
+        Number(b.person.you) - Number(a.person.you) ||
         b.person.has - a.person.has ||
         Number(b.person.following) - Number(a.person.following) ||
         a.index - b.index,

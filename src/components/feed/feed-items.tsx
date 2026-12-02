@@ -4,7 +4,6 @@ import { PostSocial } from "@/components/feed/post-social";
 import {
   binderPhrase,
   lookingForLine,
-  OPEN_BINDER,
   pickupLead,
   PICKUP_SHOWN,
 } from "@/lib/feed/pickup-copy";
@@ -17,7 +16,6 @@ import {
   eventUpdateWhen,
 } from "@/lib/feed/event-update-copy";
 import {
-  ChevronRight,
   CalendarClock,
   ClipboardList,
   Flame,
@@ -308,13 +306,6 @@ export function Item({
                 label={item.binderName ?? null}
                 size="fill"
               />
-              {/* The door, so the cover reads as a thing to tap. */}
-              <span className="absolute inset-0 flex items-center justify-center">
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-accent px-2.5 py-1 text-xs font-extrabold text-accent-contrast">
-                  {OPEN_BINDER}
-                  <ChevronRight className="size-3" aria-hidden="true" />
-                </span>
-              </span>
             </Link>
           )}
           {shown.map((card, index) => (

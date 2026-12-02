@@ -4399,6 +4399,8 @@ export type FeedItem =
       imageUrl: string | null;
       postedAt: string;
       event: {
+        /** The night, for its Going toggle. Absent from an older server. */
+        id?: string;
         code: string;
         name: string;
         startsAt: string;

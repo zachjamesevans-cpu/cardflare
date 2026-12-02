@@ -1,10 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { ScrollView, Text, View } from "react-native";
 
 import { BinderCover } from "./binder-cover";
 import { isBinderCover } from "./binder-covers";
 import { tileWidth } from "./card-rail";
-import { binderPhrase, lookingForLine, OPEN_BINDER, pickupLead } from "./pickup-copy";
+import { binderPhrase, lookingForLine, pickupLead } from "./pickup-copy";
 import { PostSocialRow } from "./post-social";
 import { colors, radius, spacing } from "./theme";
 import { CardImage, Tap, type ZoomCard } from "./ui";
@@ -106,37 +105,6 @@ export function PickupCards({
               label={binderName ?? null}
               box={{ width, height }}
             />
-            {/* The door, so the cover reads as a thing to tap. */}
-            <View
-              pointerEvents="none"
-              style={{
-                /* Mid-cover: the binder's name is embossed at its foot. */
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: 0,
-                bottom: 0,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 2,
-                  borderRadius: 999,
-                  backgroundColor: colors.accent,
-                  paddingHorizontal: spacing(2.5),
-                  paddingVertical: spacing(1),
-                }}
-              >
-                <Text style={{ color: colors.accentContrast, fontSize: 12, fontWeight: "800" }}>
-                  {OPEN_BINDER}
-                </Text>
-                <Ionicons name="chevron-forward" size={12} color={colors.accentContrast} />
-              </View>
-            </View>
           </Tap>
         ) : null}
         {cards.map((card, index) => (
