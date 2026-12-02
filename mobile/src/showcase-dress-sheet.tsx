@@ -122,9 +122,9 @@ export function DressSheet({
     <CosmeticCard
       imageUrl={card.imageUrl}
       width={width}
-      frame={card.frame ?? legacy.frame}
-      holo={card.holo ?? legacy.holo}
-      effect={legacy.effect}
+      frame={null}
+      holo={null}
+      effect={null}
       border={wearing.border}
       pattern={wearing.pattern}
       animation={wearing.animation}

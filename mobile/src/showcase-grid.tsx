@@ -87,9 +87,9 @@ export function ShowcaseFace({
     <CosmeticCard
       imageUrl={card.imageUrl}
       width={width}
-      frame={card.frame ?? legacy.frame}
-      holo={card.holo ?? legacy.holo}
-      effect={legacy.effect}
+      frame={null}
+      holo={null}
+      effect={null}
       border={worn.border}
       pattern={worn.pattern}
       animation={worn.animation}
@@ -168,9 +168,9 @@ export function TheirShowcase({
       name: entry.name,
       number: entry.number,
       imageUrl: entry.imageUrl,
-      frame: entry.frame ?? legacy.frame,
-      holo: entry.holo ?? legacy.holo,
-      effect: legacy.effect,
+      frame: null,
+      holo: null,
+      effect: null,
       border: worn.border,
       pattern: worn.pattern,
       animation: worn.animation,
