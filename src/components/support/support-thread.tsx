@@ -96,10 +96,15 @@ export function SupportThread({
               key={line.id}
               className={cn("flex flex-col gap-1", mine ? "items-end" : "items-start")}
             >
-              <span className="text-xs text-text-muted">
-                {line.author}
-                {why ? ` · ${why}` : ""}
-              </span>
+              {/* Who and why, for staff only. A player's chat is bubbles
+                  alone, the way Instagram's is (2026-12-01): "the 'you'
+                  can go, these are ppl who have used phones before". */}
+              {mode.kind === "staff" && (
+                <span className="text-xs text-text-muted">
+                  {line.author}
+                  {why ? ` · ${why}` : ""}
+                </span>
+              )}
               <p
                 className={cn(
                   "max-w-[85%] rounded-[var(--radius-card)] px-3 py-2 text-sm whitespace-pre-wrap",

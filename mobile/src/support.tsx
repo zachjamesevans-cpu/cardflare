@@ -120,20 +120,20 @@ export function SupportTabs({
   );
 }
 
-/** The verified CardFlare face: a lifebuoy in the accent. */
-function CardFlareFace() {
+/** cardflare's face: a green heart (2026-12-01), in a soft green circle. */
+export function CardFlareFace({ size = 40 }: { size?: number }) {
   return (
     <View
       style={{
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "rgba(206,252,132,0.15)",
       }}
     >
-      <Ionicons name="help-buoy-outline" size={20} color={colors.accent} />
+      <Ionicons name="heart" size={Math.round(size / 2)} color={colors.accent} />
     </View>
   );
 }

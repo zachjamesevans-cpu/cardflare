@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, Heart } from "lucide-react";
 
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { SupportThread } from "@/components/support/support-thread";
@@ -25,7 +25,11 @@ export default async function PlayerSupportPage({
   const view = await playerThread(account.playerId, queue as SupportQueue);
   return (
     <TabPageShell title={QUEUE_NAME[queue as SupportQueue]}>
-      <h1 className="flex items-center gap-1.5 text-xl font-bold text-text-primary">
+      <h1 className="flex items-center gap-2 text-xl font-bold text-text-primary">
+        {/* Who you are talking to, by face, as Instagram's chat does. */}
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+          <Heart className="size-4 fill-current" aria-hidden="true" />
+        </span>
         {QUEUE_NAME[queue as SupportQueue]}
         <BadgeCheck className="size-5 text-accent" aria-label="Verified" />
       </h1>

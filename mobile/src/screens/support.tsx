@@ -3,7 +3,9 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
+import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -36,6 +38,8 @@ import {
   SUPPORT_REASONS,
   type SupportReason,
 } from "../support-copy";
+import { PlayerAvatar } from "../player-avatar";
+import { CardFlareFace } from "../support";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Button, ErrorLine, Input, Muted, Tap, Title } from "../ui";
 
@@ -80,12 +84,42 @@ export function SupportScreen({
     }, [load]),
   );
 
+  /* Who you are talking to, by face, in the bar (2026-12-01): "this
+     should show the circle profile pic of who im message, like how it
+     does on instagram". cardflare's green heart, or the player's picture
+     for staff. */
   const title = staff
     ? (view?.player?.displayName ?? "Conversation")
     : QUEUE_NAME[queue ?? "support"];
+  const face = view?.player ?? null;
   useEffect(() => {
-    navigation.setOptions({ title });
-  }, [navigation, title]);
+    navigation.setOptions({
+      title,
+      headerTitle: () => (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+          {staff && face ? (
+            <PlayerAvatar
+              displayName={face.displayName}
+              seed={face.playerId}
+              avatarUrl={face.avatarUrl}
+              size={30}
+            />
+          ) : (
+            <CardFlareFace size={30} />
+          )}
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}
+          >
+            {title}
+          </Text>
+          {staff ? null : <Ionicons name="checkmark-circle" size={16} color={colors.accent} />}
+        </View>
+      ),
+    });
+  }, [navigation, title, staff, face]);
+  /* The bar clears the home indicator: it was cut off at the bottom. */
+  const insets = useSafeAreaInsets();
 
   const send = async () => {
     const body = draft.trim();
@@ -163,9 +197,13 @@ export function SupportScreen({
           const why = reasonLabel(line.reason) ?? (line.reason === "report" ? "Report" : null);
           return (
             <View key={line.id} style={{ alignItems: mine ? "flex-end" : "flex-start", gap: 4 }}>
-              <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-                {why ? `${line.author} · ${why}` : line.author}
-              </Text>
+              {/* Who and why, for staff only: a player's chat is bubbles
+                  alone, as Instagram's is (2026-12-01). */}
+              {staff ? (
+                <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                  {why ? `${line.author} · ${why}` : line.author}
+                </Text>
+              ) : null}
               <View
                 style={{
                   maxWidth: "85%",
@@ -198,7 +236,9 @@ export function SupportScreen({
           flexDirection: "row",
           alignItems: "flex-end",
           gap: spacing(2),
-          padding: gutter,
+          paddingHorizontal: gutter,
+          paddingTop: gutter,
+          paddingBottom: gutter + insets.bottom,
           borderTopWidth: 1,
           borderTopColor: colors.border,
           backgroundColor: colors.canvas,
