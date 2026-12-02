@@ -35,6 +35,7 @@ import {
   type LookDraft,
 } from "../look-save";
 import { Wardrobe } from "./customize";
+import { OwnShowcase } from "../showcase-grid";
 import { HANDLE_MAX, HANDLE_MIN, handleWhileTyping } from "../handle";
 import { PlayerAvatar } from "../player-avatar";
 import { ProMark } from "../pro-mark";
@@ -305,7 +306,19 @@ export function EditProfileScreen({ initialTab = "profile" }: { initialTab?: Edi
       </View>
       ) : null}
 
-      {tab !== "profile" ? (
+      {tab === "showcase" ? (
+        /* The same Showcase the profile's first tab draws: tap a card,
+           dress it, saved as you tap. The website's Edit profile does
+           the same. */
+        <OwnShowcase
+          cards={profile.showcase}
+          equips={profile.equips}
+          legacy={profile.equipped}
+          limit={profile.showcaseLimit}
+          onChanged={() => void load()}
+          onShop={() => navigation.navigate("Shop")}
+        />
+      ) : tab !== "profile" ? (
         <Wardrobe
           area={tab === "look" ? "profile" : "showcase"}
           owner={{

@@ -23,7 +23,10 @@ describe("which way a Flare points", () => {
     /* A post in a hunt says what it did to the hunt, with the name after
        it. The founder (2026-10-15): "in the feed it'll say 'so and so
        updated their hunt' or 'so and so added a new hunt'." */
-    expect(card).toContain('if (!item.hunt) return "is looking for";');
+    /* Hunts hidden (hunts-enabled.ts): the flag is asked first. */
+    expect(card).toContain(
+      'if (!HUNTS_ENABLED || !item.hunt) return "is looking for";',
+    );
     expect(card).toContain('if (item.hunt.started) return "started a hunt:";');
     expect(card).toContain(
       '`added ${item.total} ${item.total === 1 ? "card" : "cards"} to`',
@@ -36,7 +39,7 @@ describe("which way a Flare points", () => {
 
   it("names the hunt in the status line, on both platforms", () => {
     const app = read("mobile/src/flare-feed-card.tsx");
-    expect(app).toContain('if (!item.hunt) return "is looking for";');
+    expect(app).toContain('if (!HUNTS_ENABLED || !item.hunt) return "is looking for";');
     expect(app).toContain('if (item.hunt.started) return "started a hunt:";');
     expect(app).toContain('`added ${count} ${count === 1 ? "card" : "cards"} to`');
     /* A hunt's first post started it: one reader for the Feed and the
@@ -52,7 +55,7 @@ describe("which way a Flare points", () => {
     expect(read("mobile/src/screens/flare-post.tsx")).not.toContain("· View hunt");
     expect(app).toContain("hunt={item.hunt}");
     expect(read("src/components/feed/flare-feed-card.tsx")).toContain(
-      "hunt={item.hunt}",
+      "hunt={HUNTS_ENABLED ? item.hunt : null}",
     );
   });
 

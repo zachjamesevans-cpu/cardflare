@@ -6,6 +6,7 @@ import { cardsLabel } from "./flare-copy";
 import { PlayerAvatar } from "./player-avatar";
 import { RemoteImage } from "./remote-image";
 import { colors, radius, spacing } from "./theme";
+import { HUNTS_ENABLED } from "./hunts-enabled";
 import { Tap } from "./ui";
 
 /**
@@ -138,7 +139,7 @@ export function SharedPostBubble({
         numberOfLines={1}
         style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}
       >
-        {post.hunt?.name ?? post.cards[0]?.cardName ?? "View Flare"}
+        {(HUNTS_ENABLED ? post.hunt?.name : undefined) ?? post.cards[0]?.cardName ?? "View Flare"}
       </Text>
     </Tap>
   );

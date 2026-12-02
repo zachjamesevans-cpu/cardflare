@@ -117,6 +117,7 @@ import { VerifiedMark } from "../verified-mark";
 import { API_BASE } from "../config";
 import { colors, FEED_LOOK, gutter, radius, spacing } from "../theme";
 import { useTabBarInset } from "../glass";
+import { HUNTS_ENABLED } from "../hunts-enabled";
 import { useUnread } from "../unread";
 import { YoureHereBanner } from "../youre-here";
 
@@ -619,7 +620,9 @@ const FeedPost = memo(function FeedPost({
           ? undefined
           : () => block(item.playerId, item.displayName)
       }
-      onOpenHunt={(huntId) => navigation.navigate("Hunt", { huntId })}
+      onOpenHunt={
+        HUNTS_ENABLED ? (huntId) => navigation.navigate("Hunt", { huntId }) : undefined
+      }
       picks={picks}
       onPicks={(next) => setPicksFor(item.postId, next)}
     />

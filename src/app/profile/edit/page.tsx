@@ -23,6 +23,9 @@ import {
   wornArtFor,
 } from "@/lib/players/equips";
 import { CustomizeHub } from "@/components/players/customize-hub";
+import { OwnShowcasePane } from "@/components/players/own-showcase-pane";
+import { cardImagesEnabled } from "@/lib/cards/images";
+import { listPlayerGames } from "@/lib/players/games";
 import { ProMark } from "@/components/stores/ultra-mark";
 import { cn } from "@/lib/cn";
 import { needsSetup, ownProfile } from "@/lib/players/profile";
@@ -84,11 +87,12 @@ export default async function EditProfilePage({
   const profile = await ownProfile(playerId);
   if (!profile) redirect("/profile/settings");
 
-  const [worn, dressed, areas, wardrobe] = await Promise.all([
+  const [worn, dressed, areas, wardrobe, games] = await Promise.all([
     resolveEquipped(profile.equipped),
     dressedEquipsFor(playerId),
     areasForUser(viewer.user.id, viewer.kind === "admin"),
     tab === "profile" ? null : customizeSections(playerId),
+    tab === "showcase" ? listPlayerGames(playerId) : null,
   ]);
   const dressedArt = await wornArtFor(dressed);
 
@@ -148,24 +152,37 @@ export default async function EditProfilePage({
                     , and everything you equip shows here too.
                   </p>
                 )}
-                <CustomizeHub
-                  key={tab}
-                  area={tab === "look" ? "profile" : "showcase"}
-                  sections={wardrobe.sections.filter((section) =>
-                    (
-                      EQUIP_AREAS[
-                        tab === "look" ? "profile" : "showcase"
-                      ] as readonly string[]
-                    ).includes(section.kind),
-                  )}
-                  owner={{
-                    playerId: profile.playerId,
-                    displayName: profile.displayName,
-                    avatarUrl: profile.avatarUrl,
-                    frame: worn.avatarFrame,
-                    cardImage: profile.showcase[0]?.imageUrl ?? null,
-                  }}
-                />
+                {tab === "showcase" ? (
+                  /* The same Showcase the profile's first tab draws:
+                     tap a card, dress it, saved as you tap. */
+                  <OwnShowcasePane
+                    cards={profile.showcase}
+                    equips={dressed}
+                    sections={wardrobe.sections}
+                    legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
+                    imagesEnabled={cardImagesEnabled()}
+                    playerGames={games ?? []}
+                  />
+                ) : (
+                  <CustomizeHub
+                    key={tab}
+                    area={tab === "look" ? "profile" : "showcase"}
+                    sections={wardrobe.sections.filter((section) =>
+                      (
+                        EQUIP_AREAS[
+                          tab === "look" ? "profile" : "showcase"
+                        ] as readonly string[]
+                      ).includes(section.kind),
+                    )}
+                    owner={{
+                      playerId: profile.playerId,
+                      displayName: profile.displayName,
+                      avatarUrl: profile.avatarUrl,
+                      frame: worn.avatarFrame,
+                      cardImage: profile.showcase[0]?.imageUrl ?? null,
+                    }}
+                  />
+                )}
               </>
             ) : (
               <>

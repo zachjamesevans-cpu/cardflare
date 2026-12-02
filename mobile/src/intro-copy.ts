@@ -122,7 +122,7 @@ export const TOURS: Record<TourId, readonly TourStop[]> = {
       key: "wand",
       line: "Edit your profile and what you wear: rings, auras, name styles and more.",
     },
-    { key: "tabs", line: "Your Flares, hunts and trades, all in one place." },
+    { key: "tabs", line: "Your showcase, Flares and trades, all in one place." },
   ],
   /* No "open to trades" stop: a signed-in player meets that switch in
      the composer, not on the room, so it would never be there to ring. */

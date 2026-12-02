@@ -121,6 +121,32 @@ const droppedOfferings = new Set<string>();
  * and wardrobe (demoSaw), with a dropped-in ring's file carried along.
  */
 const wornHere = new Map<string, string | null>();
+/*
+ * Your showcase as the Dress view left it in demo mode: each card's own
+ * picks, cards taken off, and the order cards were moved into. Never
+ * sent, laid over every read of your own profile, as wornHere is.
+ */
+const dressHere = new Map<string, Record<string, string | null>>();
+const showcaseGone = new Set<string>();
+let showcaseOrder: string[] | null = null;
+/* The real shelf's order as last read, which a first move starts from. */
+let lastShowcase: string[] = [];
+/* Cards put up in demo mode, laid after the real ones. */
+const showcaseAdded: {
+  id: string;
+  cardId: string;
+  printingId: string | null;
+  name: string;
+  number: string;
+  imageUrl: string | null;
+  position: number;
+  frame: null;
+  holo: null;
+  note: null;
+  dress: Record<string, string | null>;
+}[] = [];
+/* Apply to all ran: the real cards' own picks no longer count. */
+let dressAllCleared = false;
 const artBySlug = new Map<string, unknown>();
 /* What the real server last said you wear, under wornHere: the shop's
    "Wearing" ticks and its locker read the two together. */
@@ -345,6 +371,26 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
           : null;
       }
       profile.wear = wear;
+    }
+    const shelf = (profile as { showcase?: { id: string; dress?: object }[] }).showcase;
+    if (Array.isArray(shelf)) {
+      let cards = [...shelf, ...showcaseAdded].filter(
+        (card) => !showcaseGone.has(card.id),
+      );
+      lastShowcase = cards.map((card) => card.id);
+      for (const card of cards) {
+        if (dressAllCleared) card.dress = {};
+        const own = dressHere.get(card.id);
+        if (own) card.dress = { ...(card.dress ?? {}), ...own };
+      }
+      if (showcaseOrder) {
+        const at = (id: string) => {
+          const index = showcaseOrder?.indexOf(id) ?? -1;
+          return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+        };
+        cards = [...cards].sort((a, b) => at(a.id) - at(b.id));
+      }
+      (profile as { showcase?: unknown }).showcase = cards;
     }
     if (profile.stats) {
       profile.stats = {
@@ -653,6 +699,60 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
 
   /* --- Writes: never sent ----------------------------------------- */
+  /* The Dress view (showcase-grid.tsx): worn here, read back over the
+     real profile by demoSaw. */
+  if (route === "/api/v1/profile" && input.action === "showcase-dress-kind") {
+    const id = String(input.entryId ?? "");
+    dressHere.set(id, {
+      ...(dressHere.get(id) ?? {}),
+      [String(input.kind)]: typeof input.slug === "string" ? input.slug : null,
+    });
+    return ok();
+  }
+  if (route === "/api/v1/profile" && input.action === "showcase-dress-whole") {
+    for (const kind of ["border", "pattern", "animation"]) {
+      wornHere.set(kind, typeof input[kind] === "string" ? (input[kind] as string) : null);
+    }
+    /* Every card's own picks clear, over the real ones too. */
+    dressHere.clear();
+    dressAllCleared = true;
+    return ok();
+  }
+  if (route === "/api/v1/profile" && input.action === "showcase-move") {
+    const id = String(input.entryId ?? "");
+    const order = showcaseOrder ?? lastShowcase;
+    const from = order.indexOf(id);
+    const to = from + (input.step === -1 ? -1 : 1);
+    if (from >= 0 && to >= 0 && to < order.length) {
+      const next = [...order];
+      [next[from], next[to]] = [next[to], next[from]];
+      showcaseOrder = next;
+    }
+    return ok();
+  }
+  if (route === "/api/v1/profile" && input.action === "showcase-add") {
+    const cardId = String(input.cardId ?? "");
+    const printingId = typeof input.printingId === "string" ? input.printingId : null;
+    const seen = cardsSeen.get(`${cardId}:${printingId}`) ?? cardsSeen.get(cardId);
+    showcaseAdded.push({
+      id: `demo-shelf-${showcaseAdded.length + 1}`,
+      cardId,
+      printingId,
+      name: seen?.cardName ?? "A card",
+      number: seen?.cardNumber ?? "",
+      imageUrl: seen?.imageUrl ?? null,
+      position: 100 + showcaseAdded.length,
+      frame: null,
+      holo: null,
+      note: null,
+      dress: {},
+    });
+    return ok();
+  }
+  if (route === "/api/v1/profile" && input.action === "showcase-remove") {
+    showcaseGone.add(String(input.entryId ?? ""));
+    return ok();
+  }
   if (route === "/api/v1/customize" && typeof input.kind === "string") {
     wornHere.set(input.kind, typeof input.slug === "string" ? input.slug : null);
     return ok();

@@ -9,6 +9,7 @@ import type { RoomTimerWire } from "./room-timer-wire";
 
 import { API_BASE } from "./config";
 import type { ArtFile } from "./cosmetic-film";
+import type { CardDress, CardDressKind } from "./showcase-dress";
 import type { PricePoint, Rarity, ShopKind } from "./shop-rules";
 import { demoReady, demoOn, forgetDemo, noteAdmin } from "./demo/demo-mode";
 import { demoAnswer, demoSaw } from "./demo/demo-server";
@@ -2049,6 +2050,12 @@ export interface ShowcaseCard {
   holo: string | null;
   /** The owner's caption, or null. Absent from an older server. */
   note?: string | null;
+  /**
+   * This card's own border, holo and animation (showcase-dress.ts): a
+   * kind left out wears the profile's equip, null is None. Absent from
+   * an older server, which reads as nothing of its own.
+   */
+  dress?: CardDress;
 }
 
 /** A note's ceiling, the server's number. */
@@ -2294,6 +2301,34 @@ export const setShowcaseNote = (entryId: string, note: string) =>
     note: note.trim().length > 0 ? note.trim() : null,
   });
 
+/** One row of the Dress view on one card: wear it, or null for none. */
+export const dressShowcaseKind = (
+  entryId: string,
+  kind: CardDressKind,
+  slug: string | null,
+) =>
+  call<{ ok: true }>("POST", "/api/v1/profile", {
+    action: "showcase-dress-kind",
+    entryId,
+    kind,
+    slug,
+  });
+
+/** Apply to all cards: this look becomes the profile's, every card's own clears. */
+export const dressWholeShowcase = (look: Record<CardDressKind, string | null>) =>
+  call<{ ok: true }>("POST", "/api/v1/profile", {
+    action: "showcase-dress-whole",
+    ...look,
+  });
+
+/** A showcase card one place earlier (-1) or later (+1). */
+export const moveShowcase = (entryId: string, step: -1 | 1) =>
+  call<{ ok: true }>("POST", "/api/v1/profile", {
+    action: "showcase-move",
+    entryId,
+    step,
+  });
+
 /** Apply to all: the pair becomes the default, every override clears. */
 export const dressAllShowcase = (frame: string | null, holo: string | null) =>
   call<{ ok: true }>("POST", "/api/v1/profile", {
@@ -2364,6 +2399,8 @@ export interface PeekProfile {
     holo: string | null;
     /** The owner's caption, or null. Absent from an older server. */
     note?: string | null;
+    /** The card's own dressing; a kind left out wears `equips`. */
+    dress?: CardDress;
   }[];
 }
 

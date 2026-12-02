@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
 import { BlockControls, BlockProvider } from "@/components/players/block-controls";
-import { CosmeticCard } from "@/components/players/cosmetic-card";
 import { FollowButton } from "@/components/players/follow-button";
 import { MessageButton } from "@/components/players/message-button";
 import { PeopleList } from "@/components/players/people-list";
@@ -18,24 +16,20 @@ import { ShareProfileButton } from "@/components/players/share-profile-button";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { buttonStyles } from "@/components/ui/button";
-import { Rail } from "@/components/lists/rail";
 import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import { playerForUser } from "@/lib/players/accounts";
 import { resolveEquipped } from "@/lib/players/cosmetics";
-import { dressedEquipsFor, wornArtFor } from "@/lib/players/equips";
+import { dressedEquipsFor, showcaseArtBySlug, wornArtFor } from "@/lib/players/equips";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+import { TheirShowcase } from "@/components/players/showcase-shelf";
 import { followState, listFollowers, listFollowing } from "@/lib/players/follows";
 import { huntLimitFor } from "@/lib/players/hunts";
 import { profileName, publicProfile } from "@/lib/players/profile";
 import { blockState } from "@/lib/players/safety";
 import { profileStats } from "@/lib/players/stats";
 import { siteUrl } from "@/lib/site";
-import {
-  backgroundClass,
-  WornBackdrop,
-  WornCardShell,
-  WornSceneLayer,
-} from "@/components/players/worn";
+import { WornSceneLayer } from "@/components/players/worn";
 import { cn } from "@/lib/cn";
 import { ProfileCover } from "@/components/players/profile-cover";
 import { BinderHighlights } from "@/components/binder/binder-highlights";
@@ -69,17 +63,17 @@ export const dynamic = "force-dynamic";
  * A shelf nobody can look at is a shelf in a closed room, so a name in a
  * roster links here. What is on show is exactly the founder's public
  * half: the picture, the name, the lifetime Ember badge, the binders
- * they chose to show, and then four tabs that slide in place: the
- * Flares they have up, their hunts, their binders as a list, and the
- * cards they are proud of wearing whatever they unlocked.
+ * they chose to show, and then the tabs that slide in place: the
+ * cards they are proud of, wearing whatever they unlocked, first, and
+ * the Flares they have up.
  *
  * What is NOT here is the spendable balance, and it is not here
  * structurally rather than by omission: `publicProfile` returns a type
  * with no field to put it in, so this page could not render it if it
  * tried. Nor are their trades, their settings, their collection, or
  * their email: none of that is a fact about a player, it is their
- * account. The strip draws Flares, Hunts, Binders and Showcase for
- * them and never Trades or Embers.
+ * account. The strip draws Showcase and Flares for them (and Hunts,
+ * while HUNTS_ENABLED is on) and never Trades or Embers.
  *
  * Anyone with the link can open it: Share profile hands the address to
  * people who may not have an account yet. A signed-out visitor sees
@@ -151,21 +145,15 @@ export default async function PublicProfilePage({
     listFollowers(playerId, me),
     listFollowing(playerId, me),
   ]);
-  const dressedArt = await wornArtFor(dressed);
-  const shelfBg = backgroundClass(dressed);
+  const [dressedArt, shelfArt] = await Promise.all([
+    wornArtFor(dressed),
+    /* The files behind every card's own picks, in one read. */
+    showcaseArtBySlug([
+      ...Object.values(dressed),
+      ...profile.showcase.flatMap((card) => Object.values(card.dress)),
+    ]),
+  ]);
   const imagesEnabled = cardImagesEnabled();
-
-  /* The shelf the zoom pages along: the founder's ask, "swipe
-     horizontally through showcase cards the same way Flare cards can
-     be swiped in the main feed". Each tile hands over the whole shelf
-     and its own place in it; the note rides with its card. */
-  const shelf: ZoomCard[] = profile.showcase.map((entry) => ({
-    imageUrl: entry.imageUrl,
-    exactName: entry.name,
-    cardNumber: entry.number,
-    note: entry.note,
-    direction: "showcase",
-  }));
 
   /* The Feed's chrome, not the console's: the wordmark with the Feed
      behind it and the tab bar below. The name is drawn once, by
@@ -257,10 +245,9 @@ export default async function PublicProfilePage({
             base={`/p/${playerId}`}
           />
 
-          {/* The four sections, as tabs that slide in place under the
-                strip: Flares, Hunts, Binders, Showcase. Never their
-                trades or their Embers. The owner, arriving by their
-                own public link, gets their hunt and binder tools. */}
+          {/* The sections, as tabs that slide in place under the
+                strip: Showcase, then Flares. Never their trades or
+                their Embers. */}
           <ProfileTabs
             yours={false}
             initial={profileTabFrom(tab, false)}
@@ -278,7 +265,7 @@ export default async function PublicProfilePage({
               /* Their hunts: one binder row each, saying what is left,
                  opening onto the hunt's own page where a visitor picks
                  the cards they have and offers them. */
-              hunts: yours ? (
+              hunts: !HUNTS_ENABLED ? null : yours ? (
                 <HuntsPanel
                   hunts={profile.hunts}
                   limit={huntLimitFor(profile.tier)}
@@ -307,68 +294,17 @@ export default async function PublicProfilePage({
                   )}
                 </div>
               ),
-              /* The showcase: the shelf on its worn background. The
-                 owner's page draws the same with the "?" help and the
-                 "+" tile. */
+              /* The Showcase, where their profile opens: their cards
+                 three across, each wearing its own dressing. A tap
+                 opens it full size and pages along the rest. */
               showcase: (
-                <section className="relative flex w-full flex-col gap-3 text-left">
-                  {profile.showcase.length === 0 ? (
-                    <p className="text-sm text-text-muted">Nothing on the shelf yet.</p>
-                  ) : (
-                    /* The board's carousel: same Rail, same card width. */
-                    <div
-                      className={cn(
-                        "relative",
-                        (shelfBg || dressedArt.background) &&
-                          "overflow-hidden rounded-[var(--radius-control)] p-2",
-                        shelfBg,
-                      )}
-                    >
-                      <WornBackdrop rive={dressedArt} />
-                      <Rail ariaLabel="Showcase">
-                        {profile.showcase.map((entry, index) => (
-                          <li
-                            key={entry.id}
-                            className="flex w-14 shrink-0 flex-col gap-1"
-                          >
-                            <CardImageZoom
-                              imageUrl={entry.imageUrl}
-                              exactName={entry.name}
-                              cardNumber={entry.number}
-                              note={entry.note}
-                              direction="showcase"
-                              siblings={shelf}
-                              position={index}
-                              enabled={imagesEnabled}
-                              thumbClassName="w-full"
-                              thumb={
-                                <WornCardShell
-                                  worn={dressed}
-                                  rive={dressedArt}
-                                  className="w-full"
-                                >
-                                  <CosmeticCard
-                                    imageUrl={entry.imageUrl}
-                                    name={entry.name}
-                                    number={entry.number}
-                                    imagesEnabled={imagesEnabled}
-                                    frame={entry.frame ?? worn.frame}
-                                    holo={entry.holo ?? worn.holo}
-                                    effect={worn.effect}
-                                    className="w-full"
-                                  />
-                                </WornCardShell>
-                              }
-                            />
-                            <span className="truncate text-[11px] text-text-secondary">
-                              {entry.name}
-                            </span>
-                          </li>
-                        ))}
-                      </Rail>
-                    </div>
-                  )}
-                </section>
+                <TheirShowcase
+                  cards={profile.showcase}
+                  equips={dressed}
+                  art={shelfArt}
+                  legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
+                  imagesEnabled={imagesEnabled}
+                />
               ),
             }}
           />

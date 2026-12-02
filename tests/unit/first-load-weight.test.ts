@@ -281,7 +281,7 @@ describe("the validation library stays off the pages players open", () => {
       'from "@/lib/shows/slab-label"',
     );
     for (const file of [
-      "src/components/players/showcase-editor.tsx",
+      "src/components/players/showcase-dress.tsx",
       "src/components/players/avatar-form.tsx",
       "src/components/players/cover-form.tsx",
       "src/components/players/cosmetic-shop.tsx",

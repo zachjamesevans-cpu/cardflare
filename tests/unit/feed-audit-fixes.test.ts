@@ -10,6 +10,7 @@ type FeedItem = Parameters<typeof feedKeys>[0][number];
 import { postSubject as appPostSubject } from "../../mobile/src/flare-copy";
 import { agoFrom as webAgoFrom } from "@/components/feed/flare-feed-card";
 import { postSubject as webPostSubject } from "@/lib/feed/card-copy";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
 /**
  * The pre-launch audit's Feed findings, pinned so they stay fixed: the
@@ -125,7 +126,12 @@ describe("the paper plane on a post of several cards", () => {
     it(`names the post, not its first card (${platform})`, () => {
       const cards = [{ cardName: "Nami" }, { cardName: "Zoro" }];
       expect(postSubject({ total: 1, cards: [{ cardName: "Nami" }] })).toBe("Nami");
+      /* A hunt's name only while Hunts show (hunts-enabled.ts); a deck
+         label names the post either way. */
       expect(postSubject({ total: 2, cards, hunt: { name: "Straw Hats" } })).toBe(
+        HUNTS_ENABLED ? "Straw Hats Flare" : "Flare of 2 cards",
+      );
+      expect(postSubject({ total: 2, cards, deckLabel: "Straw Hats" })).toBe(
         "Straw Hats Flare",
       );
       expect(postSubject({ total: 25, cards })).toBe("Flare of 25 cards");

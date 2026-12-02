@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -13,5 +15,6 @@ export default async function OldPlayerHuntsPage({
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await params;
-  redirect(`/p/${playerId}?tab=hunts`);
+  /* With Hunts hidden (hunts-enabled.ts) there is no tab to open. */
+  redirect(HUNTS_ENABLED ? `/p/${playerId}?tab=hunts` : `/p/${playerId}`);
 }

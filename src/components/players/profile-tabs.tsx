@@ -40,15 +40,16 @@ import { cn } from "@/lib/cn";
  * profile, rendered on the server and handed in here as children
  * keyed by tab.
  *
- * Your own profile: Flares, Hunts, Binders, Showcase, Trades, Embers.
- * Somebody else's: the first four. Flares is where a profile opens.
+ * Your own profile: Showcase, Flares, Trades. Somebody else's: Showcase
+ * and Flares. Showcase is where every profile opens (2026-12-02), and
+ * Hunts sits after Flares only while HUNTS_ENABLED is on.
  * Settings is a screen, not a section, so it is the cog top right
  * again and not a tab. Icon only, as Instagram's strip is; the label
  * is there for a screen reader alone. The app's profile-tabs.tsx draws
- * the same strip with the same six, in the same order, with the same
+ * the same strip with the same tabs, in the same order, with the same
  * words.
  *
- * The tab rides in the address as `?tab=hunts` through
+ * The tab rides in the address as `?tab=flares` through
  * history.replaceState, so a reload or a shared link lands on the
  * right pane, and the old /profile/hunts and /profile/binders pages
  * redirect here with the tab set.
@@ -72,10 +73,10 @@ export type { ProfileTab } from "@/lib/players/profile-tabs";
    should be changed to a flare icon for that section of the profile.
    The embers store page thing should be a small shop icon." */
 const TABS: Record<ProfileTab, { label: string; icon: LucideIcon }> = {
+  showcase: { label: "Showcase", icon: Sparkles },
   flares: { label: "Flares", icon: Flame },
   hunts: { label: "Hunts", icon: Crosshair },
   binders: { label: "Binders", icon: BookOpen },
-  showcase: { label: "Showcase", icon: Sparkles },
   trades: { label: "Trades", icon: ArrowLeftRight },
   embers: { label: "Embers", icon: Store },
 };
@@ -141,7 +142,7 @@ export function ProfileTabs({
   defaultTab,
   listLabel,
 }: {
-  /** The owner's six tabs, or a visitor's four. */
+  /** The owner's tabs, or a visitor's. */
   yours: boolean;
   /** The tab the page opens on: from the address, Flares by default. */
   initial: string;

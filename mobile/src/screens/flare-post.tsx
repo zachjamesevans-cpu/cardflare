@@ -52,6 +52,7 @@ import {
   Tap,
   type ZoomPicks,
 } from "../ui";
+import { HUNTS_ENABLED } from "../hunts-enabled";
 import { UndoToast, type UndoOffer } from "../undo-toast";
 
 /**
@@ -483,12 +484,16 @@ export function FlarePostScreen({ postId }: { postId: string }) {
                       label={statusLabel(post)}
                       done={Boolean(post.completed)}
                       detail={
-                        [total > 1 && !post.hunt ? cardsLabel(total) : null, post.eventName ?? null]
+                        [total > 1 && !(HUNTS_ENABLED && post.hunt) ? cardsLabel(total) : null, post.eventName ?? null]
                           .filter(Boolean)
                           .join(" · ") || null
                       }
-                      hunt={post.hunt}
-                      onOpenHunt={(huntId) => navigation.navigate("Hunt", { huntId })}
+                      hunt={HUNTS_ENABLED ? post.hunt : null}
+                      onOpenHunt={
+                        HUNTS_ENABLED
+                          ? (huntId) => navigation.navigate("Hunt", { huntId })
+                          : undefined
+                      }
                     />
                   }
                   onOpen={(id) =>

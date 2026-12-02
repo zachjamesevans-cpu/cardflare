@@ -8,10 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
   ScrollView,
   Text,
   View,
@@ -23,27 +19,14 @@ import { BINDERS_EMPTY, BINDERS_EMPTY_HINT } from "../empty-copy";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { handleSeedFrom } from "../handle";
 import {
-  addToShowcase,
-  type CardHit,
   chooseUsername,
-  type CosmeticItem,
-  dressAllShowcase,
-  dressShowcase,
   type FollowedPlayer,
   friendlyError,
   getFollowers,
   getFollowing,
-  getGames,
   getProfile,
   getTradeHistory,
-  lastSearchGame,
   type Profile,
-  rememberSearchGame,
-  removeFromShowcase,
-  searchCards,
-  setShowcaseNote,
-  SHOWCASE_NOTE_MAX,
-  type ShowcaseCard,
   signOut,
   storedAccessToken,
   type TradeHistory,
@@ -51,10 +34,8 @@ import {
 } from "../api";
 import { BinderHighlights } from "../binder-highlights";
 import { BinderList } from "../binder-list";
-import { CosmeticCard } from "../cosmetic-card";
-import { WornBackground, WornScene } from "../cosmetic-paint";
+import { WornScene } from "../cosmetic-paint";
 import { CreateBinderSheet } from "../create-binder-sheet";
-import { DressingPicker, type DressingOption } from "../dressing-picker";
 import { PlayerAvatar } from "../player-avatar";
 import { PeopleSheet } from "../people-sheet";
 import { ProfileFlares, stillWanted } from "../profile-flares";
@@ -76,6 +57,7 @@ import {
   type ProfileTab,
 } from "../profile-tabs";
 import { CoverBanner } from "../showcase-zoom";
+import { OwnShowcase } from "../showcase-grid";
 import {
   LockedRows,
   TradeHistoryRow,
@@ -95,16 +77,11 @@ import {
 } from "../ui";
 import { useTabBarInset } from "../glass";
 import { colors, gutter, radius, spacing } from "../theme";
-import { GameSearchField } from "../game-chips";
-import { ALL_GAMES, resolveGameScope, searchPlaceholder } from "../game-scope";
-import type { GameSlug } from "../games";
 
 /** How far the cover reaches: past the name and the Embers badge. */
 const COVER_HEIGHT = 144;
 /** How far the header sits down the card, so the picture straddles the cover's edge. */
 const HEADER_TOP = 60;
-/** The showcase rail's tile, the trade-room carousel's width. */
-const SHELF_TILE = 56;
 
 /**
  * The Profile tab, which used to be Account.
@@ -188,8 +165,6 @@ export function ProfileScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  /* The card whose dressing room is open, or null. */
-  const [dressing, setDressing] = useState<ShowcaseCard | null>(null);
 
   /* Who you follow and who follows you - fetched with the profile,
      shown as People. */
@@ -204,7 +179,6 @@ export function ProfileScreen() {
   const [tabsKey, setTabsKey] = useState(0);
   useTabReset(() => {
     setPeople(null);
-    setDressing(null);
     setTabsKey((key) => key + 1);
     (profileScroll.current as unknown as ScrollView | null)?.scrollTo({ y: 0, animated: true });
   });
@@ -215,13 +189,6 @@ export function ProfileScreen() {
   const tourShare = useTourTarget("profile", "share");
   const tourWand = useTourTarget("profile", "wand");
 
-  /* The showcase explainer, folded behind its "?". */
-  const [showcaseHelp, setShowcaseHelp] = useState(false);
-  /* Remove hides behind Edit: a shelf is for looking at, and a word
-     under every card read as a list of things to get rid of. */
-  const [editingShowcase, setEditingShowcase] = useState(false);
-  /* The add-a-card form, folded behind the "+" tile at the rail's end. */
-  const [addingShowcase, setAddingShowcase] = useState(false);
   /* The new-binder sheet, behind the "+" at the highlights row's end. */
   const [creatingBinder, setCreatingBinder] = useState(false);
 
@@ -250,8 +217,6 @@ export function ProfileScreen() {
     [loadHistory],
   );
 
-  /* The showcase panel's inside, measured, for the worn background. */
-  const [panel, setPanel] = useState({ w: 0, h: 0 });
   /* The profile block's inside, measured, for the worn scene. */
   const [blockBox, setBlockBox] = useState({ w: 0, h: 0 });
 
@@ -512,197 +477,18 @@ export function ProfileScreen() {
     );
   }
 
-  /* What the dressing rooms may offer: owned only, free items included. */
-  const ownedFrames: DressingOption[] = (wardrobe?.cardFrames ?? [])
-    .filter((item) => item.owned)
-    .map(({ slug, name }) => ({ slug, name }));
-  const ownedHolos: DressingOption[] = (wardrobe?.holos ?? [])
-    .filter((item) => item.owned)
-    .map(({ slug, name }) => ({ slug, name }));
-
-  /* The one showcase, editable in place: tap a card to dress it,
-     remove below it, add from the "+" tile at the rail's end. The
-     header's wand is the one wand; Customize switches between its
-     two menus. No box and no heading: the "?" help, the rail, and
-     the worn background painted behind them edge to edge, measured
-     off this view. */
+  /* The Showcase, where the profile opens: your cards three across,
+     each wearing its own border, holo and animation. A tap opens the
+     Dress view; the "+" at the end adds one. Same as the website's. */
   const showcasePane = (
-    <View
-      onLayout={(event) => {
-        const { width, height } = event.nativeEvent.layout;
-        setPanel({ w: width, h: height });
-      }}
-      style={{
-        gap: spacing(2),
-        borderRadius: radius.control,
-        padding: spacing(2),
-        overflow: "hidden",
-      }}
-    >
-      <WornBackground
-        background={profile.equips?.background ?? null}
-        width={panel.w}
-        height={panel.h}
-        radius={radius.control}
-      />
-      {/* No "Showcase" heading: the tab above is the heading. The
-          "?" stays, on the owner's profile only. */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}>
-          <Tap
-            onPress={() => setShowcaseHelp((open) => !open)}
-            accessibilityLabel="What is a showcase?"
-            hitSlop={11}
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: showcaseHelp ? colors.accent : colors.border,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text
-              style={{
-                color: showcaseHelp ? colors.accent : colors.textMuted,
-                fontSize: 12,
-                fontWeight: "700",
-              }}
-            >
-              ?
-            </Text>
-          </Tap>
-        </View>
-        {profile.showcase.length > 0 ? (
-          <Tap
-            onPress={() => setEditingShowcase((on) => !on)}
-            accessibilityLabel={
-              editingShowcase ? "Done editing the showcase" : "Edit the showcase"
-            }
-            style={{
-              marginLeft: "auto",
-              minHeight: 44,
-              minWidth: 44,
-              alignItems: "flex-end",
-              justifyContent: "center",
-            }}
-          >
-            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
-              {editingShowcase ? "Done" : "Edit"}
-            </Text>
-          </Tap>
-        ) : null}
-      </View>
-      {/* The explanation read as clutter once you knew it - the
-          founder's call. It folds behind the "?" now: there for the
-          first visit, gone for every visit after. Same fold as the
-          website's. */}
-      {showcaseHelp && (
-        <Muted>
-          Up to nine cards you are proud of. Tap a card to dress it. Not a trade list,
-          so nobody can offer on it.
-        </Muted>
-      )}
-
-      {profile.showcase.length === 0 ? <Muted>Nothing on the shelf yet.</Muted> : null}
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing(2), paddingVertical: spacing(1) }}
-      >
-        {profile.showcase.map((entry) => (
-          <View key={entry.id} style={{ gap: spacing(1), width: SHELF_TILE }}>
-            <Tap
-              onPress={() => setDressing(entry)}
-              accessibilityLabel={`Dress ${entry.name}`}
-            >
-              <CosmeticCard
-                imageUrl={entry.imageUrl}
-                width={SHELF_TILE}
-                frame={entry.frame ?? profile.equipped.frame}
-                holo={entry.holo ?? profile.equipped.holo}
-                effect={profile.equipped.effect}
-                border={profile.equips?.border ?? null}
-                pattern={profile.equips?.pattern ?? null}
-                animation={profile.equips?.animation ?? null}
-              />
-            </Tap>
-            <Text
-              numberOfLines={1}
-              style={{ color: colors.textSecondary, fontSize: 11 }}
-            >
-              {entry.name}
-            </Text>
-            {editingShowcase ? (
-              <Tap
-                disabled={busy === entry.id}
-                hitSlop={12}
-                accessibilityLabel={`Remove ${entry.name}`}
-                onPress={() =>
-                  void act(
-                    entry.id,
-                    () => removeFromShowcase(entry.id),
-                    "Taken off the shelf.",
-                  )
-                }
-                style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}
-              >
-                <Ionicons name="remove-circle" size={16} color={colors.danger} />
-                <Text style={{ color: colors.danger, fontSize: 12, fontWeight: "600" }}>
-                  Remove
-                </Text>
-              </Tap>
-            ) : null}
-          </View>
-        ))}
-        {/* The way in, at the end of the rail: a "+" tile the size
-            of a card. The form it opens sits under the rail. Gone
-            when the shelf is full; the website folds the same. */}
-        {profile.showcase.length < profile.showcaseLimit ? (
-          <Tap
-            onPress={() => setAddingShowcase(true)}
-            accessibilityLabel="Add a card"
-            style={{
-              width: SHELF_TILE,
-              height: Math.round((SHELF_TILE * 88) / 63),
-              borderRadius: 6,
-              borderWidth: 1,
-              borderStyle: "dashed",
-              borderColor: colors.borderStrong,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Ionicons name="add" size={22} color={colors.textSecondary} />
-          </Tap>
-        ) : null}
-      </ScrollView>
-
-      {addingShowcase && profile.showcase.length < profile.showcaseLimit ? (
-        <AddToShowcase
-          busy={busy === "showcase-add"}
-          frames={ownedFrames}
-          holos={ownedHolos}
-          defaultFrame={profile.equipped.frame}
-          defaultHolo={profile.equipped.holo}
-          effect={profile.equipped.effect}
-          border={profile.equips?.border ?? null}
-          pattern={profile.equips?.pattern ?? null}
-          animation={profile.equips?.animation ?? null}
-          onClose={() => setAddingShowcase(false)}
-          onPick={(cardId, printingId, picks) => {
-            setAddingShowcase(false);
-            void act(
-              "showcase-add",
-              () => addToShowcase(cardId, printingId, picks),
-              "On the shelf.",
-            );
-          }}
-        />
-      ) : null}
-    </View>
+    <OwnShowcase
+      cards={profile.showcase}
+      equips={profile.equips}
+      legacy={profile.equipped}
+      limit={profile.showcaseLimit}
+      onChanged={() => void load()}
+      onShop={SHOP_ENABLED ? () => navigation.navigate("Shop") : undefined}
+    />
   );
 
   /* The trade history card's inside, as the website's card draws it:
@@ -1122,28 +908,6 @@ export function ProfileScreen() {
         }}
       />
 
-      <DressModal
-        entry={dressing}
-        shelf={profile.showcase}
-        onSwitch={setDressing}
-        border={profile.equips?.border ?? null}
-        pattern={profile.equips?.pattern ?? null}
-        animation={profile.equips?.animation ?? null}
-        defaults={profile.equipped}
-        frames={ownedFrames}
-        holos={ownedHolos}
-        onClose={() => setDressing(null)}
-        onNote={(entryId, note) =>
-          act(entryId, () => setShowcaseNote(entryId, note), "Note saved.")
-        }
-        onDress={(entryId, frame, holo) =>
-          void act(entryId, () => dressShowcase(entryId, frame, holo), "Saved.")
-        }
-        onDressAll={(frame, holo) =>
-          act("dress-all", () => dressAllShowcase(frame, holo), "Every card updated.")
-        }
-        effect={profile.equipped.effect}
-      />
     </Animated.ScrollView>
   );
 }
@@ -1227,517 +991,3 @@ export function NameField({
   );
 }
 
-/**
- * Putting a card on the shelf, from the phone.
- *
- * The same debounced search the post-flare screen uses, doing a
- * different job: a showcase is "this is what I am proud of", not "I will
- * let this go". Nothing here creates a Flare and nobody can pledge on
- * the result.
- *
- * Folded behind the "+" tile at the end of the rail. Nine cards fit
- * and most visits change none of them, so a permanently open search
- * would be the loudest thing on a screen that is mostly for looking
- * at. The screen opens this when the tile is tapped and closes it on
- * Cancel or once a card has gone up.
- */
-function AddToShowcase({
-  busy,
-  frames,
-  holos,
-  defaultFrame,
-  defaultHolo,
-  effect,
-  border,
-  pattern,
-  animation,
-  onPick,
-  onClose,
-}: {
-  busy: boolean;
-  frames: DressingOption[];
-  holos: DressingOption[];
-  defaultFrame: string | null;
-  defaultHolo: string | null;
-  effect: string | null;
-  /** The worn catalogue border, so the preview is the card they get. */
-  border: string | null;
-  /** The worn catalogue holo pattern, for the same reason. */
-  pattern: string | null;
-  /** The worn catalogue card animation, for the same reason. */
-  animation: string | null;
-  onPick: (
-    cardId: string,
-    printingId: string | null,
-    dressing: { frame: string | null; holo: string | null },
-  ) => void;
-  /** Cancel: fold the form back behind the tile. */
-  onClose: () => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<CardHit[]>([]);
-
-  /* The card chosen in step one, waiting to be dressed before it goes
-     up - the founder's spec, same two steps as the website. */
-  const [pending, setPending] = useState<{
-    cardId: string;
-    printingId: string | null;
-    imageUrl: string | null;
-  } | null>(null);
-  const [picked, setPicked] = useState({ frame: defaultFrame, holo: defaultHolo });
-
-  /* Which game: the chip last tapped on this device, else the first
-     game from sign-up - resolved the way the post screen and the
-     website resolve it, so one person gets one default everywhere. */
-  const [playerGames, setPlayerGames] = useState<string[]>([]);
-  const [remembered, setRemembered] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    void lastSearchGame().then((value) => {
-      if (current) setRemembered(value);
-    });
-    void getGames()
-      .then((result) => {
-        if (current) setPlayerGames(result.mine);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  const scope = resolveGameScope({ playerGames, remembered });
-  const scopedGame = scope.selected;
-  const pickGame = (game: GameSlug | null) => {
-    if (game === scopedGame) return;
-    const value = game ?? ALL_GAMES;
-    setRemembered(value);
-    void rememberSearchGame(value);
-    /* A new game, a clean field: card names do not carry across games. */
-    setQuery("");
-    setHits([]);
-  };
-
-  useEffect(() => {
-    if (query.trim().length < 2) {
-      setHits([]);
-      return;
-    }
-
-    /* The same 300ms the post screen uses: long enough that a phone
-       keyboard does not fire a query per character. */
-    const timer = setTimeout(() => {
-      if (scopedGame && !scope.locked && remembered !== scopedGame) {
-        setRemembered(scopedGame);
-        void rememberSearchGame(scopedGame);
-      }
-      void searchCards(query.trim(), scopedGame)
-        .then((result) => setHits(result.cards))
-        .catch(() => setHits([]));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query, scopedGame, scope.locked, remembered]);
-
-  if (pending) {
-    return (
-      <View style={{ gap: spacing(3) }}>
-        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-          Dress it before it goes up
-        </Text>
-
-        {/* The card as it will land, wearing the picks live. */}
-        <View style={{ alignItems: "center" }}>
-          <CosmeticCard
-            imageUrl={pending.imageUrl}
-            width={160}
-            frame={picked.frame}
-            holo={picked.holo}
-            effect={effect}
-            border={border}
-            pattern={pattern}
-            animation={animation}
-          />
-        </View>
-
-        <DressingPicker
-          imageUrl={pending.imageUrl}
-          frames={frames}
-          holos={holos}
-          frame={picked.frame}
-          holo={picked.holo}
-          effect={effect}
-          onPick={setPicked}
-        />
-
-        <Button
-          label="Add to showcase"
-          busy={busy}
-          onPress={() => {
-            onPick(pending.cardId, pending.printingId, picked);
-            setPending(null);
-            setQuery("");
-            setHits([]);
-          }}
-        />
-        <Button
-          label="Pick a different card"
-          variant="secondary"
-          onPress={() => setPending(null)}
-        />
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ gap: spacing(2) }}>
-      <GameSearchField
-        scope={scope}
-        playerGames={playerGames}
-        onPick={pickGame}
-        value={query}
-        onChangeText={setQuery}
-        autoFocus
-        placeholder={searchPlaceholder(scopedGame)}
-      />
-
-      {hits.slice(0, 8).map((hit) => (
-        <Tap
-          key={hit.id}
-          disabled={busy}
-          onPress={() => {
-            /* The base printing, the website's rule. A card with no
-               provider art goes up with no printing at all, which
-               renders as the honest empty frame. */
-            setPicked({ frame: defaultFrame, holo: defaultHolo });
-            setPending({
-              cardId: hit.id,
-              printingId: hit.basePrintingId,
-              imageUrl:
-                hit.printings.find((printing) => printing.id === hit.basePrintingId)
-                  ?.imageUrl ?? null,
-            });
-          }}
-          style={{
-            borderRadius: radius.control,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.elevated,
-            padding: spacing(3),
-          }}
-        >
-          <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>
-            {hit.name}
-          </Text>
-          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-            {hit.cardNumber}
-          </Text>
-        </Tap>
-      ))}
-
-      <Button label="Cancel" variant="secondary" onPress={onClose} />
-    </View>
-  );
-}
-
-/**
- * One card's dressing room - the website's editor, in a Modal.
- *
- * Every pick saves immediately, shop-style; Apply to all is the real
- * button, because it changes the rest of the shelf too. The preview
- * updates locally the instant a tile is tapped, and the reload behind
- * the save keeps the shelf underneath honest.
- */
-function DressModal({
-  entry,
-  shelf,
-  onSwitch,
-  defaults,
-  frames,
-  holos,
-  effect,
-  border,
-  pattern,
-  animation,
-  onClose,
-  onDress,
-  onDressAll,
-  onNote,
-}: {
-  entry: ShowcaseCard | null;
-  /** The whole shelf, so the room can step to the next card. */
-  shelf: ShowcaseCard[];
-  onSwitch: (entry: ShowcaseCard) => void;
-  defaults: { frame: string | null; holo: string | null };
-  frames: DressingOption[];
-  holos: DressingOption[];
-  effect: string | null;
-  /** The worn catalogue border, so the preview is the card they get. */
-  border: string | null;
-  /** The worn catalogue holo pattern, for the same reason. */
-  pattern: string | null;
-  /** The worn catalogue card animation, for the same reason. */
-  animation: string | null;
-  onClose: () => void;
-  onDress: (entryId: string, frame: string | null, holo: string | null) => void;
-  /** Resolves true when the write landed, so the button can say so. */
-  onDressAll: (frame: string | null, holo: string | null) => Promise<boolean>;
-  /** The caption under the card. Resolves true when it saved. */
-  onNote: (entryId: string, note: string) => Promise<boolean>;
-}) {
-  /* The editor is taller than a phone: it scrolls inside the safe
-     area rather than running under the status bar. The founder: "in
-     the customize showcase screen, it's clipping through header." */
-  const insets = useSafeAreaInsets();
-  const [picked, setPicked] = useState<{ frame: string | null; holo: string | null }>({
-    frame: null,
-    holo: null,
-  });
-  /* The note, as typed. Saved by its own button, not on every key. */
-  const [note, setNote] = useState("");
-  const [noteState, setNoteState] = useState<"idle" | "busy" | "saved" | "failed">(
-    "idle",
-  );
-
-  /* Where this card sits on the shelf, for the arrows and the swipe. */
-  const index = entry ? shelf.findIndex((card) => card.id === entry.id) : -1;
-  const previous = index > 0 ? shelf[index - 1] : null;
-  const next = index >= 0 && index < shelf.length - 1 ? shelf[index + 1] : null;
-  const touchFrom = useRef<number | null>(null);
-  /* The Apply button narrates its own work: busy while saving, Saved!
-     after, back to rest when the picks change. The founder's ask. */
-  const [applyState, setApplyState] = useState<"idle" | "busy" | "saved" | "failed">(
-    "idle",
-  );
-
-  /* Reset the picks whenever a different card's room opens. */
-  useEffect(() => {
-    if (entry) {
-      setPicked({
-        frame: entry.frame ?? defaults.frame,
-        holo: entry.holo ?? defaults.holo,
-      });
-      setApplyState("idle");
-      setNote(entry.note ?? "");
-      setNoteState("idle");
-    }
-  }, [entry, defaults.frame, defaults.holo]);
-
-  if (!entry) return null;
-
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <Pressable
-          onPress={onClose}
-          style={{
-            flex: 1,
-            backgroundColor: colors.scrim,
-            alignItems: "center",
-            justifyContent: "center",
-            paddingHorizontal: spacing(4),
-            paddingTop: insets.top + spacing(2),
-            paddingBottom: insets.bottom + spacing(2),
-          }}
-        >
-          <Pressable
-            onPress={() => {}}
-            style={{
-              alignSelf: "stretch",
-              maxHeight: "100%",
-              borderRadius: radius.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-              overflow: "hidden",
-            }}
-          >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ padding: spacing(4), gap: spacing(3) }}
-            >
-              <Text
-                numberOfLines={1}
-                style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 16 }}
-              >
-                {entry.name}
-              </Text>
-
-              {/* The card between its arrows. A swipe across it steps the
-              same way the arrows do - the founder's ask, the Feed's
-              gesture on the shelf - and the room re-opens on the
-              neighbour with its own picks and note. */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-                onTouchStart={(event) => {
-                  touchFrom.current = event.nativeEvent.pageX;
-                }}
-                onTouchEnd={(event) => {
-                  const from = touchFrom.current;
-                  touchFrom.current = null;
-                  if (from === null) return;
-                  const travelled = event.nativeEvent.pageX - from;
-                  if (Math.abs(travelled) < 40) return;
-                  const target = travelled < 0 ? next : previous;
-                  if (target) onSwitch(target);
-                }}
-              >
-                <Tap
-                  disabled={!previous}
-                  onPress={() => previous && onSwitch(previous)}
-                  accessibilityLabel="Previous card"
-                  hitSlop={8}
-                  style={{ padding: spacing(2), opacity: previous ? 1 : 0.25 }}
-                >
-                  <Ionicons
-                    name="chevron-back"
-                    size={22}
-                    color={colors.textSecondary}
-                  />
-                </Tap>
-                <CosmeticCard
-                  imageUrl={entry.imageUrl}
-                  width={150}
-                  frame={picked.frame}
-                  holo={picked.holo}
-                  effect={effect}
-                  border={border}
-                  pattern={pattern}
-                  animation={animation}
-                />
-                <Tap
-                  disabled={!next}
-                  onPress={() => next && onSwitch(next)}
-                  accessibilityLabel="Next card"
-                  hitSlop={8}
-                  style={{ padding: spacing(2), opacity: next ? 1 : 0.25 }}
-                >
-                  <Ionicons
-                    name="chevron-forward"
-                    size={22}
-                    color={colors.textSecondary}
-                  />
-                </Tap>
-              </View>
-              {shelf.length > 1 ? (
-                <Text
-                  style={{ color: colors.textMuted, fontSize: 12, textAlign: "center" }}
-                >
-                  {`${index + 1} of ${shelf.length}`}
-                </Text>
-              ) : null}
-
-              <DressingPicker
-                imageUrl={entry.imageUrl}
-                frames={frames}
-                holos={holos}
-                frame={picked.frame}
-                holo={picked.holo}
-                effect={effect}
-                onPick={(next) => {
-                  setPicked(next);
-                  setApplyState("idle");
-                  onDress(entry.id, next.frame, next.holo);
-                }}
-              />
-
-              <Button
-                label={
-                  applyState === "busy"
-                    ? "Applying…"
-                    : applyState === "saved"
-                      ? "Saved!"
-                      : applyState === "failed"
-                        ? "Did not save. Try again."
-                        : "Apply to all cards"
-                }
-                variant="secondary"
-                disabled={applyState === "busy"}
-                onPress={() => {
-                  setApplyState("busy");
-                  void onDressAll(picked.frame, picked.holo).then((landed) =>
-                    setApplyState(landed ? "saved" : "failed"),
-                  );
-                }}
-              />
-              <Muted>
-                Every card on your shelf wears this border and holo, and new cards will
-                too.
-              </Muted>
-
-              {/* The note: how they got it, why it matters. One field, one
-              button, and it shows under the card wherever it is opened. */}
-              <View
-                style={{
-                  gap: spacing(2),
-                  borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                  paddingTop: spacing(3),
-                }}
-              >
-                <Text
-                  style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }}
-                >
-                  Note
-                </Text>
-                <Input
-                  value={note}
-                  onChangeText={(text) => {
-                    setNote(text.slice(0, SHOWCASE_NOTE_MAX));
-                    setNoteState("idle");
-                  }}
-                  placeholder="How you got it, or why it matters (optional)"
-                  multiline
-                  maxLength={SHOWCASE_NOTE_MAX}
-                  style={{ minHeight: 64, textAlignVertical: "top" }}
-                />
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: spacing(2),
-                  }}
-                >
-                  <Text
-                    style={{ color: colors.textMuted, fontSize: 12, flexShrink: 1 }}
-                  >
-                    Shown under the card when somebody opens it.
-                  </Text>
-                  <Button
-                    label={
-                      noteState === "busy"
-                        ? "Saving…"
-                        : noteState === "saved"
-                          ? "Saved!"
-                          : noteState === "failed"
-                            ? "Did not save"
-                            : "Save note"
-                    }
-                    variant="secondary"
-                    disabled={noteState === "busy"}
-                    onPress={() => {
-                      setNoteState("busy");
-                      void onNote(entry.id, note).then((landed) =>
-                        setNoteState(landed ? "saved" : "failed"),
-                      );
-                    }}
-                  />
-                </View>
-              </View>
-
-              <Button label="Done" onPress={onClose} />
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}

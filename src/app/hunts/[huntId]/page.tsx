@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Logo } from "@/components/brand/logo";
 import { HuntBinder } from "@/components/players/hunt-binder";
@@ -11,6 +11,7 @@ import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import { playerForUser } from "@/lib/players/accounts";
 import { huntById } from "@/lib/players/hunts";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -47,6 +48,13 @@ export default async function HuntPage({
         : ((await playerForUser(viewer.user.id))?.id ?? null);
 
   const hunt = await huntById(huntId, viewerId);
+
+  /* Hunts are hidden (hunts-enabled.ts): an old hunt link lands on the
+     profile of whoever kept it, or on your own when it is not readable. */
+  if (!HUNTS_ENABLED) {
+    redirect(hunt && hunt.playerId !== viewerId ? `/p/${hunt.playerId}` : "/profile");
+  }
+
   if (!hunt) notFound();
 
   const yours = hunt.playerId === viewerId;

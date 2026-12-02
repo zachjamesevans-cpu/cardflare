@@ -159,7 +159,9 @@ describe("a finished post", () => {
     expect(status).toContain('return "offered it all"');
     expect(status).toMatch(/=== 1\s*\? "found it"\s*: "found them all"/);
     expect(status).toContain('if (offering) return "is offering"');
-    expect(status).toContain('if (!item.hunt) return "is looking for";');
+    expect(status).toContain(
+      'if (!HUNTS_ENABLED || !item.hunt) return "is looking for";',
+    );
     expect(status).toContain('if (item.hunt.started) return "started a hunt:";');
   });
 

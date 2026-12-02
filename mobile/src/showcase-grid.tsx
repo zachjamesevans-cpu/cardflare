@@ -1,0 +1,504 @@
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { useCallback, useEffect, useState } from "react";
+import { Text, useWindowDimensions, View } from "react-native";
+
+import { AddToShowcase } from "./add-to-showcase";
+import {
+  addToShowcase,
+  dressShowcaseKind,
+  dressWholeShowcase,
+  getCustomize,
+  moveShowcase,
+  removeFromShowcase,
+  setCustomizeEquip,
+  setShowcaseNote,
+  type ShowcaseCard,
+} from "./api";
+import { CosmeticCard } from "./cosmetic-card";
+import { WornBackground } from "./cosmetic-paint";
+import { PROFILE_INSET } from "./profile-tabs";
+import { DressSheet, type DressOptions } from "./showcase-dress-sheet";
+import {
+  DRESS_ROWS,
+  SHOWCASE_WORDS,
+  tapped,
+  wornOnCard,
+  type CardDress,
+  type CardDressKind,
+  type DressRow,
+} from "./showcase-dress";
+import { ShowcaseZoom, type ZoomedCard } from "./showcase-zoom";
+import { colors, radius, spacing } from "./theme";
+import { Button, Muted, Tap } from "./ui";
+
+/**
+ * The Showcase tab, on the phone: the cards a player is proudest of,
+ * three across, each large and wearing its own border, holo and
+ * animation. The website's showcase-shelf.tsx and showcase-dress.tsx,
+ * same grid, same words (showcase-dress.ts), same order.
+ *
+ * The founder (2026-12-02): "making 'showcase' the first tab ... people
+ * being able to post the cards they're most proud of will create a lot
+ * of flare to their profiles", and "an easy way to apply the card
+ * borders and holos and stuff. should be very intuitive."
+ *
+ * Somebody else's: a tap opens the card full size (ShowcaseZoom). Your
+ * own: a tap opens the Dress view (showcase-dress-sheet.tsx), where a
+ * tap wears a thing at once, with a light tap of haptics, and saves
+ * behind it. Nothing to confirm; a refused write puts the card back.
+ */
+
+/** The legacy defaults every card has always worn under the catalogue. */
+export interface ShelfLegacy {
+  frame: string | null;
+  holo: string | null;
+  effect: string | null;
+}
+
+type Equips = Partial<Record<string, string | null>> | null | undefined;
+
+/** The gap between cards, and the panel's padding when it is painted. */
+const GAP = spacing(3);
+const PAD = spacing(3);
+
+/** A grid card's width: three across inside the profile's inset. */
+function useTileWidth(): number {
+  const { width } = useWindowDimensions();
+  return Math.floor((width - 2 * PROFILE_INSET - 2 * PAD - 2 * GAP) / 3);
+}
+
+/** One card, dressed: its own picks over the profile's. */
+export function ShowcaseFace({
+  card,
+  worn,
+  legacy,
+  width,
+}: {
+  card: Pick<ShowcaseCard, "imageUrl" | "frame" | "holo">;
+  worn: Record<CardDressKind, string | null>;
+  legacy: ShelfLegacy;
+  width: number;
+}) {
+  return (
+    <CosmeticCard
+      imageUrl={card.imageUrl}
+      width={width}
+      frame={card.frame ?? legacy.frame}
+      holo={card.holo ?? legacy.holo}
+      effect={legacy.effect}
+      border={worn.border}
+      pattern={worn.pattern}
+      animation={worn.animation}
+    />
+  );
+}
+
+/** The panel the grid sits in, on the worn background when there is one. */
+function ShowcasePanel({
+  background,
+  children,
+}: {
+  background: string | null;
+  children: React.ReactNode;
+}) {
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  return (
+    <View
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setBox({ w: width, h: height });
+      }}
+      style={{ borderRadius: radius.control, padding: PAD, overflow: "hidden" }}
+    >
+      <WornBackground
+        background={background}
+        width={box.w}
+        height={box.h}
+        radius={radius.control}
+      />
+      {children}
+    </View>
+  );
+}
+
+/** A grid of cells, three to a row, the website's grid-cols-3. */
+function Grid({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: GAP }}>
+      {children}
+    </View>
+  );
+}
+
+function Name({ children }: { children: string }) {
+  return (
+    <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 12 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Somebody else's showcase: a tap opens the card full size. */
+export function TheirShowcase({
+  cards,
+  equips,
+  legacy,
+}: {
+  cards: (Pick<ShowcaseCard, "id" | "name" | "number" | "imageUrl" | "frame" | "holo"> & {
+    note?: string | null;
+    dress?: CardDress;
+  })[];
+  equips: Equips;
+  legacy: ShelfLegacy;
+}) {
+  const tile = useTileWidth();
+  const [zoomed, setZoomed] = useState<ZoomedCard | null>(null);
+
+  if (cards.length === 0) return <Muted>{SHOWCASE_WORDS.emptyTheirs}</Muted>;
+
+  /* The shelf the zoom pages along, each card in its own dressing. */
+  const shelf: ZoomedCard[] = cards.map((entry) => {
+    const worn = wornOnCard(entry.dress, equips);
+    return {
+      id: entry.id,
+      name: entry.name,
+      number: entry.number,
+      imageUrl: entry.imageUrl,
+      frame: entry.frame ?? legacy.frame,
+      holo: entry.holo ?? legacy.holo,
+      effect: legacy.effect,
+      border: worn.border,
+      pattern: worn.pattern,
+      animation: worn.animation,
+      note: entry.note ?? null,
+    };
+  });
+
+  return (
+    <>
+      <ShowcasePanel background={equips?.background ?? null}>
+        <Grid>
+          {cards.map((entry, index) => (
+            <View key={entry.id} style={{ width: tile, gap: spacing(1) }}>
+              <Tap
+                onPress={() => setZoomed(shelf[index] ?? null)}
+                accessibilityLabel={`View ${entry.name}`}
+              >
+                <ShowcaseFace
+                  card={entry}
+                  worn={wornOnCard(entry.dress, equips)}
+                  legacy={legacy}
+                  width={tile}
+                />
+              </Tap>
+              <Name>{entry.name}</Name>
+            </View>
+          ))}
+        </Grid>
+      </ShowcasePanel>
+      <ShowcaseZoom card={zoomed} cards={shelf} onClose={() => setZoomed(null)} />
+    </>
+  );
+}
+
+const EMPTY_OPTIONS: DressOptions = {
+  border: [],
+  pattern: [],
+  animation: [],
+  background: [],
+};
+
+/** A light tap under the thumb: the Dress view's one haptic. */
+const tick = () => {
+  void Haptics.selectionAsync().catch(() => {});
+};
+
+/** Your own showcase: the grid, the "+", and the Dress view. */
+export function OwnShowcase({
+  cards: given,
+  equips: givenEquips,
+  legacy,
+  limit,
+  onChanged,
+  onShop,
+}: {
+  cards: ShowcaseCard[];
+  equips: Equips;
+  legacy: ShelfLegacy;
+  limit: number;
+  /** A write landed: read the profile again, quietly. */
+  onChanged: () => void;
+  /** The shop, for a row with nothing owned yet; absent while it is shut. */
+  onShop?: () => void;
+}) {
+  const tile = useTileWidth();
+
+  /* What is on screen: the server's, with every tap laid over it. A
+     fresh read (the profile handing new cards down) replaces it. */
+  const [cards, setCards] = useState(given);
+  const [equips, setEquips] = useState<Partial<Record<string, string | null>>>(
+    givenEquips ?? {},
+  );
+  useEffect(() => setCards(given), [given]);
+  useEffect(() => setEquips(givenEquips ?? {}), [givenEquips]);
+
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addBusy, setAddBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [options, setOptions] = useState<DressOptions>(EMPTY_OPTIONS);
+
+  /* What you own, row by row: read when the Dress view may need it. */
+  const loadOptions = useCallback(() => {
+    void getCustomize()
+      .then((result) => {
+        const next = { ...EMPTY_OPTIONS };
+        for (const row of DRESS_ROWS) {
+          next[row] = (result.sections.find((section) => section.kind === row)?.items ?? [])
+            .filter((item) => item.owned)
+            .map(({ slug, name }) => ({ slug, name }));
+        }
+        setOptions(next);
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => loadOptions(), [loadOptions]);
+
+  const open = cards.find((card) => card.id === openId) ?? null;
+  const index = open ? cards.indexOf(open) : -1;
+
+  /** Lays a change over the screen, runs the write, puts it back if refused. */
+  const optimistic = (apply: () => void, undo: () => void, write: () => Promise<unknown>) => {
+    setFailed(null);
+    apply();
+    write()
+      .then(() => onChanged())
+      .catch(() => {
+        undo();
+        setFailed(SHOWCASE_WORDS.failed);
+      });
+  };
+
+  const pick = (row: DressRow, slug: string | null) => {
+    if (!open) return;
+    tick();
+    if (row === "background") {
+      const before = equips.background ?? null;
+      const next = tapped(before, slug);
+      if (next === before) return;
+      optimistic(
+        () => setEquips((now) => ({ ...now, background: next })),
+        () => setEquips((now) => ({ ...now, background: before })),
+        () => setCustomizeEquip("background", next),
+      );
+      return;
+    }
+    const kind: CardDressKind = row;
+    const worn = wornOnCard(open.dress, equips);
+    const next = tapped(worn[kind], slug);
+    if (next === worn[kind]) return;
+    const id = open.id;
+    const beforeDress = open.dress;
+    optimistic(
+      () =>
+        setCards((now) =>
+          now.map((card) =>
+            card.id === id ? { ...card, dress: { ...card.dress, [kind]: next } } : card,
+          ),
+        ),
+      () =>
+        setCards((now) =>
+          now.map((card) => (card.id === id ? { ...card, dress: beforeDress } : card)),
+        ),
+      () => dressShowcaseKind(id, kind, next),
+    );
+  };
+
+  const applyAll = () => {
+    if (!open) return;
+    tick();
+    const look = wornOnCard(open.dress, equips);
+    const beforeCards = cards;
+    const beforeEquips = equips;
+    optimistic(
+      () => {
+        setEquips((now) => ({ ...now, ...look }));
+        setCards((now) => now.map((card) => ({ ...card, dress: {} })));
+      },
+      () => {
+        setEquips(beforeEquips);
+        setCards(beforeCards);
+      },
+      () => dressWholeShowcase(look),
+    );
+  };
+
+  const move = (step: -1 | 1) => {
+    if (!open || index < 0) return;
+    const to = index + step;
+    if (to < 0 || to >= cards.length) return;
+    tick();
+    const before = cards;
+    const next = [...cards];
+    [next[index], next[to]] = [next[to], next[index]];
+    optimistic(
+      () => setCards(next),
+      () => setCards(before),
+      () => moveShowcase(open.id, step),
+    );
+  };
+
+  const remove = () => {
+    if (!open) return;
+    const before = cards;
+    const id = open.id;
+    setOpenId(null);
+    optimistic(
+      () => setCards((now) => now.filter((card) => card.id !== id)),
+      () => setCards(before),
+      () => removeFromShowcase(id),
+    );
+  };
+
+  const add = (cardId: string, printingId: string | null) => {
+    setAddBusy(true);
+    setFailed(null);
+    addToShowcase(cardId, printingId)
+      .then(() => {
+        setAdding(false);
+        onChanged();
+      })
+      .catch(() => setFailed(SHOWCASE_WORDS.failed))
+      .finally(() => setAddBusy(false));
+  };
+
+  const room = cards.length < limit;
+
+  return (
+    <View style={{ gap: spacing(2) }}>
+      {cards.length === 0 && !adding ? (
+        /* The empty showcase: one clear invitation, one tap to start. */
+        <View
+          style={{
+            alignItems: "center",
+            gap: spacing(3),
+            paddingVertical: spacing(8),
+            paddingHorizontal: spacing(4),
+            borderRadius: radius.control,
+            borderWidth: 1,
+            borderStyle: "dashed",
+            borderColor: colors.borderStrong,
+          }}
+        >
+          <Text
+            style={{
+              color: colors.textPrimary,
+              fontSize: 16,
+              fontWeight: "700",
+              textAlign: "center",
+            }}
+          >
+            {SHOWCASE_WORDS.emptyOwnTitle}
+          </Text>
+          <Text
+            style={{ color: colors.textSecondary, fontSize: 14, textAlign: "center" }}
+          >
+            {SHOWCASE_WORDS.emptyOwnBody}
+          </Text>
+          <Button label={SHOWCASE_WORDS.emptyOwnButton} onPress={() => setAdding(true)} />
+        </View>
+      ) : cards.length > 0 ? (
+        <>
+          <ShowcasePanel background={equips.background ?? null}>
+            <Grid>
+              {cards.map((card) => (
+                <View key={card.id} style={{ width: tile, gap: spacing(1) }}>
+                  <Tap
+                    onPress={() => {
+                      setFailed(null);
+                      loadOptions();
+                      setOpenId(card.id);
+                    }}
+                    accessibilityLabel={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
+                  >
+                    <ShowcaseFace
+                      card={card}
+                      worn={wornOnCard(card.dress, equips)}
+                      legacy={legacy}
+                      width={tile}
+                    />
+                  </Tap>
+                  <Name>{card.name}</Name>
+                </View>
+              ))}
+              {/* The way in, at the end of the grid: a "+" the size of
+                  a card. Gone when the showcase is full. */}
+              {room ? (
+                <Tap
+                  onPress={() => setAdding(true)}
+                  accessibilityLabel={SHOWCASE_WORDS.addCard}
+                  style={{
+                    width: tile,
+                    height: Math.round((tile * 84) / 60),
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderStyle: "dashed",
+                    borderColor: colors.borderStrong,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: spacing(1),
+                  }}
+                >
+                  <Ionicons name="add" size={26} color={colors.textSecondary} />
+                  <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: "600" }}>
+                    Add
+                  </Text>
+                </Tap>
+              ) : null}
+            </Grid>
+          </ShowcasePanel>
+          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+            {room ? SHOWCASE_WORDS.hint : SHOWCASE_WORDS.full}
+          </Text>
+        </>
+      ) : null}
+
+      {failed && !open ? (
+        <Text style={{ color: colors.danger, fontSize: 13 }}>{failed}</Text>
+      ) : null}
+
+      {adding && room ? (
+        <AddToShowcase busy={addBusy} onPick={add} onClose={() => setAdding(false)} />
+      ) : null}
+
+      <DressSheet
+        card={open}
+        worn={open ? wornOnCard(open.dress, equips) : null}
+        background={equips.background ?? null}
+        options={options}
+        legacy={legacy}
+        failed={failed}
+        first={index === 0}
+        last={index === cards.length - 1}
+        onPick={pick}
+        onApplyAll={applyAll}
+        onMove={move}
+        onRemove={remove}
+        onNote={(note) =>
+          open
+            ? setShowcaseNote(open.id, note).then(
+                () => {
+                  onChanged();
+                  return true;
+                },
+                () => false,
+              )
+            : Promise.resolve(false)
+        }
+        onShop={onShop}
+        onClose={() => setOpenId(null)}
+      />
+    </View>
+  );
+}

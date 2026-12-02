@@ -52,6 +52,7 @@ import { markFeedStale } from "../feed-refresh";
 import { FlareFeedCard } from "../flare-feed-card";
 import { useTabBarInset } from "../glass";
 import { haveLocationPermission, requestCoords, type Coords } from "../location";
+import { HUNTS_ENABLED } from "../hunts-enabled";
 import { LOCAL_ENABLED } from "../local-enabled";
 import { NearbyCard } from "../nearby";
 import type { PostRef } from "../post-social";
@@ -380,7 +381,8 @@ export function FlareComposer({
 
   /* A hunt's "+" arrives with its id: a want, into that hunt. */
   useEffect(() => {
-    if (!initialHuntId) return;
+    /* With Hunts hidden (hunts-enabled.ts) the "+" posts a plain Flare. */
+    if (!HUNTS_ENABLED || !initialHuntId) return;
     setDraft((current) => ({
       ...current,
       intent: "want",
@@ -715,7 +717,7 @@ export function FlareComposer({
               {/* No hunt picker: a hunt is built from its own screen,
                   whose "+" opens this with the hunt set (AddingToHunt
                   says why). */}
-              {draft.hunt?.kind === "existing" ? (
+              {HUNTS_ENABLED && draft.hunt?.kind === "existing" ? (
                 <AddingToHunt name={huntName} onLeave={() => patch({ hunt: null })} />
               ) : null}
 

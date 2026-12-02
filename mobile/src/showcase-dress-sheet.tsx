@@ -1,0 +1,474 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { SHOWCASE_NOTE_MAX, type ShowcaseCard } from "./api";
+import { CosmeticCard } from "./cosmetic-card";
+import { WornBackground } from "./cosmetic-paint";
+import { DRESS_ROWS, SHOWCASE_WORDS, type CardDressKind, type DressRow } from "./showcase-dress";
+import { colors, radius, spacing } from "./theme";
+import { Button, Input, Tap } from "./ui";
+
+/**
+ * The Dress view: one of your showcase cards, big, wearing every tap as
+ * it lands, and under it one row per thing it can wear - Border, Holo,
+ * Animation - then the Background behind the whole showcase. Each
+ * option is drawn as this very card wearing it. Owned only, None first.
+ *
+ * A tap wears it and saves; a tap on the one already worn takes it off.
+ * No Save and no Done step for any of it - the founder: "very
+ * intuitive". The website's DressView (components/players/
+ * showcase-dress.tsx) is the same rows, words and order.
+ */
+
+export type DressOptions = Record<DressRow, { slug: string; name: string }[]>;
+
+const SWATCH = 58;
+const SWATCH_H = Math.round((SWATCH * 84) / 60);
+
+export function DressSheet({
+  card,
+  worn,
+  background,
+  options,
+  legacy,
+  failed,
+  first,
+  last,
+  onPick,
+  onApplyAll,
+  onMove,
+  onRemove,
+  onNote,
+  onShop,
+  onClose,
+}: {
+  /** Null when closed. */
+  card: ShowcaseCard | null;
+  worn: Record<CardDressKind, string | null> | null;
+  background: string | null;
+  options: DressOptions;
+  legacy: { frame: string | null; holo: string | null; effect: string | null };
+  failed: string | null;
+  first: boolean;
+  last: boolean;
+  onPick: (row: DressRow, slug: string | null) => void;
+  onApplyAll: () => void;
+  onMove: (step: -1 | 1) => void;
+  onRemove: () => void;
+  /** Resolves true when the note saved. */
+  onNote: (note: string) => Promise<boolean>;
+  onShop?: () => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [note, setNote] = useState("");
+  const [noteState, setNoteState] = useState<"idle" | "busy" | "saved" | "failed">(
+    "idle",
+  );
+  const cardId = card?.id ?? null;
+  useEffect(() => {
+    setNote(card?.note ?? "");
+    setNoteState("idle");
+    // A different card's view: start from its own note.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId]);
+
+  if (!card || !worn) return null;
+
+  const face = (wearing: Record<CardDressKind, string | null>, width: number) => (
+    <CosmeticCard
+      imageUrl={card.imageUrl}
+      width={width}
+      frame={card.frame ?? legacy.frame}
+      holo={card.holo ?? legacy.holo}
+      effect={legacy.effect}
+      border={wearing.border}
+      pattern={wearing.pattern}
+      animation={wearing.animation}
+    />
+  );
+
+  const current = (row: DressRow) => (row === "background" ? background : worn[row]);
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <Pressable
+          onPress={onClose}
+          style={{
+            flex: 1,
+            backgroundColor: colors.scrim,
+            justifyContent: "flex-end",
+            paddingTop: insets.top + spacing(4),
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              maxHeight: "100%",
+              borderTopLeftRadius: radius.card,
+              borderTopRightRadius: radius.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              overflow: "hidden",
+            }}
+          >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                padding: spacing(4),
+                paddingBottom: insets.bottom + spacing(4),
+                gap: spacing(4),
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: colors.textPrimary,
+                    fontWeight: "700",
+                    fontSize: 16,
+                    flexShrink: 1,
+                  }}
+                >
+                  {`${SHOWCASE_WORDS.dressTitle} · ${card.name}`}
+                </Text>
+                <Tap
+                  onPress={onClose}
+                  accessibilityLabel={SHOWCASE_WORDS.close}
+                  hitSlop={12}
+                >
+                  <Ionicons name="close" size={24} color={colors.textSecondary} />
+                </Tap>
+              </View>
+
+              {/* The card, big, wearing every tap as it lands. */}
+              <View style={{ alignItems: "center" }}>{face(worn, 180)}</View>
+
+              {failed ? (
+                <Text style={{ color: colors.danger, fontSize: 13, textAlign: "center" }}>
+                  {failed}
+                </Text>
+              ) : null}
+
+              {DRESS_ROWS.map((row) => {
+                const owned = options[row];
+                const on = current(row);
+                return (
+                  <View key={row} style={{ gap: spacing(2) }}>
+                    <Text
+                      style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }}
+                    >
+                      {SHOWCASE_WORDS.rows[row]}
+                      {row === "background" ? (
+                        <Text
+                          style={{
+                            color: colors.textMuted,
+                            fontWeight: "400",
+                            fontSize: 12,
+                          }}
+                        >
+                          {`  ${SHOWCASE_WORDS.backgroundNote}`}
+                        </Text>
+                      ) : null}
+                    </Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: spacing(2) }}
+                    >
+                      <Swatch
+                        label={SHOWCASE_WORDS.none}
+                        selected={on === null}
+                        onPress={() => onPick(row, null)}
+                      >
+                        {row === "background" ? (
+                          <View
+                            style={{
+                              width: SWATCH,
+                              height: SWATCH_H,
+                              borderRadius: 6,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              backgroundColor: colors.elevated,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Ionicons name="ban-outline" size={18} color={colors.textMuted} />
+                          </View>
+                        ) : (
+                          face({ ...worn, [row]: null }, SWATCH)
+                        )}
+                      </Swatch>
+                      {owned.map((option) => (
+                        <Swatch
+                          key={option.slug}
+                          label={option.name}
+                          selected={on === option.slug}
+                          onPress={() => onPick(row, option.slug)}
+                        >
+                          {row === "background" ? (
+                            <View
+                              style={{
+                                width: SWATCH,
+                                height: SWATCH_H,
+                                borderRadius: 6,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                backgroundColor: colors.canvas,
+                                overflow: "hidden",
+                              }}
+                            >
+                              <WornBackground
+                                background={option.slug}
+                                width={SWATCH - 2}
+                                height={SWATCH_H - 2}
+                                radius={5}
+                              />
+                            </View>
+                          ) : (
+                            face({ ...worn, [row]: option.slug }, SWATCH)
+                          )}
+                        </Swatch>
+                      ))}
+                    </ScrollView>
+                    {owned.length === 0 ? (
+                      <Tap disabled={!onShop} onPress={() => onShop?.()}>
+                        <Text
+                          style={{
+                            color: colors.textMuted,
+                            fontSize: 12,
+                            textDecorationLine: onShop ? "underline" : "none",
+                          }}
+                        >
+                          {SHOWCASE_WORDS.ownNone}
+                        </Text>
+                      </Tap>
+                    ) : null}
+                  </View>
+                );
+              })}
+
+              <View
+                style={{
+                  gap: spacing(1),
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                  paddingTop: spacing(3),
+                }}
+              >
+                <Button
+                  label={SHOWCASE_WORDS.applyAll}
+                  variant="secondary"
+                  onPress={onApplyAll}
+                />
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                  {SHOWCASE_WORDS.applyAllNote}
+                </Text>
+              </View>
+
+              {/* Where it sits, and off the showcase. */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: spacing(2),
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                  paddingTop: spacing(3),
+                }}
+              >
+                <SmallButton
+                  icon="arrow-back"
+                  label={SHOWCASE_WORDS.moveEarlier}
+                  disabled={first}
+                  onPress={() => onMove(-1)}
+                />
+                <SmallButton
+                  icon="arrow-forward"
+                  label={SHOWCASE_WORDS.moveLater}
+                  disabled={last}
+                  onPress={() => onMove(1)}
+                />
+                <Tap
+                  onPress={onRemove}
+                  accessibilityLabel={SHOWCASE_WORDS.remove}
+                  style={{
+                    marginLeft: "auto",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing(1),
+                    minHeight: 36,
+                  }}
+                >
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Text style={{ color: colors.danger, fontSize: 13, fontWeight: "600" }}>
+                    {SHOWCASE_WORDS.remove}
+                  </Text>
+                </Tap>
+              </View>
+
+              {/* The note: how they got it, why it matters. */}
+              <View
+                style={{
+                  gap: spacing(2),
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                  paddingTop: spacing(3),
+                }}
+              >
+                <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }}>
+                  {SHOWCASE_WORDS.note}
+                </Text>
+                <Input
+                  value={note}
+                  onChangeText={(text) => {
+                    setNote(text.slice(0, SHOWCASE_NOTE_MAX));
+                    setNoteState("idle");
+                  }}
+                  placeholder={SHOWCASE_WORDS.notePlaceholder}
+                  multiline
+                  maxLength={SHOWCASE_NOTE_MAX}
+                  style={{ minHeight: 64, textAlignVertical: "top" }}
+                />
+                <View style={{ alignItems: "flex-end" }}>
+                  <Button
+                    label={
+                      noteState === "busy"
+                        ? "Saving…"
+                        : noteState === "saved"
+                          ? SHOWCASE_WORDS.noteSaved
+                          : noteState === "failed"
+                            ? SHOWCASE_WORDS.failed
+                            : SHOWCASE_WORDS.saveNote
+                    }
+                    variant="secondary"
+                    disabled={noteState === "busy"}
+                    onPress={() => {
+                      setNoteState("busy");
+                      void onNote(note).then((landed) =>
+                        setNoteState(landed ? "saved" : "failed"),
+                      );
+                    }}
+                  />
+                </View>
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function Swatch({
+  label,
+  selected,
+  onPress,
+  children,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tap
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      style={{ width: SWATCH + 6, gap: spacing(1) }}
+    >
+      <View
+        style={{
+          padding: 2,
+          borderRadius: 8,
+          borderWidth: 2,
+          borderColor: selected ? colors.accent : "transparent",
+        }}
+      >
+        {children}
+        {selected ? (
+          <View
+            style={{
+              position: "absolute",
+              right: 2,
+              bottom: 2,
+              borderRadius: 999,
+              backgroundColor: colors.accent,
+              padding: 2,
+            }}
+          >
+            <Ionicons name="checkmark" size={11} color={colors.accentContrast} />
+          </View>
+        ) : null}
+      </View>
+      <Text
+        numberOfLines={1}
+        style={{
+          color: selected ? colors.textPrimary : colors.textSecondary,
+          fontWeight: selected ? "700" : "400",
+          fontSize: 11,
+        }}
+      >
+        {label}
+      </Text>
+    </Tap>
+  );
+}
+
+function SmallButton({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Tap
+      disabled={disabled}
+      onPress={onPress}
+      accessibilityLabel={label}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing(1),
+        minHeight: 36,
+        paddingHorizontal: spacing(3),
+        borderRadius: radius.control,
+        borderWidth: 1,
+        borderColor: colors.border,
+        opacity: disabled ? 0.4 : 1,
+      }}
+    >
+      <Ionicons name={icon} size={16} color={colors.textSecondary} />
+      <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{label}</Text>
+    </Tap>
+  );
+}

@@ -8,6 +8,7 @@ import {
   tierPackRef,
   tiersReached,
 } from "@/lib/players/milestone-rules";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
 /**
  * Milestones, from the Embers review (2026-10-11): earning came almost
@@ -35,8 +36,14 @@ describe("milestones", () => {
     const byKey = Object.fromEntries(board.map((entry) => [entry.key, entry]));
     expect(byKey["partners-5"]).toMatchObject({ progress: 5, done: true });
     expect(byKey["partners-10"]).toMatchObject({ progress: 7, done: false });
-    expect(byKey["hunt-1"].done).toBe(true);
-    expect(byKey["hunt-3"]).toMatchObject({ progress: 1, done: false });
+    if (HUNTS_ENABLED) {
+      expect(byKey["hunt-1"].done).toBe(true);
+      expect(byKey["hunt-3"]).toMatchObject({ progress: 1, done: false });
+    } else {
+      /* Hunts hidden (hunts-enabled.ts): no hunt milestone shown or paid. */
+      expect(byKey["hunt-1"]).toBeUndefined();
+      expect(byKey["hunt-3"]).toBeUndefined();
+    }
   });
 
   it("pay each one once per player, by ref", () => {

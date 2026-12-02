@@ -358,3 +358,17 @@ export async function customizeSections(playerId: string): Promise<{
 
   return { sections, equips, customizationAllowed };
 }
+
+/**
+ * The dropped-in files behind everything a showcase may draw, by slug:
+ * the profile's own equips, every card's own picks, and (on your own
+ * profile) every option the Dress view offers. One read for the lot,
+ * handed to the page as plain data. Shipped drawings need no entry;
+ * the worn surfaces find those by slug.
+ */
+export async function showcaseArtBySlug(
+  slugs: (string | null | undefined)[],
+): Promise<Record<string, CosmeticArtFile>> {
+  const found = await artFilesFor(slugs.map((slug) => slug ?? null));
+  return Object.fromEntries(found);
+}
