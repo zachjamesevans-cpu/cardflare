@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ChevronRight, Flame, Settings, Store, Wand2 } from "lucide-react";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { AddShowcaseForm } from "@/components/players/add-showcase-form";
 import { ProfileCover } from "@/components/players/profile-cover";
 import { HuntsPanel } from "@/components/players/hunts-panel";
 import { PeopleList } from "@/components/players/people-list";
@@ -17,7 +16,6 @@ import { Tour } from "@/components/onboarding/tour";
 import { profileTabFrom } from "@/lib/players/profile-tabs";
 import { ShareProfileButton } from "@/components/players/share-profile-button";
 import { listFollowers, listFollowing } from "@/lib/players/follows";
-import { ShowcaseEditor } from "@/components/players/showcase-editor";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import {
   LockedRows,
@@ -26,26 +24,21 @@ import {
   TradeHistoryWall,
 } from "@/components/trades/history";
 import { buttonStyles } from "@/components/ui/button";
-import { Rail } from "@/components/lists/rail";
 import { areasForUser } from "@/lib/auth/areas";
 import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import { listPlayerGames } from "@/lib/players/games";
 import { playerForUser } from "@/lib/players/accounts";
-import { resolveEquipped, wardrobeFor } from "@/lib/players/cosmetics";
-import { dressedEquipsFor, wornArtFor } from "@/lib/players/equips";
+import { resolveEquipped } from "@/lib/players/cosmetics";
+import { customizeSections, dressedEquipsFor, wornArtFor } from "@/lib/players/equips";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+import { OwnShowcasePane } from "@/components/players/own-showcase-pane";
 import { huntLimitFor } from "@/lib/players/hunts";
-import { needsSetup, ownProfile, SHOWCASE_LIMIT } from "@/lib/players/profile";
-import { removeShowcaseAction } from "@/lib/players/profile-actions";
+import { needsSetup, ownProfile } from "@/lib/players/profile";
 import { profileStats } from "@/lib/players/stats";
 import { siteUrl } from "@/lib/site";
 import { listTradeHistory, type TradeHistory } from "@/lib/trades/history";
-import {
-  backgroundClass,
-  WornBackdrop,
-  WornCardShell,
-  WornSceneLayer,
-} from "@/components/players/worn";
+import { WornSceneLayer } from "@/components/players/worn";
 import { cn } from "@/lib/cn";
 import { BinderHighlights } from "@/components/binder/binder-highlights";
 import { BinderList } from "@/components/binder/binder-list";
@@ -71,8 +64,9 @@ export const dynamic = "force-dynamic";
  * and more like a management dashboard than a social profile"; it
  * should read as "This is me as a trader". So the page is the header,
  * the buttons, the binders as highlights, and then the sections as
- * tabs that slide in place: Flares, Hunts, Binders, Showcase, Trades,
- * Embers. The founder, with a recording of Instagram's profile: "The
+ * tabs that slide in place: Showcase, Flares, Trades (Showcase first
+ * since 2026-12-02, the founder's "making 'showcase' the first tab").
+ * The founder, with a recording of Instagram's profile: "The
  * goal is to just have a sliding animation between them that's click
  * and doesn't go into a full screen animation / loading screen so you
  * can still access these buttons." Nothing navigates: every pane is
@@ -146,7 +140,7 @@ export default async function ProfilePage({
     history,
     { tab },
     worn,
-    wardrobe,
+    closet,
     areas,
     dressed,
     /* The dropped-in files behind whatever is worn, in one read. */
@@ -159,27 +153,12 @@ export default async function ProfilePage({
     listTradeHistory(playerId, profile.tier),
     searchParams,
     resolveEquipped(profile.equipped),
-    wardrobeFor(
-      playerId,
-      { earned: profile.embersEarned, balance: profile.embersBalance },
-      profile.equipped,
-    ),
+    customizeSections(playerId),
     areasForUser(viewer.user.id, viewer.kind === "admin"),
     dressedRead,
     dressedRead.then(wornArtFor),
     listPlayerGames(playerId),
   ]);
-
-  /* The showcase background, when one is worn. */
-  const shelfBg = backgroundClass(dressed);
-
-  /* What the dressing rooms may offer: owned only, free items included. */
-  const ownedFrames = wardrobe.cardFrames
-    .filter((item) => item.owned)
-    .map(({ slug, name }) => ({ slug, name }));
-  const ownedHolos = wardrobe.holos
-    .filter((item) => item.owned)
-    .map(({ slug, name }) => ({ slug, name }));
 
   const imagesEnabled = cardImagesEnabled();
 
@@ -327,14 +306,15 @@ export default async function ProfilePage({
                     heading={false}
                   />
                 ),
-                /* The hunts panel, every row drawn, with New hunt. */
-                hunts: (
+                /* The hunts panel, every row drawn, with New hunt -
+                   while Hunts are on (hunts-enabled.ts). */
+                hunts: HUNTS_ENABLED ? (
                   <HuntsPanel
                     hunts={profile.hunts}
                     limit={huntLimitFor(profile.tier)}
                     yours
                   />
-                ),
+                ) : null,
                 /* Every binder as a row, New binder above them. */
                 binders: (
                   <div className="flex flex-col gap-3">
@@ -344,114 +324,20 @@ export default async function ProfilePage({
                     <BinderList binders={profile.binders} yours base="/profile" />
                   </div>
                 ),
-                /* The showcase: the shelf on its worn background, the
-                   "?" help, and the add form folded behind a "+" tile
-                   at the end of the shelf. The public page draws the
-                   same without the "?" and the "+". */
+                /* The Showcase, where the profile opens: your cards
+                   three across, each wearing its own border, holo and
+                   animation. A tap opens the Dress view; the "+" at
+                   the end adds one. The public page draws the same
+                   grid, where a tap opens the card full size. */
                 showcase: (
-                  <section className="relative flex w-full flex-col gap-3 text-left">
-                    {/* The founder: the explanation read as clutter
-                        once you knew it. It folds behind a "?" now -
-                        there for the first visit, gone for every visit
-                        after. */}
-                    <details className="group">
-                      <summary
-                        className="flex size-5 cursor-pointer list-none items-center justify-center rounded-full border border-border text-xs font-bold text-text-muted group-open:border-accent group-open:text-accent [&::-webkit-details-marker]:hidden"
-                        aria-label="What is a showcase?"
-                      >
-                        ?
-                      </summary>
-                      <p className="mt-2 text-sm text-text-secondary">
-                        {
-                          "Up to nine cards you are proud of, wearing whatever you have unlocked. Not a trade list, so there is nothing to offer on here. Tap a card to dress it."
-                        }
-                      </p>
-                    </details>
-
-                    <div
-                      className={cn(
-                        "relative",
-                        (shelfBg || dressedArt.background) &&
-                          "overflow-hidden rounded-[var(--radius-control)] p-2",
-                        shelfBg,
-                      )}
-                    >
-                      <WornBackdrop rive={dressedArt} />
-                      <Rail ariaLabel="Your showcase">
-                        {profile.showcase.map((entry) => (
-                          <li
-                            key={entry.id}
-                            className="flex w-14 shrink-0 flex-col gap-1"
-                          >
-                            {/*
-                             * On your own shelf a tap opens the dressing
-                             * room, not the plain viewer - the founder's
-                             * spec. Everyone else still gets the zoom, on
-                             * the public page and in the room popup.
-                             */}
-                            <WornCardShell
-                              worn={dressed}
-                              rive={dressedArt}
-                              className="w-full"
-                            >
-                              <ShowcaseEditor
-                                entryId={entry.id}
-                                name={entry.name}
-                                number={entry.number}
-                                imageUrl={entry.imageUrl}
-                                imagesEnabled={imagesEnabled}
-                                frame={entry.frame ?? worn.frame}
-                                holo={entry.holo ?? worn.holo}
-                                effect={worn.effect}
-                                frames={ownedFrames}
-                                holos={ownedHolos}
-                                note={entry.note}
-                              />
-                            </WornCardShell>
-                            <span className="truncate text-[11px] text-text-secondary">
-                              {entry.name}
-                            </span>
-                            <form action={removeShowcaseAction}>
-                              <input type="hidden" name="entryId" value={entry.id} />
-                              <button
-                                type="submit"
-                                className="cursor-pointer text-[11px] text-text-muted underline underline-offset-2 transition-colors hover:text-text-secondary"
-                              >
-                                Remove
-                              </button>
-                            </form>
-                          </li>
-                        ))}
-                        {profile.showcase.length < SHOWCASE_LIMIT && (
-                          /* The "+" at the end of the shelf: the add form,
-                             in a sheet, with the dressing step it always had. */
-                          <li className="flex w-14 shrink-0 flex-col gap-1">
-                            <AddShowcaseForm
-                              tile
-                              imagesEnabled={imagesEnabled}
-                              playerGames={games}
-                              frames={ownedFrames}
-                              holos={ownedHolos}
-                              defaultFrame={worn.frame}
-                              defaultHolo={worn.holo}
-                              effect={worn.effect}
-                            />
-                          </li>
-                        )}
-                      </Rail>
-                    </div>
-
-                    {profile.showcase.length === 0 ? (
-                      <p className="text-sm text-text-muted">
-                        Nothing on the shelf yet. Tap the + and it stays here between
-                        events.
-                      </p>
-                    ) : profile.showcase.length >= SHOWCASE_LIMIT ? (
-                      <p className="text-sm text-text-muted">
-                        Your shelf is full. Remove one to make room.
-                      </p>
-                    ) : null}
-                  </section>
+                  <OwnShowcasePane
+                    cards={profile.showcase}
+                    equips={dressed}
+                    sections={closet.sections}
+                    legacy={{ frame: worn.frame, holo: worn.holo, effect: worn.effect }}
+                    imagesEnabled={imagesEnabled}
+                    playerGames={games}
+                  />
                 ),
                 /* The trade history card's content, inline: the totals,
                    three recent rows, and See all to the whole list. */

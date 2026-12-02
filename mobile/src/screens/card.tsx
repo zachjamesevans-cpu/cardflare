@@ -30,6 +30,7 @@ import { demandLine } from "../demand-copy";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { displayCardName } from "../card-name";
 import { gameShortName } from "../games";
+import { HUNTS_ENABLED } from "../hunts-enabled";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, radius, spacing } from "../theme";
 import {
@@ -288,7 +289,8 @@ export function CardScreen({ cardId }: { cardId: string }) {
       {you ? (
         <View style={{ gap: spacing(2), alignItems: "center" }}>
           {you.inTradeBinder ? <Fact>In your trade binder</Fact> : null}
-          {you.onHunt ? (
+          {/* With Hunts hidden (hunts-enabled.ts) the card never names one. */}
+          {HUNTS_ENABLED && you.onHunt ? (
             <Tap
               onPress={() =>
                 navigation.navigate("Hunt", { huntId: you.onHunt?.huntId ?? "" })
@@ -331,13 +333,18 @@ export function CardScreen({ cardId }: { cardId: string }) {
             <Row
               key={`${hunter.player.playerId}-${hunter.postId ?? hunter.huntId ?? index}`}
               first={index === 0}
-              label={`Open ${hunter.player.displayName}'s ${hunter.postId ? "Flare" : "hunt"}`}
+              label={`Open ${hunter.player.displayName}'s ${hunter.postId ? "Flare" : HUNTS_ENABLED ? "hunt" : "profile"}`}
               onPress={
                 hunter.postId
                   ? () =>
                       navigation.navigate("FlarePost", { postId: hunter.postId ?? "" })
                   : hunter.huntId
-                    ? () => navigation.navigate("Hunt", { huntId: hunter.huntId ?? "" })
+                    ? HUNTS_ENABLED
+                      ? () => navigation.navigate("Hunt", { huntId: hunter.huntId ?? "" })
+                      : () =>
+                          navigation.navigate("PlayerProfile", {
+                            playerId: hunter.player.playerId,
+                          })
                     : undefined
               }
             >

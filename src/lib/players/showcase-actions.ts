@@ -1,0 +1,124 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { getViewer } from "@/lib/auth/session";
+import { playerForUser } from "@/lib/players/accounts";
+import { setEquip } from "@/lib/players/equips";
+import {
+  dressShowcaseKind,
+  dressWholeShowcase,
+  moveShowcaseCard,
+  removeFromShowcase,
+} from "@/lib/players/profile";
+import { CARD_DRESS_KINDS, type CardDressKind } from "@/lib/players/showcase-dress";
+
+/**
+ * The Dress view's writes (components/players/showcase-dress.tsx).
+ *
+ * Called straight from the view with arguments rather than a form,
+ * because every tap saves on its own: the card on screen changes at
+ * once, the write goes behind it, and a false answer puts the card
+ * back. A Server Action is a public endpoint, so every argument is
+ * checked here and the player always comes from the session.
+ */
+
+async function viewerPlayerId(): Promise<string | null> {
+  const viewer = await getViewer();
+  return viewer.kind === "player"
+    ? viewer.playerId
+    : viewer.kind === "anonymous"
+      ? null
+      : ((await playerForUser(viewer.user.id))?.id ?? null);
+}
+
+const ENTRY = /^[0-9a-f-]{36}$/i;
+const SLUG = /^[a-z0-9-]{1,40}$/;
+
+const cleanSlug = (value: unknown): string | null | undefined =>
+  value === null
+    ? null
+    : typeof value === "string" && SLUG.test(value)
+      ? value
+      : undefined;
+
+const isCardKind = (value: unknown): value is CardDressKind =>
+  typeof value === "string" && (CARD_DRESS_KINDS as readonly string[]).includes(value);
+
+function repaint(): void {
+  revalidatePath("/profile");
+  revalidatePath("/profile/edit");
+}
+
+/** One row on one card: wear it, or null for none. */
+export async function dressCardAction(
+  entryId: string,
+  kind: string,
+  slug: string | null,
+): Promise<boolean> {
+  const playerId = await viewerPlayerId();
+  const clean = cleanSlug(slug);
+  if (!playerId || typeof entryId !== "string" || !ENTRY.test(entryId)) return false;
+  if (!isCardKind(kind) || clean === undefined) return false;
+
+  const done = await dressShowcaseKind(playerId, entryId, kind, clean);
+  if (done) repaint();
+  return done;
+}
+
+/** The background behind the whole showcase: a profile equip. */
+export async function dressBackgroundAction(slug: string | null): Promise<boolean> {
+  const playerId = await viewerPlayerId();
+  const clean = cleanSlug(slug);
+  if (!playerId || clean === undefined) return false;
+
+  const outcome = await setEquip(playerId, "background", clean);
+  const done = outcome === "equipped" || outcome === "cleared";
+  if (done) repaint();
+  return done;
+}
+
+/** Apply to all cards: this card's look, on every card. */
+export async function dressAllCardsAction(look: {
+  border: string | null;
+  pattern: string | null;
+  animation: string | null;
+}): Promise<boolean> {
+  const playerId = await viewerPlayerId();
+  if (!playerId || !look || typeof look !== "object") return false;
+
+  const clean = {
+    border: cleanSlug(look.border),
+    pattern: cleanSlug(look.pattern),
+    animation: cleanSlug(look.animation),
+  };
+  if (Object.values(clean).some((value) => value === undefined)) return false;
+
+  const done = await dressWholeShowcase(
+    playerId,
+    clean as Record<CardDressKind, string | null>,
+  );
+  if (done) repaint();
+  return done;
+}
+
+/** One place earlier (-1) or later (+1). */
+export async function moveCardAction(entryId: string, step: number): Promise<boolean> {
+  const playerId = await viewerPlayerId();
+  if (!playerId || typeof entryId !== "string" || !ENTRY.test(entryId)) return false;
+  if (step !== -1 && step !== 1) return false;
+
+  const done = await moveShowcaseCard(playerId, entryId, step);
+  if (done) repaint();
+  return done;
+}
+
+/** Off the showcase. */
+export async function removeCardAction(entryId: string): Promise<boolean> {
+  const playerId = await viewerPlayerId();
+  if (!playerId || typeof entryId !== "string" || !ENTRY.test(entryId)) return false;
+
+  const done = await removeFromShowcase(playerId, entryId);
+  if (done) repaint();
+  return done;
+}

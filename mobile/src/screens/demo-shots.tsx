@@ -8,6 +8,7 @@ import { DEMO_CARDS } from "../demo/demo-cards";
 import { PEOPLE } from "../demo/demo-people";
 import { answerDraft } from "../nearby-shared";
 import { huntId, postId } from "../demo/demo-world";
+import { HUNTS_ENABLED } from "../hunts-enabled";
 import { queueTours } from "../tour";
 import { colors, gutter, spacing } from "../theme";
 import { Body, Button, Card, Muted, Tap, Title } from "../ui";
@@ -30,10 +31,14 @@ interface Shot {
   go: (nav: Nav) => void;
 }
 
+/* With Hunts hidden (hunts-enabled.ts) the hunt shot goes, the tips stop
+   naming hunts, and the rows renumber where they are drawn. */
 export const SHOTS: Shot[] = [
   {
     title: "1. The Feed",
-    tip: "Hunts, held cards ringed in green, likes and comments.",
+    tip: HUNTS_ENABLED
+      ? "Hunts, held cards ringed in green, likes and comments."
+      : "Flares, held cards ringed in green, likes and comments.",
     go: (nav) => nav.navigate("Tabs", { screen: "Feed", params: { tab: "following" } }),
   },
   {
@@ -51,14 +56,20 @@ export const SHOTS: Shot[] = [
     tip: "Seven conversations, unread ones on top.",
     go: (nav) => nav.navigate("Tabs", { screen: "Messages" }),
   },
-  {
-    title: "5. A hunt",
-    tip: "Maya's Straw Hat Crew: found, still wanted, what you hold.",
-    go: (nav) => nav.navigate("Hunt", { huntId: huntId("maya-crew") }),
-  },
+  ...(HUNTS_ENABLED
+    ? [
+        {
+          title: "5. A hunt",
+          tip: "Maya's Straw Hat Crew: found, still wanted, what you hold.",
+          go: (nav: Nav) => nav.navigate("Hunt", { huntId: huntId("maya-crew") }),
+        },
+      ]
+    : []),
   {
     title: "6. Posting a Flare",
-    tip: "Just the cards you are looking for. To add to a hunt, open the hunt and tap +.",
+    tip: HUNTS_ENABLED
+      ? "Just the cards you are looking for. To add to a hunt, open the hunt and tap +."
+      : "Just the cards you are looking for.",
     go: (nav) => nav.navigate("Tabs", { screen: "Flare" }),
   },
   {
@@ -73,7 +84,9 @@ export const SHOTS: Shot[] = [
   },
   {
     title: "9. Someone's profile",
-    tip: "Maya: ring, aura, hunts, wants and followers.",
+    tip: HUNTS_ENABLED
+      ? "Maya: ring, aura, hunts, wants and followers."
+      : "Maya: ring, aura, wants and followers.",
     go: (nav) => nav.navigate("PlayerProfile", { playerId: "demo-maya" }),
   },
   {
@@ -196,7 +209,10 @@ export function DemoShotsScreen() {
       </Card>
 
       {on
-        ? SHOTS.map((shot) => (
+        ? SHOTS.map((shot, index) => ({
+            ...shot,
+            title: shot.title.replace(/^\d+\. /, `${index + 1}. `),
+          })).map((shot) => (
             <Tap
               key={shot.title}
               onPress={() => shot.go(navigation)}

@@ -40,6 +40,7 @@ import { cn } from "@/lib/cn";
 import { MAX_COPIES, mergeItems } from "@/lib/flares/draft-rules";
 import { publishPostAction } from "@/lib/flares/publish-actions";
 import { postSummary } from "@/lib/flares/post-summary";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
 /**
  * One composer: select cards, compose one Flare, post.
@@ -159,7 +160,12 @@ function ComposerBody({
           cards: withCardFirst(loaded.cards, initialCard, initialPrinting),
         }
       : loaded;
-    if (initialHuntId && hunts.some((hunt) => hunt.id === initialHuntId)) {
+    /* With Hunts hidden (hunts-enabled.ts) a ?hunt= link posts a plain Flare. */
+    if (
+      HUNTS_ENABLED &&
+      initialHuntId &&
+      hunts.some((hunt) => hunt.id === initialHuntId)
+    ) {
       return {
         ...saved,
         intent: "want",
@@ -288,7 +294,7 @@ function ComposerBody({
         <p className="text-sm text-text-secondary">
           {posted.posted === 1 ? "One card" : `${posted.posted} cards`} posted
           {room ? ` to ${room.name}` : " to your area"}
-          {posted.huntId ? ", and on your hunt." : "."}
+          {HUNTS_ENABLED && posted.huntId ? ", and on your hunt." : "."}
         </p>
         {posted.summary && (
           <p role="status" className="text-sm text-text-secondary">
@@ -296,7 +302,7 @@ function ComposerBody({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          {posted.huntId && (
+          {HUNTS_ENABLED && posted.huntId && (
             <Link
               href={`/hunts/${posted.huntId}`}
               className={buttonStyles("secondary", "sm")}
@@ -360,7 +366,7 @@ function ComposerBody({
 
       {/* No hunt picker: a hunt is built from its own screen, whose "+"
           opens this with the hunt set (AddingToHunt says why). */}
-      {draft.hunt.kind === "existing" && (
+      {HUNTS_ENABLED && draft.hunt.kind === "existing" && (
         <AddingToHunt
           name={huntName}
           onLeave={() => patch({ hunt: { kind: "none" } })}

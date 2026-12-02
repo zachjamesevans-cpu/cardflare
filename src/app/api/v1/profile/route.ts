@@ -10,6 +10,9 @@ import {
   addToShowcase,
   dressAllShowcase,
   dressShowcaseCard,
+  dressShowcaseKind,
+  dressWholeShowcase,
+  moveShowcaseCard,
   markOnboarded,
   needsSetup,
   ownProfile,
@@ -23,6 +26,7 @@ import {
   SHOWCASE_NOTE_MAX,
 } from "@/lib/players/profile";
 import { handleSeedFrom } from "@/lib/players/handle";
+import { CARD_DRESS_KINDS } from "@/lib/players/showcase-dress";
 import { handleSchema } from "@/lib/players/handle-schema";
 import { buyCosmetic } from "@/lib/players/cosmetics";
 import { avatarWearFor, dressedEquipsFor } from "@/lib/players/equips";
@@ -256,6 +260,37 @@ const actionSchema = z.discriminatedUnion("action", [
     frame: z.string().max(40).nullable(),
     holo: z.string().max(40).nullable(),
   }),
+  /* The Dress view (showcase-dress.ts): one row on one card, the whole
+     look on every card, and a card one place along. */
+  z.object({
+    action: z.literal("showcase-dress-kind"),
+    entryId: z.string().uuid(),
+    kind: z.enum(CARD_DRESS_KINDS),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .nullable(),
+  }),
+  z.object({
+    action: z.literal("showcase-dress-whole"),
+    border: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .nullable(),
+    pattern: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .nullable(),
+    animation: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .nullable(),
+  }),
+  z.object({
+    action: z.literal("showcase-move"),
+    entryId: z.string().uuid(),
+    step: z.union([z.literal(-1), z.literal(1)]),
+  }),
   z.object({
     action: z.literal("showcase-dress-all"),
     frame: z.string().max(40).nullable(),
@@ -410,6 +445,36 @@ export async function POST(request: Request): Promise<Response> {
       body.frame,
       body.holo,
     );
+    return done
+      ? Response.json({ ok: true })
+      : Response.json({ error: "unavailable" }, { status: 503 });
+  }
+
+  if (body.action === "showcase-dress-kind") {
+    const done = await dressShowcaseKind(
+      player.playerId,
+      body.entryId,
+      body.kind,
+      body.slug,
+    );
+    return done
+      ? Response.json({ ok: true })
+      : Response.json({ error: "not-saved" }, { status: 400 });
+  }
+
+  if (body.action === "showcase-dress-whole") {
+    const done = await dressWholeShowcase(player.playerId, {
+      border: body.border,
+      pattern: body.pattern,
+      animation: body.animation,
+    });
+    return done
+      ? Response.json({ ok: true })
+      : Response.json({ error: "not-saved" }, { status: 400 });
+  }
+
+  if (body.action === "showcase-move") {
+    const done = await moveShowcaseCard(player.playerId, body.entryId, body.step);
     return done
       ? Response.json({ ok: true })
       : Response.json({ error: "unavailable" }, { status: 503 });

@@ -12,6 +12,7 @@ import { isRenderableImageUrl } from "@/lib/cards/images";
 import type { CardPage, CardPagePlayer } from "@/lib/cards/card-page";
 import { demandLine } from "@/lib/cards/demand-copy";
 import { gameShortName } from "@/lib/players/games-catalog";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
 /**
  * One card, on a page of its own: /cards/<cardId>, reached from a
@@ -57,6 +58,8 @@ export function CardPageView({
   imagesEnabled: boolean;
 }) {
   const { card, you, located, holders, hunters, stores } = page;
+  /* With Hunts hidden (hunts-enabled.ts) the card never names one. */
+  const onHunt = HUNTS_ENABLED ? (you?.onHunt ?? null) : null;
   const standing = demandLine(page.demand);
   const href = `/cards/${card.cardId}`;
   /* Only arts this site may draw (the image allow-list). */
@@ -109,7 +112,7 @@ export function CardPageView({
         </h2>
         {you ? (
           <>
-            {(you.inTradeBinder || you.onHunt) && (
+            {(you.inTradeBinder || onHunt) && (
               <ul className="flex flex-col items-center gap-1 text-sm text-text-secondary">
                 {you.inTradeBinder && (
                   <li className="flex items-center gap-2">
@@ -120,17 +123,17 @@ export function CardPageView({
                     In your trade binder
                   </li>
                 )}
-                {you.onHunt && (
+                {onHunt && (
                   <li className="flex items-center gap-2">
                     <Crosshair
                       className="size-4 shrink-0 text-accent"
                       aria-hidden="true"
                     />
                     <Link
-                      href={`/hunts/${you.onHunt.huntId}`}
+                      href={`/hunts/${onHunt.huntId}`}
                       className="underline-offset-4 hover:underline"
                     >
-                      On your hunt: {you.onHunt.name}
+                      On your hunt: {onHunt.name}
                     </Link>
                   </li>
                 )}
@@ -198,9 +201,10 @@ export function CardPageView({
           {
             <ul className="flex flex-col">
               {hunters.map((row) => {
-                const to = row.huntId
-                  ? `/hunts/${row.huntId}`
-                  : `/p/${row.player.playerId}?tab=flares`;
+                const to =
+                  HUNTS_ENABLED && row.huntId
+                    ? `/hunts/${row.huntId}`
+                    : `/p/${row.player.playerId}?tab=flares`;
                 const facts = [
                   row.milesLabel,
                   `Wants ${row.quantity}`,

@@ -10,6 +10,7 @@ import {
   type TraderCandidate,
   type TraderCard,
 } from "@/lib/nearby/traders-rank";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 import { uiExperimentEnabled } from "@/lib/ui-experiment";
 import {
   parseRecentCards,
@@ -152,14 +153,17 @@ describe("traders near you: counting", () => {
     expect(tradeCountLine(1)).toBe("1 card for trade");
     expect(tradeCountLine(1200)).toBe("1,200 cards for trade");
     expect(matchLine(0)).toBeNull();
-    expect(matchLine(1)).toBe("1 card matches your Hunts");
-    expect(matchLine(3)).toBe("3 cards match your Hunts");
+    /* "your Hunts" while Hunts show, "your Flares" while they are hidden. */
+    const yours = HUNTS_ENABLED ? "Hunts" : "Flares";
+    expect(matchLine(1)).toBe(`1 card matches your ${yours}`);
+    expect(matchLine(3)).toBe(`3 cards match your ${yours}`);
   });
 
   it("uses the same words in the app", () => {
     const app = read("mobile/src/traders.ts");
+    expect(app).toContain('const yours = HUNTS_ENABLED ? "Hunts" : "Flares";');
     expect(app).toContain(
-      '`${count} ${count === 1 ? "card matches" : "cards match"} your Hunts`',
+      '`${count} ${count === 1 ? "card matches" : "cards match"} your ${yours}`',
     );
     expect(app).toContain(
       '`${count.toLocaleString("en-US")} ${count === 1 ? "card" : "cards"} for trade`',

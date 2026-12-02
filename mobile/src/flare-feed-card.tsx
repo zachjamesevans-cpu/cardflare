@@ -7,6 +7,7 @@ import { ActionSheet, DotsButton, type ActionItem } from "./action-menu";
 import { agoFrom } from "./ago";
 import type { FeedEntry } from "./api";
 import { cardsLabel } from "./flare-copy";
+import { HUNTS_ENABLED } from "./hunts-enabled";
 import { FlareStrip, remainingOf } from "./flare-deck-pager";
 import { GuestChip } from "./feed-person";
 import { inYourOfferLine } from "./offer-copy";
@@ -102,7 +103,8 @@ export function statusLabel(item: {
      out of the composer: "in the feed it'll say 'so and so updated
      their hunt' or 'so and so added a new hunt'." The hunt's first post
      started it; every later one added to it. */
-  if (!item.hunt) return "is looking for";
+  /* With Hunts hidden (hunts-enabled.ts) every post reads as a plain Flare. */
+  if (!HUNTS_ENABLED || !item.hunt) return "is looking for";
   if (item.hunt.started) return "started a hunt:";
   const count = item.total ?? item.cards?.length ?? 1;
   return `added ${count} ${count === 1 ? "card" : "cards"} to`;
@@ -124,7 +126,7 @@ export function FlareStatus({
   label = "is looking for",
   detail,
   done = false,
-  hunt,
+  hunt: huntProp,
   onOpenHunt,
 }: {
   label?: string;
@@ -153,6 +155,7 @@ export function FlareStatus({
    * weight, and the line reads as one sentence: "is hunting Straw Hat
    * Crew ›". The crosshair stays the mark of both lines.
    */
+  const hunt = HUNTS_ENABLED ? huntProp : null;
   const huntPill = hunt ? (
     <View
       style={{
@@ -547,7 +550,7 @@ export function FlareFeedCard({
                 done={completed}
                 /* No count beside a hunt's pill: the two did not fit one
                    line, and the strip under the post shows the cards. */
-                detail={item.total > 1 && !item.hunt ? cardsLabel(item.total) : null}
+                detail={item.total > 1 && !(HUNTS_ENABLED && item.hunt) ? cardsLabel(item.total) : null}
                 hunt={item.hunt}
                 onOpenHunt={onOpenHunt}
               />

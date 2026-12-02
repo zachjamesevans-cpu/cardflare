@@ -17,6 +17,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { HUNTS_ENABLED } from "./hunts-enabled";
 import { colors, spacing } from "./theme";
 
 /**
@@ -54,29 +55,36 @@ export const TABS: Record<
   /* Flares wear the flame, the dock's Flare glyph, and Embers the
      shop, since the tab is the store: the website's profile-tabs.tsx
      draws the same pair. */
+  showcase: { label: "Showcase", icon: "sparkles-outline" },
   flares: { label: "Flares", icon: "flame-outline" },
   hunts: { label: "Hunts", icon: "locate-outline" },
   binders: { label: "Binders", icon: "book-outline" },
-  showcase: { label: "Showcase", icon: "sparkles-outline" },
   trades: { label: "Trades", icon: "swap-horizontal-outline" },
   embers: { label: "Embers", icon: "storefront-outline" },
 };
 
 /*
- * Flares, Hunts, Trades: three, labelled. There were six icons; the
- * founder cut Binders ("it's listed twice basically" - the row of
- * covers above the strip is the binders), Showcase (a PC binder "does
- * the same thing") and Embers (its shop is behind the wand and the
- * Embers chip now). The other panes stay in ProfileTab so an old link
- * that names one lands on Flares rather than nowhere.
+ * Showcase, Flares, Trades - the website's three, same order. The
+ * founder (2026-12-02): "making 'showcase' the first tab, and flares
+ * the second tab ... people being able to post the cards they're most
+ * proud of will create a lot of flare to their profiles." So Showcase
+ * is where every profile opens, yours and theirs; Trades is yours.
+ *
+ * Hunts are off for now ("remove hunts for now. we can bring it back
+ * in the future"): the tab comes back after Flares with HUNTS_ENABLED.
+ * The other keys stay in ProfileTab so an old link lands somewhere.
  */
 /** Your own profile. Trades is nobody else's. */
-export const OWN_TABS: ProfileTab[] = ["flares", "hunts", "trades"];
+export const OWN_TABS: ProfileTab[] = HUNTS_ENABLED
+  ? ["showcase", "flares", "hunts", "trades"]
+  : ["showcase", "flares", "trades"];
 /** Somebody else's: what anybody may see. */
-export const THEIR_TABS: ProfileTab[] = ["flares", "hunts"];
+export const THEIR_TABS: ProfileTab[] = HUNTS_ENABLED
+  ? ["showcase", "flares", "hunts"]
+  : ["showcase", "flares"];
 
 /** The first tab, on both profiles. */
-export const DEFAULT_TAB: ProfileTab = "flares";
+export const DEFAULT_TAB: ProfileTab = "showcase";
 
 export interface ProfilePane<K extends string = ProfileTab> {
   key: K;

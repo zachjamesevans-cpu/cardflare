@@ -12,6 +12,8 @@
  * met out. The database side is milestones.ts.
  */
 
+import { HUNTS_ENABLED } from "./hunts-enabled";
+
 export interface MilestoneFacts {
   /** Flares posted, ever. */
   flares: number;
@@ -107,9 +109,16 @@ export interface MilestoneProgress extends Milestone {
   done: boolean;
 }
 
-/** Every milestone with how far along it is. */
+/**
+ * Every milestone with how far along it is. With Hunts hidden
+ * (hunts-enabled.ts) the hunt milestones are left out: nobody can see a
+ * hunt to finish, so they are neither shown nor paid until Hunts return.
+ */
 export function progressOf(facts: MilestoneFacts): MilestoneProgress[] {
-  return MILESTONES.map((milestone) => {
+  const shown = HUNTS_ENABLED
+    ? MILESTONES
+    : MILESTONES.filter((milestone) => milestone.fact !== "huntsFinished");
+  return shown.map((milestone) => {
     const value = facts[milestone.fact];
     return {
       ...milestone,

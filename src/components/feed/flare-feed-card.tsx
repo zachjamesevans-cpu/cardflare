@@ -24,6 +24,7 @@ import { cn } from "@/lib/cn";
 import { cardCountLabel, postSubject } from "@/lib/feed/card-copy";
 import type { ZoomCard } from "@/components/cards/card-image-zoom";
 import type { HuntItem } from "@/lib/feed/repository";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
 /**
  * One Flare on the Feed, drawn as a post.
@@ -97,7 +98,8 @@ function statusLabel(item: HuntItem): string {
      out of the composer: "in the feed it'll say 'so and so updated
      their hunt' or 'so and so added a new hunt'." The hunt's first post
      started it; every later one added to it. */
-  if (!item.hunt) return "is looking for";
+  /* With Hunts hidden (hunts-enabled.ts) every post reads as a plain Flare. */
+  if (!HUNTS_ENABLED || !item.hunt) return "is looking for";
   if (item.hunt.started) return "started a hunt:";
   return `added ${item.total} ${item.total === 1 ? "card" : "cards"} to`;
 }
@@ -158,7 +160,8 @@ export function FlareStatus({
           wanted ("Green Zoro"), without the weight of a pill. The founder:
           "still dont think that big button for straw hat crew is the best
           option" - "lets try option a". The app draws the same. */}
-      {hunt &&
+      {HUNTS_ENABLED &&
+        hunt &&
         (linkHunt ? (
           <Link
             href={`/hunts/${hunt.id}`}
@@ -339,10 +342,10 @@ export function FlareFeedCard({
                 label={statusLabel(item)}
                 glow={direction === "want"}
                 done={item.completed}
-                hunt={item.hunt}
+                hunt={HUNTS_ENABLED ? item.hunt : null}
                 linkHunt={!preview}
               />
-              {item.total > 1 && !item.hunt && (
+              {item.total > 1 && !(HUNTS_ENABLED && item.hunt) && (
                 <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] font-bold text-text-secondary tabular-nums">
                   {item.total} cards
                 </span>

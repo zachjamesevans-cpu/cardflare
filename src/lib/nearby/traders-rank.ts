@@ -1,3 +1,5 @@
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+
 /**
  * Traders near you, without a database: counting and ranking, kept
  * apart from traders.ts so the rules are unit-tested on their own.
@@ -97,8 +99,12 @@ export function tradeCountLine(count: number): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? "card" : "cards"} for trade`;
 }
 
-/** "3 cards match your Hunts", or null for none. */
+/**
+ * "3 cards match your Hunts", or null for none. With Hunts hidden
+ * (hunts-enabled.ts) the same count is "your Flares".
+ */
 export function matchLine(count: number): string | null {
   if (count <= 0) return null;
-  return `${count} ${count === 1 ? "card matches" : "cards match"} your Hunts`;
+  const yours = HUNTS_ENABLED ? "Hunts" : "Flares";
+  return `${count} ${count === 1 ? "card matches" : "cards match"} your ${yours}`;
 }

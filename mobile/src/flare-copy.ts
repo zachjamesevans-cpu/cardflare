@@ -1,3 +1,5 @@
+import { HUNTS_ENABLED } from "./hunts-enabled";
+
 /**
  * The words for counts, in one place.
  *
@@ -64,7 +66,8 @@ export function postSubject(post: {
 }): string {
   const lead = post.cards[0]?.cardName;
   if (post.total <= 1 && lead) return lead;
-  const named = post.hunt?.name?.trim() || post.deckLabel?.trim();
+  const named =
+    (HUNTS_ENABLED ? post.hunt?.name?.trim() : undefined) || post.deckLabel?.trim();
   if (named) return `${named} Flare`;
   return `Flare of ${cardsLabel(Math.max(post.total, post.cards.length))}`;
 }

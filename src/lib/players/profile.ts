@@ -13,8 +13,14 @@ import {
   wearingNeedsPro,
   type Equipped,
 } from "./cosmetics";
-import { avatarWearFor } from "./equips";
+import { avatarWearFor, setEquip } from "./equips";
 import { SHOWCASE_NOTE_MAX } from "./showcase-note";
+import {
+  CARD_DRESS_KINDS,
+  cleanCardDress,
+  type CardDress,
+  type CardDressKind,
+} from "./showcase-dress";
 import { listBinders, type BinderSummary } from "@/lib/binder/binder";
 import { heldFirst } from "@/lib/matching/held-first";
 import {
@@ -77,6 +83,12 @@ export interface ShowcaseCard {
    * none. Shown under the card in the large view, on both platforms.
    */
   note: string | null;
+  /**
+   * This card's own catalogue border, holo and animation, from the
+   * Dress view (showcase-dress.ts). A kind that is absent follows the
+   * profile's equip; null is a deliberate None.
+   */
+  dress: CardDress;
 }
 
 /** A note's ceiling. A caption on a card, not a post. */
@@ -528,19 +540,46 @@ export async function listShowcase(playerId: string): Promise<ShowcaseCard[]> {
 
   const admin = getSupabaseAdmin();
 
-  const { data, error } = await admin
-    .from("player_showcase")
-    .select("id, card_id, printing_id, position, frame_slug, holo_slug, note")
-    .eq("player_id", playerId)
-    .order("position")
-    .limit(SHOWCASE_LIMIT);
+  const read = (columns: string) =>
+    admin
+      .from("player_showcase")
+      .select(columns)
+      .eq("player_id", playerId)
+      .order("position")
+      .limit(SHOWCASE_LIMIT);
+
+  type ShelfRow = {
+    id: string;
+    card_id: string;
+    printing_id: string | null;
+    position: number;
+    frame_slug: string | null;
+    holo_slug: string | null;
+    note: string | null;
+    dress?: unknown;
+  };
+
+  let { data, error } = await read(
+    "id, card_id, printing_id, position, frame_slug, holo_slug, note, dress",
+  );
+  /*
+   * The `dress` column arrives with 20261204090000_showcase_dress.sql.
+   * Until that has run, a read naming it fails: ask again without it,
+   * so the shelf still draws (every card on the profile's own dressing)
+   * rather than going blank.
+   */
+  if (error) {
+    ({ data, error } = await read(
+      "id, card_id, printing_id, position, frame_slug, holo_slug, note",
+    ));
+  }
 
   if (error) {
     console.error("Could not read the showcase", error);
     return [];
   }
 
-  const rows = data ?? [];
+  const rows = (data ?? []) as unknown as ShelfRow[];
   if (rows.length === 0) return [];
 
   /* Every printing of each card, not only the named ones: a shelf card on
@@ -603,6 +642,7 @@ export async function listShowcase(playerId: string): Promise<ShowcaseCard[]> {
       frame: row.frame_slug,
       holo: row.holo_slug,
       note: row.note ?? null,
+      dress: cleanCardDress(row.dress),
     };
   });
 }
@@ -821,6 +861,140 @@ export async function removeFromShowcase(
     return false;
   }
 
+  return true;
+}
+
+/**
+ * One row of the Dress view, on one card: wear this border, holo or
+ * animation, or (slug null) none at all.
+ *
+ * A slug must be in the catalogue, of that kind, owned, and wearable on
+ * this tier - the same test `setEquip` puts a profile equip through - or
+ * the write is refused rather than quietly dressing the card in
+ * something unbought. Taking a thing off is always allowed.
+ */
+export async function dressShowcaseKind(
+  playerId: string,
+  entryId: string,
+  kind: CardDressKind,
+  slug: string | null,
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  if (!(CARD_DRESS_KINDS as readonly string[]).includes(kind)) return false;
+
+  const admin = getSupabaseAdmin();
+
+  if (slug !== null) {
+    const { data: item } = await admin
+      .from("cosmetics")
+      .select("slug, kind, cost_embers, status")
+      .eq("slug", slug)
+      .eq("kind", kind)
+      .maybeSingle();
+    if (!item) return false;
+    if (!ownsCosmetic(item, await ownedCosmetics(playerId))) return false;
+    if (wearingNeedsPro(item) && !(await tierMayWear(playerId))) return false;
+  }
+
+  const { data: row, error: readError } = await admin
+    .from("player_showcase")
+    .select("dress")
+    .eq("id", entryId)
+    .eq("player_id", playerId)
+    .maybeSingle();
+  if (readError || !row) {
+    if (readError) console.error("Could not read the card's dress", readError);
+    return false;
+  }
+
+  const dress = { ...cleanCardDress(row.dress), [kind]: slug };
+  const { error } = await admin
+    .from("player_showcase")
+    .update({ dress })
+    .eq("id", entryId)
+    .eq("player_id", playerId);
+
+  if (error) {
+    console.error("Could not dress the showcase card", error);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Apply to all cards: these become the profile's border, holo and
+ * animation, and every card's own picks are cleared so the whole
+ * showcase wears them - and a card added later does too.
+ */
+export async function dressWholeShowcase(
+  playerId: string,
+  look: Record<CardDressKind, string | null>,
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+
+  for (const kind of CARD_DRESS_KINDS) {
+    const outcome = await setEquip(playerId, kind, look[kind] ?? null);
+    if (outcome !== "equipped" && outcome !== "cleared") return false;
+  }
+
+  const { error } = await getSupabaseAdmin()
+    .from("player_showcase")
+    .update({ dress: {} })
+    .eq("player_id", playerId);
+
+  if (error) {
+    console.error("Could not clear the cards' own dressing", error);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Moves a card one place earlier (-1) or later (+1) on the showcase.
+ *
+ * The whole shelf is renumbered 0..n-1 in its new order, so positions
+ * that were ever equal or gapped settle too. Nine rows at most.
+ */
+export async function moveShowcaseCard(
+  playerId: string,
+  entryId: string,
+  step: -1 | 1,
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+
+  const admin = getSupabaseAdmin();
+  const { data, error } = await admin
+    .from("player_showcase")
+    .select("id, position, created_at")
+    .eq("player_id", playerId)
+    .order("position")
+    .order("created_at");
+  if (error || !data) {
+    if (error) console.error("Could not read the showcase order", error);
+    return false;
+  }
+
+  const order = data.map((row) => row.id);
+  const from = order.indexOf(entryId);
+  const to = from + step;
+  if (from < 0) return false;
+  if (to < 0 || to >= order.length) return true;
+  [order[from], order[to]] = [order[to], order[from]];
+
+  const writes = await Promise.all(
+    order.map((id, position) =>
+      admin
+        .from("player_showcase")
+        .update({ position })
+        .eq("id", id)
+        .eq("player_id", playerId),
+    ),
+  );
+  const failed = writes.find((write) => write.error);
+  if (failed?.error) {
+    console.error("Could not move the showcase card", failed.error);
+    return false;
+  }
   return true;
 }
 

@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -9,5 +11,6 @@ export const dynamic = "force-dynamic";
  * from before lands on the profile with that tab open.
  */
 export default function OldOwnHuntsPage() {
-  redirect("/profile?tab=hunts");
+  /* With Hunts hidden (hunts-enabled.ts) there is no tab to open. */
+  redirect(HUNTS_ENABLED ? "/profile?tab=hunts" : "/profile");
 }

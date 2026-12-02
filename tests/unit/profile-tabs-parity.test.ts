@@ -76,18 +76,25 @@ const inOrder = (source: string, markers: (string | RegExp)[], name: string) => 
   ).toEqual(at);
 };
 
-describe("the strip: six tabs for the owner, four for anyone else, Flares first", () => {
+describe("the strip: Showcase first, Flares second, Trades for the owner", () => {
   it("names the six in the same order with the same words on both platforms", () => {
     for (const [name, source] of platforms) {
       expect(source.tabs.length, `${name}: the strip exists`).toBeGreaterThan(0);
       inOrder(
         source.tabs,
-        ['"Flares"', '"Hunts"', '"Binders"', '"Showcase"', '"Trades"', '"Embers"'],
+        ['"Showcase"', '"Flares"', '"Hunts"', '"Binders"', '"Trades"', '"Embers"'],
         name,
       );
       inOrder(
         source.tabs,
-        ['"flares"', '"hunts"', '"binders"', '"showcase"', '"trades"', '"embers"'],
+        [
+          "showcase: {",
+          "flares: {",
+          "hunts: {",
+          "binders: {",
+          "trades: {",
+          "embers: {",
+        ],
         name,
       );
     }
@@ -97,10 +104,10 @@ describe("the strip: six tabs for the owner, four for anyone else, Flares first"
     inOrder(
       web.tabs,
       [
+        "icon: Sparkles",
         "icon: Flame",
         "icon: Crosshair",
         "icon: BookOpen",
-        "icon: Sparkles",
         "icon: ArrowLeftRight",
         "icon: Store",
       ],
@@ -109,10 +116,10 @@ describe("the strip: six tabs for the owner, four for anyone else, Flares first"
     inOrder(
       app.tabs,
       [
+        '"sparkles-outline"',
         '"flame-outline"',
         '"locate-outline"',
         '"book-outline"',
-        '"sparkles-outline"',
         '"swap-horizontal-outline"',
         '"storefront-outline"',
       ],
@@ -120,20 +127,20 @@ describe("the strip: six tabs for the owner, four for anyone else, Flares first"
     );
   });
 
-  it("gives the owner Flares, Hunts and Trades, and a visitor the first two", () => {
-    /* Six became three: Binders are the row of covers above the strip,
-       Showcase went with them, the Embers shop is behind the wand. */
-    expect(web.tabs).toMatch(
-      /const OWN: ProfileTab\[\] = \["flares", "hunts", "trades"\];/,
-    );
-    expect(web.tabs).toMatch(/const THEIRS: ProfileTab\[\] = \["flares", "hunts"\];/);
+  it("gives the owner Showcase, Flares and Trades, and a visitor the first two", () => {
+    /* The founder (2026-12-02): "making 'showcase' the first tab, and
+       flares the second tab", and "remove hunts for now". Hunts comes
+       back after Flares when HUNTS_ENABLED does. */
+    expect(web.tabs).toContain('["showcase", "flares", "trades"]');
+    expect(web.tabs).toContain('["showcase", "flares"]');
+    expect(web.tabs).toContain('["showcase", "flares", "hunts", "trades"]');
+    expect(web.tabs).toMatch(/const OWN: ProfileTab\[\] = HUNTS_ENABLED/);
+    expect(web.tabs).toMatch(/const THEIRS: ProfileTab\[\] = HUNTS_ENABLED/);
     expect(web.tabs).toContain("return yours ? OWN : THEIRS;");
-    expect(app.tabs).toContain(
-      'export const OWN_TABS: ProfileTab[] = ["flares", "hunts", "trades"];',
-    );
-    expect(app.tabs).toContain(
-      'export const THEIR_TABS: ProfileTab[] = ["flares", "hunts"];',
-    );
+    expect(app.tabs).toContain('["showcase", "flares", "trades"]');
+    expect(app.tabs).toContain('["showcase", "flares"]');
+    expect(app.tabs).toMatch(/export const OWN_TABS: ProfileTab\[\] = HUNTS_ENABLED/);
+    expect(app.tabs).toMatch(/export const THEIR_TABS: ProfileTab\[\] = HUNTS_ENABLED/);
     /* The app's screens hand the strip the panes they own; the two
        lists say which. */
     expect(app.ownProfile).toMatch(/OWN_TABS|"trades"/);
@@ -141,11 +148,11 @@ describe("the strip: six tabs for the owner, four for anyone else, Flares first"
     expect(app.playerProfile).not.toContain('"embers"');
   });
 
-  it("opens on Flares", () => {
+  it("opens on Showcase", () => {
     expect(web.tabs).toContain(
-      'export const DEFAULT_PROFILE_TAB: ProfileTab = "flares";',
+      'export const DEFAULT_PROFILE_TAB: ProfileTab = "showcase";',
     );
-    expect(app.tabs).toMatch(/DEFAULT(_PROFILE)?_TAB: ProfileTab = "flares"/);
+    expect(app.tabs).toMatch(/DEFAULT(_PROFILE)?_TAB: ProfileTab = "showcase"/);
   });
 
   it("is 44px tall, icon only, with the label for a screen reader alone", () => {
@@ -281,12 +288,12 @@ describe("nothing navigates from the strip", () => {
 });
 
 describe("the panes' contents, own and theirs", () => {
-  it("hands the six panes to the owner's strip and four to a visitor's, keyed by tab", () => {
+  it("hands the panes to the owner's strip and a visitor's, keyed by tab", () => {
     inOrder(
       web.ownProfile,
       [
         "flares: (",
-        "hunts: (",
+        "hunts: HUNTS_ENABLED",
         "binders: (",
         "showcase: (",
         "trades: <TradesPane",
@@ -296,7 +303,7 @@ describe("the panes' contents, own and theirs", () => {
     );
     inOrder(
       web.playerProfile,
-      ["flares: (", "hunts:", "binders: (", "showcase: ("],
+      ["flares: (", "hunts: !HUNTS_ENABLED", "binders: (", "showcase: ("],
       "web theirs",
     );
     expect(web.playerProfile).not.toContain("trades:");
@@ -344,19 +351,15 @@ describe("the panes' contents, own and theirs", () => {
     expect(app.ownProfile).toContain("New binder");
   });
 
-  it("Showcase: the shelf as it was, minus the heading", () => {
+  it("Showcase: the grid, minus the heading", () => {
     const heading = /[^A-Za-z]Showcase\s*</;
     for (const [name, source] of platforms) {
       for (const profile of [source.ownProfile, source.playerProfile]) {
         expect(profile, name).not.toMatch(heading);
       }
     }
-    for (const profile of [web.ownProfile, web.playerProfile]) {
-      expect(profile).toContain("<WornBackdrop");
-      expect(profile).toContain("<Rail");
-    }
-    expect(web.ownProfile).toContain('aria-label="What is a showcase?"');
-    expect(web.ownProfile).toMatch(/<AddShowcaseForm\s+tile/);
+    expect(web.ownProfile).toContain("<OwnShowcasePane");
+    expect(web.playerProfile).toContain("<TheirShowcase");
   });
 
   it("Trades: totals, three recent rows, See all, locked as the card drew it, owner only", () => {
@@ -419,9 +422,13 @@ describe("the cog is back top right", () => {
 
 describe("the old pages redirect to the tab", () => {
   it("sends /profile/hunts and /profile/binders to the profile with the tab set", () => {
-    expect(web.ownHunts).toContain('redirect("/profile?tab=hunts")');
+    expect(web.ownHunts).toContain(
+      'redirect(HUNTS_ENABLED ? "/profile?tab=hunts" : "/profile")',
+    );
     expect(web.ownBinders).toContain('redirect("/profile?tab=binders")');
-    expect(web.playerHunts).toContain("redirect(`/p/${playerId}?tab=hunts`)");
+    expect(web.playerHunts).toContain(
+      "redirect(HUNTS_ENABLED ? `/p/${playerId}?tab=hunts` : `/p/${playerId}`)",
+    );
     expect(web.playerBinders).toContain("redirect(`/p/${playerId}?tab=binders`)");
     for (const page of [
       web.ownHunts,

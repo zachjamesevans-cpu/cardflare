@@ -1557,11 +1557,23 @@ export type PlayerShowcaseRow = {
   holo_slug: string | null;
   /** The owner's caption, up to 140 characters, or null for none. */
   note: string | null;
+  /**
+   * This card's own catalogue border, pattern and animation. A key that
+   * is absent follows the profile's equip; null is a deliberate none.
+   */
+  dress: Partial<Record<"border" | "pattern" | "animation", string | null>>;
 };
 
 export type PlayerShowcaseInsert = Omit<
   PlayerShowcaseRow,
-  "id" | "created_at" | "printing_id" | "position" | "frame_slug" | "holo_slug" | "note"
+  | "id"
+  | "created_at"
+  | "printing_id"
+  | "position"
+  | "frame_slug"
+  | "holo_slug"
+  | "note"
+  | "dress"
 > & {
   id?: string;
   created_at?: string;
@@ -1570,6 +1582,7 @@ export type PlayerShowcaseInsert = Omit<
   frame_slug?: string | null;
   holo_slug?: string | null;
   note?: string | null;
+  dress?: Partial<Record<"border" | "pattern" | "animation", string | null>>;
 };
 
 export type PlayerInviteRow = {

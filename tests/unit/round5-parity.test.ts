@@ -233,7 +233,9 @@ describe("copy the audit sent back", () => {
     expect(web.notify.match(/Follow back and you're trade partners\./g)).toHaveLength(
       2,
     );
-    expect(web.profile).toContain("nothing to offer on here");
+    /* The showcase's "?" help ("nothing to offer on here") went with the
+       Showcase tab (2026-12-02): its words live in showcase-dress.ts now. */
+    expect(web.profile).toContain("<OwnShowcasePane");
   });
 
   it("says the same sentences where the string exists on both", () => {

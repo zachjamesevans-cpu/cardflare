@@ -343,19 +343,22 @@ describe("holo patterns and showcase backgrounds, in the app", () => {
   });
 
   it("dresses every showcase card, and only showcase cards", () => {
-    /* The shelf, the add tile and the dressing sheet on your own
-       profile; the shelf and the zoom on somebody else's. */
-    expect(own.match(/pattern=\{profile\.equips\?\.pattern \?\? null\}/g)?.length).toBe(
-      3,
-    );
-    expect(own.match(/pattern=\{pattern\}/g)?.length).toBe(2);
-    expect(theirs).toContain("pattern={profile.equips?.pattern ?? null}");
-    expect(theirs).toContain("pattern: profile.equips?.pattern ?? null,");
+    /* The Showcase grid (showcase-grid.tsx) dresses every card, own and
+       theirs, from the card's own picks over the profile's equips, and
+       the Dress view draws every swatch the same way. Both profiles
+       hand the grid their equips. */
+    const grid = app("showcase-grid.tsx");
+    const sheet = app("showcase-dress-sheet.tsx");
+    expect(grid).toContain("pattern={worn.pattern}");
+    expect(grid).toContain("pattern: worn.pattern,");
+    expect(sheet).toContain("pattern={wearing.pattern}");
+    expect(own).toContain("equips={profile.equips}");
+    expect(theirs).toContain("equips={profile.equips}");
     expect(zoom).toContain("pattern={entry.pattern ?? null}");
     expect(zoom).toContain("pattern={shown.pattern ?? null}");
 
     /* The website dresses showcase cards and no others. */
-    for (const file of ["player-peek.tsx", "dressing-picker.tsx"]) {
+    for (const file of ["player-peek.tsx"]) {
       expect(app(file), `${file} dresses a card outside the showcase`).not.toContain(
         "pattern=",
       );
@@ -367,19 +370,18 @@ describe("holo patterns and showcase backgrounds, in the app", () => {
        heading since the tabs round (the Showcase tab is the heading),
        but still one measured, clipped view with the background
        painted first and the shelf over it, on both screens. */
-    for (const [source, shelf] of [
-      [own, "profile.showcase.length === 0"],
-      [theirs, "profile.showcase.length === 0"],
-    ] as const) {
-      const panel = source.slice(
-        source.lastIndexOf("<View", source.indexOf("<WornBackground")),
-      );
-      const background = panel.indexOf("<WornBackground");
-      expect(background).toBeGreaterThan(-1);
-      expect(background).toBeLessThan(panel.indexOf(shelf));
-      expect(panel.slice(0, background)).toContain('overflow: "hidden"');
-      expect(panel.slice(0, background)).toContain("onLayout=");
-      expect(panel).toContain("background={profile.equips?.background ?? null}");
+    /* One panel for both, in the Showcase grid (showcase-grid.tsx). */
+    const grid = app("showcase-grid.tsx");
+    const panel = grid.slice(grid.indexOf("function ShowcasePanel"));
+    const background = panel.indexOf("<WornBackground");
+    expect(background).toBeGreaterThan(-1);
+    expect(background).toBeLessThan(panel.indexOf("{children}"));
+    expect(panel.slice(0, background)).toContain('overflow: "hidden"');
+    expect(panel.slice(0, background)).toContain("onLayout=");
+    expect(grid).toContain("<ShowcasePanel background={equips?.background ?? null}>");
+    expect(grid).toContain("<ShowcasePanel background={equips.background ?? null}>");
+    for (const source of [own, theirs]) {
+      expect(source).toContain("equips={profile.equips}");
     }
   });
 
@@ -475,16 +477,15 @@ describe("card animations and profile scenes, in the app", () => {
   });
 
   it("dresses every showcase card, and only showcase cards", () => {
-    expect(
-      own.match(/animation=\{profile\.equips\?\.animation \?\? null\}/g)?.length,
-    ).toBe(3);
-    expect(own.match(/animation=\{animation\}/g)?.length).toBe(2);
-    expect(theirs).toContain("animation={profile.equips?.animation ?? null}");
-    expect(theirs).toContain("animation: profile.equips?.animation ?? null,");
+    const grid = app("showcase-grid.tsx");
+    const sheet = app("showcase-dress-sheet.tsx");
+    expect(grid).toContain("animation={worn.animation}");
+    expect(grid).toContain("animation: worn.animation,");
+    expect(sheet).toContain("animation={wearing.animation}");
     expect(zoom).toContain("animation={entry.animation ?? null}");
     expect(zoom).toContain("animation={shown.animation ?? null}");
 
-    for (const file of ["player-peek.tsx", "dressing-picker.tsx"]) {
+    for (const file of ["player-peek.tsx"]) {
       expect(app(file), `${file} animates a card outside the showcase`).not.toContain(
         "animation=",
       );

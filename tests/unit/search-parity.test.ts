@@ -210,7 +210,11 @@ describe("the card page", () => {
       'if (card) return { href: `/flare?card=${card[1]}`, label: "Flare this card" };',
     );
     expect(web.cardModal).toContain("href={`/flare?card=${cardId}`}");
-    expect(web.cardPage).toContain("href={`/hunts/${you.onHunt.huntId}`}");
+    /* "On your hunt" only while Hunts show (hunts-enabled.ts). */
+    expect(web.cardPage).toContain("href={`/hunts/${onHunt.huntId}`}");
+    expect(web.cardPage).toContain(
+      "const onHunt = HUNTS_ENABLED ? (you?.onHunt ?? null) : null;",
+    );
     /* A holder's row: face, name, miles, Message. */
     const holders = between(web.cardPage, '"player has it"', '"player hunting it"');
     expect(holders).toContain("<PlayerRow");

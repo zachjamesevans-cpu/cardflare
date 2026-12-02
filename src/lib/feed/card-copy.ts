@@ -1,5 +1,6 @@
 import { wantsLine } from "@/lib/feed/offer-copy";
 import type { FeedCard } from "@/lib/feed/repository";
+import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
 /**
  * The one line under a card's name on a post: "Wants 2", "Need 1
@@ -49,7 +50,8 @@ export function postSubject(post: {
 }): string {
   const lead = post.cards[0]?.cardName;
   if (post.total <= 1 && lead) return lead;
-  const named = post.hunt?.name?.trim() || post.deckLabel?.trim();
+  const named =
+    (HUNTS_ENABLED ? post.hunt?.name?.trim() : undefined) || post.deckLabel?.trim();
   if (named) return `${named} Flare`;
   const count = Math.max(post.total, post.cards.length);
   return `Flare of ${count} ${count === 1 ? "card" : "cards"}`;

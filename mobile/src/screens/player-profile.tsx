@@ -30,8 +30,7 @@ import {
 } from "../api";
 import { BinderHighlights } from "../binder-highlights";
 import { BinderList } from "../binder-list";
-import { CosmeticCard } from "../cosmetic-card";
-import { WornBackground, WornScene } from "../cosmetic-paint";
+import { WornScene } from "../cosmetic-paint";
 import { FollowButton } from "../follow-button";
 import { formatHandle } from "../handle";
 import { HuntsPanel } from "../hunts-panel";
@@ -50,13 +49,12 @@ import {
   type ProfilePane,
 } from "../profile-tabs";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
-import { CoverBanner, ShowcaseZoom, type ZoomedCard } from "../showcase-zoom";
+import { CoverBanner } from "../showcase-zoom";
+import { TheirShowcase } from "../showcase-grid";
 import { Body, Button, Card, ErrorLine, Loading, Muted, Tap } from "../ui";
 import { readCache, writeCache } from "../cache";
 import { colors, gutter, radius, spacing } from "../theme";
 
-/** The trade-room carousel's tile width; the profile shelf matches it. */
-const SHELF_TILE = 56;
 /** The header's banner: a strip the picture overlaps, the website's short cover. */
 const COVER_HEIGHT = 144;
 /** How far the header sits down the card, so the picture straddles the cover's edge. */
@@ -68,7 +66,7 @@ const HEADER_TOP = 60;
  * profile shares: their cover as a strip with the picture overlapping
  * it, the three numbers beside the picture, the name and handle under,
  * Follow and Message, their binders as a row of circles, then a strip
- * of four icon tabs, Flares, Hunts, Binders, Showcase, with the
+ * of icon tabs, Showcase then Flares, with the
  * section under it sliding in place when a tab is tapped or the pane
  * is swiped. Tapping a card opens the standard full view. The server
  * builds this from a type with no balance field, so this screen could
@@ -215,9 +213,6 @@ export function PlayerProfileScreen() {
 
   /* Cards render together once their art is warm, not one by one. */
   const [shelfReady, setShelfReady] = useState(false);
-  const [zoomed, setZoomed] = useState<ZoomedCard | null>(null);
-  /* The showcase panel's inside, measured, for the worn background. */
-  const [panel, setPanel] = useState({ w: 0, h: 0 });
   /* The profile block's inside, measured, for the worn scene. */
   const [blockBox, setBlockBox] = useState({ w: 0, h: 0 });
 
@@ -348,78 +343,20 @@ export function PlayerProfileScreen() {
       ]
     : null;
 
-  /* The shelf the zoom pages along, with each card's note riding
-     along. Built from the same array the rail draws. */
-  const shelf: ZoomedCard[] = profile.showcase.map((entry) => ({
-    id: entry.id,
-    name: entry.name,
-    number: entry.number,
-    imageUrl: entry.imageUrl,
-    frame: entry.frame,
-    holo: entry.holo,
-    effect: profile.effect,
-    border: profile.equips?.border ?? null,
-    pattern: profile.equips?.pattern ?? null,
-    animation: profile.equips?.animation ?? null,
-    note: entry.note ?? null,
-  }));
-
-  /* The showcase, same as the website: the rail with the worn
-     background painted behind it edge to edge, measured off this
-     view. No box and no heading. */
-  const showcasePane = (
-    <View
-      onLayout={(event) => {
-        const { width, height } = event.nativeEvent.layout;
-        setPanel({ w: width, h: height });
-      }}
-      style={{
-        gap: spacing(2),
-        borderRadius: radius.control,
-        padding: spacing(2),
-        overflow: "hidden",
-      }}
-    >
-      <WornBackground
-        background={profile.equips?.background ?? null}
-        width={panel.w}
-        height={panel.h}
-        radius={radius.control}
-      />
-      {/* No "Showcase" heading: the tab above is the heading, and
-          the "?" help is the owner's alone. */}
-      {profile.showcase.length === 0 ? (
-        <Muted>Nothing on the shelf yet.</Muted>
-      ) : !shelfReady ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-          <ActivityIndicator color={colors.accent} size="small" />
-          <Muted>Loading showcase…</Muted>
-        </View>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={{ flexDirection: "row", gap: spacing(2) }}>
-            {profile.showcase.map((entry, index) => (
-              <Tap
-                key={entry.id}
-                onPress={() => setZoomed(shelf[index] ?? null)}
-                accessibilityLabel={`View ${entry.name}`}
-              >
-                <CosmeticCard
-                  imageUrl={entry.imageUrl}
-                  width={SHELF_TILE}
-                  frame={entry.frame}
-                  holo={entry.holo}
-                  effect={profile.effect}
-                  border={profile.equips?.border ?? null}
-                  pattern={profile.equips?.pattern ?? null}
-                  animation={profile.equips?.animation ?? null}
-                />
-              </Tap>
-            ))}
-          </View>
-        </ScrollView>
-      )}
+  /* The Showcase, where their profile opens: their cards three
+     across, each in its own dressing; a tap opens it full size. Cards
+     render together once their art is warm, not one by one. */
+  const showcasePane = !shelfReady && profile.showcase.length > 0 ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+      <ActivityIndicator color={colors.accent} size="small" />
+      <Muted>Loading showcase…</Muted>
     </View>
+  ) : (
+    <TheirShowcase
+      cards={profile.showcase}
+      equips={profile.equips}
+      legacy={{ frame: null, holo: null, effect: profile.effect }}
+    />
   );
 
   /* The four panes, in the strip's order, all drawn from the profile
@@ -692,12 +629,11 @@ export function PlayerProfileScreen() {
           onOpen={(binderId) => navigation.navigate("Binder", { playerId, binderId })}
         />
 
-        {/* The strip and the panes under it: Flares, Hunts, Binders,
-            Showcase. The four anybody may see, sliding in place. */}
+        {/* The strip and the panes under it: Showcase, then Flares.
+            What anybody may see, sliding in place. */}
         <ProfileTabs panes={panes} />
       </View>
 
-      <ShowcaseZoom card={zoomed} cards={shelf} onClose={() => setZoomed(null)} />
 
       <ReportSheet target={report} onClose={() => setReport(null)} />
       <BlockConfirm

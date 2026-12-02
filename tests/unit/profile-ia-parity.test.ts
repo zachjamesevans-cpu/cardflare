@@ -125,14 +125,16 @@ describe("the header: three numbers, no boxed tiles", () => {
 
 describe("the tab strip: the sections as tabs under the highlights", () => {
   it("has the six tabs in the same order with the same words on both", () => {
+    /* Showcase first since 2026-12-02 (the founder: "making 'showcase'
+       the first tab, and flares the second tab"). */
     for (const [name, source] of platforms) {
       const strip = source.tabs;
       expect(strip.length, `${name}: the strip exists`).toBeGreaterThan(0);
       const at = order(strip, [
+        '"Showcase"',
         '"Flares"',
         '"Hunts"',
         '"Binders"',
-        '"Showcase"',
         '"Trades"',
         '"Embers"',
       ]);
@@ -441,8 +443,13 @@ describe("the Hunts tab", () => {
     /* A visitor's panel is the rows alone: the send moved to the
        hunt's page with the hunts-as-binders round. */
     expect(web.playerProfile).toMatch(/<HuntsPanel hunts=\{profile\.hunts\} \/>/);
-    expect(web.ownHunts).toContain('redirect("/profile?tab=hunts")');
-    expect(web.playerHunts).toContain("redirect(`/p/${playerId}?tab=hunts`)");
+    /* The tab while Hunts show; the bare profile while hidden (hunts-enabled.ts). */
+    expect(web.ownHunts).toContain(
+      'redirect(HUNTS_ENABLED ? "/profile?tab=hunts" : "/profile")',
+    );
+    expect(web.playerHunts).toContain(
+      "redirect(HUNTS_ENABLED ? `/p/${playerId}?tab=hunts` : `/p/${playerId}`)",
+    );
     expect(web.huntsPanel).not.toContain("const SHOWN");
     expect(web.huntsPanel).not.toContain("setShowAll");
     expect(web.huntsPanel).toContain("hunts.map((hunt) =>");
@@ -452,35 +459,37 @@ describe("the Hunts tab", () => {
   });
 });
 
-describe("the showcase, lighter", () => {
-  it("is the shelf under the Showcase tab, no heading, with the help behind a ? on the own page only", () => {
-    expect(web.ownProfile).toContain("What is a showcase?");
-    expect(web.ownProfile).toContain("nothing to offer on here");
-    expect(web.playerProfile).not.toContain("nothing to offer on here");
-    /* No bordered panel round the shelf, and no heading: the tab is
-       the heading now. */
+describe("the showcase, the first tab", () => {
+  const webShelf = read("src/components/players/showcase-shelf.tsx");
+  const webDress = read("src/components/players/showcase-dress.tsx");
+  const appGrid = read("mobile/src/showcase-grid.tsx");
+
+  it("is the grid under the Showcase tab, no heading, own and theirs, on both", () => {
+    expect(web.ownProfile).toContain("<OwnShowcasePane");
+    expect(web.playerProfile).toContain("<TheirShowcase");
+    expect(app.ownProfile).toContain("<OwnShowcase");
+    expect(app.playerProfile).toContain("<TheirShowcase");
     for (const profile of [web.ownProfile, web.playerProfile]) {
-      expect(profile).not.toContain("border border-border bg-elevated/40 p-4");
       expect(profile).not.toMatch(SHOWCASE_HEADING);
-      expect(profile).toContain("<WornBackdrop");
-      expect(profile).toContain("<Rail");
     }
-    expect(web.ownProfile).toContain('aria-label="What is a showcase?"');
-    expect(web.playerProfile).not.toContain("What is a showcase?");
-    expect(app.ownProfile).toContain('accessibilityLabel="What is a showcase?"');
-    expect(app.playerProfile).not.toContain("What is a showcase?");
     expect(app.playerProfile).not.toMatch(SHOWCASE_HEADING);
+    /* Three across, on the worn background. */
+    expect(webShelf).toContain("grid-cols-3");
+    expect(webShelf).toContain("<WornBackdrop");
+    expect(appGrid).toContain("<WornBackground");
+    expect(appGrid).toMatch(/\/ 3\)/);
   });
 
-  it("folds the owner's Add behind a + tile at the end of the shelf", () => {
-    const shelf = web.ownProfile.slice(
-      web.ownProfile.indexOf("<Rail"),
-      web.ownProfile.indexOf("</Rail>"),
+  it("puts the add flow behind a + tile at the end of the grid, and the empty state's one button", () => {
+    expect(webDress).toContain("{addTile}");
+    expect(webDress).toContain("{addButton}");
+    expect(read("src/components/players/own-showcase-pane.tsx")).toMatch(
+      /<AddShowcaseForm\s+tile/,
     );
-    expect(shelf).toContain("<AddShowcaseForm");
-    expect(shelf).toMatch(/<AddShowcaseForm\s+tile/);
     expect(web.addShowcase).toContain('title="Add to showcase"');
     expect(web.addShowcase).toMatch(/>\s*\+\s*</);
+    expect(appGrid).toContain("<AddToShowcase");
+    expect(appGrid).toContain("SHOWCASE_WORDS.emptyOwnButton");
   });
 });
 
