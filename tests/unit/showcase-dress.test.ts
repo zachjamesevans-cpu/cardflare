@@ -189,3 +189,18 @@ describe("the server", () => {
     );
   });
 });
+
+describe("the pickers put what is in the shop first", () => {
+  it("sorts on-shelf cosmetics ahead of the rest of the catalogue", () => {
+    const equips = readFileSync(
+      resolve(import.meta.dirname, "../..", "src/lib/players/equips.ts"),
+      "utf8",
+    );
+    expect(equips).toContain(
+      ".sort((a, b) => Number(onShelf(b)) - Number(onShelf(a)))",
+    );
+    expect(equips).toContain(
+      'return row.status === "live" && row.cost_embers > 0 && row.in_shop !== false;',
+    );
+  });
+});

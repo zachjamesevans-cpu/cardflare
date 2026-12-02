@@ -311,6 +311,11 @@ export interface CustomizeSection {
  * is the store's advertisement); DRAFT items appear only for a player
  * whose grant reaches them, per the founder's rule above.
  */
+/** On the shop floor now: live, priced and switched on (in_shop). */
+function onShelf(row: CosmeticRow): boolean {
+  return row.status === "live" && row.cost_embers > 0 && row.in_shop !== false;
+}
+
 export async function customizeSections(playerId: string): Promise<{
   sections: CustomizeSection[];
   equips: Record<EquipKind, string | null>;
@@ -345,6 +350,11 @@ export async function customizeSections(playerId: string): Promise<{
     items: (rows as CosmeticRow[])
       .filter((row) => row.kind === kind)
       .filter((row) => row.status === "live" || owned.unlockedDraft)
+      /* What the shop sells now first (the launch drop, 2026-12-04): with
+         the whole catalogue unlocked, Ice and Lava Cracks sat 13th and
+         31st in a row of ~45 borders and read as missing. Stable sort,
+         so everything else keeps the catalogue's order. */
+      .sort((a, b) => Number(onShelf(b)) - Number(onShelf(a)))
       .map((row) => ({
         slug: row.slug,
         name: row.name,
