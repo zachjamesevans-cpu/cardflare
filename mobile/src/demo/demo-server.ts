@@ -36,6 +36,8 @@ import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./de
 import { PEOPLE } from "./demo-people";
 import {
   demoAnswerTrade,
+  demoAnswerBinders,
+  demoConfirmSwap,
   demoComment,
   demoFeed,
   demoFollow,
@@ -624,17 +626,36 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   if (route.startsWith("/api/v1/local/threads/")) {
     const id = parts[4];
     if (parts[5] === "trade") {
+      if (parts[6] === "binders") {
+        const answer = input.answer as { action?: string } | undefined;
+        demoAnswerBinders(id, String(answer?.action ?? "ok"));
+        return ok();
+      }
       if (method === "PATCH") {
         demoAnswerTrade(id, input.answer === "no" ? "no" : "yes");
         return ok();
       }
-      return ok({
-        trade: demoProposeTrade(
-          id,
-          Number(input.quantity ?? 1) || 1,
-          Boolean(input.got),
-        ),
-      });
+      const trade = demoProposeTrade(
+        id,
+        Number(input.quantity ?? 1) || 1,
+        Boolean(input.got),
+      );
+      /* "We swapped": the other side confirms it a moment later, and the
+         binders move as the server moves them (trade-binders.ts). */
+      const swap = typeof input.offerId === "string" ? demoOffer(input.offerId) : null;
+      if (swap) {
+        const named = (cards: { name: string; quantity: number }[]) =>
+          cards.map((card) => ({ name: card.name, quantity: card.quantity }));
+        setTimeout(() => demoConfirmSwap(id, named(swap.youGive), named(swap.youGet)), 4000);
+      } else {
+        /* The other side says yes a moment later, so the binder line shows. */
+        const card = [{ name: trade.cardName, quantity: trade.quantity }];
+        setTimeout(
+          () => demoConfirmSwap(id, trade.got ? [] : card, trade.got ? card : []),
+          4000,
+        );
+      }
+      return ok({ trade });
     }
     demoSend(id, String(input.body ?? ""));
     return ok();

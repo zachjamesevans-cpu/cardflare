@@ -11,6 +11,7 @@ import type {
   PostComment,
   PostDetail,
   ThreadTrade,
+  TradeBinderState,
   WantedGroup,
   WantedPage,
   WantedSummary,
@@ -1013,13 +1014,62 @@ export function demoReceive(id: string, body: string) {
   t.thread.lastFromYou = false;
 }
 
+/* Demo mode's own binders, for "Add to" after a trade (2026-12-02). */
+const DEMO_YOUR_BINDERS = [
+  { id: "demo-your-trade", name: "Trade" },
+  { id: "demo-your-pc", name: "PC" },
+];
+
+/** What a confirmed trade did to your binders, as the server would say it. */
+function demoBinderState(
+  out: { name: string; quantity: number }[],
+  got: { name: string; quantity: number }[],
+): TradeBinderState | null {
+  if (out.length === 0 && got.length === 0) return null;
+  return {
+    out: out.map((card) => ({ ...card, binderName: "Trade" })),
+    in: got,
+    binders: got.length ? DEMO_YOUR_BINDERS : [],
+    addTo: got.length ? DEMO_YOUR_BINDERS[0].id : null,
+  };
+}
+
 export function demoAnswerTrade(id: string, answer: "yes" | "no") {
   const t = threads.get(id);
   if (!t?.trade) return;
+  const card = { name: t.trade.cardName, quantity: t.trade.quantity };
   t.trade = {
     ...t.trade,
     status: answer === "yes" ? "confirmed" : "declined",
     awaitingYou: false,
+    binder:
+      answer === "yes"
+        ? demoBinderState(t.trade.got ? [] : [card], t.trade.got ? [card] : [])
+        : null,
+  };
+}
+
+/** The other side confirms a swap "We swapped" said, a few seconds on. */
+export function demoConfirmSwap(
+  id: string,
+  out: { name: string; quantity: number }[],
+  got: { name: string; quantity: number }[],
+) {
+  const t = threads.get(id);
+  if (!t?.trade || t.trade.status !== "pending") return;
+  t.trade = { ...t.trade, status: "confirmed", binder: demoBinderState(out, got) };
+  demoReceive(id, `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`);
+}
+
+/** Undo, keep, add or skip: the line goes, as the server's does. */
+export function demoAnswerBinders(id: string, action: string) {
+  const t = threads.get(id);
+  if (!t?.trade?.binder) return;
+  const kind = action === "undo" || action === "ok" ? "out" : "in";
+  const next = { ...t.trade.binder, [kind]: [] };
+  t.trade = {
+    ...t.trade,
+    binder: next.out.length || next.in.length ? next : null,
   };
 }
 

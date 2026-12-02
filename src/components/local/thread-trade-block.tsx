@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeftRight, Check, Handshake, QrCode, ScanLine, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Check,
+  Handshake,
+  QrCode,
+  ScanLine,
+  Undo2,
+  X,
+} from "lucide-react";
 
 import { CardSearch } from "@/components/cards/card-search";
 import { HandshakeCodeSheet, HandshakeScanSheet } from "@/components/trades/handshake";
@@ -15,6 +24,13 @@ import {
 } from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
 import { THREAD_TRADE_QUANTITY_MAX, WE_TRADED } from "@/lib/trades/thread-trade-copy";
+import {
+  inLine,
+  NEW_TRADE_BINDER,
+  outLine,
+  UNDO,
+} from "@/lib/trades/trade-binder-copy";
+import type { TradeBinderAction, TradeBinderState } from "@/lib/trades/trade-binders";
 import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
 
 /**
@@ -65,6 +81,7 @@ export function ThreadTradeBlock({
   onShowCodeChange,
   onSettled,
   swapLabel = null,
+  onBinders,
 }: {
   trade: ThreadTrade | null;
   kind: "flare" | "want" | "direct";
@@ -94,6 +111,8 @@ export function ThreadTradeBlock({
   onSettled?: () => void;
   /** A swap from an agreed offer: the whole swap, named (2026-12-02). */
   swapLabel?: string | null;
+  /** After a confirmed trade: Undo, keep, add to a binder, or skip. */
+  onBinders?: (tradeId: string, answer: TradeBinderAction) => void;
 }) {
   const [ownShowCode, setOwnShowCode] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -195,6 +214,13 @@ export function ThreadTradeBlock({
      something to answer. The form opens from there. */
   return (
     <div className="flex flex-col gap-2">
+      {trade && trade.status === "confirmed" && trade.binder && onBinders ? (
+        <BinderLines
+          state={trade.binder}
+          pending={pending}
+          onAnswer={(answer) => onBinders(trade.id, answer)}
+        />
+      ) : null}
       {open ? (
         <ProposeForm
           kind={kind}
@@ -437,13 +463,98 @@ function tradeName(trade: ThreadTrade): string {
 }
 
 /** The one line: a pill the height of a chip row. */
+/**
+ * What a confirmed trade did to the binders (2026-12-02), one line each:
+ * "Took Luffy out of Trades" with Undo, and "Add Charizard to [Trades]"
+ * with ✓ and ✕. The app's trade-strip.tsx BinderStrip.
+ */
+function BinderLines({
+  state,
+  pending,
+  onAnswer,
+}: {
+  state: TradeBinderState;
+  pending: boolean;
+  onAnswer: (answer: TradeBinderAction) => void;
+}) {
+  const [binderId, setBinderId] = useState<string | null>(state.addTo);
+  return (
+    <>
+      {state.out.length > 0 && (
+        <TradeLine waiting={false} icon="binder">
+          <span className="min-w-0 flex-1 text-sm text-text-secondary">
+            {outLine(state.out)}
+          </span>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => onAnswer({ action: "undo" })}
+            className="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border px-3 text-sm font-bold text-text-primary hover:bg-surface disabled:opacity-60"
+          >
+            <Undo2 className="size-4" aria-hidden="true" />
+            {UNDO}
+          </button>
+          <RoundButton
+            label="Done"
+            disabled={pending}
+            onClick={() => onAnswer({ action: "ok" })}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </RoundButton>
+        </TradeLine>
+      )}
+      {state.in.length > 0 && (
+        <TradeLine waiting icon="binder">
+          <span className="min-w-0 flex-1 text-sm font-bold text-text-primary">
+            {inLine(state.in)}{" "}
+            {state.binders.length > 0 ? (
+              <select
+                aria-label="Binder"
+                value={binderId ?? ""}
+                onChange={(event) => setBinderId(event.target.value || null)}
+                className="cursor-pointer rounded-md bg-surface px-1.5 py-0.5 font-bold text-accent"
+              >
+                {state.binders.map((binder) => (
+                  <option key={binder.id} value={binder.id}>
+                    {binder.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-accent">{NEW_TRADE_BINDER}</span>
+            )}
+          </span>
+          <RoundButton
+            label="Add"
+            primary
+            disabled={pending}
+            onClick={() => onAnswer({ action: "add", binderId })}
+          >
+            <Check className="size-4" aria-hidden="true" />
+          </RoundButton>
+          <RoundButton
+            label="Don't add"
+            disabled={pending}
+            onClick={() => onAnswer({ action: "skip" })}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </RoundButton>
+        </TradeLine>
+      )}
+    </>
+  );
+}
+
 function TradeLine({
   waiting,
+  icon = "trade",
   children,
 }: {
   waiting: boolean;
+  icon?: "trade" | "binder";
   children: React.ReactNode;
 }) {
+  const Icon = icon === "binder" ? BookOpen : ArrowLeftRight;
   return (
     <div
       className={cn(
@@ -451,7 +562,7 @@ function TradeLine({
         waiting ? "border-accent" : "border-border",
       )}
     >
-      <ArrowLeftRight
+      <Icon
         className={cn("size-4 shrink-0", waiting ? "text-accent" : "text-text-muted")}
         aria-hidden="true"
       />

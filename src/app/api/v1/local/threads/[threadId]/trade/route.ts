@@ -23,6 +23,7 @@ const proposeSchema = z.object({
   printingId: z.guid().nullish(),
   quantity: z.number().int().min(1).max(THREAD_TRADE_QUANTITY_MAX).default(1),
   got: z.boolean().optional(),
+  offerId: z.guid().nullish(),
 });
 
 const answerSchema = z.object({
