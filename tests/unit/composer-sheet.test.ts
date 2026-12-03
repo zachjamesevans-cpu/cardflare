@@ -31,7 +31,10 @@ describe("who answers the Flare", () => {
       "Kaito near you has Cheren",
     );
     expect(whoHasItLine({ ...base, names: [] })).toBe(
-      "We'll tell you the moment someone near you has Cheren.",
+      "We'll ping you when someone nearby has it.",
+    );
+    expect(whoHasItLine({ ...base, names: [], cardCount: 2 })).toBe(
+      "We'll ping you when someone nearby has them.",
     );
     expect(
       whoHasItLine({

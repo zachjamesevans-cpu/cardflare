@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BlockControls, BlockProvider } from "@/components/players/block-controls";
+import { BlockedProfile } from "@/components/players/blocked-profile";
 import { FollowButton } from "@/components/players/follow-button";
 import { MessageButton } from "@/components/players/message-button";
 import { PeopleList } from "@/components/players/people-list";
@@ -120,14 +121,12 @@ export default async function PublicProfilePage({
   if (block.blocked) {
     return (
       <TabPageShell title={profile.displayName}>
-        <BlockProvider initial={block}>
-          <div className={PROFILE_BLOCK}>
-            <p className="text-sm text-text-muted">You blocked this player.</p>
-            <div className="flex gap-2">
-              <BlockControls playerId={playerId}>{null}</BlockControls>
-            </div>
-          </div>
-        </BlockProvider>
+        <BlockedProfile
+          playerId={playerId}
+          displayName={profile.displayName}
+          avatarUrl={profile.avatarUrl}
+          initial={block}
+        />
       </TabPageShell>
     );
   }

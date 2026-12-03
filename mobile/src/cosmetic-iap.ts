@@ -196,6 +196,16 @@ function isPending(purchase: Purchase): boolean {
 }
 
 /**
+ * Where StoreKit says the transaction lives ("Production", "Sandbox",
+ * "Xcode"). Handed to the server so it asks that Apple host first: a
+ * TestFlight purchase used to pay for a production 404 before the
+ * sandbox was tried. Null when StoreKit did not say.
+ */
+export function storeEnvironment(purchase: Purchase): string | null {
+  return "environmentIOS" in purchase ? (purchase.environmentIOS ?? null) : null;
+}
+
+/**
  * The one door every cosmetic transaction goes through: the server
  * confirms it for its target, THEN StoreKit is told it was delivered.
  * A 400 is Apple having charged for something the server can never
@@ -212,7 +222,7 @@ export async function confirmThenFinish(
   if (!id) return { kind: "unconfirmed" };
   let slugs: string[];
   try {
-    const result = await confirmAppleCosmetic(id, target);
+    const result = await confirmAppleCosmetic(id, target, storeEnvironment(purchase));
     if (!result.ok) return { kind: "unconfirmed" };
     slugs = result.slugs ?? [];
   } catch (caught) {
@@ -243,12 +253,19 @@ export async function settle(iap: Pick<Iap, "finishTransaction">, purchase: Purc
  * The StoreKit exchange itself, for one point and one target: the
  * intent is written FIRST, then the sheet opens, and the purchase that
  * comes back is confirmed before it is finished.
+ *
+ * `onPaid` fires the moment StoreKit hands back a successful purchase,
+ * BEFORE the server has confirmed it, so the sheet can say "Unlocking…"
+ * instead of a spinner that sat ~25 s on build 120. It changes nothing
+ * about the money: the transaction is still finished only after the
+ * server confirms, and an unconfirmed one is still settled next launch.
  */
 export async function purchaseWith(
   iap: Pick<Iap, "requestPurchase" | "purchaseUpdatedListener" | "purchaseErrorListener" | "finishTransaction">,
   playerId: string,
   target: CosmeticTarget,
   point: PricePoint,
+  onPaid?: () => void,
 ): Promise<MoneyOutcome> {
   const intent: CosmeticIntent = { productId: point.appleProductId, target, at: Date.now() };
   try {
@@ -301,6 +318,16 @@ export async function purchaseWith(
             await writeIntents(intents).catch(() => {});
           }
         }
+        /* Paid, and this sheet's own: say so now, ahead of the server.
+           (After the check above, so an older redelivered transaction
+           never reads as this purchase.) */
+        if (!done) {
+          try {
+            onPaid?.();
+          } catch {
+            /* The sheet's word only; the purchase goes on regardless. */
+          }
+        }
         const outcome = await confirmThenFinish(iap, purchase, target);
         if (outcome.kind !== "unconfirmed") await forgetIntent(intent).catch(() => {});
         finish(outcome);
@@ -336,6 +363,8 @@ export async function buyWithMoney(
   playerId: string,
   target: CosmeticTarget,
   point: PricePoint,
+  /** StoreKit said paid; the server's confirm is still running. */
+  onPaid?: () => void,
 ): Promise<MoneyOutcome> {
   /* Demo mode: an instant, made-up purchase answered on the phone
      (demo-server.ts). No payment sheet, ever. */
@@ -349,7 +378,7 @@ export async function buyWithMoney(
   }
   const iap = await store();
   if (!iap) return { kind: "unavailable" };
-  return purchaseWith(iap, playerId, target, point);
+  return purchaseWith(iap, playerId, target, point, onPaid);
 }
 
 /**

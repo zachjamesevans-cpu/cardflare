@@ -265,7 +265,7 @@ describe("App Review readiness", () => {
     expect(app).toContain("startProSync()");
     const pro = read("mobile/src/pro.ts");
     const confirm = pro.slice(pro.indexOf("async function confirmAll"));
-    expect(confirm).toContain("await syncApplePurchase(original)");
+    expect(confirm).toContain("await syncApplePurchase(\n        original,");
     expect(confirm).toContain("finishTransaction({ purchase, isConsumable: false })");
     expect(confirm).toContain('caught.code === "claimed"');
   });

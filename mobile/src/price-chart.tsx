@@ -11,6 +11,7 @@ import {
   type PriceHistory,
   type PricePeriod,
 } from "./price-history";
+import { FadeIn } from "./fade-in";
 import { colors, spacing } from "./theme";
 import { Tap } from "./ui";
 
@@ -52,6 +53,17 @@ function getSkia(): Skia | null {
 }
 
 const HEIGHT = 72;
+/* The date row's line height, held while loading so nothing moves. */
+const LABEL_HEIGHT = 16;
+
+/** "#rrggbb" at an alpha, for the fill's gradient stops. */
+function withAlpha(hex: string, alpha: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const value = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `${hex}${value}`;
+}
 
 export function PriceChart({
   cardId,
@@ -112,7 +124,27 @@ export function PriceChart({
   return (
     <View style={{ gap: spacing(2) }}>
       {loading ? (
-        <View style={{ height: HEIGHT, borderRadius: 6, backgroundColor: colors.elevated }} />
+        /*
+         * The chart's own space while the history is on its way, in the
+         * card's colours: a faint flat line where the price will run and
+         * the date row held empty. It used to be an elevated block,
+         * which on the card read as a black square for a moment before
+         * every line. The website's placeholder is the same.
+         */
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ gap: 4 }}>
+          <View style={{ height: HEIGHT, justifyContent: "flex-start" }}>
+            <View
+              style={{
+                marginTop: Math.round(HEIGHT * 0.62) - 1,
+                marginHorizontal: 4,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: colors.border,
+              }}
+            />
+          </View>
+          <View style={{ height: LABEL_HEIGHT }} />
+        </View>
       ) : drawn && kit ? (
         <View style={{ gap: 4 }}>
           <View
@@ -122,16 +154,28 @@ export function PriceChart({
             style={{ height: HEIGHT, width: "100%" }}
           >
             {line?.stroke && line.fill ? (
-              <kit.Canvas style={{ width, height: HEIGHT }}>
-                <kit.Path path={line.fill} color={tone} opacity={0.1} />
-                <kit.Path
-                  path={line.stroke}
-                  color={tone}
-                  style="stroke"
-                  strokeWidth={2}
-                  strokeJoin="round"
-                />
-              </kit.Canvas>
+              /* Faded in from nothing, and never opaque: a Skia canvas's
+                 first frame can land before its first draw, and that
+                 frame was the black square. */
+              <FadeIn>
+                <kit.Canvas opaque={false} style={{ width, height: HEIGHT, backgroundColor: "transparent" }}>
+                  <kit.Path path={line.fill}>
+                    <kit.LinearGradient
+                      start={kit.vec(0, 0)}
+                      end={kit.vec(0, HEIGHT)}
+                      colors={[withAlpha(tone, 0.22), withAlpha(tone, 0)]}
+                    />
+                  </kit.Path>
+                  <kit.Path
+                    path={line.stroke}
+                    color={tone}
+                    style="stroke"
+                    strokeWidth={2}
+                    strokeJoin="round"
+                    strokeCap="round"
+                  />
+                </kit.Canvas>
+              </FadeIn>
             ) : null}
             {at ? (
               <View
@@ -160,18 +204,25 @@ export function PriceChart({
               onResponderTerminationRequest={() => true}
             />
           </View>
-          <Text
+          {/* The period's ends at its ends; a finger on the line reads
+              that day in the middle instead. */}
+          <View
             style={{
-              color: colors.textMuted,
-              fontSize: 12,
-              textAlign: "center",
-              fontVariant: ["tabular-nums"],
+              height: LABEL_HEIGHT,
+              flexDirection: "row",
+              justifyContent: at ? "center" : "space-between",
+              alignItems: "center",
             }}
           >
-            {at
-              ? `${chartDate(at.date)} · ${formatPrice(at.market, currency)}`
-              : `${chartDate(points[0].date)} – ${chartDate(points[points.length - 1].date)}`}
-          </Text>
+            {at ? (
+              <Text style={LABEL}>{`${chartDate(at.date)} · ${formatPrice(at.market, currency)}`}</Text>
+            ) : (
+              <>
+                <Text style={LABEL}>{chartDate(points[0].date)}</Text>
+                <Text style={LABEL}>{chartDate(points[points.length - 1].date)}</Text>
+              </>
+            )}
+          </View>
         </View>
       ) : null}
       <View
@@ -211,3 +262,13 @@ export function PriceChart({
     </View>
   );
 }
+
+const LABEL = {
+  /* A getter, as ui.tsx styles do: the palette can change at runtime. */
+  get color() {
+    return colors.textMuted;
+  },
+  fontSize: 12,
+  lineHeight: LABEL_HEIGHT,
+  fontVariant: ["tabular-nums" as const],
+};

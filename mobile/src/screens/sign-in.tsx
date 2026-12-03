@@ -85,6 +85,8 @@ export function SignInScreen({
           onChangeText={setEmail}
           placeholder="Email"
           autoCapitalize="none"
+          autoCorrect={false}
+          textContentType="username"
           autoComplete="email"
           keyboardType="email-address"
         />
@@ -93,7 +95,10 @@ export function SignInScreen({
           onChangeText={setPassword}
           placeholder="Password"
           secureTextEntry
+          textContentType="password"
           autoComplete="current-password"
+          autoCapitalize="none"
+          autoCorrect={false}
         />
 
         <Button label={busy ? "Signing in…" : "Sign in"} onPress={submit} busy={busy} />

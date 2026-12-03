@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { ART_EVENT, shownArtPrinting } from "@/components/cards/card-art-carousel";
 import { addToCart, copiesInCart, useCartCount } from "@/components/flares/flare-cart";
 import { cn } from "@/lib/cn";
+import { PING_LINE } from "@/lib/flares/who-has-it-copy";
 
 /* A tight glow that keeps the edge crisp, not a wide haze over the
    cards under it (the founder, 2026-11-27). The app's
@@ -112,8 +113,15 @@ export function FlareButton({
         role="status"
         className="cf-sheet-backdrop-in fixed right-24 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] left-4 z-[110] flex items-center gap-3 rounded-[14px] border border-border bg-elevated py-1.5 pr-1.5 pl-4 shadow-[var(--shadow-panel)] sm:right-auto sm:max-w-sm"
       >
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">
-          Added {added}
+        {/* Two lines from the first frame: what was added, and the
+            promise the want makes, part of the add rather than a line
+            arriving a second later from the server. The app's
+            CartToast says the same. */}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-semibold text-text-primary">
+            ✓ Added {added}
+          </span>
+          <span className="truncate text-xs text-text-muted">{PING_LINE}</span>
         </span>
         <Link
           href="/flare"

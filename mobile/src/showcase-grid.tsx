@@ -571,7 +571,9 @@ export function OwnShowcase({
         last={index === live.length - 1}
         onPick={pick}
         onBuyEmbers={(slug) => shopBuy(slug).then((result) => result.outcome)}
-        onBuyMoney={(slug, money) => buyWithMoney(playerId, { slug }, money)}
+        onBuyMoney={(slug, money, onPaid) =>
+          buyWithMoney(playerId, { slug }, money, onPaid)
+        }
         onBought={bought}
         onApplyAll={applyAll}
         onMove={move}
