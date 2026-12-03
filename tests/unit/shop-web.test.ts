@@ -196,9 +196,10 @@ describe("the /shop page", () => {
   it("every cosmetic and bundle buys with money or Embers", () => {
     const buttons = read("src/components/shop/buy-buttons.tsx");
     /* Money: Stripe's hosted checkout, for the item or the bundle. */
-    expect(buttons).toContain("startCosmeticCheckoutAction(target)");
+    expect(buttons).toContain("startCosmeticCheckoutAction(what)");
+    expect(buttons).toContain("onClick={() => buyWithMoney(target)}");
     expect(buttons).toContain("window.location.assign(result.url)");
-    expect(buttons).toContain("buyMoneyLabel(money.label)");
+    expect(buttons).toContain("buyMoneyLabel(wholeMoney.label)");
     /* Embers: the button beside it, disabled with NOT_ENOUGH when short. */
     expect(buttons).toContain("embersLabel(price)");
     expect(buttons).toMatch(/disabled=\{busy \|\| short\}/);

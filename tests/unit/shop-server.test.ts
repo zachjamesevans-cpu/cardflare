@@ -4,11 +4,16 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  alreadyHaveLine,
   bundleMoneyFor,
   bundlePriceFor,
+  EARLIER_CAME_THROUGH,
   endsInLabel,
+  GET_THE_REST,
   PRICE_POINTS,
   pricePointByProduct,
+  restOfSet,
+  restPieceLabel,
   snapToPricePoint,
   savingLabel,
   sortItems,
@@ -126,30 +131,68 @@ describe("buying with money", () => {
     expect(snapToPricePoint(10).cents).toBe(99);
   });
 
-  it("prices a part-owned bundle on what is left, on a price point", () => {
-    const cents: Record<string, number> = { a: 499, b: 299, c: 299, d: 499 };
-    const bundle = { priceCents: 999, items: ["a", "b", "c", "d"] };
-    expect(
-      bundleMoneyFor(
-        bundle,
-        (s) => cents[s],
-        () => false,
-      )?.cents,
-    ).toBe(999);
-    expect(
-      bundleMoneyFor(
-        bundle,
-        (s) => cents[s],
-        (s) => s === "a",
-      )?.cents,
-    ).toBe(499);
-    expect(
-      bundleMoneyFor(
-        bundle,
-        (s) => cents[s],
-        () => true,
-      ),
-    ).toBeNull();
+  it("sells a set for money only while none of it is owned: Get the rest after", () => {
+    /* The founder (2026-12-02): Apple sells only the price points, so a
+       part-owned set has no money price; its pieces are sold one by one
+       ("Get the rest") and Embers keep the set's discount. */
+    const bundle = { priceCents: 999, items: ["a", "b", "c"] };
+    expect(bundleMoneyFor(bundle, () => false)?.cents).toBe(999);
+    expect(bundleMoneyFor(bundle, (s) => s === "b")).toBeNull();
+    expect(bundleMoneyFor(bundle, () => true)).toBeNull();
+    expect(bundleMoneyFor({ priceCents: null, items: ["a"] }, () => false)).toBeNull();
+
+    const piece = (slug: string, owned: boolean) => ({ slug, owned });
+    expect(restOfSet([piece("a", false), piece("b", false)])).toBeNull();
+    expect(restOfSet([piece("a", true), piece("b", true)])).toBeNull();
+    const rest = restOfSet([
+      piece("inferno", false),
+      piece("lava", true),
+      piece("embers", false),
+    ]);
+    expect(rest?.missing.map((each) => each.slug)).toEqual(["inferno", "embers"]);
+    expect(rest?.have.map((each) => each.slug)).toEqual(["lava"]);
+
+    /* Embers still discount what is left, at the set's own rate. */
+    const embers: Record<string, number> = { inferno: 300, lava: 150, embers: 300 };
+    const priced = bundlePriceFor(
+      { price: 450, items: ["inferno", "lava", "embers"] },
+      (slug) => embers[slug],
+      (slug) => slug === "lava",
+    );
+    expect(priced.price).toBe(360);
+    expect(priced.left).toBe(2);
+  });
+
+  it("says Get the rest in plain words, no em dashes", () => {
+    expect(GET_THE_REST).toBe("Get the rest");
+    expect(restPieceLabel("Inferno", "$4.99")).toBe("Inferno · $4.99");
+    expect(alreadyHaveLine(["Lava Cracks"])).toBe("You already have Lava Cracks.");
+    expect(alreadyHaveLine(["Inferno", "Lava Cracks"])).toBe(
+      "You already have Inferno and Lava Cracks.",
+    );
+    expect(EARLIER_CAME_THROUGH).toBe("Your earlier purchase just came through.");
+    for (const words of [
+      GET_THE_REST,
+      restPieceLabel("a", "b"),
+      alreadyHaveLine(["a", "b", "c"]),
+      EARLIER_CAME_THROUGH,
+    ]) {
+      expect(words).not.toMatch(/\u2014|\u2013/);
+    }
+  });
+
+  it("refuses the whole-set money purchase of a part-owned set, server side", () => {
+    /* priceFor reads bundle.money, null once any piece is owned, so a
+       stale screen can neither start a Stripe checkout nor confirm an
+       Apple transaction for the whole set. Only a Stripe charge already
+       quoted is honoured with what is left. */
+    expect(purchases).toMatch(
+      /if \(!bundle\.money\) \{[\s\S]*?return quoted \? \{ slugs, cents: 0, name: bundle\.name \} : null;/,
+    );
+    expect(purchases).toContain("entry.paidWasQuoted === true");
+    expect(read("src/lib/shop/shop.ts")).toContain(
+      "(slug) => bySlug.get(slug)?.owned ?? false,\n            ),",
+    );
   });
 
   it("believes Apple's server about the payment, and grants each transaction once", () => {

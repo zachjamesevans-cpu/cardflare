@@ -30,6 +30,7 @@ import { CosmeticZoom } from "./cosmetic-zoom";
 import { bare, ItemArt, LookCard, LookPreview, onlyThese, RARITY_COLOR, type Look, type ShopOwner } from "./shop-art";
 import {
   CANNOT_GIFT,
+  EARLIER_CAME_THROUGH,
   GIFT,
   GIFT_LOCKED,
   GIFT_NOTE,
@@ -60,9 +61,11 @@ import {
   embersLabel,
   giftSentLine,
   lockedLine,
+  restOfSet,
   savingLabel,
   type PricePoint,
 } from "./shop-rules";
+import { GetTheRest } from "./shop-rest";
 import { SwipeToClose } from "./sheet-swipe";
 import { colors, radius, spacing } from "./theme";
 import { Button, ErrorLine, Input, Muted, SheetClose, Tap } from "./ui";
@@ -234,6 +237,8 @@ export function moneyLine(outcome: MoneyOutcome): string | null {
       return PAY_UNAVAILABLE;
     case "refused":
       return PAY_SUPPORT;
+    case "earlier":
+      return EARLIER_CAME_THROUGH;
     default:
       return TRY_AGAIN;
   }
@@ -439,7 +444,7 @@ export function ItemSheet({
     /* Paid but not yet confirmed: it stays "Unlocking…" (never a second
        Buy button for the same thing) until next launch settles it. */
     setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
-    setJustBought(outcome.kind === "bought");
+    setJustBought(outcome.kind === "bought" || outcome.kind === "earlier");
     setMessage(outcome.kind === "bought" ? boughtLine(item.name) : moneyLine(outcome));
   };
 
@@ -594,8 +599,26 @@ export function BundleSheet({
     /* Paid but not yet confirmed: it stays "Unlocking…" (never a second
        Buy button for the same thing) until next launch settles it. */
     setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
-    setGood(outcome.kind === "bought");
+    setGood(outcome.kind === "bought" || outcome.kind === "earlier");
     setMessage(outcome.kind === "bought" ? boughtLine(bundle.name) : moneyLine(outcome));
+  };
+
+  /* Owned in part: "Get the rest", each missing piece bought outright
+     on its own (shop-rest.tsx), the item sheet's own purchase. */
+  const rest = restOfSet(pieces);
+  const moneyLabel = useContext(MoneyLabel);
+  const [piecePaying, setPiecePaying] = useState<string | null>(null);
+  const buyPiece = async (piece: ShopItem) => {
+    setPaying("money");
+    setPiecePaying(piece.slug);
+    setMessage(null);
+    const outcome = await actions
+      .buyMoney(piece, () => setPaying("unlocking"))
+      .catch((): MoneyOutcome => ({ kind: "failed", message: "" }));
+    setPiecePaying(null);
+    setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
+    setGood(outcome.kind === "bought" || outcome.kind === "earlier");
+    setMessage(outcome.kind === "bought" ? boughtLine(piece.name) : moneyLine(outcome));
   };
 
   const wearSet = async () => {
@@ -707,10 +730,20 @@ export function BundleSheet({
       ) : null}
 
       <View style={{ gap: spacing(2) }}>
+        {!bundle.owned && rest && paying !== "unlocking" ? (
+          <GetTheRest
+            have={rest.have}
+            missing={rest.missing}
+            busy={piecePaying}
+            disabled={paying !== null}
+            onPiece={(piece) => void buyPiece(piece)}
+            label={moneyLabel}
+          />
+        ) : null}
         {!bundle.owned ? (
           <BuyButtons
             price={bundle.price}
-            money={bundle.money}
+            money={rest ? null : bundle.money}
             balance={actions.balance}
             busy={paying}
             onMoney={() => void buyMoney()}

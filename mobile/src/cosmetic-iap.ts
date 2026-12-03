@@ -210,6 +210,15 @@ export type MoneyOutcome =
   | { kind: "pending" }
   /** Paid, but the server could not confirm yet: settled next launch. */
   | { kind: "unconfirmed" }
+  /**
+   * An EARLIER purchase, paid and never confirmed, came through instead
+   * and was handed over (`slugs`); nothing new was charged. StoreKit
+   * hands back an unfinished transaction for the same price point
+   * rather than selling it again (2026-12-02, the endless spinner).
+   */
+  | { kind: "earlier"; slugs: string[] }
+  /** StoreKit never answered and no payment was seen: try again. */
+  | { kind: "no-answer" }
   /** Paid, and the server can never honour it as asked: support. */
   | { kind: "refused" }
   | { kind: "unavailable" }
@@ -217,7 +226,14 @@ export type MoneyOutcome =
 
 type Confirmed = { kind: "bought"; slugs: string[] } | { kind: "refused" } | { kind: "unconfirmed" };
 
-const PURCHASE_WAIT_MS = 2 * 60 * 1000;
+/* How long a sheet waits on StoreKit before it stops spinning. A minute
+   is long past Face ID and a slow network; anything paid after it is
+   still settled by the app-wide listener, from its intent. */
+export const PURCHASE_WAIT_MS = 60 * 1000;
+/* After an older transaction was settled mid-buy, how long this buy
+   still waits for one of its own before saying the earlier one came
+   through: StoreKit redelivers the old one INSTEAD of a new sheet. */
+export const EARLIER_GRACE_MS = 8 * 1000;
 
 /* True while a sheet's own buy is in flight, so the app-wide listener
    below leaves that purchase to buyWithMoney. */
@@ -302,12 +318,23 @@ export async function settle(
  * server confirms, and an unconfirmed one is still settled next launch.
  */
 export async function purchaseWith(
-  iap: Pick<Iap, "requestPurchase" | "purchaseUpdatedListener" | "purchaseErrorListener" | "finishTransaction">,
+  iap: Pick<
+    Iap,
+    "requestPurchase" | "purchaseUpdatedListener" | "purchaseErrorListener" | "finishTransaction" | "getAvailablePurchases"
+  >,
   playerId: string,
   target: CosmeticTarget,
   point: PricePoint,
   onPaid?: () => void,
 ): Promise<MoneyOutcome> {
+  /* Settle anything paid and waiting FIRST, before a new intent exists
+     to be mistaken for it. An unfinished transaction is what StoreKit
+     hands back instead of a new sheet: if one came through now, say so
+     and charge nothing new (the shop shows it owned; tap again for
+     this one if it is still wanted). */
+  const earlier = await settleWaiting(iap, playerId);
+  if (earlier) return { kind: "earlier", slugs: earlier };
+
   const intent: CosmeticIntent = { productId: point.appleProductId, target, at: Date.now(), playerId };
   try {
     await rememberIntent(intent);
@@ -320,11 +347,17 @@ export async function purchaseWith(
   buying = true;
   return new Promise<MoneyOutcome>((resolve) => {
     let done = false;
+    /* This buy's own transaction was seen: StoreKit took the money. */
+    let paid = false;
+    /* An older transaction settled mid-buy, and how. */
+    let older: Confirmed | null = null;
+    let grace: ReturnType<typeof setTimeout> | null = null;
     const finish = (outcome: MoneyOutcome) => {
       if (done) return;
       done = true;
       buying = false;
       clearTimeout(timer);
+      if (grace) clearTimeout(grace);
       updated.remove();
       failed.remove();
       /* Nothing was charged: the intent has nothing to settle. */
@@ -334,7 +367,18 @@ export async function purchaseWith(
       resolve(outcome);
     };
 
-    const timer = setTimeout(() => finish({ kind: "unconfirmed" }), PURCHASE_WAIT_MS);
+    /* Every path ends the wait, a silent StoreKit too. The intent is
+       kept, so a payment that lands after it is still settled by the
+       app-wide listener. */
+    const ending = (): MoneyOutcome =>
+      paid
+        ? { kind: "unconfirmed" }
+        : older
+          ? older.kind === "bought"
+            ? { kind: "earlier", slugs: older.slugs }
+            : older
+          : { kind: "no-answer" };
+    const timer = setTimeout(() => finish(ending()), PURCHASE_WAIT_MS);
 
     const updated = iap.purchaseUpdatedListener((purchase) => {
       if (purchase.productId !== point.appleProductId) return;
@@ -352,7 +396,23 @@ export async function purchaseWith(
           const other = intents.find(
             (each) => each.transactionId === purchase.transactionId && each.at !== intent.at,
           );
-          if (other) return;
+          if (other) {
+            /* An older transaction redelivered mid-buy (paid before, its
+               confirm lost): settle it HERE, for the intent it belongs
+               to. The app-wide listener stands aside while a sheet is
+               buying, so nothing else would, and the sheet used to spin
+               until the wait ran out. This buy keeps waiting for its
+               own; if StoreKit sent only the old one, the wait ends
+               shortly with "earlier". */
+            const outcome = await settle(iap, purchase).catch(() => null);
+            if (done) return;
+            older = outcome ?? { kind: "unconfirmed" };
+            if (!paid) {
+              if (grace) clearTimeout(grace);
+              grace = setTimeout(() => finish(ending()), EARLIER_GRACE_MS);
+            }
+            return;
+          }
           const mine = intents.find((each) => each.at === intent.at && each.productId === intent.productId);
           if (mine && !mine.transactionId) {
             mine.transactionId = purchase.transactionId;
@@ -362,6 +422,8 @@ export async function purchaseWith(
         /* Paid, and this sheet's own: say so now, ahead of the server.
            (After the check above, so an older redelivered transaction
            never reads as this purchase.) */
+        paid = true;
+        if (grace) clearTimeout(grace);
         if (!done) {
           try {
             onPaid?.();
@@ -432,21 +494,57 @@ export async function finishUnfinishedCosmetics(
   /** Who is signed in: only their intents settle. */
   playerId?: string | null,
 ): Promise<number> {
-  let settled = 0;
+  return (await settleEach(iap, playerId)).length;
+}
+
+/** Each waiting transaction settled now: what each one handed over. */
+async function settleEach(
+  iap: Pick<Iap, "getAvailablePurchases" | "finishTransaction">,
+  playerId?: string | null,
+): Promise<string[][]> {
+  const handed: string[][] = [];
   try {
     const waiting = (await iap.getAvailablePurchases()) ?? [];
     for (const purchase of waiting.filter(isCosmetic)) {
       try {
         const outcome = await settle(iap, purchase, playerId);
-        if (outcome?.kind === "bought") settled += 1;
+        if (outcome?.kind === "bought") handed.push(outcome.slugs);
       } catch {
-        /* Next launch tries again. */
+        /* Next time tries again. */
       }
     }
   } catch {
-    return settled;
+    return handed;
   }
-  return settled;
+  return handed;
+}
+
+/**
+ * Settles what is waiting. The slugs handed over, or null when nothing
+ * was settled (a settled one whose things were owned already answers
+ * an empty list: it still came through).
+ */
+async function settleWaiting(
+  iap: Pick<Iap, "getAvailablePurchases" | "finishTransaction">,
+  playerId?: string | null,
+): Promise<string[] | null> {
+  const handed = await settleEach(iap, playerId);
+  return handed.length > 0 ? handed.flat() : null;
+}
+
+/**
+ * The shop opened (2026-12-02): settle anything paid and waiting, as
+ * PAY_UNCONFIRMED promises ("yours to wear the next time you open the
+ * shop"). Launch alone did not keep that: the app stays open for days.
+ * Stands aside while a sheet is buying, which settles them itself.
+ * Returns the slugs handed over now (null: nothing came through), so
+ * the shop can show them owned.
+ */
+export async function settleOnShopOpen(): Promise<string[] | null> {
+  if (buying) return null;
+  const iap = await store();
+  if (!iap) return null;
+  return settleWaiting(iap, await cachedPlayerId()).catch(() => null);
 }
 
 let listening = false;

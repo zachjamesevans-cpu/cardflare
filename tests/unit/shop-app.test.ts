@@ -57,6 +57,19 @@ vi.mock("../../mobile/node_modules/@react-native-async-storage/async-storage", (
     },
   },
 }));
+/* The store itself, for the shop-open settle: cosmetic-iap.ts imports
+   expo-iap lazily through store(). Only what that path touches. */
+const expoIap = vi.hoisted(() => ({
+  available: [] as unknown[],
+  finished: [] as unknown[],
+}));
+vi.mock("../../mobile/node_modules/expo-iap", () => ({
+  initConnection: async () => true,
+  getAvailablePurchases: async () => expoIap.available,
+  finishTransaction: async (args: unknown) => {
+    expoIap.finished.push(args);
+  },
+}));
 vi.mock("../../mobile/src/demo/demo-mode", async (original) => ({
   ...((await original()) as object),
   demoOn: () => false,
@@ -295,15 +308,28 @@ describe("demo mode's shop", async () => {
     })?.value as { ok: boolean; slugs: string[] };
     expect(answer).toMatchObject({ ok: true, slugs: [pick!.slug] });
     expect(front().items.find((item) => item.slug === pick!.slug)?.owned).toBe(true);
+    /* Frost is owned in part by now (Ice, bought above): its whole-set
+       money price is gone and the set is refused for money, as the
+       server refuses it ("Get the rest" sells the pieces instead). */
+    const frost = () => front().bundles.find((bundle) => bundle.slug === "frost-set")!;
+    expect(frost().owned).toBe(false);
+    expect(frost().money).toBeNull();
     const set = demoAnswer("POST", "/api/v1/shop/apple", {
       transactionId: "demo:gg.cardflare.app.cosmetic.999",
       bundle: "frost-set",
-    })?.value as { ok: boolean; slugs: string[] };
-    expect(set.ok).toBe(true);
-    expect(set.slugs).not.toContain(pick!.slug);
-    expect(front().bundles.find((bundle) => bundle.slug === "frost-set")?.owned).toBe(
-      true,
-    );
+    })?.value as { ok: boolean; slugs?: string[] };
+    expect(set.ok).toBe(false);
+    /* Each missing piece, bought on its own, finishes the set. */
+    for (const slug of frost().items) {
+      const piece = front().items.find((item) => item.slug === slug)!;
+      if (piece.owned) continue;
+      const answer = demoAnswer("POST", "/api/v1/shop/apple", {
+        transactionId: `demo:${piece.money!.appleProductId}`,
+        slug,
+      })?.value as { ok: boolean; slugs: string[] };
+      expect(answer).toMatchObject({ ok: true, slugs: [slug] });
+    }
+    expect(frost().owned).toBe(true);
     expect(front().balance).toBe(before);
     const iap = read("mobile/src/cosmetic-iap.ts");
     const buy = iap.slice(iap.indexOf("export async function buyWithMoney"));
@@ -329,6 +355,9 @@ describe("cosmetics through StoreKit", async () => {
       point: { cents: number; label: string; appleProductId: string },
     ) => Promise<{ kind: string }>;
     readIntents: () => Promise<{ productId: string; target: unknown }[]>;
+    settleOnShopOpen: () => Promise<string[] | null>;
+    EARLIER_GRACE_MS: number;
+    PURCHASE_WAIT_MS: number;
     rememberIntent: (intent: {
       productId: string;
       target: unknown;
@@ -551,6 +580,204 @@ describe("cosmetics through StoreKit", async () => {
     expect(await mod.readIntents()).toEqual([]);
   });
 
+  /*
+   * The endless spinner (2026-12-02). A purchase was paid but its confirm
+   * failed, so its transaction stayed unfinished. Tapping Buy again,
+   * StoreKit handed back that OLD transaction for the same price point;
+   * the sheet's listener left it to the app-wide sync, which stands
+   * aside while a sheet is buying, and the sheet spun for two minutes.
+   */
+  type Listener = (p: P) => void;
+  const storeKit = (options: {
+    available?: () => P[];
+    onRequest?: (emit: (p: P) => void) => void;
+  }) => {
+    const listeners: Listener[] = [];
+    const finishTransaction = vi.fn<(args: unknown) => Promise<void>>(async () => {});
+    const requestPurchase = vi.fn(async () => {
+      options.onRequest?.((p) => listeners.forEach((fn) => fn(p)));
+    });
+    return {
+      iap: {
+        getAvailablePurchases: async () => options.available?.() ?? [],
+        purchaseUpdatedListener: (fn: Listener) => {
+          listeners.push(fn);
+          return { remove: () => listeners.splice(listeners.indexOf(fn), 1) };
+        },
+        purchaseErrorListener: () => ({ remove: () => {} }),
+        finishTransaction,
+        requestPurchase,
+      },
+      finishTransaction,
+      requestPurchase,
+    };
+  };
+  const OLD: P = { productId: PRODUCT, transactionId: "1000000001" };
+  const oldIntent = () =>
+    mod.rememberIntent({
+      productId: PRODUCT,
+      target: { slug: "ring-inferno" },
+      at: Date.now() - 60_000,
+      transactionId: OLD.transactionId,
+    } as never);
+
+  it("settles an old unfinished transaction redelivered mid-buy, and stops the sheet", async () => {
+    storage.clear();
+    confirmAppleCosmetic.mockReset();
+    await oldIntent();
+    /* Before the sheet the server still could not confirm it; mid-buy
+       it can. */
+    confirmAppleCosmetic
+      .mockImplementationOnce(async () => ({ ok: false }))
+      .mockImplementationOnce(async () => ({ ok: true, slugs: ["ring-inferno"] }));
+    const paid = vi.fn();
+    const kit = storeKit({
+      available: () => [OLD],
+      /* StoreKit answers the new buy with the old transaction, only. */
+      onRequest: (emit) => setTimeout(() => emit(OLD), 0),
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = (
+        mod.purchaseWith as unknown as (
+          ...args: [Fake, string, unknown, typeof point, () => void]
+        ) => Promise<{ kind: string; slugs?: string[] }>
+      )(kit.iap as never, "player-uuid", { slug: "scene-snow" }, point, paid);
+      await vi.advanceTimersByTimeAsync(0);
+      /* Confirmed for what it was bought for, then finished. */
+      expect(confirmAppleCosmetic).toHaveBeenLastCalledWith(OLD.transactionId, {
+        slug: "ring-inferno",
+      });
+      expect(kit.finishTransaction).toHaveBeenCalledTimes(1);
+      expect(kit.finishTransaction).toHaveBeenCalledWith({
+        purchase: OLD,
+        isConsumable: true,
+      });
+      /* Not this sheet's payment: never "Unlocking…" for it. */
+      expect(paid).not.toHaveBeenCalled();
+      /* No new transaction comes: the wait ends in seconds, not minutes. */
+      await vi.advanceTimersByTimeAsync(mod.EARLIER_GRACE_MS);
+      expect(await pending).toEqual({ kind: "earlier", slugs: ["ring-inferno"] });
+    } finally {
+      vi.useRealTimers();
+    }
+    /* The old intent is settled and gone; this buy's own is kept, in
+       case Apple charges it after the wait. */
+    expect((await mod.readIntents()).map((each) => each.target)).toEqual([
+      { slug: "scene-snow" },
+    ]);
+  });
+
+  it("an old transaction mid-buy never cuts short the buy's own", async () => {
+    storage.clear();
+    confirmAppleCosmetic.mockReset();
+    await oldIntent();
+    confirmAppleCosmetic.mockImplementation(async (id: string) => ({
+      ok: id !== "skip",
+      slugs: [id === OLD.transactionId ? "ring-inferno" : "scene-snow"],
+    }));
+    /* Waiting before the sheet, but StoreKit does not list it yet. */
+    const kit = storeKit({
+      onRequest: (emit) =>
+        setTimeout(() => {
+          emit(OLD);
+          setTimeout(
+            () => emit({ productId: PRODUCT, transactionId: "1000000002" }),
+            5,
+          );
+        }, 0),
+    });
+    const outcome = await mod.purchaseWith(
+      kit.iap as never,
+      "player-uuid",
+      { slug: "scene-snow" },
+      point,
+    );
+    expect(outcome).toEqual({ kind: "bought", slugs: ["scene-snow"] });
+    expect(confirmAppleCosmetic).toHaveBeenCalledWith(OLD.transactionId, {
+      slug: "ring-inferno",
+    });
+    expect(confirmAppleCosmetic).toHaveBeenCalledWith("1000000002", {
+      slug: "scene-snow",
+    });
+    expect(kit.finishTransaction).toHaveBeenCalledTimes(2);
+    expect(await mod.readIntents()).toEqual([]);
+    confirmAppleCosmetic.mockReset();
+  });
+
+  it("settles what is waiting before the sheet opens, and opens none then", async () => {
+    storage.clear();
+    confirmAppleCosmetic.mockReset();
+    await oldIntent();
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({
+      ok: true,
+      slugs: ["ring-inferno"],
+    }));
+    const kit = storeKit({ available: () => [OLD] });
+    const outcome = await mod.purchaseWith(
+      kit.iap as never,
+      "player-uuid",
+      { slug: "scene-snow" },
+      point,
+    );
+    expect(outcome).toEqual({ kind: "earlier", slugs: ["ring-inferno"] });
+    /* Nothing new was asked of Apple, and no new intent written. */
+    expect(kit.requestPurchase).not.toHaveBeenCalled();
+    expect(kit.finishTransaction).toHaveBeenCalledTimes(1);
+    expect(await mod.readIntents()).toEqual([]);
+  });
+
+  it("never spins past the wait, and never says paid when nothing was", async () => {
+    storage.clear();
+    confirmAppleCosmetic.mockReset();
+    const kit = storeKit({});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = mod.purchaseWith(
+        kit.iap as never,
+        "player-uuid",
+        { slug: "scene-snow" },
+        point,
+      );
+      await vi.advanceTimersByTimeAsync(mod.PURCHASE_WAIT_MS);
+      expect(await pending).toEqual({ kind: "no-answer" });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(mod.PURCHASE_WAIT_MS).toBeLessThanOrEqual(60_000);
+    expect(confirmAppleCosmetic).not.toHaveBeenCalled();
+  });
+
+  it("settles what is waiting whenever the shop opens", async () => {
+    storage.clear();
+    confirmAppleCosmetic.mockReset();
+    await oldIntent();
+    expoIap.available = [OLD];
+    expoIap.finished = [];
+    confirmAppleCosmetic.mockImplementationOnce(async () => ({
+      ok: true,
+      slugs: ["ring-inferno"],
+    }));
+    expect(await mod.settleOnShopOpen()).toEqual(["ring-inferno"]);
+    expect(confirmAppleCosmetic).toHaveBeenCalledWith(OLD.transactionId, {
+      slug: "ring-inferno",
+    });
+    expect(expoIap.finished).toEqual([{ purchase: OLD, isConsumable: true }]);
+    /* Nothing waiting: nothing to refresh. */
+    expoIap.available = [];
+    expect(await mod.settleOnShopOpen()).toBeNull();
+
+    const shop = read("mobile/src/screens/shop.tsx");
+    const focus = shop.slice(shop.indexOf("useFocusEffect("));
+    expect(focus.slice(0, focus.indexOf("),\n  );"))).toContain("settleOnShopOpen()");
+  });
+
+  it("says the earlier purchase came through, in the shop's words", () => {
+    const sheets = read("mobile/src/shop-sheets.tsx");
+    expect(sheets).toMatch(/case "earlier":\s*return EARLIER_CAME_THROUGH;/);
+    expect(read("mobile/src/screens/shop.tsx")).toContain('outcome.kind === "earlier"');
+  });
+
   it("asks for the six consumables lazily and carries the player", () => {
     const iap = read("mobile/src/cosmetic-iap.ts");
     expect(iap).toContain('type: "in-app"');
@@ -558,6 +785,44 @@ describe("cosmetics through StoreKit", async () => {
     expect(iap).toContain('await import("expo-iap")');
     expect(iap).not.toMatch(/^import .* from "expo-iap"/m);
     expect(iap).toContain("PRICE_POINTS");
+  });
+});
+
+describe("Get the rest (2026-12-02)", () => {
+  it("replaces a part-owned set's money button with each missing piece", () => {
+    const sheets = read("mobile/src/shop-sheets.tsx");
+    expect(sheets).toContain("const rest = restOfSet(pieces);");
+    expect(sheets).toContain("money={rest ? null : bundle.money}");
+    expect(sheets).toContain("<GetTheRest");
+    /* Each piece through the item's own money purchase. */
+    expect(sheets).toContain('.buyMoney(piece, () => setPaying("unlocking"))');
+    const rest = read("mobile/src/shop-rest.tsx");
+    for (const word of ["GET_THE_REST", "alreadyHaveLine(", "restPieceLabel(", "OR"]) {
+      expect(rest).toContain(word);
+    }
+    /* The tile says it too, with the Embers price for what is left. */
+    const shop = read("mobile/src/screens/shop.tsx");
+    expect(shop).toContain("restOfSet(pieces) ?");
+    expect(shop).toContain("{GET_THE_REST}");
+  });
+
+  it("matches the website's", () => {
+    const buttons = read("src/components/shop/buy-buttons.tsx");
+    for (const word of [
+      "GET_THE_REST",
+      "alreadyHaveLine(",
+      "restPieceLabel(",
+      "{OR}",
+    ]) {
+      expect(buttons).toContain(word);
+    }
+    expect(buttons).toContain("const wholeMoney = rest ? null : money;");
+    expect(read("src/components/shop/bundle-sheet.tsx")).toContain(
+      "const rest = restOfSet(pieces);",
+    );
+    expect(read("src/components/shop/shop-floor.tsx")).toContain(
+      "restOfSet(itemsOf(bundle))",
+    );
   });
 });
 

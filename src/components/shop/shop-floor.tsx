@@ -19,10 +19,12 @@ import {
   DISMISS,
   FIND_YOUR_STYLE,
   FIND_YOUR_STYLE_INFO,
+  GET_THE_REST,
   giftedLine,
   KIND_LABEL,
   NOTHING_HERE,
   OWNED,
+  restOfSet,
   SHOP_KINDS,
   SHUFFLE,
   SORT_LABEL,
@@ -132,11 +134,13 @@ export function ShopFloor({
       .map((slug) => bySlug.get(slug))
       .find((item) => item?.kind === "scene") ?? null;
 
-  const piecesOf = (bundle: ShopBundle) =>
+  const itemsOf = (bundle: ShopBundle) =>
     bundle.items.flatMap((slug) => {
       const item = bySlug.get(slug);
-      return item ? [{ kind: item.kind, slug: item.slug }] : [];
+      return item ? [item] : [];
     });
+  const piecesOf = (bundle: ShopBundle) =>
+    itemsOf(bundle).map((item) => ({ kind: item.kind, slug: item.slug }));
 
   const dismissGifts = () => {
     setGiftsShown(false);
@@ -246,12 +250,21 @@ export function ShopFloor({
                         {OWNED}
                       </span>
                     ) : (
-                      <Price
-                        price={bundle.price}
-                        fullPrice={bundle.fullPrice}
-                        money={bundle.money}
-                        className="text-sm"
-                      />
+                      <span className="flex flex-wrap items-center gap-x-2">
+                        <Price
+                          price={bundle.price}
+                          fullPrice={bundle.fullPrice}
+                          money={bundle.money}
+                          className="text-sm"
+                        />
+                        {/* Owned in part: no set price in money, the
+                            rest piece by piece (restOfSet). */}
+                        {restOfSet(itemsOf(bundle)) && (
+                          <span className="text-xs font-semibold text-text-secondary">
+                            {GET_THE_REST}
+                          </span>
+                        )}
+                      </span>
                     )}
                   </span>
                 </button>
