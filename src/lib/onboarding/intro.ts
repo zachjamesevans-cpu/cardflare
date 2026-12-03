@@ -104,7 +104,7 @@ export const FOUNDER_NOTE_TITLE = "Thanks for being here";
    sentence", then "delete the 'thank you for downloading cardflare'
    part". */
 export const FOUNDER_NOTE_BODY =
-  "People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further";
+  "People we met across a table became some of our closest friends. CardFlare exists to connect people the same way, and we hope it helps these communities grow even further";
 export const FOUNDER_NOTE_SIGN = "Love, Zach & Savannah";
 export const FOUNDER_NOTE_ROLE = "CardFlare Cofounders";
 export const FOUNDER_NOTE_GO = "Let's go";

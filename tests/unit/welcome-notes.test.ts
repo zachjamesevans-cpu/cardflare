@@ -245,7 +245,7 @@ describe("the words", () => {
     expect(WELCOME_START).toBe("Start shopping");
     expect(FOUNDER_NOTE_TITLE).toBe("Thanks for being here");
     expect(FOUNDER_NOTE_BODY).toBe(
-      "People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further",
+      "People we met across a table became some of our closest friends. CardFlare exists to connect people the same way, and we hope it helps these communities grow even further",
     );
     /* No full stop at the end, and the heart is drawn in brand green, not
        an emoji (the founder, 2026-12-06). */
