@@ -774,6 +774,11 @@ export interface Me {
     email?: string | null;
     /** A cardflare admin: may turn on demo mode. Absent on an older server. */
     isAdmin?: boolean;
+    /**
+     * The founder's note is owed on the Feed: a new player, not yet
+     * shown it (welcome-notes.tsx). Absent on an older server: not owed.
+     */
+    founderNote?: boolean;
   };
   wants: {
     id: string;
@@ -5770,10 +5775,17 @@ export interface ShopFront {
   /** Gifts not yet seen, newest first. */
   gifts: ShopGift[];
   /**
-   * The welcome gift's Embers, shown as one line until the first Embers
-   * are spent; null otherwise. Optional: an older server leaves it out.
+   * The welcome gift's Embers while its popup is owed: a new player's
+   * first shop visit, until they close it (welcome-notes.tsx); null
+   * otherwise. Optional: an older server leaves it out.
    */
   welcome?: number | null;
+  /**
+   * May this player send a gift: two weeks old and a paid trade. False
+   * draws Gift off with GIFT_LOCKED under it. Absent from an older
+   * server, which never refuses: read as allowed.
+   */
+  canGift?: boolean;
 }
 
 export type ShopBuyOutcome =
@@ -5791,6 +5803,7 @@ export type GiftOutcome =
   | "too-expensive"
   | "not-for-sale"
   | "not-allowed"
+  | "too-new"
   | "failed";
 
 /** The whole floor for this player: GET /api/v1/shop. */
@@ -5824,6 +5837,13 @@ export const shopGift = (slug: string, to: string, note: string | null) =>
     to,
     note,
   });
+
+/**
+ * One of a new player's two once-only notes, closed for good: the
+ * shop's welcome popup or the Feed's founder note (welcome-notes.tsx).
+ */
+export const markWelcomeSeen = (seen: "shop" | "founder-note") =>
+  call<{ ok: true }>("POST", "/api/v1/welcome", { seen });
 
 /** Wear one cosmetic, or take a kind off with null. */
 export const shopWear = (kind: ShopKind, slug: string | null) =>

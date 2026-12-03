@@ -41,6 +41,7 @@ import {
   demoBuyPack,
   demoBuyWithMoney,
   demoGiftsSeen,
+  demoWelcomeSeen,
   demoOpenPack,
   demoOwns,
   demoPacks,
@@ -300,8 +301,11 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       );
     }
     const player = body.player as
-      | { id: string; displayName: string; avatarUrl?: string | null }
+      | { id: string; displayName: string; avatarUrl?: string | null; founderNote?: boolean }
       | undefined;
+    /* The founder's note (welcome-notes.tsx): once a demo session, on
+       the Feed after the intro, so the founder can see it. */
+    if (player) player.founderNote = !founderNoteSeen;
     if (player) {
       me = {
         playerId: player.id,
@@ -479,6 +483,9 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
 
   return value;
 }
+
+/* The founder's note, closed this demo session (demoSaw's /me). */
+let founderNoteSeen = false;
 
 const ok = (extra: Record<string, unknown> = {}): DemoAnswer => ({
   value: { ok: true, ...extra },
@@ -707,6 +714,13 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     if (route === "/api/v1/shop") return { value: { ok: true, shop: demoShopFront(wornNow(), lockerExtras()) } };
     /* Everything else is real: your profile, your binders, the catalogue. */
     return null;
+  }
+
+  /* --- A new player's two notes, closed (welcome-notes.tsx) -------- */
+  if (route === "/api/v1/welcome") {
+    if (input.seen === "shop") demoWelcomeSeen();
+    if (input.seen === "founder-note") founderNoteSeen = true;
+    return ok();
   }
 
   /* --- The shop: every action, answered here ---------------------- */

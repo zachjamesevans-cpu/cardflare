@@ -8,7 +8,7 @@ import {
   emberTier,
   welcomeGiftRef,
 } from "@/lib/players/ember-rules";
-import { savingLabel, welcomeGiftLine } from "@/lib/shop/shop-rules";
+import { savingLabel } from "@/lib/shop/shop-rules";
 
 /**
  * Embers, earned only and cheaper (2026-12-05). The founder approved:
@@ -106,10 +106,8 @@ describe("demo mode, at the new prices", async () => {
     }
   });
 
-  it("shows the welcome line until the first Embers are spent", () => {
+  it("offers the welcome popup (welcome-notes.test.ts)", () => {
     expect(front().welcome).toBe(WELCOME_GIFT_EMBERS);
-    demoAnswer("POST", "/api/v1/shop", { action: "buy", slug: "border-ice" });
-    expect(front().welcome ?? null).toBeNull();
   });
 });
 
@@ -140,16 +138,6 @@ describe("the welcome gift", () => {
     );
     const accounts = read("src/lib/players/accounts.ts");
     expect(accounts).toContain("if (!existing) await grantWelcomeGift(user.id)");
-  });
-
-  it("says the same words on both platforms", () => {
-    expect(welcomeGiftLine(150)).toBe(
-      "+150 Embers · Welcome gift — enough for your first border.",
-    );
-    expect(read("src/app/shop/page.tsx")).toContain("welcomeGiftLine(front.welcome)");
-    expect(read("mobile/src/screens/shop.tsx")).toContain(
-      "welcomeGiftLine(shop.welcome)",
-    );
   });
 });
 

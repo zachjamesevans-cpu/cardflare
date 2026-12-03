@@ -8,6 +8,7 @@ import {
   WEEKLY_CEILING,
   ageInDays,
   checkInRef,
+  mayGift,
   embersForCheckIn,
   embersForLateTrade,
   embersForTrade,
@@ -303,6 +304,44 @@ async function accountAge(playerId: string): Promise<number> {
     .eq("id", playerId)
     .maybeSingle();
   return data ? ageInDays(data.created_at) : 0;
+}
+
+/**
+ * May this player send a gift (ember-rules.ts, mayGift): two weeks old
+ * and a trade award that still stands. Any failed read is "no": a
+ * gift waits a moment, a farm does not get through on a blip.
+ */
+export async function mayGiftNow(playerId: string): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const admin = getSupabaseAdmin();
+    const [player, awards, reversals] = await Promise.all([
+      admin.from("players").select("created_at").eq("id", playerId).maybeSingle(),
+      admin
+        .from("ember_ledger")
+        .select("ref")
+        .eq("player_id", playerId)
+        .eq("reason", "trade")
+        .gt("earned_delta", 0)
+        .limit(200),
+      admin
+        .from("ember_ledger")
+        .select("ref")
+        .eq("player_id", playerId)
+        .eq("reason", "reversal")
+        .like("ref", "reversal:trade:%")
+        .limit(200),
+    ]);
+    if (player.error || awards.error || reversals.error || !player.data) return false;
+    return mayGift({
+      accountAgeDays: ageInDays(player.data.created_at),
+      tradeAwardRefs: (awards.data ?? []).map((row) => row.ref),
+      reversalRefs: (reversals.data ?? []).map((row) => row.ref),
+    });
+  } catch (caught) {
+    console.error("Could not check whether this player may gift", caught);
+    return false;
+  }
 }
 
 /**

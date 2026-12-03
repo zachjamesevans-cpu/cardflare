@@ -21,7 +21,12 @@ import {
 } from "lucide-react";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { REPLAY_LABEL, REPLAY_TIPS_LABEL } from "@/lib/onboarding/intro";
+import { FounderNoteAgain } from "@/components/onboarding/welcome-notes";
+import {
+  FOUNDER_NOTE_LABEL,
+  REPLAY_LABEL,
+  REPLAY_TIPS_LABEL,
+} from "@/lib/onboarding/intro";
 import { SyncCollectionForm } from "@/components/players/sync-collection-form";
 import { BackLink } from "@/components/ui/back-link";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -397,6 +402,27 @@ export async function SettingsContent({
     ) : null;
 
   /* Help: getting in touch, and the pages App Review reads for. */
+  const helpLinks = [
+    /* The new player's thirty seconds again (welcome/intro). */
+    { href: "/welcome/intro", label: REPLAY_LABEL },
+    { href: "/profile?tour=all", label: REPLAY_TIPS_LABEL },
+    /* In cardflare, not a mail form (2026-11-29): the answer comes
+       back to Messages from CardFlare Support. */
+    { href: "/support", label: "Contact us" },
+    { href: "/terms", label: "Terms of use" },
+    { href: "/privacy", label: "Privacy policy" },
+  ];
+  const helpRow = (link: { href: string; label: string }) => (
+    <li key={link.href}>
+      <Link
+        href={link.href}
+        className="flex items-center justify-between py-3 text-sm font-medium text-text-primary hover:text-accent"
+      >
+        {link.label}
+        <ChevronRight className="size-4 text-text-muted" aria-hidden="true" />
+      </Link>
+    </li>
+  );
   const helpCard = (
     <Card key="help" className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
@@ -404,26 +430,13 @@ export async function SettingsContent({
         <p className="font-semibold text-text-primary">Help</p>
       </div>
       <ul className="flex flex-col divide-y divide-border">
-        {[
-          /* The new player's thirty seconds again (welcome/intro). */
-          { href: "/welcome/intro", label: REPLAY_LABEL },
-          { href: "/profile?tour=all", label: REPLAY_TIPS_LABEL },
-          /* In cardflare, not a mail form (2026-11-29): the answer comes
-             back to Messages from CardFlare Support. */
-          { href: "/support", label: "Contact us" },
-          { href: "/terms", label: "Terms of use" },
-          { href: "/privacy", label: "Privacy policy" },
-        ].map((link) => (
-          <li key={link.href}>
-            <Link
-              href={link.href}
-              className="flex items-center justify-between py-3 text-sm font-medium text-text-primary hover:text-accent"
-            >
-              {link.label}
-              <ChevronRight className="size-4 text-text-muted" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
+        {helpLinks.slice(0, 2).map(helpRow)}
+        {/* The founder's note again (welcome-notes.tsx), after the
+            intro and the tips, as the app has it. */}
+        <li>
+          <FounderNoteAgain label={FOUNDER_NOTE_LABEL} />
+        </li>
+        {helpLinks.slice(2).map(helpRow)}
       </ul>
     </Card>
   );

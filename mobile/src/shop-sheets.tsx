@@ -30,6 +30,7 @@ import { bare, ItemArt, LookPreview, onlyThese, RARITY_COLOR, type Look, type Sh
 import {
   CANNOT_GIFT,
   GIFT,
+  GIFT_LOCKED,
   GIFT_NOTE,
   GIFT_TO,
   IN_THIS_SET,
@@ -85,6 +86,8 @@ export type GiftPerson = Omit<FollowedPlayer, "partners">;
 export interface ShopSheetActions {
   /** Embers to spend, so the Embers button knows when it is short. */
   balance: number;
+  /** May send a gift (two weeks and a trade). Off: Gift is, and says why. */
+  canGift: boolean;
   buy: (item: ShopItem) => Promise<ShopBuyOutcome>;
   buyBundle: (bundle: ShopBundle) => Promise<ShopBuyOutcome>;
   /** Bought outright, at its price point, through the App Store. */
@@ -474,7 +477,22 @@ export function ItemSheet({
           <Button label={WEAR} onPress={() => void wear(true)} busy={busy} />
         )}
         {notPro ? <ProDoor onPress={actions.toPro} /> : null}
-        <Button label={GIFT} variant="secondary" onPress={() => setGifting(true)} />
+        {/* Dimmed while off: a secondary Button does not dim itself. */}
+        <View style={{ opacity: actions.canGift ? 1 : 0.45 }}>
+          <Button
+            label={GIFT}
+            variant="secondary"
+            disabled={!actions.canGift}
+            onPress={() => setGifting(true)}
+          />
+        </View>
+        {/* Gifting's door, said under the button while it is off: the
+            website's line (shop-rules.ts). */}
+        {!actions.canGift ? (
+          <Text style={{ color: colors.textMuted, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
+            {GIFT_LOCKED}
+          </Text>
+        ) : null}
       </View>
     </Sheet>
   );
@@ -725,6 +743,9 @@ function GiftPicker({
         return;
       case "not-for-sale":
         setError(NOT_FOR_SALE);
+        return;
+      case "too-new":
+        setError(GIFT_LOCKED);
         return;
       default:
         setError(TRY_AGAIN);

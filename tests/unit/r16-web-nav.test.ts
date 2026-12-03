@@ -116,8 +116,8 @@ describe("the Feed's bell", () => {
     expect(web.feedPage).toMatch(
       /playerId \? \(\s*<NotificationBell unread=\{unread\} \/>/,
     );
-    expect(web.feedPage).toContain(
-      '<Shell playerId={playerId} unread={unread} tour={tour === "post"}>',
+    expect(web.feedPage).toMatch(
+      /<Shell\s+playerId=\{playerId\}\s+unread=\{unread\}\s+tour=\{tour === "post"\}/,
     );
     /* One button each side, so the mark stays centred. */
     expect(web.feedPage).not.toContain("trailingCount=");

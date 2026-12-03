@@ -201,6 +201,32 @@ export function welcomeGiftRef(playerId: string): string {
   return `welcome:${playerId}`;
 }
 
+/**
+ * Who may send a gift (2026-12-05). The welcome gift made a fresh
+ * account worth 150 Embers, and a gift is the one way to hand Embers'
+ * worth to somebody else, so a farm of new accounts could pour their
+ * welcome gifts into one. A giver must be this old AND have at least
+ * one trade that paid them Embers (a trade award still standing, not
+ * reversed by a dispute): the same bar the trade awards set.
+ */
+export const GIFT_MIN_ACCOUNT_DAYS = 14;
+
+export function mayGift({
+  accountAgeDays,
+  tradeAwardRefs,
+  reversalRefs,
+}: {
+  accountAgeDays: number;
+  /** This player's `trade` ledger refs that paid (tradeAwardRef). */
+  tradeAwardRefs: readonly string[];
+  /** This player's `reversal` ledger refs (tradeReversalRef). */
+  reversalRefs: readonly string[];
+}): boolean {
+  if (accountAgeDays < GIFT_MIN_ACCOUNT_DAYS) return false;
+  const reversed = new Set(reversalRefs);
+  return tradeAwardRefs.some((ref) => !reversed.has(`reversal:${ref}`));
+}
+
 /** The idempotency key for buying one cosmetic once. */
 export function purchaseRef(playerId: string, slug: string): string {
   return `purchase:${playerId}:${slug}`;

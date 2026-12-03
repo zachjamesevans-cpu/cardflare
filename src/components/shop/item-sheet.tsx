@@ -18,6 +18,7 @@ import {
   boughtLine,
   CANNOT_GIFT,
   GIFT,
+  GIFT_LOCKED,
   GIFT_NOTE,
   giftSentLine,
   KIND_SINGULAR,
@@ -77,6 +78,7 @@ export function ItemSheet({
   wished,
   balance,
   onWish,
+  canGift = false,
   startWithGift = false,
   onClose,
 }: {
@@ -88,6 +90,8 @@ export function ItemSheet({
   /** The spendable balance, to say when Embers will not cover it. */
   balance: number;
   onWish: (slug: string, wished: boolean) => void;
+  /** May send a gift (shop.ts, canGift). Off: the button is, and says why. */
+  canGift?: boolean;
   startWithGift?: boolean;
   onClose: () => void;
 }) {
@@ -109,6 +113,7 @@ export function ItemSheet({
           wished={wished}
           balance={balance}
           onWish={onWish}
+          canGift={canGift}
           startWithGift={startWithGift}
         />
       )}
@@ -124,6 +129,7 @@ function ItemBody({
   wished,
   balance,
   onWish,
+  canGift,
   startWithGift,
 }: {
   item: ShopItem;
@@ -133,6 +139,7 @@ function ItemBody({
   wished: boolean;
   balance: number;
   onWish: (slug: string, wished: boolean) => void;
+  canGift: boolean;
   startWithGift: boolean;
 }) {
   const router = useRouter();
@@ -141,7 +148,7 @@ function ItemBody({
   /* Ownership and wearing, ahead of the refreshed page. */
   const [ownedNow, setOwnedNow] = useState(item.owned);
   const [wornNow, setWornNow] = useState(look[item.kind] === item.slug);
-  const [gifting, setGifting] = useState(startWithGift);
+  const [gifting, setGifting] = useState(startWithGift && canGift);
   const [to, setTo] = useState<GiftPerson | null>(null);
   const [giftNote, setGiftNote] = useState("");
 
@@ -182,6 +189,7 @@ function ItemBody({
       else if (outcome === "too-expensive") setNote({ tone: "bad", text: NOT_ENOUGH });
       else if (outcome === "not-allowed") setNote({ tone: "bad", text: CANNOT_GIFT });
       else if (outcome === "not-for-sale") setNote({ tone: "bad", text: NOT_FOR_SALE });
+      else if (outcome === "too-new") setNote({ tone: "bad", text: GIFT_LOCKED });
       else setNote({ tone: "bad", text: TRY_AGAIN });
     });
   };
@@ -277,13 +285,26 @@ function ItemBody({
         <button
           type="button"
           aria-expanded={gifting}
+          aria-describedby={canGift ? undefined : "gift-locked"}
+          disabled={!canGift}
           onClick={() => setGifting((open) => !open)}
-          className={buttonStyles("secondary", "md")}
+          className={cn(
+            buttonStyles("secondary", "md"),
+            !canGift && "cursor-not-allowed opacity-50",
+          )}
         >
           <Gift className="size-4" aria-hidden="true" />
           {GIFT}
         </button>
       </div>
+
+      {/* Gifting's door (ember-rules.ts, mayGift): off until two weeks
+          and a trade, said under the button. The app says the same. */}
+      {!canGift && (
+        <p id="gift-locked" className="text-xs text-text-muted">
+          {GIFT_LOCKED}
+        </p>
+      )}
 
       {gifting && (
         <div className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-border bg-elevated/50 p-3">

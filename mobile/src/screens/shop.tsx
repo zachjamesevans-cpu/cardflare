@@ -60,11 +60,11 @@ import {
   savingLabel,
   sortItems,
   toSpendLabel,
-  welcomeGiftLine,
   type ShopKind,
   type ShopSort,
 } from "../shop-rules";
 import { HeaderBalance } from "../header";
+import { WelcomeShopPopup } from "../welcome-notes";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Muted, Tap } from "../ui";
 
@@ -112,6 +112,8 @@ export function ShopScreen() {
   const [seed, setSeed] = useState(0);
   const [sorting, setSorting] = useState(false);
   const [giftGone, setGiftGone] = useState(false);
+  /* The welcome popup, closed: once, whatever a refresh says after. */
+  const [welcomeGone, setWelcomeGone] = useState(false);
   const [now, setNow] = useState(Date.now());
   /* Apple's price strings for the points, once the store answers. */
   const [moneyLabels, setMoneyLabels] = useState<Record<string, string>>({});
@@ -263,6 +265,8 @@ export function ShopScreen() {
 
   const actions: ShopSheetActions = {
     balance: shop?.balance ?? 0,
+    /* An older server leaves it out, and never refused: allowed. */
+    canGift: shop?.canGift ?? true,
     buyMoney: async (item) => {
       if (!item.money || !profile?.playerId) return { kind: "unavailable" };
       return afterMoney(await buyWithMoney(profile.playerId, { slug: item.slug }, item.money));
@@ -356,29 +360,6 @@ export function ShopScreen() {
     <MoneyLabel.Provider value={moneyLabel}>
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView contentContainerStyle={{ paddingTop: spacing(2), paddingBottom: spacing(12), gap: spacing(5) }}>
-        {/* The welcome gift, until the first Embers are spent: the
-            website's line, same words (shop-rules.ts). */}
-        {shop.welcome ? (
-          <View
-            style={{
-              marginHorizontal: gutter,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing(2),
-              borderRadius: radius.card,
-              borderWidth: 1,
-              borderColor: `${colors.accent}40`,
-              backgroundColor: colors.accentTint,
-              paddingHorizontal: spacing(3),
-              paddingVertical: spacing(2),
-            }}
-          >
-            <Ionicons name="flame" size={15} color={colors.accent} />
-            <Text style={{ flex: 1, color: colors.accent, fontSize: 14, fontWeight: "600" }}>
-              {welcomeGiftLine(shop.welcome)}
-            </Text>
-          </View>
-        ) : null}
         {shop.gifts[0] && !giftGone ? (
           <GiftBanner
             line={giftedLine(shop.gifts[0].fromName, shop.gifts[0].name)}
@@ -428,6 +409,11 @@ export function ShopScreen() {
         />
       </ScrollView>
 
+      {/* The welcome gift's popup, a new player's first visit, once
+          (welcome-notes.tsx). The website shows the same. */}
+      {shop.welcome && !welcomeGone ? (
+        <WelcomeShopPopup amount={shop.welcome} onClose={() => setWelcomeGone(true)} />
+      ) : null}
       {item ? (
         <ItemSheet item={item} owner={owner} look={look} actions={actions} onClose={() => setOpenItem(null)} />
       ) : null}

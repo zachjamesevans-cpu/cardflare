@@ -229,6 +229,8 @@ describe("GET /api/v1/me", () => {
       email: null,
       /* Not on the admin list: no demo mode on their phone. */
       isAdmin: false,
+      /* No welcome gift in this fixture: no founder's note owed. */
+      founderNote: false,
     });
     expect(body.wants).toHaveLength(1);
     // The deck label rides the snapshot so the app can re-post the folder.

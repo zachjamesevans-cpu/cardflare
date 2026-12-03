@@ -61,6 +61,7 @@ export function ShopFloor({
   art,
   owner,
   balance,
+  canGift = false,
   initialKind,
 }: {
   items: ShopItem[];
@@ -73,6 +74,8 @@ export function ShopFloor({
   owner: ShopOwner;
   /** The spendable balance, for the sheets' Embers button. */
   balance: number;
+  /** May send a gift (shop.ts, canGift); off, Gift says why. */
+  canGift?: boolean;
   initialKind: ShopKind | null;
 }) {
   const router = useRouter();
@@ -375,6 +378,7 @@ export function ShopFloor({
         wished={openItem ? isWished(openItem) : false}
         balance={balance}
         onWish={wish}
+        canGift={canGift}
         startWithGift={open?.type === "item" && open.gift}
         onClose={() => setOpen(null)}
       />

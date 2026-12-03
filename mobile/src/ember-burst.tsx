@@ -25,7 +25,7 @@ import { colors, spacing } from "./theme";
  * The website plays the same burst (src/components/trades/ember-burst.tsx).
  */
 
-const SPARKS = 12;
+export const SPARKS = 12;
 const COUNT_MS = 700;
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
@@ -205,7 +205,7 @@ function BurstBody({ burst, onDone }: { burst: Burst; onDone: () => void }) {
   );
 }
 
-function Spark({
+export function Spark({
   index,
   fly,
 }: {
@@ -241,7 +241,7 @@ function Spark({
 }
 
 /** 0 up to the amount, eased, once. */
-function useCountUp(target: number): number {
+export function useCountUp(target: number): number {
   const [value, setValue] = useState(0);
   useEffect(() => {
     if (target <= 0) return;

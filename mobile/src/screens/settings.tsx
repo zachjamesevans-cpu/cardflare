@@ -10,7 +10,8 @@ import {
   useRoute,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { REPLAY_LABEL, REPLAY_TIPS_LABEL } from "../intro-copy";
+import { FOUNDER_NOTE_LABEL, REPLAY_LABEL, REPLAY_TIPS_LABEL } from "../intro-copy";
+import { FounderNote } from "../welcome-notes";
 import { queueTours } from "../tour";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
@@ -1203,6 +1204,8 @@ function ProCard() {
 /** HELP: getting in touch, and the two pages App Review reads for. */
 function HelpCard() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  /* "A note from Zach": the founder's note again (welcome-notes.tsx). */
+  const [note, setNote] = useState(false);
   return (
     <Card>
       <Title>Help</Title>
@@ -1217,6 +1220,10 @@ function HelpCard() {
           toTab(navigation, "Profile");
         }}
       />
+      {/* The founder's note again, after the intro and the tips, as the
+          website has it. */}
+      <Row label={FOUNDER_NOTE_LABEL} onPress={() => setNote(true)} />
+      <FounderNote visible={note} onClose={() => setNote(false)} />
       {/* In the app, not a browser (2026-11-29): the answer comes back to
           Messages, from support. */}
       <Row label="Contact us" onPress={() => navigation.navigate("ContactUs")} />

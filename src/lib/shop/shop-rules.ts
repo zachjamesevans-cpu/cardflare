@@ -291,14 +291,31 @@ export function onItsWayLine(name: string): string {
 
 export const REFRESH = "Refresh";
 
-/**
- * The welcome gift's line (2026-12-05): every new account starts with
- * enough Embers for its first card border. Shown at the top of the shop
- * until the first Embers are spent, same words on both platforms.
+/*
+ * The welcome popup (2026-12-05): every new account starts with enough
+ * Embers for its first card border, said once, the first time that
+ * player opens the shop (welcome-notes.ts). The founder: no em dashes,
+ * they "make things clearly look AI".
  */
-export function welcomeGiftLine(amount: number): string {
-  return `+${amount} Embers · Welcome gift — enough for your first border.`;
+export const WELCOME_TITLE = "Welcome to CardFlare";
+
+export function welcomeAmountLine(amount: number): string {
+  return `+${amount} Embers`;
 }
+
+export function welcomeBody(amount: number): string {
+  return `Here's ${amount} Embers on us, enough for your first border. Earn more by trading.`;
+}
+
+export const WELCOME_START = "Start shopping";
+
+/**
+ * Gifting's door (2026-12-05): two weeks old and a paid trade, so new
+ * accounts cannot pool their welcome gifts (ember-rules.ts, mayGift).
+ * Under the Gift button while it is off, and the "too-new" answer.
+ */
+export const GIFT_LOCKED =
+  "Gifting opens once your account is 2 weeks old and you've logged a trade.";
 
 /* Words the shop's screens share, added with the website's /shop. */
 

@@ -181,11 +181,11 @@ let balance = 25_000;
 const bought = new Set<string>();
 const wished = new Set<string>(["ring-galaxy", "border-holographic-chrome", "scene-aurora"]);
 let giftsSeen = false;
-/* The welcome gift's line (shop-rules.ts, welcomeGiftLine) shows until
-   the first Embers are spent here, as a new account sees it. The
-   balance is not raised for it: demo already holds plenty. */
+/* The welcome gift's popup (welcome-notes.tsx) on the first shop visit
+   of a demo session, so the founder can see it, until it is closed.
+   The balance is not raised for it: demo already holds plenty. */
 const DEMO_WELCOME = 150;
-let spentHere = false;
+let welcomeSeen = false;
 
 const owns = (slug: string) => !DROP_SLUGS.has(slug) || bought.has(slug);
 
@@ -307,7 +307,10 @@ export function demoShopFront(
     items: items.filter((item) => ON_SALE.has(item.slug)),
     locker: [...items.filter((item) => item.owned), ...own],
     gifts: giftsSeen ? [] : [GIFT],
-    welcome: spentHere ? null : DEMO_WELCOME,
+    welcome: welcomeSeen ? null : DEMO_WELCOME,
+    /* The demo player may gift: the two-weeks-and-a-trade rule is the
+       server's, and demo never reaches it. */
+    canGift: true,
   };
 }
 
@@ -339,7 +342,6 @@ export function demoShopBuy(slug: string): ShopBuyOutcome {
   if (owns(slug)) return "owned";
   if (balance < row[3]) return "too-expensive";
   balance -= row[3];
-  spentHere = true;
   bought.add(slug);
   return "bought";
 }
@@ -351,7 +353,6 @@ export function demoShopBuyBundle(slug: string): ShopBuyOutcome {
   if (shaped.owned) return "owned";
   if (balance < shaped.price) return "too-expensive";
   balance -= shaped.price;
-  spentHere = true;
   for (const piece of bundle.items) bought.add(piece);
   return "bought";
 }
@@ -377,8 +378,12 @@ export function demoShopGift(slug: string): GiftOutcome {
   if (!row) return "not-for-sale";
   if (balance < row[3]) return "too-expensive";
   balance -= row[3];
-  spentHere = true;
   return "sent";
+}
+
+/** The welcome popup, closed for this demo session. */
+export function demoWelcomeSeen(): void {
+  welcomeSeen = true;
 }
 
 export function demoGiftsSeen(): void {
@@ -453,7 +458,6 @@ export function demoBuyPack(series: string): { packs: SealedPack[] } | null {
   if (!found) return null;
   if (balance < found.priceEmbers) return null;
   balance -= found.priceEmbers;
-  spentHere = true;
   addPack(series);
   return { packs: [...sealed] };
 }

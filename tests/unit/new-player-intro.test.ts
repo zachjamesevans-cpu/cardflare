@@ -137,7 +137,7 @@ describe("the spotlight on the Flare button", () => {
       "ref={spotlight ? target : outerRef}",
     );
     expect(read("mobile/src/screens/home.tsx")).toContain(
-      "<Spotlight onOpen={() => openComposer(navigation)} />",
+      "<Spotlight onOpen={() => openComposer(navigation)} hold={founderNoteOwed} />",
     );
     /* Once, and only when queued by the intro. */
     const spot = read("mobile/src/spotlight.tsx");
@@ -153,7 +153,8 @@ describe("the spotlight on the Flare button", () => {
     expect(read("src/components/onboarding/post-spotlight.tsx")).toContain(
       `document.querySelector<HTMLElement>('[data-spotlight="post-flare"]')`,
     );
-    expect(feed).toContain("{tour && <PostSpotlight />}");
+    /* After the founder's note when one is owed (welcome-notes.test.ts). */
+    expect(feed).toContain("tour && <PostSpotlight />");
     expect(read("src/components/onboarding/intro-cards.tsx")).toContain(
       'const LOOK_HREF = "/feed?tour=post";',
     );
