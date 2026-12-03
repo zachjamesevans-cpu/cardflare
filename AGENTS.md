@@ -152,8 +152,8 @@ The founder's rarity ladder, lowest to highest, with its colour:
 | Rarity | Colour |
 |---|---|
 | Common | white |
-| Rare | green |
-| Super Rare | blue |
+| Uncommon | green |
+| Rare | blue |
 | Epic | purple |
 | Legendary | orange |
 | Mythic (future, not yet used) | blood red |
@@ -167,14 +167,12 @@ particles, light); a Mythic must clearly outdo every Legendary. When a
 new cosmetic is made, pick its rarity first and build the art to that
 bar; when pricing one, price follows rarity.
 
-Not yet migrated: the code still uses `common | uncommon | rare | epic |
-legendary` (src/lib/shop/shop-rules.ts, twinned in mobile/src) with
-Uncommon green, Rare blue, Epic pink (`colors.rose`) and Legendary gold.
-Moving to this ladder means renaming the values (uncommon -> Rare,
-rare -> Super Rare), adding `mythic`, recolouring Epic to purple and
-Legendary to orange, and a migration for the `rarity` check constraint.
-Do that as its own change when the founder asks; do not mix it into
-unrelated work.
+The names already match the code (`common | uncommon | rare | epic |
+legendary` in src/lib/shop/shop-rules.ts, twinned in mobile/src). Not
+yet done: the colours (today Common is muted grey, Epic is pink
+`colors.rose`, Legendary is gold) and `mythic` (needs a migration for
+the `rarity` check constraint). Do that as its own change when the
+founder asks; do not mix it into unrelated work.
 
 ## Pushing and merging
 
