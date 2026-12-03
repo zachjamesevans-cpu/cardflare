@@ -401,3 +401,51 @@ export function demoAnswerOffer(
   }
   return entry.view;
 }
+
+/* ------------------------------------------------------------------ */
+/* Your private collection (2026-12-03)                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The founder: "maybe you want to offer a card from your private
+ * collection". Your real binders come from the server in demo mode;
+ * this private one rides beside them so the "+" and "You give" have one
+ * to show. Offered or sent, only the card goes: the server never
+ * attaches a private binder to an offer (trade-offers.ts forTradeOnly).
+ */
+export const DEMO_PRIVATE_BINDER_ID = "demo-your-private";
+const PRIVATE_KEYS: DemoCardKey[] = ["luffySr", "aceEb", "gengarBase", "umbreonBw"];
+
+export function demoPrivateBinder(): Binder {
+  return {
+    id: DEMO_PRIVATE_BINDER_ID,
+    name: "Private collection",
+    forTrade: false,
+    ownerId: "demo-you",
+    ownerName: "You",
+    yours: true,
+    isPublic: false,
+    layout: 3,
+    cover: "gold" as Binder["cover"],
+    count: PRIVATE_KEYS.length,
+    onYourHunts: 0,
+    cards: PRIVATE_KEYS.map((key, pocket) => ({
+      entryId: `${DEMO_PRIVATE_BINDER_ID}-${key}`,
+      pocket,
+      cardId: DEMO_CARDS[key].cardId,
+      name: DEMO_CARDS[key].cardName,
+      number: DEMO_CARDS[key].cardNumber,
+      imageUrl: DEMO_CARDS[key].imageUrl,
+      printingLabel: DEMO_CARDS[key].printingLabel,
+      quantity: 1,
+      note: null,
+      onYourHunt: false,
+    })),
+  };
+}
+
+export function demoPrivateBinderSummary() {
+  const { cards: _cards, ...summary } = demoPrivateBinder();
+  void _cards;
+  return summary;
+}

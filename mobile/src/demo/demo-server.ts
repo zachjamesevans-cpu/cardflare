@@ -40,6 +40,9 @@ import {
   demoOffersFor,
   demoTheirBinder,
   demoTheirBinderSummaries,
+  DEMO_PRIVATE_BINDER_ID,
+  demoPrivateBinder,
+  demoPrivateBinderSummary,
   type DemoPicked,
 } from "./demo-offers";
 import { chatPick, lineOf, type PickedCard } from "../chat-pick";
@@ -247,6 +250,15 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   const route = path.split("?")[0];
   if (method !== "GET" || !value || typeof value !== "object") return value;
   const body = value as Record<string, unknown>;
+
+  /* A private binder of yours, so the "+" and an offer's "You give" have
+     your private collection to pick from (demo-offers.ts). */
+  if (route === "/api/v1/binders" && Array.isArray(body.binders)) {
+    const list = body.binders as { id: string }[];
+    if (!list.some((binder) => binder.id === DEMO_PRIVATE_BINDER_ID)) {
+      return { ...body, binders: [...list, demoPrivateBinderSummary()] };
+    }
+  }
 
   /* A card's own page: every art's printings, so a printing picked
      there for the showcase goes up with that art (showcase-add below). */
@@ -598,6 +610,9 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
             ]
           : [];
       return { value: { stores } };
+    }
+    if (route === `/api/v1/binders/${DEMO_PRIVATE_BINDER_ID}`) {
+      return { value: { binder: demoPrivateBinder() } };
     }
     /* A demo trade offer (demo-offers.ts). */
     if (parts.length === 4 && parts[2] === "offers") {

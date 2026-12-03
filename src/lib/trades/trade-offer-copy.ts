@@ -96,7 +96,11 @@ export const SIDE_EMPTY_GIVE = "Nothing from you yet.";
 export const SIDE_EMPTY_GET = "Nothing from them yet.";
 /** Why Send is off: neither side holds a card. */
 export const OFFER_NEEDS_A_CARD = "Add a card to either side to send it.";
-/** The shelf of catalogue cards asked for, beside the binders. */
-export const ASKED_FOR = "Asked for";
+/**
+ * The shelf of cards on an offer that no shown binder holds: a card
+ * asked for from the catalogue, or one from a private binder (the card
+ * goes on the offer, the binder stays private).
+ */
+export const ASKED_FOR = "On this offer";
 /** A card on "You give" that is not in your binders, refused. */
 export const GIVE_NOT_YOURS = "Only cards in your own binders can go on You give.";

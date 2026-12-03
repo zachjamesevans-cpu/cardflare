@@ -36,7 +36,9 @@ const toLines = (picks: Picks, offered: OfferCard[]): OfferLine[] =>
   });
 /* The catalogue cards on one side, drawn as one more shelf to pick from. */
 const withAsked = (binders: OfferBinder[], cards: OfferCard[]): OfferBinder[] => {
-  const asked = cards.filter((card) => card.catalogue);
+  const asked = cards.filter(
+    (card) => card.catalogue || !binders.some((binder) => binder.id === card.binderId),
+  );
   return asked.length > 0
     ? [...binders, { id: "asked", name: ASKED_FOR, cover: "", cards: asked }]
     : binders;

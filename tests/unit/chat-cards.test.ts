@@ -349,3 +349,51 @@ describe("both platforms", () => {
     );
   });
 });
+
+describe("your private collection (founder, 2026-12-03)", () => {
+  const server = read("src/lib/trades/trade-offers.ts");
+
+  it("lists every binder of yours to pick from, private ones too", () => {
+    /* Your own: every visibility. Theirs: only what a visitor may open. */
+    expect(read("src/app/api/v1/binders/route.ts")).toContain(
+      "listBinders(player.playerId, player.playerId)",
+    );
+    expect(read("src/lib/local/chat-cards-actions.ts")).toContain(
+      "listBinders(owner?.data ?? me, me)",
+    );
+    expect(read("mobile/src/screens/chat-pick.tsx")).toContain(
+      "const { binders } = await listBinders();",
+    );
+  });
+
+  it("offers a card from a private binder without ever attaching the binder", () => {
+    expect(server).toContain("async function forTradeOnly(");
+    expect(server).toContain("...(await forTradeOnly(sides.giveBinderIds))");
+    expect(server).toContain("forTradeOnly(sides.giveBinderIds),");
+    /* The card is read through the line; a binder the viewer may not
+       see is never named on it. */
+    expect(server).toContain(
+      'out.set(card.entryId, named ? card : { ...card, binderId: "" });',
+    );
+    expect(server).toContain(
+      "cardsOfLines(youGetLines, new Set(theirBinders.map((binder) => binder.id))),",
+    );
+  });
+
+  it("still only shows the other side's binders they keep public", () => {
+    /* You get: their binders a visitor may open, plus what is already on
+       the offer; never a private binder's other cards. */
+    expect(server).toContain(
+      "const open = (await listBinders(input.otherId, input.viewerId)).map(",
+    );
+    expect(server).toContain(
+      "theirIds.includes(entry.binderId) || alreadyOffered.has(entryId)",
+    );
+  });
+
+  it("has a private binder in demo mode", () => {
+    expect(read("mobile/src/demo/demo-offers.ts")).toContain(
+      'export const DEMO_PRIVATE_BINDER_ID = "demo-your-private";',
+    );
+  });
+});
