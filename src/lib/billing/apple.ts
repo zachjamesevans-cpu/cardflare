@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createSign } from "node:crypto";
+import { createPrivateKey, createSign, type KeyObject } from "node:crypto";
 
 import { parseStatusResponse, type AppleFacts } from "./apple-facts";
 
@@ -87,8 +87,56 @@ function config(): { issuerId: string; keyId: string; privateKey: string } | nul
   const privateKey = process.env.APP_STORE_PRIVATE_KEY;
 
   if (!issuerId || !keyId || !privateKey) return null;
-  /* The .p8 often arrives with literal \n in an env var. */
-  return { issuerId, keyId, privateKey: privateKey.replace(/\\n/g, "\n") };
+  return { issuerId, keyId, privateKey };
+}
+
+/**
+ * The .p8 key, however it was pasted into the environment. Build 121's
+ * TestFlight purchases all failed to confirm with ERR_OSSL_UNSUPPORTED:
+ * the stored key was not a PEM Node could read. Accept every shape a
+ * dashboard paste produces: surrounding quotes, literal \n, the whole
+ * key on one line with spaces where the line breaks were, the body
+ * without its BEGIN/END lines, or the whole PEM base64-encoded once more.
+ * Everything is rebuilt into a clean PKCS#8 PEM. The key never leaves
+ * this function and is never logged.
+ */
+export function normalizeApplePrivateKey(raw: string): string {
+  let text = raw
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n")
+    .trim();
+  /* A base64-encoded PEM ("LS0tLS1CRUdJTi..." is "-----BEGIN"). */
+  if (!text.includes("-----") && text.replace(/\s/g, "").startsWith("LS0t")) {
+    text = Buffer.from(text.replace(/\s/g, ""), "base64").toString("utf8").trim();
+  }
+  const label = /-----BEGIN ([A-Z ]+)-----/.exec(text)?.[1] ?? "PRIVATE KEY";
+  const body = text.replace(/-----(BEGIN|END) [A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN ${label}-----\n${lines.join("\n")}\n-----END ${label}-----\n`;
+}
+
+let signingKey: { raw: string; key: KeyObject } | null = null;
+
+/** The parsed key, built once per process from whatever was pasted. */
+function appleSigningKey(raw: string): KeyObject {
+  if (signingKey?.raw === raw) return signingKey.key;
+  try {
+    const key = createPrivateKey(normalizeApplePrivateKey(raw));
+    signingKey = { raw, key };
+    return key;
+  } catch (error) {
+    /* The shape only, never the key: enough to tell a damaged or wrong
+       file (APP_STORE_PRIVATE_KEY should be the AuthKey_<id>.p8 text). */
+    console.error("APP_STORE_PRIVATE_KEY could not be read", {
+      length: raw.length,
+      hasHeader: raw.includes("BEGIN"),
+      label: /BEGIN ([A-Z ]+)-----/.exec(raw)?.[1] ?? null,
+      bodyLength: normalizeApplePrivateKey(raw).replace(/-----[^-]+-----|\s/g, "")
+        .length,
+    });
+    throw error;
+  }
 }
 
 export function isAppleConfigured(): boolean {
@@ -126,7 +174,7 @@ function apiToken(creds: {
   /* ieee-p1363 is the raw r||s form JOSE wants — no DER conversion. */
   const signature = createSign("sha256")
     .update(`${header}.${payload}`)
-    .sign({ key: creds.privateKey, dsaEncoding: "ieee-p1363" });
+    .sign({ key: appleSigningKey(creds.privateKey), dsaEncoding: "ieee-p1363" });
 
   return `${header}.${payload}.${base64url(signature)}`;
 }
