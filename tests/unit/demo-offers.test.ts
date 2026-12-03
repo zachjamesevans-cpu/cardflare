@@ -112,9 +112,7 @@ describe("demo mode's offers", async () => {
     expect(id).toBeTruthy();
     const sent = thread(id).messages.at(-1)!;
     expect(sent.yours).toBe(true);
-    expect(sent.body).toBe(
-      `Offer on your Flare: ${card.cardName}.\n\nMint, can bring it`,
-    );
+    expect(sent.body).toBe(`I have it: ${card.cardName}.\n\nMint, can bring it`);
     expect(sent.cards?.[0]?.name).toBe(card.cardName);
     expect(thread(id).offers?.[0]).toMatchObject({ status: "open", yourTurn: false });
 

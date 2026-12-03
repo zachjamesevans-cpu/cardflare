@@ -416,13 +416,15 @@ export function BinderView({
   /* Your binders that go with the offer, for them to pick back from
      (2026-12-02): null until the list arrives, then your trade ones. */
   const [attach, setAttach] = useState<string[] | null>(null);
-  const sendOffer: OfferSend = async (lines, message) => {
+  /* Cards of yours the review's "+" added ride as "You give" on it. */
+  const sendOffer: OfferSend = async (lines, message, give = []) => {
     const result = await createTradeOfferAction(
       binder.id,
       {
         items: lines.map((line) => ({ entryId: line.key, quantity: line.quantity })),
         note: message.trim() || null,
         attachBinderIds: attach ?? undefined,
+        give,
       },
       nightId,
     );
@@ -922,6 +924,7 @@ export function BinderView({
           notePlaceholder={BINDER_OFFER_COPY.notePlaceholder}
           noteMax={BINDER_OFFER_NOTE_MAX}
           closeOnSent
+          addFromBinders
         />
       )}
     </div>

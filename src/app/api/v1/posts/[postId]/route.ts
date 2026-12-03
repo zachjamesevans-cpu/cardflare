@@ -1,4 +1,5 @@
 import { CARD_NOTE_MAX } from "@/lib/flares/card-note";
+import { offerLineInput } from "@/lib/trades/offer-lines";
 import { setCardNote } from "@/lib/flares/card-note-server";
 import { setCardSlab } from "@/lib/flares/slab-server";
 import { z } from "zod";
@@ -86,6 +87,8 @@ const actionSchema = z.discriminatedUnion("action", [
       .string()
       .max(POST_COMMENT_MAX * 2)
       .optional(),
+    /* Cards of yours from the review's "+" (2026-12-03): one offer. */
+    give: z.array(offerLineInput).max(30).optional(),
   }),
 ]);
 
@@ -200,6 +203,7 @@ export async function POST(
       player.displayName,
       body.items,
       body.message ?? "",
+      { give: body.give ?? [] },
     );
     return outcome.ok
       ? Response.json({

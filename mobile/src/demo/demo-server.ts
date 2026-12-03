@@ -49,7 +49,7 @@ import {
   demoPrivateBinderSummary,
   type DemoPicked,
 } from "./demo-offers";
-import { chatPick, lineOf, type PickedCard } from "../chat-pick";
+import { chatPick, faceOf, lineOf, type PickedCard } from "../chat-pick";
 import { sharedCardsBody } from "../offer-message";
 import { PEOPLE } from "./demo-people";
 import {
@@ -1007,6 +1007,7 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         binderId: String(input.binderId ?? ""),
         items: (input.items as { entryId: string; quantity: number }[]) ?? [],
         note: (input.note as string | null) ?? null,
+        give: facedLines(input.give),
       }),
     };
   }
@@ -1085,7 +1086,13 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         : [];
     });
     if (post?.author && cards.length > 0) {
-      demoOfferCards({ to: post.author, cards, note: String(input.message ?? "") || null });
+      /* Cards of yours from the "+" ride on the same, one offer. */
+      demoOfferCards({
+        to: post.author,
+        cards,
+        note: String(input.message ?? "") || null,
+        give: facedLines(input.give),
+      });
     }
     return ok({ offered: items.length, refused: [] });
   }
@@ -1277,6 +1284,7 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         to: { playerId: hunt.playerId, displayName: hunt.ownerName, avatarUrl: hunt.avatarUrl },
         cards,
         note: String(input.message ?? "") || null,
+        give: facedLines(input.give),
       });
       return ok({ offered: 0, messaged: cards.length, threadId: sent.threadId, refused: [] });
     }
@@ -1397,4 +1405,22 @@ function huntOf(huntId: string): SeenHunt | null {
     };
   }
   return seenHunts.get(huntId) ?? null;
+}
+
+/** Lines sent from an offer sheet's "+", with the faces the sheet noted. */
+function facedLines(raw: unknown): DemoPicked[] {
+  const lines = Array.isArray(raw) ? (raw as { entryId?: string; quantity: number }[]) : [];
+  return lines.flatMap((line) => {
+    const face = line.entryId ? faceOf(line.entryId) : null;
+    if (!face || !line.entryId) return [];
+    return [
+      {
+        line: { entryId: line.entryId, quantity: line.quantity },
+        cardId: face.cardId,
+        name: face.name,
+        number: face.number,
+        imageUrl: face.imageUrl,
+      },
+    ];
+  });
 }

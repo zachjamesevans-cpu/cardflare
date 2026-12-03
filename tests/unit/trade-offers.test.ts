@@ -50,7 +50,7 @@ describe("the rules on the server", () => {
 
   it("attaches only the viewer's own binders, any of them", () => {
     expect(server).toContain('.eq("player_id", playerId)');
-    expect(server).toMatch(/const mine = await ownedBy\(\s*viewerId/);
+    expect(server).toMatch(/await ownedBy\(\s*viewerId/);
   });
 
   it("lets only the side whose turn it is move, and only while it is open", () => {

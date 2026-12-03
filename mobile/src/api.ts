@@ -3897,11 +3897,19 @@ export interface OfferOutcome {
  * full-list sheet send every pick. A refusal is an ApiError whose code
  * is the server's reason; `offerErrorMessage` says it in words.
  */
-export const offerItemsOnPost = (postId: string, items: OfferItem[], message: string) =>
+export const offerItemsOnPost = (
+  postId: string,
+  items: OfferItem[],
+  message: string,
+  /** Cards of yours from the sheet's "+" (2026-12-03): one offer with these. */
+  give: TradeOfferLine[] = [],
+) =>
   call<{ ok: true } & OfferOutcome>(
     "POST",
     `/api/v1/posts/${encodeURIComponent(postId)}`,
-    { action: "offer-items", items, message },
+    give.length > 0
+      ? { action: "offer-items", items, message, give }
+      : { action: "offer-items", items, message },
   );
 
 /** The reasons the website has a sentence for. */
@@ -3962,11 +3970,14 @@ export function offerOnHunt(
   huntId: string,
   lines: { requestId: string; quantity: number }[],
   message: string,
+  /** Cards of yours from the sheet's "+" (2026-12-03): one offer with these. */
+  give: TradeOfferLine[] = [],
 ): Promise<HuntOfferOutcome> {
   return call<HuntOfferOutcome>("POST", `/api/v1/hunts/${encodeURIComponent(huntId)}`, {
     action: "offer",
     lines,
     message,
+    ...(give.length > 0 ? { give } : {}),
   });
 }
 
@@ -5756,6 +5767,8 @@ export const createTradeOffer = (input: {
   attachBinderIds: string[];
   note: string | null;
   nightId: string | null;
+  /** Cards of yours from the sheet's "+": your binders only (2026-12-03). */
+  give?: TradeOfferLine[];
 }) =>
   call<{ ok: true; offerId: string; threadId: string; ownerName: string }>(
     "POST",

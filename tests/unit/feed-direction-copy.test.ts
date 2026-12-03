@@ -149,7 +149,7 @@ describe("which way a Flare points", () => {
        the offer now lives in the zoom, and the words a person reads
        there say offer. */
     const zoom = read("src/components/cards/card-image-zoom.tsx");
-    expect(zoom).toContain("You offered.");
+    expect(zoom).toContain('"Sent."');
     /* `pledges` stays as a prop name; no label or sentence says it. */
     expect(zoom).not.toMatch(/\bPledge\b|your pledge|pledge back|"pledge/);
     expect(read("src/app/p/[playerId]/page.tsx")).not.toContain("pledge");

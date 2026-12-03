@@ -4,6 +4,8 @@ import { offerItems } from "@/lib/feed/posts";
 import { cardFacts } from "@/lib/feed/repository";
 import { openDirectThread, sendThreadMessage } from "@/lib/local/threads";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { checkOwnGive, createCardsOffer } from "@/lib/trades/trade-offers";
+import type { OfferLine } from "@/lib/trades/offer-lines";
 
 /**
  * "I have these", from somebody's hunt.
@@ -56,6 +58,12 @@ export async function offerOnHunt(
   player: { id: string; displayName: string },
   lines: HuntOfferLine[],
   rawMessage: string,
+  /**
+   * Cards of the visitor's from the review's "+" (2026-12-03). With
+   * them, every card (the hunt's and these) goes as ONE trade offer and
+   * one message in the pair's conversation, not one per post.
+   */
+  give: OfferLine[] = [],
 ): Promise<HuntOfferOutcome> {
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "Could not send that.", refused: [] };
@@ -76,6 +84,13 @@ export async function offerOnHunt(
   }
   if (hunt.player_id === player.id) {
     return { ok: false, message: "That one is yours.", refused: [] };
+  }
+  if (give.length > 0 && !(await checkOwnGive(player.id, give))) {
+    return {
+      ok: false,
+      message: "Only cards in your own binders can go on your offer.",
+      refused: [],
+    };
   }
 
   const requestIds = [...new Set(lines.map((line) => line.requestId))];
@@ -111,6 +126,8 @@ export async function offerOnHunt(
   const refused: string[] = [];
   const byPost = new Map<string, { flareId: string; quantity: number }[]>();
   const toMessage: string[] = [];
+  /* With cards from the "+": what goes on the one combined offer. */
+  const asked: { cardId: string; printingId: string | null; quantity: number }[] = [];
 
   for (const line of lines) {
     const request = requestById.get(line.requestId);
@@ -131,6 +148,7 @@ export async function offerOnHunt(
       ]);
     } else {
       toMessage.push(quantity > 1 ? `${name} ×${quantity}` : name);
+      asked.push({ cardId: request.card_id, printingId: null, quantity });
     }
   }
 
@@ -154,7 +172,10 @@ export async function offerOnHunt(
       player.displayName,
       group,
       note,
+      /* The combined offer writes the one message, below. */
+      { quiet: give.length > 0 },
     );
+    if (outcome.ok) asked.push(...(outcome.asked ?? []));
     for (const flareId of outcome.refused ?? []) {
       refused.push(flareNames.get(flareId) ?? "one card");
     }
@@ -174,6 +195,33 @@ export async function offerOnHunt(
 
   let messaged = 0;
   let threadId: string | null = null;
+  if (give.length > 0) {
+    /* ONE offer: every card of the hunt the visitor has, and theirs. */
+    const combined = await createCardsOffer({
+      viewerId: player.id,
+      otherId: hunt.player_id,
+      asked,
+      give,
+      note: note || null,
+    });
+    if (!combined.ok) {
+      return {
+        ok: false,
+        message:
+          combined.reason === "not-yours"
+            ? "Only cards in your own binders can go on your offer."
+            : "Could not send the offer.",
+        refused,
+      };
+    }
+    return {
+      ok: true,
+      offered,
+      messaged: toMessage.length,
+      threadId: combined.threadId,
+      refused,
+    };
+  }
   if (toMessage.length > 0) {
     const opened = await openDirectThread(player.id, hunt.player_id);
     if (opened.ok) {

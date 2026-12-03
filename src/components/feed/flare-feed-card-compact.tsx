@@ -35,6 +35,7 @@ export function FlareFeedCardCompact({ item }: { item: HuntItem }) {
     postId: item.postId,
     yours: item.yours,
     posterId: item.playerId || null,
+    posterName: item.displayName,
   };
   const offering = item.direction === "showcase";
 

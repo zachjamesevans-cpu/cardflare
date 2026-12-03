@@ -172,9 +172,9 @@ export function HuntBinder({
     openReview: () => offer.setReview(true),
     closeReview: () => offer.setReview(false),
     lines: offer.lines,
-    submit: async (message) => {
+    submit: async (message, give) => {
       const keys = offer.lines.map((line) => line.key);
-      const outcome = await offer.submit(message);
+      const outcome = await offer.submit(message, give);
       if (outcome.ok) {
         const refused = new Set(outcome.refused);
         const record = {
@@ -384,6 +384,8 @@ export function HuntBinder({
           onRemove={offer.selection.remove}
           onSubmit={picks.submit}
           onSent={offer.onSent}
+          addFromBinders
+          toName={hunt.ownerName}
         />
       )}
 

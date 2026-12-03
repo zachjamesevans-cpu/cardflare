@@ -131,14 +131,13 @@ describe("the early board copy", () => {
 describe("the Feed viewer after offering", () => {
   it("says they will see your name and can message you, on both platforms", () => {
     const webBlock = folded(between(web.zoom, "function ZoomHaveBlock", "const added"));
-    expect(webBlock).toContain(
-      `<span className="font-medium text-accent">You offered this.</span> ${VIEWER_LINE}`,
-    );
+    /* "Sent to Maya." then the line (2026-12-03: "I have it"). */
+    expect(webBlock).toContain("haveItSent(have.posterName)");
     expect(webBlock).toContain(`</span>{" "} ${VIEWER_LINE}`);
     expect(webBlock).not.toContain("keep an eye out");
 
     const appBlock = folded(between(app.ui, "have?.youOffered", "if (!strip"));
-    expect(appBlock).toContain(`You offered this.{" "} </Text> ${VIEWER_LINE}`);
+    expect(appBlock).toContain(`{offeredStrip(1, have)}{" "} </Text> ${VIEWER_LINE}`);
     expect(app.ui.split(VIEWER_LINE).length - 1).toBeGreaterThanOrEqual(2);
   });
 });

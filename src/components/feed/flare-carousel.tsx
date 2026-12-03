@@ -1,5 +1,6 @@
 "use client";
 
+import { HAVE_IT_COPY } from "@/lib/local/offer-message";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -172,7 +173,9 @@ export function FlareCarousel({
                     </p>
                   )}
                   {youOffered ? (
-                    <p className="text-xs text-text-secondary">You offered this</p>
+                    <p className="text-xs text-text-secondary">
+                      {HAVE_IT_COPY.sentTag}
+                    </p>
                   ) : card.state === "offered" ? (
                     <p className="text-xs text-text-secondary">Somebody offered</p>
                   ) : null}
@@ -303,7 +306,7 @@ export function SingleFlare({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {children}
         {youOffered ? (
-          <p className="text-xs text-text-secondary">You offered this</p>
+          <p className="text-xs text-text-secondary">{HAVE_IT_COPY.sentTag}</p>
         ) : card.state === "offered" ? (
           <p className="text-xs text-text-secondary">Somebody offered</p>
         ) : null}

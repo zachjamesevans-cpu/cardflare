@@ -19,6 +19,8 @@ const body = z.object({
   binderId: z.guid(),
   items: z.array(line).min(1).max(30),
   attachBinderIds: z.array(z.guid()).max(10).default([]),
+  /* Cards of yours from the sheet's "+" (2026-12-03): your binders only. */
+  give: z.array(offerLineInput).max(30).optional(),
   note: z.string().max(500).nullable().optional(),
   nightId: z.guid().nullable().optional(),
 });
@@ -74,6 +76,7 @@ export async function POST(request: Request): Promise<Response> {
     attachBinderIds: parsed.data.attachBinderIds,
     note: parsed.data.note ?? null,
     nightId: parsed.data.nightId ?? null,
+    give: parsed.data.give ?? [],
   });
   if (!result.ok) {
     return Response.json(

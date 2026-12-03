@@ -7,9 +7,9 @@ import { useState, useTransition } from "react";
 import { buttonStyles } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { answerTradeOfferAction } from "@/lib/trades/trade-offer-actions";
+import { agreedLine } from "@/lib/local/offer-message";
 import {
   ACCEPT,
-  cardList,
   CHANGE,
   DECLINE,
   OFFER_TITLE,
@@ -53,8 +53,10 @@ export function TradeOfferCard({
       <div className="flex min-h-12 items-center gap-2 rounded-full border border-accent bg-elevated py-1 pr-1.5 pl-4">
         <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
         <span className="min-w-0 flex-1 text-sm font-bold text-text-primary">
-          Trade agreed · {cardList(offer.youGet.map((card) => card.name)) || "nothing"}{" "}
-          ⇄ {cardList(offer.youGive.map((card) => card.name)) || "nothing"}
+          {agreedLine(
+            offer.youGet.map((card) => card.name),
+            offer.youGive.map((card) => card.name),
+          )}
         </span>
         {onSwapped && (
           <button

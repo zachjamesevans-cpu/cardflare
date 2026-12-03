@@ -1,5 +1,6 @@
 "use client";
 
+import { HAVE_IT_COPY } from "@/lib/local/offer-message";
 import { useContext, useMemo, useState, useTransition, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -149,6 +150,8 @@ export function PostOffer({
           onRemove={build.remove}
           onSubmit={build.submit}
           onSent={build.clear}
+          addFromBinders
+          toName={post.playerName}
         />
       )}
     </OfferPicksContext.Provider>
@@ -356,6 +359,7 @@ export function PostMenu({ post }: { post: PostShape }) {
         total={post.total}
         direction={post.direction}
         yours={post.yours}
+        posterName={post.playerName}
         completed={post.completed}
       />
       {post.yours && post.direction === "want" && progressOpened && (
@@ -396,7 +400,7 @@ export function OfferCardsButton({ post }: { post: PostShape }) {
   return (
     <>
       <Button type="button" size="sm" onClick={() => setOpen(true)}>
-        Offer cards
+        {HAVE_IT_COPY.button}
       </Button>
       <FlareCardsSheet
         open={open}
@@ -406,6 +410,7 @@ export function OfferCardsButton({ post }: { post: PostShape }) {
         total={post.total}
         direction={post.direction}
         yours={post.yours}
+        posterName={post.playerName}
         completed={post.completed}
       />
     </>

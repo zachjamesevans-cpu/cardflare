@@ -65,6 +65,7 @@ export async function createTradeOfferAction(
       items: z.array(line).min(1).max(30),
       note: z.string().max(500).nullable().optional(),
       attachBinderIds: z.array(z.guid()).max(10).optional(),
+      give: z.array(line).max(30).optional(),
     })
     .safeParse(input);
   const id = z.guid().safeParse(binderId);
@@ -85,6 +86,7 @@ export async function createTradeOfferAction(
     attachBinderIds: attach,
     note: parsed.data.note ?? null,
     nightId: night?.success ? night.data : null,
+    give: parsed.data.give ?? [],
   });
   if (!result.ok) return { ok: false, message: MESSAGES[result.reason] };
   revalidatePath("/local");

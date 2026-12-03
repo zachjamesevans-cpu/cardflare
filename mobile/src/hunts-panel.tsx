@@ -25,6 +25,15 @@ import { huntRowLine } from "./hunt-copy";
 import { HUNT_EXPLAINER, HuntSheet, type HuntSheetMode } from "./hunt-sheet";
 import { reviewLabel, selectionSummary } from "./offer-copy";
 import { RemoteImage } from "./remote-image";
+import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
+import { lineOf, noteFaces } from "./chat-pick";
+import {
+  HAVE_IT_COPY,
+  haveItSend,
+  haveItSent,
+  haveItTitle,
+  REMOVE_FROM_OFFER,
+} from "./offer-message";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
 import {
@@ -35,6 +44,7 @@ import {
   ErrorLine,
   Input,
   Muted,
+  OfferCardViewer,
   Tap,
   Title,
 } from "./ui";
@@ -553,11 +563,17 @@ export function HuntOfferReview({
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const copies = items.reduce((sum, item) => sum + item.quantity, 0);
+  /* The cards the "+" added from your binders (offer-plus.tsx). */
+  const more = useOfferExtras();
+  const [picking, setPicking] = useState(false);
+  const [viewingExtra, setViewingExtra] = useState<number | null>(null);
+  const copies =
+    items.reduce((sum, item) => sum + item.quantity, 0) +
+    more.extras.reduce((sum, card) => sum + card.quantity, 0);
 
   const remove = (requestId: string) => {
     onChange(requestId, 0);
-    if (items.length === 1) onClose();
+    if (items.length === 1 && more.extras.length === 0) onClose();
   };
 
   const send = async () => {
@@ -571,7 +587,9 @@ export function HuntOfferReview({
     }
     let outcome;
     try {
-      outcome = await offerOnHunt(hunt.id, lines, message.trim());
+      /* One offer: the hunt's cards and the ones the "+" added. */
+      noteFaces(more.extras);
+      outcome = await offerOnHunt(hunt.id, lines, message.trim(), more.extras.map(lineOf));
     } catch (caught) {
       /* A 409 is the server declining in words: "That one is yours.",
          "Those cards were all found already." Anything else is a
@@ -586,6 +604,7 @@ export function HuntOfferReview({
       setError(outcome.message);
       return;
     }
+    more.clear();
     setMessage("");
     onSent(huntOfferSentLine(outcome, ownerName));
   };
@@ -619,7 +638,7 @@ export function HuntOfferReview({
               maxHeight: "85%",
             }}
           >
-            <Title>Your offer</Title>
+            <Title>{haveItTitle(ownerName)}</Title>
             <ScrollView
               style={{ flexGrow: 0 }}
               contentContainerStyle={{ gap: spacing(2) }}
@@ -713,8 +732,32 @@ export function HuntOfferReview({
                 );
               })}
             </ScrollView>
+            {/* The "+": cards from your binders, added to the offer. */}
+            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700" }}>
+              {HAVE_IT_COPY.alsoHave}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: spacing(2) }}
+            >
+              {more.extras.map((card, index) => (
+                <Tap
+                  key={card.key}
+                  onPress={() => setViewingExtra(index)}
+                  accessibilityLabel={card.name}
+                >
+                  <RemoteImage
+                    uri={card.imageUrl}
+                    style={{ width: 64, aspectRatio: 63 / 88, borderRadius: 6 }}
+                  />
+                </Tap>
+              ))}
+              <PlusTile width={64} onPress={() => setPicking(true)} />
+            </ScrollView>
             <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-              {selectionSummary(items.length, copies)}
+              {selectionSummary(items.length + more.extras.length, copies)}
             </Text>
             <Input
               value={message}
@@ -727,7 +770,7 @@ export function HuntOfferReview({
             <View style={{ flexDirection: "row", gap: spacing(2) }}>
               <View style={{ flex: 1 }}>
                 <AsyncButton
-                  label="Send offer"
+                  label={haveItSend(ownerName)}
                   pendingLabel="Sending…"
                   onPress={send}
                 />
@@ -740,6 +783,27 @@ export function HuntOfferReview({
           </View>
         </View>
       </KeyboardAvoidingView>
+      {viewingExtra !== null && more.extras.length > 0 ? (
+        <OfferCardViewer
+          cards={more.extras.map((card) => ({
+            key: card.key,
+            imageUrl: card.imageUrl,
+            name: card.name,
+            caption: card.number,
+          }))}
+          index={viewingExtra}
+          onClose={() => setViewingExtra(null)}
+          onRemove={(key) => more.remove(key)}
+          removeLabel={REMOVE_FROM_OFFER}
+        />
+      ) : null}
+      <OwnBinderPicker
+        visible={picking}
+        isPicked={more.isPicked}
+        onPick={more.toggle}
+        count={more.extras.length}
+        onClose={() => setPicking(false)}
+      />
     </Modal>
   );
 }
@@ -759,9 +823,9 @@ export function huntOfferSentLine(
   ownerName: string,
 ): { text: string; threadId: string | null } {
   const parts: string[] = [];
-  if (outcome.offered > 0) parts.push(`Offered ${cardsLabel(outcome.offered)}.`);
-  if (outcome.messaged > 0 && outcome.threadId) {
-    parts.push(`Sent to ${ownerName} in Messages.`);
+  /* "I have it", not an offer (2026-12-03). */
+  if (outcome.offered > 0 || (outcome.messaged > 0 && outcome.threadId)) {
+    parts.push(`${haveItSent(ownerName)}.`);
   }
   if (outcome.refused.length > 0) {
     parts.push(`Not taken: ${outcome.refused.join(", ")}.`);

@@ -175,23 +175,25 @@ describe("the Flare stack is unchanged", () => {
   it("still sends a Feed offer the way it did", () => {
     expect(postActions).toContain("const build = useOfferBuild(post.postId, cards);");
     expect(postActions).toMatch(
-      /<OfferReview\s+open=\{build\.reviewOpen\}\s+onClose=\{build\.closeReview\}\s+lines=\{build\.lines\}\s+onQuantity=\{build\.setQuantity\}\s+onRemove=\{build\.remove\}\s+onSubmit=\{build\.submit\}\s+onSent=\{build\.clear\}\s+\/>/,
+      /<OfferReview\s+open=\{build\.reviewOpen\}\s+onClose=\{build\.closeReview\}\s+lines=\{build\.lines\}\s+onQuantity=\{build\.setQuantity\}\s+onRemove=\{build\.remove\}\s+onSubmit=\{build\.submit\}\s+onSent=\{build\.clear\}\s+addFromBinders\s+toName=\{post\.playerName\}\s+\/>/,
     );
     /* The hook's own send is used only when given one. */
-    expect(zoom).toContain("if (send) return send(lines, message);");
+    expect(zoom).toContain("if (send) return send(lines, message, give);");
     expect(zoom).toContain("const result = await offerItemsAction(");
   });
 
   it("defaults every new review prop to the Flare's words", () => {
-    expect(review).toContain('sendLabel = "Send offer",');
+    /* A Flare's review speaks "I have it" (2026-12-03): no label given. */
+    expect(review).toMatch(/\bsendLabel,\s/);
     expect(review).toContain(
       'notePlaceholder = "Where to find you, or what you would take for them",',
     );
     expect(review).toContain("noteMax = MAX_OFFER_MESSAGE,");
     expect(review).toContain("closeOnSent = false,");
-    expect(review).toContain('{pending ? "Sending…" : sendLabel}');
-    /* Without closeOnSent, "Offer sent" and Done, as before. */
-    expect(review).toContain('title={sent ? "Offer sent" : "Review your offer"}');
+    expect(review).toContain('(sendLabel ?? (toName ? haveItSend(toName) : "Send"))');
+    /* A binder's review keeps "Offer sent" and "Review your offer". */
+    expect(review).toContain('? "Offer sent"');
+    expect(review).toContain(': "Review your offer"');
   });
 });
 

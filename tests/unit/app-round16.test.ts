@@ -58,9 +58,9 @@ const have = between(src.zoom, "function ZoomHaveForm(", "export function CardIm
 
 describe("the copy helpers say the pinned strings", () => {
   it("reviewLabel counts cards with a middle dot", () => {
-    expect(app.reviewLabel(1)).toBe("Review offer · 1 card");
-    expect(app.reviewLabel(3)).toBe("Review offer · 3 cards");
-    expect(app.reviewLabel(0)).toBe("Review offer · 0 cards");
+    expect(app.reviewLabel(1)).toBe("Review · 1 card");
+    expect(app.reviewLabel(3)).toBe("Review · 3 cards");
+    expect(app.reviewLabel(0)).toBe("Review · 0 cards");
   });
 
   it("inYourOfferLine and seeAllLabel", () => {
@@ -173,7 +173,7 @@ describe("the picks live on the post, not in the viewer", () => {
     expect(src.card).toContain("onPress={() => setReviewing(true)}");
     /* The door opens the one review sheet, through the post's own send. */
     expect(src.card).toContain("<OfferReviewSheet");
-    expect(src.card).toContain("await post.offer(items, note)");
+    expect(src.card).toContain("await post.offer(items, note, give)");
     /* Sending clears the line. */
     expect(src.card).toContain("onSent={() => onPicks({})}");
   });
@@ -201,7 +201,9 @@ describe("the review has a stepper and a Remove on every line", () => {
      one line saying why (offer-message.test.ts holds the words). */
   it("removes a card from its full view and stays up when empty", () => {
     expect(src.review).toContain("<OfferCardViewer");
-    expect(src.review).toContain("onRemove={(flareId) => onChange(flareId, 0)}");
+    expect(src.review).toContain(
+      "more.isPicked(key) ? more.remove(key) : onChange(key, 0)",
+    );
     expect(src.review).toContain("removeLabel={REMOVE_FROM_OFFER}");
     expect(src.review).toContain("{OFFER_EMPTY_LINE}");
     expect(src.review).toContain("disabled={lines.length === 0}");
@@ -209,7 +211,7 @@ describe("the review has a stepper and a Remove on every line", () => {
   });
 
   it("sums up as N cards · M copies", () => {
-    expect(src.review).toContain("{selectionSummary(lines.length, copies)}");
+    expect(src.review).toContain("{selectionSummary(total, copies)}");
     expect(src.review).not.toContain("copiesLabel(line.quantity)");
   });
 
@@ -231,7 +233,7 @@ describe("the review has a stepper and a Remove on every line", () => {
 });
 
 describe("one set of words wherever a card can be offered", () => {
-  const TOGGLE = ["I have this card", "Added to your offer"];
+  const TOGGLE = ["HAVE_IT_COPY.button", "HAVE_IT_COPY.added"];
   const GONE = ["Offer this card", "Continue to offer", "Unselect ", "`Offer ${card"];
 
   it("the viewer, the full list and the hunt page say the same thing", () => {
@@ -430,8 +432,8 @@ describe("the offer rows are one shape: art left, one column right", () => {
           "printingLabel(card.printingLabel)",
           '{" · "}',
           "wantsLine(copiesOf(card), remaining)",
-          "You offered this",
-          "I have this card",
+          "HAVE_IT_COPY.sentTag",
+          "HAVE_IT_COPY.button",
           '<View style={{ alignSelf: "flex-start" }}>',
           "<Stepper",
         ]),

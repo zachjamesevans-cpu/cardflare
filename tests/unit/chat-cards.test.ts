@@ -361,7 +361,7 @@ describe("your private collection (founder, 2026-12-03)", () => {
     expect(read("src/lib/local/chat-cards-actions.ts")).toContain(
       "listBinders(owner?.data ?? me, me)",
     );
-    expect(read("mobile/src/screens/chat-pick.tsx")).toContain(
+    expect(read("mobile/src/binder-shelves.tsx")).toContain(
       "const { binders } = await listBinders();",
     );
   });

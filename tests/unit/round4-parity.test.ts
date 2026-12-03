@@ -236,14 +236,16 @@ describe("a hunt can be answered in full", () => {
   });
 
   it("says where each card went, on both", () => {
-    expect(web.huntDetail).toContain("Sent to {ownerName} in Messages");
+    expect(web.huntDetail).toContain("{haveItSent(ownerName)}");
     expect(web.huntDetail).toContain(
       "href={`/local?thread=${encodeURIComponent(outcome.threadId)}`}",
     );
-    expect(web.huntDetail).toMatch(/Offered \{outcome\.offered\}/);
+    expect(web.huntDetail).toContain("(outcome.offered > 0 || outcome.messaged > 0)");
 
-    expect(app.hunts).toContain("in Messages");
+    expect(app.hunts).toContain("haveItSent(ownerName)");
     expect(app.hunts).toContain("Open in Messages");
-    expect(app.hunts).toMatch(/Offered \$\{/);
+    expect(app.hunts).toContain(
+      "outcome.offered > 0 || (outcome.messaged > 0 && outcome.threadId)",
+    );
   });
 });

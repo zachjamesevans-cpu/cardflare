@@ -1,5 +1,7 @@
 "use server";
 
+import { offerLineInput } from "@/lib/trades/offer-lines";
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 
 import { LIMITS } from "@/lib/api/throttle";
@@ -192,6 +194,8 @@ export async function offerItemsAction(
   postId: string,
   items: { flareId: string; quantity: number }[],
   message: string,
+  /** Cards of yours from the review's "+" (2026-12-03): one offer. */
+  give: unknown = [],
 ): Promise<
   | { ok: true; offered: number; refused: string[]; threadId: string | null }
   | { ok: false; message: string; refused: string[] }
@@ -212,12 +216,19 @@ export async function offerItemsAction(
     return { ok: false, message: offerFailureMessage("too-many"), refused: [] };
   }
 
+  const giveLines = z.array(offerLineInput).max(30).safeParse(give);
+  if (!giveLines.success) {
+    return { ok: false, message: offerFailureMessage("not-yours"), refused: [] };
+  }
   const outcome = await offerItems(
     postId,
     player.id,
     player.displayName,
     items,
     message,
+    {
+      give: giveLines.data,
+    },
   );
   revalidatePath("/feed");
   if (!outcome.ok) {

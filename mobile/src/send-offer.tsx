@@ -11,6 +11,8 @@ import { BinderCover } from "./binder-cover";
 import { isBinderCover } from "./binder-covers";
 import { Frosted } from "./frosted";
 import { RemoteImage } from "./remote-image";
+import { lineOf, noteFaces } from "./chat-pick";
+import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
 import { colors, gutter, radius, spacing } from "./theme";
 import {
   ATTACH_HINT,
@@ -124,6 +126,9 @@ export function SendOfferSheet({
   const [attached, setAttached] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /* The "+": cards of yours put in from your binders (offer-plus.tsx). */
+  const more = useOfferExtras();
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     listBinders()
@@ -151,7 +156,9 @@ export function SendOfferSheet({
         attachBinderIds: [...attached],
         note: note.trim() || null,
         nightId,
+        give: more.extras.map(lineOf),
       });
+      noteFaces(more.extras);
       onSent(result.threadId);
     } catch (caught) {
       setError(
@@ -208,6 +215,23 @@ export function SendOfferSheet({
                   </Text>
                 </View>
               ))}
+              {more.extras.map((card) => (
+                <Tap
+                  key={card.key}
+                  onPress={() => more.remove(card.key)}
+                  accessibilityLabel={`Remove ${card.name}`}
+                  style={{ width: 64, gap: 4 }}
+                >
+                  <RemoteImage
+                    uri={card.imageUrl}
+                    style={{ width: 64, height: 89, borderRadius: 4, backgroundColor: colors.elevated }}
+                  />
+                  <Text numberOfLines={1} style={{ color: colors.accent, fontSize: 11 }}>
+                    {card.name}
+                  </Text>
+                </Tap>
+              ))}
+              <PlusTile width={64} onPress={() => setPicking(true)} />
             </ScrollView>
 
             <View style={{ gap: spacing(2) }}>
@@ -273,6 +297,13 @@ export function SendOfferSheet({
           </ScrollView>
         </View>
       </View>
+      <OwnBinderPicker
+        visible={picking}
+        isPicked={more.isPicked}
+        onPick={more.toggle}
+        count={more.extras.length}
+        onClose={() => setPicking(false)}
+      />
     </Modal>
   );
 }

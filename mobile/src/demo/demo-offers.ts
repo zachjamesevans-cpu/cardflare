@@ -6,6 +6,7 @@ import type {
   TradeOfferView,
 } from "../api";
 import { offerLine, sidedOfferLine } from "../trade-offer-copy";
+import { haveItBody } from "../offer-message";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { demoGoingBinder, demoIsPickupBinder, demoPickupBinder } from "./demo-events";
 import { PEOPLE } from "./demo-people";
@@ -323,6 +324,8 @@ export function demoCreateOffer(input: {
   binderId: string;
   items: TradeOfferLine[];
   note: string | null;
+  /** Cards of yours from the sheet's "+", with their faces. */
+  give?: DemoPicked[];
 }): { ok: true; offerId: string; threadId: string; ownerName: string } {
   const found = binderOf(input.binderId);
   const person = (found && demoPerson(found.playerId)) || contactOf(PEOPLE.maya);
@@ -330,6 +333,7 @@ export function demoCreateOffer(input: {
   const threadId = demoEnsureThread(person);
   const id = nextOfferId();
   const youGet = pick(input.items, theirs);
+  const youGive = (input.give ?? []).map((card) => asCard(card, "yours"));
   const view: TradeOfferView = {
     id,
     threadId,
@@ -340,17 +344,26 @@ export function demoCreateOffer(input: {
     updatedAt: new Date().toISOString(),
     them: person,
     youGet,
-    youGive: [],
+    youGive,
     theirBinders: theirs,
     yourBinders: yourBinders(),
   };
   offers.set(id, { view });
-  /* As the server writes it: the cards are theirs, you give nothing yet. */
+  /* As the server writes it: what you give first; none, and the cards
+     are all theirs. */
   demoSend(
     threadId,
-    offerLine("sent", "You", youGet.map((card) => card.name), input.note),
-    messageCards(youGet),
-    0,
+    youGive.length > 0
+      ? sidedOfferLine(
+          "sent",
+          "You",
+          youGive.map((card) => card.name),
+          youGet.map((card) => card.name),
+          input.note,
+        )
+      : offerLine("sent", "You", youGet.map((card) => card.name), input.note),
+    messageCards([...youGive, ...youGet]),
+    youGive.length,
   );
   scheduleReaction(id);
   return { ok: true, offerId: id, threadId, ownerName: person.displayName };
@@ -380,6 +393,8 @@ export function demoOfferCards(input: {
   to: DemoContact;
   cards: DemoWantedCard[];
   note: string | null;
+  /** Cards of yours from the review's "+": on the same, one offer. */
+  give?: DemoPicked[];
 }): { threadId: string; offerId: string } {
   const threadId = demoEnsureThread(input.to);
   const id = nextOfferId();
@@ -395,6 +410,7 @@ export function demoOfferCards(input: {
     available: card.quantity,
     quantity: card.quantity,
   }));
+  youGive.push(...(input.give ?? []).map((card) => asCard(card, "yours")));
   offers.set(id, {
     view: {
       id,
@@ -411,21 +427,21 @@ export function demoOfferCards(input: {
       yourBinders: yourBinders(),
     },
   });
-  demoSend(threadId, flareOfferBody(input.cards, input.note), messageCards(youGive));
+  /* "I have it" (2026-12-03): what answers it, then yours from the "+". */
+  const label = (card: { name: string; quantity: number }) =>
+    card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name;
+  demoSend(
+    threadId,
+    haveItBody(
+      input.cards.map(label),
+      (input.give ?? []).map((card) => card.name),
+      input.note,
+    ),
+    messageCards(youGive),
+    input.cards.length,
+  );
   scheduleReaction(id);
   return { threadId, offerId: id };
-}
-
-/** "Offer on your Flare: Luffy ×2, Ace.", the server's words (binder offer-copy). */
-export function flareOfferBody(
-  cards: { name: string; quantity: number }[],
-  note: string | null,
-): string {
-  const list = cards
-    .map((card) => (card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name))
-    .join(", ");
-  const said = note?.trim() ? `\n\n${note.trim()}` : "";
-  return `Offer on your Flare: ${list}.${said}`;
 }
 
 /* ------------------------------------------------------------------ */

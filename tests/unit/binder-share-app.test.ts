@@ -122,13 +122,15 @@ describe("the offer stack on somebody's trade binder", () => {
     expect(ui).toContain("BINDER_OFFER_COPY.picked");
     expect(ui).toContain("BINDER_OFFER_COPY.want");
     /* Every Flare still says what it said. */
-    expect(ui).toContain('? "Added to your offer" : "I have this card"');
+    expect(ui).toContain("? HAVE_IT_COPY.added");
+    expect(ui).toContain(": HAVE_IT_COPY.button");
     expect(binder).toContain('verb: "want",');
     expect(binder).toContain("onSent: () => afterSend(),");
   });
 
   it("reviews with the binder's words, and a Flare's review is untouched", () => {
-    expect(sheet).toContain('sendLabel = "Send offer",');
+    expect(sheet).toMatch(/\bsendLabel,\s/);
+    expect(sheet).toContain("label={sendLabel ?? haveItSend(posterName)}");
     expect(sheet).toContain(
       'notePlaceholder = "A note, like where you will be (optional)",',
     );
@@ -151,7 +153,9 @@ describe("the offer stack on somebody's trade binder", () => {
        person' is kinda weird". */
     expect(binder).not.toContain("Alert.alert(binderOfferSentLine");
     expect(binder).toContain("setSentTo({ name: ownerName, threadId: thread });");
-    expect(binder).toContain('navigation.navigate("LocalThread", { threadId: sentTo.threadId })');
+    expect(binder).toContain(
+      'navigation.navigate("LocalThread", { threadId: sentTo.threadId })',
+    );
   });
 });
 

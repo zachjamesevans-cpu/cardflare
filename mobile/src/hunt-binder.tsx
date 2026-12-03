@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import type { TradeOfferLine } from "./api";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMemo, useRef, useState } from "react";
@@ -219,12 +220,14 @@ export function HuntBinder({
   const sendFromViewer = async (
     items: OfferItem[],
     note: string,
+    give?: TradeOfferLine[],
   ): Promise<OfferOutcome> => {
     if (!hunt.id) throw new Error("not-saved");
     const outcome = await offerOnHunt(
       hunt.id,
       items.map((item) => ({ requestId: item.flareId, quantity: item.quantity })),
       note,
+      give,
     );
     if (!outcome.ok) throw new Error(outcome.message);
     setSent(huntOfferSentLine(outcome, owner));

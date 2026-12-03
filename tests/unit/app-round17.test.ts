@@ -72,13 +72,13 @@ describe("the Feed and the room say what the audit asked", () => {
     /* The viewer's strips, after the offer strip helper; the offer
        controls above keep their own line. */
     const viewer = src.ui.slice(src.ui.indexOf("function offeredStrip("));
-    expect(viewer).toContain("You offered this.");
+    expect(viewer).toContain("haveItSent(have.posterName)");
     expect(viewer).toContain("It’s in your messages with them.");
     expect(viewer).not.toContain("keep an eye out");
     /* The accent holds "You offered this." and the rest follows it. */
     const have = between(viewer, "have?.youOffered", "</ZoomSaid>");
     expect(have).toContain('fontWeight: "600" }}>');
-    expect(have.indexOf("You offered this.")).toBeLessThan(
+    expect(have.indexOf("offeredStrip(1, have)")).toBeLessThan(
       have.indexOf("It’s in your messages with them."),
     );
   });

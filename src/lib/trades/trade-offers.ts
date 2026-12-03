@@ -7,7 +7,8 @@ import { avatarSrc } from "@/lib/players/profile-image";
 import { blockedBetween } from "@/lib/players/safety";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { listBinders } from "@/lib/binder/binder";
-import { conversationIdFor } from "@/lib/local/pairs";
+import { conversationIdFor, pairThreadId } from "@/lib/local/pairs";
+import { haveItBody } from "@/lib/local/offer-message";
 import {
   catalogueKey,
   checkGive,
@@ -466,6 +467,11 @@ export async function createOffer(input: {
   attachBinderIds: string[];
   note: string | null;
   nightId: string | null;
+  /**
+   * Cards of yours put in from the sheet's "+" (2026-12-03): "You give",
+   * your own binders only, checked as every offer's is (`checkGive`).
+   */
+  give?: OfferLine[];
 }): Promise<
   | { ok: true; offerId: string; threadId: string; ownerName: string }
   | { ok: false; reason: OfferFailure }
@@ -490,27 +496,52 @@ export async function createOffer(input: {
   const theirs = await bindersWithCards([binderId]);
   const gets = clean(input.items, theirs);
   if (gets.length === 0) return { ok: false, reason: "empty" };
-  const mine = await ownedBy(
-    viewerId,
-    [...new Set(input.attachBinderIds)].slice(0, 10),
+  /* Yours from the "+": refused outright when any is not yours. */
+  const giveEntries = (input.give ?? []).flatMap((line) =>
+    line.entryId ? [line.entryId] : [],
   );
+  const owned = await ownedEntries(viewerId, giveEntries);
+  const giveCheck = checkGive(input.give ?? [], quantities(owned), []);
+  if (!giveCheck.ok) return { ok: false, reason: giveCheck.reason };
+  const give = giveCheck.lines.slice(0, OFFER_MAX_CARDS);
+  const giveShown = await forTradeOnly([
+    ...new Set(
+      give.flatMap((line) => (line.entryId ? [owned.get(line.entryId)!.binderId] : [])),
+    ),
+  ]);
+  const mine = [
+    ...new Set([
+      ...(await ownedBy(viewerId, [...new Set(input.attachBinderIds)].slice(0, 10))),
+      ...giveShown,
+    ]),
+  ].slice(0, 12);
 
   const ownerName = theirs[0] ? await nameOf(ownerId) : "them";
   const viewerName = await nameOf(viewerId);
   const cards = picked(gets, theirs);
+  const giving = picked(give, [], await cardsOfLines(give, "all"));
+  const both = [...giving, ...cards];
   const threadId = await sendCardsMessage(
     viewerId,
     ownerId,
-    offerLine(
-      "sent",
-      viewerName,
-      cards.map((card) => card.name),
-      input.note,
-    ),
-    cards.map((card) => card.cardId),
-    cards.map((card) => card.printingId),
-    /* One-sided: the sender gives nothing yet, the cards are theirs. */
-    0,
+    giving.length > 0
+      ? sidedOfferLine(
+          "sent",
+          viewerName,
+          giving.map((card) => card.name),
+          cards.map((card) => card.name),
+          input.note,
+        )
+      : offerLine(
+          "sent",
+          viewerName,
+          cards.map((card) => card.name),
+          input.note,
+        ),
+    both.map((card) => card.cardId),
+    both.map((card) => card.printingId),
+    /* What the sender gives comes first; none, and it is one-sided. */
+    giving.length,
   );
   if (!threadId) return { ok: false, reason: "unavailable" };
 
@@ -523,7 +554,7 @@ export async function createOffer(input: {
       turn_player_id: ownerId,
       status: "open",
       proposer_gets: gets,
-      receiver_gets: [],
+      receiver_gets: give,
       proposer_binder_ids: mine,
       receiver_binder_ids: [binderId],
       note: input.note?.trim().slice(0, 500) || null,
@@ -930,4 +961,113 @@ export async function createThreadOffer(input: {
     giving.length,
   );
   return { ok: true, offerId: data.id, threadId: conversationId, otherName };
+}
+
+/**
+ * ONE OFFER FROM AN OFFER SHEET WITH ITS "+" (2026-12-03).
+ *
+ * The founder, on the "Your offer" sheet of a Flare: "the + button
+ * should also exist on this screen - like you should be able to add
+ * cards from your binders here to offer", and then: one offer, not the
+ * Flare offer plus a second one. So when the sheet's "+" added cards,
+ * the Flare's (or hunt's) cards and yours go as a single trade offer and
+ * a single "Offer on your Flare: ..." message carrying every card.
+ *
+ * The cards they asked for are catalogue lines they asked for, so they
+ * pass `checkGive` as asked; yours must be entries in your own binders
+ * (any binder, private included, the binder itself never attached).
+ * Accepted, "We swapped" moves all of them (trade-binders.ts).
+ */
+export async function checkOwnGive(
+  viewerId: string,
+  give: OfferLine[],
+): Promise<boolean> {
+  if (give.length === 0) return true;
+  const owned = await ownedEntries(
+    viewerId,
+    give.flatMap((line) => (line.entryId ? [line.entryId] : [])),
+  );
+  return checkGive(give, quantities(owned), []).ok;
+}
+
+export async function createCardsOffer(input: {
+  viewerId: string;
+  otherId: string;
+  /** The cards they asked for that the viewer is offering. */
+  asked: { cardId: string; printingId: string | null; quantity: number }[];
+  /** Cards of the viewer's from the "+": binder entries only. */
+  give: OfferLine[];
+  note: string | null;
+}): Promise<
+  { ok: true; offerId: string; threadId: string } | { ok: false; reason: OfferFailure }
+> {
+  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
+  const { viewerId, otherId } = input;
+  if (otherId === viewerId) return { ok: false, reason: "yours" };
+  if (await blockedBetween(viewerId, otherId)) return { ok: false, reason: "blocked" };
+
+  const askedLines: OfferLine[] = input.asked.map((card) => ({
+    cardId: card.cardId,
+    printingId: card.printingId,
+    quantity: card.quantity,
+  }));
+  const owned = await ownedEntries(
+    viewerId,
+    input.give.flatMap((line) => (line.entryId ? [line.entryId] : [])),
+  );
+  const checked = checkGive(
+    [...askedLines, ...input.give],
+    quantities(owned),
+    askedLines,
+  );
+  if (!checked.ok) return { ok: false, reason: checked.reason };
+  const give = checked.lines.slice(0, OFFER_MAX_CARDS);
+  if (give.length === 0) return { ok: false, reason: "empty" };
+
+  const threadId = await pairThreadId(otherId, viewerId);
+  if (!threadId) return { ok: false, reason: "unavailable" };
+  const shown = await forTradeOnly([
+    ...new Set(
+      give.flatMap((line) => (line.entryId ? [owned.get(line.entryId)!.binderId] : [])),
+    ),
+  ]);
+  const theirsOpen = (await listBinders(otherId, viewerId)).map((binder) => binder.id);
+  const cards = picked(give, [], await cardsOfLines(give, "all"));
+  const note = input.note?.trim().slice(0, 500) || null;
+
+  const { data, error } = await getSupabaseAdmin()
+    .from("trade_offers")
+    .insert({
+      thread_id: threadId,
+      proposer_id: viewerId,
+      receiver_id: otherId,
+      turn_player_id: otherId,
+      status: "open",
+      proposer_gets: [],
+      receiver_gets: give,
+      proposer_binder_ids: shown,
+      receiver_binder_ids: theirsOpen.slice(0, 12),
+      note,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    if (!missing(error)) console.error("Could not save the offer", error);
+    return { ok: false, reason: "unavailable" };
+  }
+  /* "I have it" (2026-12-03): the cards that answer it, then yours;
+     give_count says where the line falls. */
+  const label = (card: OfferCard) =>
+    card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name;
+  const answered = cards.filter((card) => card.catalogue);
+  const extra = cards.filter((card) => !card.catalogue);
+  await sendCardsMessage(
+    viewerId,
+    otherId,
+    haveItBody(answered.map(label), extra.map(label), note),
+    [...answered, ...extra].map((card) => card.cardId),
+    [...answered, ...extra].map((card) => card.printingId),
+    answered.length,
+  );
+  return { ok: true, offerId: data.id, threadId };
 }

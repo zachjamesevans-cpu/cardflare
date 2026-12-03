@@ -126,8 +126,8 @@ describe("the five copy helpers say the same thing on both platforms", () => {
 
   it("give the exact strings", () => {
     for (const copy of [web, app]) {
-      expect(copy.reviewLabel(1)).toBe("Review offer · 1 card");
-      expect(copy.reviewLabel(3)).toBe("Review offer · 3 cards");
+      expect(copy.reviewLabel(1)).toBe("Review · 1 card");
+      expect(copy.reviewLabel(3)).toBe("Review · 3 cards");
       expect(copy.inYourOfferLine(1)).toBe("1 in your offer");
       expect(copy.inYourOfferLine(3)).toBe("3 in your offer");
       expect(copy.seeAllLabel(4)).toBe("See all 4 cards");
@@ -171,7 +171,7 @@ describe("the five copy helpers say the same thing on both platforms", () => {
 });
 
 describe("one set of words wherever a card can be offered", () => {
-  const TOGGLE = ["I have this card", "Added to your offer"];
+  const TOGGLE = ["HAVE_IT_COPY.button", "HAVE_IT_COPY.added"];
   const GONE = ["Offer this card", "Continue to offer", "Offer ${count} cards"];
 
   it("the viewer, the full list and the hunt page say the toggle the same way", () => {
@@ -204,7 +204,7 @@ describe("one set of words wherever a card can be offered", () => {
     for (const source of [webHave, WEB.sheet]) {
       expect(source).toContain("<Check ");
       expect(source.indexOf("<Check ")).toBeLessThan(
-        source.indexOf("Added to your offer"),
+        source.indexOf("HAVE_IT_COPY.added"),
       );
       expect(source).not.toContain("✓");
     }
@@ -298,7 +298,7 @@ describe("the review has a stepper and a Remove on every line", () => {
      an emptied review stays up with Send off and a line saying why. */
   it("removes a card from its full view and stays up when empty, on both", () => {
     expect(WEB.review).toContain("<OfferCardViewer");
-    expect(WEB.review).toContain("onRemove={onRemove}");
+    expect(WEB.review).toContain(": onRemove(key)");
     expect(WEB.review).toContain("{OFFER_EMPTY_LINE}");
     expect(WEB.review).not.toContain("if (lines.length === 1) close();");
     expect(APP.review).toContain("<OfferCardViewer");
@@ -306,8 +306,8 @@ describe("the review has a stepper and a Remove on every line", () => {
   });
 
   it("sums up as N cards · M copies, on both", () => {
-    expect(WEB.review).toContain("{selectionSummary(lines.length, copies)}");
-    expect(APP.review).toContain("selectionSummary(lines.length, copies)");
+    expect(WEB.review).toContain("{selectionSummary(total, copies)}");
+    expect(APP.review).toContain("selectionSummary(total, copies)");
     expect(WEB.sheet).toContain("selectionSummary(selection.count, selection.copies)");
     expect(WEB.hunt).toContain("{selectionSummary(cards, copies)}");
     expect(APP.hunt).toContain("selectionSummary(cards, copies)");

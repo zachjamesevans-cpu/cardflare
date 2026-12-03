@@ -204,6 +204,7 @@ export function FlareFeedCard({
     postId: item.postId,
     yours: item.yours || preview,
     posterId: item.playerId || null,
+    posterName: item.displayName,
   };
   /* What the menu, the offer button and the offer itself read. */
   const shape = {

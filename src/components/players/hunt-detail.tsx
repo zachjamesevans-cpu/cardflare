@@ -1,10 +1,15 @@
 "use client";
 
+import { haveItSent } from "@/lib/local/offer-message";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, Undo2 } from "lucide-react";
 
-import { useSelection, type OfferLine } from "@/components/flares/offer-review";
+import {
+  useSelection,
+  type OfferExtra,
+  type OfferLine,
+} from "@/components/flares/offer-review";
 import { Button } from "@/components/ui/button";
 import { TextInput, Textarea } from "@/components/ui/controls";
 import { reviewLabel, selectionSummary } from "@/lib/feed/offer-copy";
@@ -161,11 +166,12 @@ export function useHuntOffer(hunt: Hunt, cards: LiveHuntCard[]) {
       return card ? [card.requestId] : [];
     });
 
-  const submit = async (message: string) => {
+  const submit = async (message: string, give: OfferExtra[] = []) => {
     const outcome = await offerOnHuntAction(
       hunt.id,
       lines.map((line) => ({ requestId: line.key, quantity: line.quantity })),
       message,
+      give,
     );
     if (outcome.ok) setSent(outcome);
     return { ...outcome, refused: keysFor(outcome.refused) };
@@ -199,21 +205,20 @@ export function HuntSentLine({
       role="status"
       className="flex flex-col gap-1 rounded-[var(--radius-control)] border border-accent/40 bg-accent/5 px-3 py-2 text-sm"
     >
-      {outcome.offered > 0 && (
+      {/* "I have it", not an offer (2026-12-03): one line, the way in. */}
+      {(outcome.offered > 0 || outcome.messaged > 0) && (
         <p className="flex items-center gap-2 font-semibold text-accent">
           <Check className="size-4" aria-hidden="true" />
-          Offered {outcome.offered} {outcome.offered === 1 ? "card" : "cards"}.
-        </p>
-      )}
-      {outcome.messaged > 0 && outcome.threadId && (
-        <p className="flex items-center gap-2 font-semibold text-accent">
-          <Check className="size-4" aria-hidden="true" />
-          <Link
-            href={`/local?thread=${encodeURIComponent(outcome.threadId)}`}
-            className="hover:underline"
-          >
-            Sent to {ownerName} in Messages
-          </Link>
+          {outcome.threadId ? (
+            <Link
+              href={`/local?thread=${encodeURIComponent(outcome.threadId)}`}
+              className="hover:underline"
+            >
+              {haveItSent(ownerName)}
+            </Link>
+          ) : (
+            haveItSent(ownerName)
+          )}
         </p>
       )}
       {outcome.refused.length > 0 && (
