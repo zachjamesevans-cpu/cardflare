@@ -98,8 +98,13 @@ export const REPLAY_LABEL = "Replay the intro";
  * no em dashes, which he says "make things clearly look AI".
  */
 export const FOUNDER_NOTE_TITLE = "Thanks for being here";
+/* The opening line, set apart; then the rest, which ends on a heart drawn
+   in CardFlare green (not an emoji) and no full stop - the founder's
+   edit: "delete the second sentence... the green heart needs to be
+   cardflare green. and delete the period from the last sentence". */
+export const FOUNDER_NOTE_LEAD = "Thank you for downloading CardFlare.";
 export const FOUNDER_NOTE_BODY =
-  "Thank you for downloading CardFlare. Trading cards has brought me some of the best friendships of my life. People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further. 💚";
+  "People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further";
 export const FOUNDER_NOTE_SIGN = "Love, Zach";
 export const FOUNDER_NOTE_ROLE = "CardFlare Founder & CEO";
 export const FOUNDER_NOTE_GO = "Let's go";

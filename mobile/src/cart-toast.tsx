@@ -3,6 +3,7 @@ import { Animated, Text, View, type ViewStyle } from "react-native";
 
 import { colors, spacing } from "./theme";
 import { Tap } from "./ui";
+import { PING_LINE } from "./who-has-it-copy";
 
 /**
  * "Added Perona · Alt Art", with "View Flare (3)" beside it: what the +
@@ -85,13 +86,22 @@ export function CartToast({
           shadowOffset: { width: 0, height: 4 },
         }}
       >
-        <Text
-          numberOfLines={1}
-          style={{ flex: 1, color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}
-        >
-          {/* "Added" first, so a long name cuts off its own end, not the verb. */}
-          {`Added ${line}`}
-        </Text>
+        {/* Two lines from the first frame: what was added, and the
+            promise the want makes. The promise used to arrive a second
+            later from the server (the composer's who-has-it); it is
+            part of the add now, with its space in the toast already. */}
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text
+            numberOfLines={1}
+            style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}
+          >
+            {/* "Added" first, so a long name cuts off its own end, not the verb. */}
+            {`✓ Added ${line}`}
+          </Text>
+          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
+            {PING_LINE}
+          </Text>
+        </View>
         <Tap
           onPress={onView}
           accessibilityRole="button"

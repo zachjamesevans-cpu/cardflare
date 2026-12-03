@@ -10,6 +10,7 @@ import {
 } from "@/lib/players/ember-rules";
 import {
   FOUNDER_NOTE_BODY,
+  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_GO,
   FOUNDER_NOTE_LABEL,
   FOUNDER_NOTE_ROLE,
@@ -244,9 +245,14 @@ describe("the words", () => {
     );
     expect(WELCOME_START).toBe("Start shopping");
     expect(FOUNDER_NOTE_TITLE).toBe("Thanks for being here");
+    expect(FOUNDER_NOTE_LEAD).toBe("Thank you for downloading CardFlare.");
     expect(FOUNDER_NOTE_BODY).toBe(
-      "Thank you for downloading CardFlare. Trading cards has brought me some of the best friendships of my life. People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further. 💚",
+      "People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further",
     );
+    /* No full stop at the end, and the heart is drawn in brand green, not
+       an emoji (the founder, 2026-12-06). */
+    expect(FOUNDER_NOTE_BODY.endsWith(".")).toBe(false);
+    expect(FOUNDER_NOTE_BODY).not.toContain("💚");
     expect(FOUNDER_NOTE_SIGN).toBe("Love, Zach");
     expect(FOUNDER_NOTE_ROLE).toBe("CardFlare Founder & CEO");
     expect(FOUNDER_NOTE_GO).toBe("Let's go");
@@ -260,6 +266,7 @@ describe("the words", () => {
       welcomeBody(150),
       WELCOME_START,
       FOUNDER_NOTE_TITLE,
+      FOUNDER_NOTE_LEAD,
       FOUNDER_NOTE_BODY,
       FOUNDER_NOTE_SIGN,
       FOUNDER_NOTE_ROLE,

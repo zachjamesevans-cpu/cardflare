@@ -31,6 +31,7 @@ export const SHIPPED_ART: Record<string, string> = {
   "scene-snow": "/cosmetics/scene-snow.svg",
   "scene-falling-embers": "/cosmetics/scene-falling-embers.svg",
   "border-ice": "/cosmetics/border-ice.svg",
+  "border-lava-cracks": "/cosmetics/border-lava-cracks.svg",
 };
 
 /**

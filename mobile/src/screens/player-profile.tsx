@@ -78,6 +78,9 @@ const HEADER_TOP = 60;
  * Never their trades, their Embers or their settings. What you see of
  * them is what they see of you, minus the controls only an owner gets.
  */
+/** Under "You blocked …"; the website's BlockedProfile says the same. */
+const BLOCKED_LINE = "You won't see each other's posts or messages.";
+
 /* How long the shelf waits for its art before showing what it has. */
 const WARM_MS = 700;
 
@@ -135,7 +138,10 @@ export function PlayerProfileScreen() {
    * arrow stay, so there is always a way out.
    */
   const insets = useSafeAreaInsets();
-  const shown = profile !== null;
+  /* Declared here, used by `shown`: a hidden profile is not shown, even
+     when the profile itself is still in hand from before the block. */
+  const [hidden, setHidden] = useState<"blocked" | "gone" | null>(null);
+  const shown = profile !== null && hidden === null;
   useEffect(() => {
     navigation.setOptions({ headerShown: !shown });
   }, [shown, navigation]);
@@ -187,7 +193,6 @@ export function PlayerProfileScreen() {
    * screen offers Unblock and nothing else), and the plain not-found
    * when they blocked you, so it reads exactly as a missing player.
    */
-  const [hidden, setHidden] = useState<"blocked" | "gone" | null>(null);
   const [reload, setReload] = useState(0);
   const setBlock = async (next: boolean) => {
     setBlockError(null);
@@ -265,6 +270,65 @@ export function PlayerProfileScreen() {
     };
   }, [playerId, reload]);
 
+  if (hidden === "blocked") {
+    /*
+     * Nothing of the profile, from the top. Build 120 kept the
+     * full-screen profile's chrome (no header, content under the status
+     * bar) after a block, so slivers of the page sat past the screen's
+     * edges with Unblock below them. Now the header comes back (see
+     * `shown`), and this is a fresh, fixed-width column: their picture
+     * dimmed, one line saying what you did, one muted line, Unblock.
+     * The website's /p/[id] draws the same block.
+     */
+    const name = profile?.displayName ?? null;
+    return (
+      <View
+        style={{
+          flex: 1,
+          width: "100%",
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: gutter,
+          paddingBottom: spacing(10),
+          gap: spacing(3),
+        }}
+      >
+        {profile ? (
+          <PlayerAvatar
+            displayName={profile.displayName}
+            seed={profile.playerId}
+            avatarUrl={profile.avatarUrl}
+            size={88}
+            dimmed
+          />
+        ) : null}
+        <Text
+          numberOfLines={2}
+          style={{
+            color: colors.textPrimary,
+            fontSize: 18,
+            fontWeight: "700",
+            textAlign: "center",
+          }}
+        >
+          {name ? `You blocked ${name}` : "You blocked this player"}
+        </Text>
+        <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: "center" }}>
+          {BLOCKED_LINE}
+        </Text>
+        <View style={{ width: "100%", maxWidth: 320 }}>
+          <Button
+            label="Unblock"
+            variant="secondary"
+            onPress={() => void setBlock(false)}
+          />
+        </View>
+        <ErrorLine message={blockError} />
+      </View>
+    );
+  }
+
   if (hidden) {
     return (
       <ScrollView
@@ -275,20 +339,8 @@ export function PlayerProfileScreen() {
         }}
       >
         <Card>
-          <Body>
-            {hidden === "blocked"
-              ? "You blocked this player."
-              : "This profile is unavailable."}
-          </Body>
+          <Body>This profile is unavailable.</Body>
         </Card>
-        {hidden === "blocked" ? (
-          <Button
-            label="Unblock"
-            variant="secondary"
-            onPress={() => void setBlock(false)}
-          />
-        ) : null}
-        <ErrorLine message={blockError} />
       </ScrollView>
     );
   }

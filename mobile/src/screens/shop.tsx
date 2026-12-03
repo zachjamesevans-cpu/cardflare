@@ -252,11 +252,32 @@ export function ShopScreen() {
     return ok;
   }, []);
 
-  /** A money purchase's ending: the floor re-read when it landed. */
-  const afterMoney = async (outcome: MoneyOutcome): Promise<MoneyOutcome> => {
+  /**
+   * A money purchase's ending. Bought: owned NOW, from the server's own
+   * answer (the slugs it handed over), and the floor re-read behind it.
+   * It used to await that re-read before the sheet heard "bought", one
+   * more full shop read on top of the confirm.
+   */
+  const afterMoney = async (
+    outcome: MoneyOutcome,
+    bundleSlug?: string,
+  ): Promise<MoneyOutcome> => {
     if (outcome.kind === "bought") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      await refreshShop();
+      patchItems(outcome.slugs, { owned: true });
+      if (bundleSlug) {
+        setShop((front) =>
+          front
+            ? {
+                ...front,
+                bundles: front.bundles.map((each) =>
+                  each.slug === bundleSlug ? { ...each, owned: true } : each,
+                ),
+              }
+            : front,
+        );
+      }
+      void refreshShop();
     } else if (outcome.kind !== "cancelled") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     }
@@ -267,13 +288,22 @@ export function ShopScreen() {
     balance: shop?.balance ?? 0,
     /* An older server leaves it out, and never refused: allowed. */
     canGift: shop?.canGift ?? true,
-    buyMoney: async (item) => {
+    buyMoney: async (item, onPaid) => {
       if (!item.money || !profile?.playerId) return { kind: "unavailable" };
-      return afterMoney(await buyWithMoney(profile.playerId, { slug: item.slug }, item.money));
+      const outcome = await buyWithMoney(profile.playerId, { slug: item.slug }, item.money, onPaid);
+      /* An item already owned answers with no slugs: it is still owned. */
+      return afterMoney(
+        outcome.kind === "bought" && outcome.slugs.length === 0
+          ? { kind: "bought", slugs: [item.slug] }
+          : outcome,
+      );
     },
-    buyBundleMoney: async (bundle) => {
+    buyBundleMoney: async (bundle, onPaid) => {
       if (!bundle.money || !profile?.playerId) return { kind: "unavailable" };
-      return afterMoney(await buyWithMoney(profile.playerId, { bundle: bundle.slug }, bundle.money));
+      return afterMoney(
+        await buyWithMoney(profile.playerId, { bundle: bundle.slug }, bundle.money, onPaid),
+        bundle.slug,
+      );
     },
     buy: async (item) => {
       const { outcome } = await shopBuy(item.slug);

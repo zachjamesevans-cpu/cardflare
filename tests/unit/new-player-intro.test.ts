@@ -67,9 +67,8 @@ describe("the app's sign-up", () => {
     );
   });
 
-  it("shows no intro to somebody signing in or scanning into a store", () => {
+  it("shows no intro to somebody signing in", () => {
     expect(welcome).toContain("onSignedIn={() => done()}");
-    expect(welcome).toContain('onScan={() => done("scan")}');
   });
 
   it("creates and saves nothing in the preview", () => {

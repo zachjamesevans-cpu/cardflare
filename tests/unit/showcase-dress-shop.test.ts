@@ -89,12 +89,12 @@ describe("the Dress view", () => {
     expect(web).toContain("onBought(row, option.slug,");
     expect(web).toContain("pick(row, slug);");
     expect(app).toContain(
-      'import { BuyButtons, moneyLine, refusal } from "./shop-sheets";',
+      'import { BuyButtons, moneyLine, refusal, type BuyBusy } from "./shop-sheets";',
     );
     expect(app).toContain("onBought(row, option.slug);");
     const grid = read("mobile/src/showcase-grid.tsx");
     expect(grid).toContain("shopBuy(slug).then((result) => result.outcome)");
-    expect(grid).toContain("buyWithMoney(playerId, { slug }, money)");
+    expect(grid).toContain("buyWithMoney(playerId, { slug }, money, onPaid)");
     expect(grid).toContain("pick(row, slug);");
   });
 

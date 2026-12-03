@@ -172,24 +172,24 @@ describe("sign-up", () => {
     expect(read("mobile/src/screens/welcome.tsx")).not.toContain("{playersLine()}.");
   });
 
-  it("keeps the app's splash to the wordmark, one line and three ways in", () => {
+  it("keeps the app's splash to the wordmark, one line and two ways in", () => {
     const welcome = read("mobile/src/screens/welcome.tsx");
     const splash = welcome.slice(welcome.indexOf("function Splash("));
     expect(splash).toContain("Find your cards. Trade in person.");
     expect(splash).toContain('<Button label="Create account" onPress={onCreate} />');
     expect(splash).toContain("Have an account?");
-    expect(splash).toContain("At a store? Scan the code");
     for (const gone of [
       "Browse without an account",
       "Built for collectors, not marketplaces.",
       "Meet nearby.",
       'label="I already have an account"',
+      /* The founder (2026-12-02): "delete the 'at a store, scan the
+         code' text. it's redundant now". welcome-wall.test.ts too. */
+      "At a store? Scan the code",
+      "onScan",
     ]) {
       expect(splash).not.toContain(gone);
     }
-    /* The guest door opens the scanner. */
-    expect(welcome).toContain('onScan={() => done("scan")}');
-    expect(read("mobile/App.tsx")).toContain('go("Scan");');
   });
 });
 
@@ -265,7 +265,7 @@ describe("App Review readiness", () => {
     expect(app).toContain("startProSync()");
     const pro = read("mobile/src/pro.ts");
     const confirm = pro.slice(pro.indexOf("async function confirmAll"));
-    expect(confirm).toContain("await syncApplePurchase(original)");
+    expect(confirm).toContain("await syncApplePurchase(\n        original,");
     expect(confirm).toContain("finishTransaction({ purchase, isConsumable: false })");
     expect(confirm).toContain('caught.code === "claimed"');
   });

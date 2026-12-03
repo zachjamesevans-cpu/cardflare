@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
 import {
+  appleEnvironmentHint,
   isAppleConfigured,
   lookUpAppleSubscription,
   sandboxMayEntitle,
@@ -32,6 +33,8 @@ export const dynamic = "force-dynamic";
 
 const schema = z.object({
   originalTransactionId: z.string().trim().min(1).max(64),
+  /* StoreKit's environment: which of Apple's hosts to ask first. */
+  environment: z.string().max(32).optional(),
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -52,7 +55,10 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "not-configured" }, { status: 503 });
   }
 
-  const lookup = await lookUpAppleSubscription(parsed.data.originalTransactionId);
+  const lookup = await lookUpAppleSubscription(
+    parsed.data.originalTransactionId,
+    appleEnvironmentHint(parsed.data.environment),
+  );
   if (lookup.outcome === "not-configured") {
     return Response.json({ error: "not-configured" }, { status: 503 });
   }

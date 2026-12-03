@@ -153,7 +153,7 @@ describe("buying with money", () => {
   });
 
   it("believes Apple's server about the payment, and grants each transaction once", () => {
-    expect(purchases).toContain("lookUpAppleTransaction(transactionId)");
+    expect(purchases).toContain("lookUpAppleTransaction(transactionId, prefer)");
     expect(purchases).toContain("transaction.appAccountToken !== playerId");
     expect(purchases).toContain("transaction.bundleId !== APPLE_BUNDLE_ID");
     expect(purchases).toContain("sandboxMayEntitle(playerId)");

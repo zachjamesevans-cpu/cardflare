@@ -1438,6 +1438,90 @@ html[data-backdrop="black"] {
 }
 
 /*
+ * The front door's wall of cards (components/onboarding/welcome-wall.tsx).
+ * A stage wider and taller than the window, tilted, with four rows that
+ * fill its height; each row's track holds three copies of the row and
+ * slides by one, so it loops without a seam. Odd rows run the other way.
+ * Invisible until every card has decoded, then the whole wall fades in
+ * and frosts over at once - never one card at a time.
+ */
+@keyframes cf-wall-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(calc(-100% / 3), 0, 0);
+  }
+}
+
+.cf-wall {
+  opacity: 0;
+  transition: opacity 420ms ease-out;
+}
+
+.cf-wall[data-ready] {
+  opacity: 1;
+}
+
+.cf-wall-stage {
+  --cf-wall-gap: 14px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(100vw + 15vh + 40px);
+  height: calc(100vh + 15vw + 40px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--cf-wall-gap);
+  transform: translate(-50%, -50%) rotate(-8deg);
+}
+
+.cf-wall-track {
+  display: flex;
+  width: max-content;
+  animation: cf-wall-drift linear infinite;
+  will-change: transform;
+}
+
+.cf-wall-track[data-reverse] {
+  animation-direction: reverse;
+}
+
+.cf-wall-card {
+  /* Four rows and their gaps fill the stage's height. */
+  height: calc((100vh + 15vw + 40px) / 4 - var(--cf-wall-gap));
+  width: auto;
+  aspect-ratio: 63 / 88;
+  margin-right: var(--cf-wall-gap);
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 5%/3.6%;
+}
+
+.cf-wall-frost {
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+  transition:
+    backdrop-filter 700ms ease 200ms,
+    -webkit-backdrop-filter 700ms ease 200ms,
+    background-color 700ms ease 200ms;
+}
+
+.cf-wall[data-ready] .cf-wall-frost {
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+  background-color: --alpha(var(--color-canvas) / 40%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-wall-track {
+    animation: none;
+    transform: translate3d(-12%, 0, 0);
+  }
+}
+
+/*
  * A card opened over the page (card-modal.tsx): the sheet springs up from
  * the bottom on iOS's own curve (into the middle on a wide screen), the
  * blur fades in behind it, and both run backwards to close.
@@ -1506,6 +1590,16 @@ html[data-backdrop="black"] {
 }
 .cf-sheet-backdrop-out {
   animation: cf-fade-out 220ms ease-in both;
+}
+/* Something arriving in space already kept for it: the Flare's "who
+   has it" line, a price chart replacing its placeholder. */
+.cf-fade-in {
+  animation: cf-fade-in 240ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-fade-in {
+    animation-duration: 1ms;
+  }
 }
 
 @media (min-width: 640px) {

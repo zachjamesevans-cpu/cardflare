@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import {
   chartDate,
@@ -64,6 +64,8 @@ export function PriceChart({
   } | null>(null);
   const [touched, setTouched] = useState<number | null>(null);
   const history = loaded?.cardId === cardId ? loaded.history : null;
+  /* The fill's gradient, named per chart: two on a page must not share. */
+  const fillId = `price-fill-${useId().replace(/:/g, "")}`;
 
   useEffect(() => {
     let live = true;
@@ -91,9 +93,34 @@ export function PriceChart({
   return (
     <div className="flex flex-col gap-2">
       {loading ? (
-        <span className="h-[72px] w-full animate-pulse rounded-md bg-elevated" />
+        /*
+         * The chart's own space, in the card's colours, while the history
+         * is on its way: a faint flat line where the price will run, and
+         * the date row held empty. It used to be a pulsing elevated block,
+         * which read as a black square behind the chart for a moment
+         * before every card's line. The app's placeholder is the same.
+         */
+        <div className="flex flex-col gap-1" aria-hidden="true">
+          <div className="h-[72px] w-full text-border">
+            <svg
+              viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+              preserveAspectRatio="none"
+              className="size-full"
+            >
+              <path
+                d={`M4 ${HEIGHT * 0.62} L${WIDTH - 4} ${HEIGHT * 0.62}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          </div>
+          <p className="text-xs">&nbsp;</p>
+        </div>
       ) : drawn ? (
-        <div className="flex flex-col gap-1">
+        <div className="cf-fade-in flex flex-col gap-1">
           <div
             className={cn(
               "relative h-[72px] w-full",
@@ -116,10 +143,15 @@ export function PriceChart({
               className="size-full overflow-visible"
               aria-hidden="true"
             >
+              <defs>
+                <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="currentColor" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
+                </linearGradient>
+              </defs>
               <path
                 d={`${path} L${WIDTH} ${HEIGHT} L0 ${HEIGHT} Z`}
-                fill="currentColor"
-                opacity={0.1}
+                fill={`url(#${fillId})`}
               />
               <path
                 d={path}
@@ -127,6 +159,7 @@ export function PriceChart({
                 stroke="currentColor"
                 strokeWidth={2}
                 strokeLinejoin="round"
+                strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
@@ -137,11 +170,18 @@ export function PriceChart({
               />
             )}
           </div>
-          <p className="text-center text-xs text-text-muted tabular-nums">
-            {at
-              ? `${chartDate(at.date)} · ${formatPrice(at.market, currency)}`
-              : `${chartDate(points[0].date)} – ${chartDate(points[points.length - 1].date)}`}
-          </p>
+          {/* The period's ends at its ends; a finger or pointer on the
+              line reads that day in the middle instead. */}
+          {at ? (
+            <p className="text-center text-xs text-text-muted tabular-nums">
+              {`${chartDate(at.date)} · ${formatPrice(at.market, currency)}`}
+            </p>
+          ) : (
+            <p className="flex justify-between text-xs text-text-muted tabular-nums">
+              <span>{chartDate(points[0].date)}</span>
+              <span>{chartDate(points[points.length - 1].date)}</span>
+            </p>
+          )}
         </div>
       ) : null}
       <div

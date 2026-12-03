@@ -6,6 +6,7 @@ import { Logo } from "@/components/brand/logo";
 import { PasswordSignInForm } from "@/components/auth/password-sign-in-form";
 import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { SignInForm } from "@/components/auth/sign-in-form";
+import { WelcomeWall } from "@/components/onboarding/welcome-wall";
 import { safeNextPath, signedInHome } from "@/lib/auth/redirect";
 import { getViewer } from "@/lib/auth/session";
 import { SITE } from "@/lib/site";
@@ -62,65 +63,69 @@ export default async function LoginPage(props: {
   }
 
   return (
-    <main
-      id="main"
-      className="flex min-h-dvh flex-col items-center justify-center gap-8 px-5 py-16"
-    >
-      <Link href="/" aria-label={`${SITE.name} home`}>
-        <Logo size={40} priority />
-      </Link>
+    <>
+      {/* The same wall of cards as sign-up, frosted behind the form. */}
+      <WelcomeWall />
+      <main
+        id="main"
+        className="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-8 px-5 py-16"
+      >
+        <Link href="/" aria-label={`${SITE.name} home`}>
+          <Logo size={40} priority />
+        </Link>
 
-      <div className="flex w-full max-w-md flex-col gap-5">
-        <div className="flex flex-col gap-2 text-center">
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary">
-            Sign in to {SITE.name}
-          </h1>
-          <p className="text-text-secondary">
-            Players, stores and vendors all sign in here.
-          </p>
-        </div>
-
-        {error && (
-          <p
-            role="alert"
-            className="rounded-[var(--radius-control)] border border-warning/40 bg-warning/10 px-4 py-3 text-center text-sm text-warning"
-          >
-            {error}
-          </p>
-        )}
-
-        {/* Nothing at all unless a provider is actually configured. */}
-        <ProviderButtons next={next} />
-
-        <PasswordSignInForm next={next} />
-
-        <p className="text-center text-sm text-text-muted">
-          New to cardflare?{" "}
-          <Link href="/signup" className="text-accent hover:underline">
-            Create an account
-          </Link>
-        </p>
-
-        {/*
-         * The emailed link is still here, and still matters: it is how someone
-         * who has never set a password gets in the first time, and how anyone
-         * away from their password manager gets in at all. Behind a native
-         * <details> so it stays out of the way without needing any JavaScript
-         * to open.
-         */}
-        <details className="rounded-[var(--radius-panel)] border border-border bg-surface px-6 py-4">
-          <summary className="cursor-pointer list-none text-sm font-medium text-text-secondary marker:content-none hover:text-text-primary">
-            <span className="underline underline-offset-4">
-              Email me a sign-in link instead
-            </span>
-          </summary>
-
-          <div className="pt-5">
-            <SignInForm next={next} />
+        <div className="flex w-full max-w-md flex-col gap-5">
+          <div className="flex flex-col gap-2 text-center">
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+              Sign in to {SITE.name}
+            </h1>
+            <p className="text-text-secondary">
+              Players, stores and vendors all sign in here.
+            </p>
           </div>
-        </details>
-      </div>
-    </main>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-[var(--radius-control)] border border-warning/40 bg-warning/10 px-4 py-3 text-center text-sm text-warning"
+            >
+              {error}
+            </p>
+          )}
+
+          {/* Nothing at all unless a provider is actually configured. */}
+          <ProviderButtons next={next} />
+
+          <PasswordSignInForm next={next} />
+
+          <p className="text-center text-sm text-text-muted">
+            New to cardflare?{" "}
+            <Link href="/signup" className="text-accent hover:underline">
+              Create an account
+            </Link>
+          </p>
+
+          {/*
+           * The emailed link is still here, and still matters: it is how someone
+           * who has never set a password gets in the first time, and how anyone
+           * away from their password manager gets in at all. Behind a native
+           * <details> so it stays out of the way without needing any JavaScript
+           * to open.
+           */}
+          <details className="rounded-[var(--radius-panel)] border border-border bg-surface px-6 py-4">
+            <summary className="cursor-pointer list-none text-sm font-medium text-text-secondary marker:content-none hover:text-text-primary">
+              <span className="underline underline-offset-4">
+                Email me a sign-in link instead
+              </span>
+            </summary>
+
+            <div className="pt-5">
+              <SignInForm next={next} />
+            </div>
+          </details>
+        </div>
+      </main>
+    </>
   );
 }
 
