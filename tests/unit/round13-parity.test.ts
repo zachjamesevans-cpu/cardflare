@@ -70,7 +70,7 @@ const appHave = between(
  * that's always present. It doesn't do anything."
  */
 const GONE = ["Have this card?", "Add it to your offer.", "+ Add another card"];
-const CTA = ["I have this card", "Added to your offer"];
+const CTA = ["HAVE_IT_COPY.button", "HAVE_IT_COPY.added"];
 /* Round 16: the tray's words come from reviewLabel in offer-copy. */
 const TRAY = "reviewLabel(";
 
@@ -87,14 +87,14 @@ describe("the viewer builds an offer in the same words on both platforms", () =>
       expect(zoom, name).toContain(TRAY);
       /* "Somebody already offered. You can too." stays as a fact about
          the card, on the one card somebody else already answered. */
-      expect(zoom, name).toContain("Somebody already offered. You can too.");
+      expect(zoom, name).toContain("Somebody else has it too. You can still say so.");
     }
   });
 
   it("draws the check as an icon before the words, never a typed character", () => {
     expect(webHave).toContain("<Check ");
     expect(webHave.indexOf("<Check ")).toBeLessThan(
-      webHave.indexOf("Added to your offer"),
+      webHave.indexOf("HAVE_IT_COPY.added"),
     );
     expect(webHave).not.toContain("✓");
     expect(appHave).toContain("checkmark");
@@ -106,8 +106,8 @@ describe("the viewer builds an offer in the same words on both platforms", () =>
     const webCopy = await import("@/lib/feed/offer-copy");
     const appCopy = await import("../../mobile/src/offer-copy");
     for (const copy of [webCopy, appCopy]) {
-      expect(copy.reviewLabel(1)).toBe("Review offer · 1 card");
-      expect(copy.reviewLabel(3)).toBe("Review offer · 3 cards");
+      expect(copy.reviewLabel(1)).toBe("Review · 1 card");
+      expect(copy.reviewLabel(3)).toBe("Review · 3 cards");
     }
   });
 
@@ -115,7 +115,7 @@ describe("the viewer builds an offer in the same words on both platforms", () =>
     for (const have of [webHave, appHave]) {
       /* JSX text wraps where the formatter likes; the sentence is one. */
       expect(have).toMatch(/This one already\s+traded\./);
-      expect(have).toContain("You offered this.");
+      expect(have).toMatch(/haveItSent\(|offeredStrip\(/);
       expect(have).toContain("It’s in your messages with them.");
     }
   });

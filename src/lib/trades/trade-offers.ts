@@ -8,7 +8,7 @@ import { blockedBetween } from "@/lib/players/safety";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { listBinders } from "@/lib/binder/binder";
 import { conversationIdFor, pairThreadId } from "@/lib/local/pairs";
-import { binderOfferBody } from "@/lib/binder/offer-copy";
+import { haveItBody } from "@/lib/local/offer-message";
 import {
   catalogueKey,
   checkGive,
@@ -993,8 +993,6 @@ export async function checkOwnGive(
 export async function createCardsOffer(input: {
   viewerId: string;
   otherId: string;
-  /** What the offer is on: "Flare", or a hunt's "Bonney hunt". */
-  label: string;
   /** The cards they asked for that the viewer is offering. */
   asked: { cardId: string; printingId: string | null; quantity: number }[];
   /** Cards of the viewer's from the "+": binder entries only. */
@@ -1057,16 +1055,19 @@ export async function createCardsOffer(input: {
     if (!missing(error)) console.error("Could not save the offer", error);
     return { ok: false, reason: "unavailable" };
   }
+  /* "I have it" (2026-12-03): the cards that answer it, then yours;
+     give_count says where the line falls. */
+  const label = (card: OfferCard) =>
+    card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name;
+  const answered = cards.filter((card) => card.catalogue);
+  const extra = cards.filter((card) => !card.catalogue);
   await sendCardsMessage(
     viewerId,
     otherId,
-    binderOfferBody(
-      input.label,
-      cards.map((card) => ({ name: card.name, quantity: card.quantity })),
-      note,
-    ),
-    cards.map((card) => card.cardId),
-    cards.map((card) => card.printingId),
+    haveItBody(answered.map(label), extra.map(label), note),
+    [...answered, ...extra].map((card) => card.cardId),
+    [...answered, ...extra].map((card) => card.printingId),
+    answered.length,
   );
   return { ok: true, offerId: data.id, threadId };
 }

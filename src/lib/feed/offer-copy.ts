@@ -55,9 +55,10 @@ export function offeredLine(cards: { name: string; quantity: number }[]): string
  * `tests/unit/round16-parity.test.ts` runs both.
  */
 
-/** "Review offer · 1 card" / "Review offer · 3 cards". The dot is U+00B7. */
+/** "Review · 1 card" / "Review · 3 cards". The dot is U+00B7. */
 export function reviewLabel(count: number): string {
-  return `Review offer · ${count} ${count === 1 ? "card" : "cards"}`;
+  /* "I have it", not an offer (2026-12-03): "Review · 3 cards". */
+  return `Review · ${count} ${count === 1 ? "card" : "cards"}`;
 }
 
 /**

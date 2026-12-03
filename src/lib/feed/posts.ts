@@ -2,9 +2,9 @@ import "server-only";
 
 import { cardFacts } from "./repository";
 
-import { binderOfferBody } from "@/lib/binder/offer-copy";
 import { slabOf, type Slab } from "@/lib/flares/slab";
 import { sendCardsMessage } from "@/lib/local/threads";
+import { haveItBody } from "@/lib/local/offer-message";
 import { checkOwnGive, createCardsOffer } from "@/lib/trades/trade-offers";
 import type { OfferLine } from "@/lib/trades/offer-lines";
 import { huntStartPosts } from "@/lib/feed/hunt-starts";
@@ -1128,7 +1128,6 @@ export async function offerItems(
     const combined = await createCardsOffer({
       viewerId: playerId,
       otherId: context.ownerPlayerId,
-      label: "Flare",
       asked,
       give,
       note,
@@ -1144,7 +1143,14 @@ export async function offerItems(
     ? await sendCardsMessage(
         playerId,
         context.ownerPlayerId,
-        binderOfferBody("Flare", named, note),
+        /* "I have it", not an offer (2026-12-03). */
+        haveItBody(
+          named.map((card) =>
+            card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name,
+          ),
+          [],
+          note,
+        ),
         sent.flatMap((item) => {
           const flare = flareOf(item.flareId);
           return flare ? [flare.cardId] : [];

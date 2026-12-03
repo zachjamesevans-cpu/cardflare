@@ -384,14 +384,14 @@ describe("the hunt page: the open binder", () => {
     expect(web.detail).toContain("offerOnHuntAction(");
     expect(web.detail).toContain("reviewLabel(");
     /* The words are the viewer's. */
-    expect(web.zoom).toContain("I have this card");
-    expect(web.zoom).toContain("Added to your offer");
+    expect(web.zoom).toContain("HAVE_IT_COPY.button");
+    expect(web.zoom).toContain("HAVE_IT_COPY.added");
     expect(app.binder).toContain("haveFor(card)");
     expect(app.binder).toContain('state: "open"');
     expect(app.binder).toContain("offerOnHunt(");
     expect(app.binder).toContain("<HuntOfferFooter");
-    expect(app.zoom).toContain("I have this card");
-    expect(app.zoom).toContain("Added to your offer");
+    expect(app.zoom).toContain("HAVE_IT_COPY.button");
+    expect(app.zoom).toContain("HAVE_IT_COPY.added");
   });
 });
 

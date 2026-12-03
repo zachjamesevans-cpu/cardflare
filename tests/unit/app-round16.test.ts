@@ -58,9 +58,9 @@ const have = between(src.zoom, "function ZoomHaveForm(", "export function CardIm
 
 describe("the copy helpers say the pinned strings", () => {
   it("reviewLabel counts cards with a middle dot", () => {
-    expect(app.reviewLabel(1)).toBe("Review offer · 1 card");
-    expect(app.reviewLabel(3)).toBe("Review offer · 3 cards");
-    expect(app.reviewLabel(0)).toBe("Review offer · 0 cards");
+    expect(app.reviewLabel(1)).toBe("Review · 1 card");
+    expect(app.reviewLabel(3)).toBe("Review · 3 cards");
+    expect(app.reviewLabel(0)).toBe("Review · 0 cards");
   });
 
   it("inYourOfferLine and seeAllLabel", () => {
@@ -233,7 +233,7 @@ describe("the review has a stepper and a Remove on every line", () => {
 });
 
 describe("one set of words wherever a card can be offered", () => {
-  const TOGGLE = ["I have this card", "Added to your offer"];
+  const TOGGLE = ["HAVE_IT_COPY.button", "HAVE_IT_COPY.added"];
   const GONE = ["Offer this card", "Continue to offer", "Unselect ", "`Offer ${card"];
 
   it("the viewer, the full list and the hunt page say the same thing", () => {
@@ -432,8 +432,8 @@ describe("the offer rows are one shape: art left, one column right", () => {
           "printingLabel(card.printingLabel)",
           '{" · "}',
           "wantsLine(copiesOf(card), remaining)",
-          "You offered this",
-          "I have this card",
+          "HAVE_IT_COPY.sentTag",
+          "HAVE_IT_COPY.button",
           '<View style={{ alignSelf: "flex-start" }}>',
           "<Stepper",
         ]),

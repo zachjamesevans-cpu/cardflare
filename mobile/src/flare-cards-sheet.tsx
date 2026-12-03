@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { HAVE_IT_COPY } from "./offer-message";
 import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -308,7 +309,7 @@ export function FlareCardsSheet({
                         </Text>
                         {card.youOffered ? (
                           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                            You offered this
+                            {HAVE_IT_COPY.sentTag}
                           </Text>
                         ) : null}
                         {can ? (
@@ -354,7 +355,7 @@ export function FlareCardsSheet({
                                   fontWeight: "700",
                                 }}
                               >
-                                {count > 0 ? "Added to your offer" : "I have this card"}
+                                {count > 0 ? HAVE_IT_COPY.added : HAVE_IT_COPY.button}
                               </Text>
                             </Tap>
                             {/* Under it, left-aligned. Always here, disabled

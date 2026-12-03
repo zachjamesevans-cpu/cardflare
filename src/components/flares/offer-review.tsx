@@ -11,7 +11,14 @@ import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { OfferCardViewer } from "@/components/flares/offer-card-viewer";
 import { CardPickerSheet, type ChatPick } from "@/components/local/chat-cards";
 import { CHAT_CARDS_COPY, CHAT_CARDS_MAX } from "@/lib/local/chat-cards-copy";
-import { OFFER_EMPTY_LINE } from "@/lib/local/offer-message";
+import {
+  HAVE_IT_COPY,
+  haveItSend,
+  haveItSent,
+  haveItTitle,
+  OFFER_EMPTY_LINE,
+  shortList,
+} from "@/lib/local/offer-message";
 import { selectionSummary } from "@/lib/feed/offer-copy";
 import { MAX_OFFER_MESSAGE } from "@/lib/matching/schema";
 
@@ -117,11 +124,12 @@ export function OfferReview({
   onRemove,
   onSubmit,
   onSent,
-  sendLabel = "Send offer",
+  sendLabel,
   notePlaceholder = "Where to find you, or what you would take for them",
   noteMax = MAX_OFFER_MESSAGE,
   closeOnSent = false,
   addFromBinders = false,
+  toName = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -135,6 +143,12 @@ export function OfferReview({
   onSent: () => void;
   /** The send button's word. A binder's offer says its own. */
   sendLabel?: string;
+  /**
+   * Whom it goes to (2026-12-03): a Flare's or a hunt's review speaks
+   * "I have it", "Let Maya know" and "Send to Maya". A binder's hands in
+   * its own `sendLabel` and stays an offer.
+   */
+  toName?: string | null;
   /** What the empty message field suggests. */
   notePlaceholder?: string;
   /** The message's limit. */
@@ -154,6 +168,8 @@ export function OfferReview({
    */
   addFromBinders?: boolean;
 }) {
+  /* A Flare's or a hunt's review: "I have it", not an offer. */
+  const haveIt = sendLabel === undefined;
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ offered: number; refused: string[] } | null>(null);
@@ -228,7 +244,19 @@ export function OfferReview({
     <Sheet
       open={open}
       onClose={close}
-      title={sent ? "Offer sent" : "Review your offer"}
+      title={
+        haveIt
+          ? sent
+            ? toName
+              ? haveItSent(toName)
+              : "Sent"
+            : toName
+              ? haveItTitle(toName)
+              : HAVE_IT_COPY.button
+          : sent
+            ? "Offer sent"
+            : "Review your offer"
+      }
       footer={
         sent ? (
           <Button type="button" onClick={close} className="w-full">
@@ -247,7 +275,9 @@ export function OfferReview({
               disabled={pending || lines.length === 0}
               className="w-full"
             >
-              {pending ? "Sending…" : sendLabel}
+              {pending
+                ? "Sending…"
+                : (sendLabel ?? (toName ? haveItSend(toName) : "Send"))}
             </Button>
           </div>
         )
@@ -267,9 +297,11 @@ export function OfferReview({
               {sent.refused.length === 1 ? "that one" : "those"} did not go.
             </p>
           )}
-          <p className="text-sm text-text-secondary">
-            Your name is on the offer. Keep an eye on your messages.
-          </p>
+          {!haveIt && (
+            <p className="text-sm text-text-secondary">
+              Your name is on the offer. Keep an eye on your messages.
+            </p>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -280,6 +312,12 @@ export function OfferReview({
            * the cards; a click opens the full view, where the count is
            * raised and a card is taken out. The app draws the same row.
            */}
+          {/* "Also have": the cards the "+" added, named over the row. */}
+          {extras.length > 0 && (
+            <p className="text-sm text-text-secondary">
+              {HAVE_IT_COPY.alsoHave}: {shortList(extras.map((card) => card.name))}
+            </p>
+          )}
           {total > 0 || addFromBinders ? (
             <div className="-mx-4 flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 [&::-webkit-scrollbar]:hidden">
               {lines.map((line, index) => (

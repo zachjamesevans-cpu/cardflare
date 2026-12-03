@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HAVE_IT_COPY } from "./offer-message";
 import { ScrollView, Text, View } from "react-native";
 
 import { setCardNote, setCardSlab, type FeedCard } from "./api";
@@ -209,7 +210,7 @@ export function FlareCardSlide({
         ) : null}
         {card.youOffered ? (
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-            You offered this
+            {HAVE_IT_COPY.sentTag}
           </Text>
         ) : card.state === "offered" ? (
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>

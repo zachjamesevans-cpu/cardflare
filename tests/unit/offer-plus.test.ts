@@ -222,7 +222,7 @@ describe("demo mode", async () => {
     expect((thread().offers?.length ?? 0) - offersBefore).toBe(1);
     const sent = thread().messages.at(-1)!;
     expect(sent.yours).toBe(true);
-    expect(sent.body).toBe(`Offer on your Flare: ${flare.cardName}, Neheb.`);
+    expect(sent.body).toBe(`I have it: ${flare.cardName}. Also: Neheb.`);
     expect(sent.cards?.map((card) => card.name)).toEqual([flare.cardName, "Neheb"]);
     expect(thread().offers?.[0]?.youGive.map((card) => card.name)).toEqual([
       flare.cardName,

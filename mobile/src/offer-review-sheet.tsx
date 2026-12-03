@@ -21,7 +21,15 @@ import {
 import { cardsLabel, printingLabel } from "./flare-copy";
 import { offerFailureMessage, selectionSummary } from "./offer-copy";
 import { CardRail, STRIP_TILE } from "./flare-deck-pager";
-import { OFFER_EMPTY_LINE, REMOVE_FROM_OFFER } from "./offer-message";
+import {
+  HAVE_IT_COPY,
+  haveItSend,
+  haveItSent,
+  haveItTitle,
+  OFFER_EMPTY_LINE,
+  shortList,
+  REMOVE_FROM_OFFER,
+} from "./offer-message";
 import { QuantityBadge } from "./quantity-badge";
 import { lineOf, noteFaces } from "./chat-pick";
 import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
@@ -85,7 +93,7 @@ export function OfferReviewSheet({
   onClose,
   onBack,
   send,
-  sendLabel = "Send offer",
+  sendLabel,
   notePlaceholder = "A note, like where you will be (optional)",
   failure = offerErrorMessage,
   addFromBinders = false,
@@ -137,6 +145,12 @@ export function OfferReviewSheet({
   /* The card open in the full view, by its place in the row. */
   const [viewing, setViewing] = useState<number | null>(null);
 
+  /*
+   * A Flare's sheet speaks "I have it" (2026-12-03): "Let Maya know",
+   * "Send to Maya". A binder's hands in its own send label and stays an
+   * offer.
+   */
+  const haveIt = sendLabel === undefined;
   const nameOf = (flareId: string) =>
     lines.find((line) => line.flareId === flareId)?.name ?? "one card";
   /* The cards the "+" added from your binders. */
@@ -169,10 +183,14 @@ export function OfferReviewSheet({
       }
       offered += extras.length;
       more.clear();
+      /* "I have it" on a Flare (2026-12-03); a binder's is an offer. */
+      const said = haveIt ? `${haveItSent(posterName)}.` : `Offered ${cardsLabel(offered)}.`;
       setOutcome(
         refused.length > 0
-          ? `Offered ${cardsLabel(offered)}. Not taken: ${refused.map(nameOf).join(", ")}.`
-          : `Offered ${cardsLabel(offered)}. ${posterName} can see your name.`,
+          ? `${said} Not taken: ${refused.map(nameOf).join(", ")}.`
+          : haveIt
+            ? said
+            : `${said} ${posterName} can see your name.`,
       );
       onSent({ offered, refused });
     } catch (caught) {
@@ -214,7 +232,9 @@ export function OfferReviewSheet({
                 gap: spacing(2),
               }}
             >
-              <Title>{outcome ? "Sent" : "Your offer"}</Title>
+              <Title>
+                {outcome ? "Sent" : haveIt ? haveItTitle(posterName) : "Your offer"}
+              </Title>
               <SheetClose onPress={onClose} />
             </View>
 
@@ -237,6 +257,12 @@ export function OfferReviewSheet({
                  * the full view, where the count is raised and a card is
                  * taken out.
                  */}
+                {/* "Also have": the cards the "+" added, named over the row. */}
+                {extras.length > 0 ? (
+                  <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+                    {`${HAVE_IT_COPY.alsoHave}: ${shortList(extras.map((card) => card.name))}`}
+                  </Text>
+                ) : null}
                 {total > 0 || addFromBinders ? (
                   <CardRail bleed={spacing(4)}>
                     {lines.map((line, index) => (
@@ -354,7 +380,7 @@ export function OfferReviewSheet({
                       not look disabled on its own. */}
                   <View style={{ flex: 1, opacity: lines.length === 0 ? 0.4 : 1 }}>
                     <AsyncButton
-                      label={sendLabel}
+                      label={sendLabel ?? haveItSend(posterName)}
                       pendingLabel="Sending…"
                       disabled={lines.length === 0}
                       onPress={submit}

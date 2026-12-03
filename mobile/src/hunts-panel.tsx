@@ -27,7 +27,13 @@ import { reviewLabel, selectionSummary } from "./offer-copy";
 import { RemoteImage } from "./remote-image";
 import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
 import { lineOf, noteFaces } from "./chat-pick";
-import { REMOVE_FROM_OFFER } from "./offer-message";
+import {
+  HAVE_IT_COPY,
+  haveItSend,
+  haveItSent,
+  haveItTitle,
+  REMOVE_FROM_OFFER,
+} from "./offer-message";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
 import {
@@ -632,7 +638,7 @@ export function HuntOfferReview({
               maxHeight: "85%",
             }}
           >
-            <Title>Your offer</Title>
+            <Title>{haveItTitle(ownerName)}</Title>
             <ScrollView
               style={{ flexGrow: 0 }}
               contentContainerStyle={{ gap: spacing(2) }}
@@ -727,6 +733,9 @@ export function HuntOfferReview({
               })}
             </ScrollView>
             {/* The "+": cards from your binders, added to the offer. */}
+            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700" }}>
+              {HAVE_IT_COPY.alsoHave}
+            </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -761,7 +770,7 @@ export function HuntOfferReview({
             <View style={{ flexDirection: "row", gap: spacing(2) }}>
               <View style={{ flex: 1 }}>
                 <AsyncButton
-                  label="Send offer"
+                  label={haveItSend(ownerName)}
                   pendingLabel="Sending…"
                   onPress={send}
                 />
@@ -814,9 +823,9 @@ export function huntOfferSentLine(
   ownerName: string,
 ): { text: string; threadId: string | null } {
   const parts: string[] = [];
-  if (outcome.offered > 0) parts.push(`Offered ${cardsLabel(outcome.offered)}.`);
-  if (outcome.messaged > 0 && outcome.threadId) {
-    parts.push(`Sent to ${ownerName} in Messages.`);
+  /* "I have it", not an offer (2026-12-03). */
+  if (outcome.offered > 0 || (outcome.messaged > 0 && outcome.threadId)) {
+    parts.push(`${haveItSent(ownerName)}.`);
   }
   if (outcome.refused.length > 0) {
     parts.push(`Not taken: ${outcome.refused.join(", ")}.`);

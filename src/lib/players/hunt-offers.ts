@@ -200,7 +200,6 @@ export async function offerOnHunt(
     const combined = await createCardsOffer({
       viewerId: player.id,
       otherId: hunt.player_id,
-      label: `${hunt.name} hunt`,
       asked,
       give,
       note: note || null,

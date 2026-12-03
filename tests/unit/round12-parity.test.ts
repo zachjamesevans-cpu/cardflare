@@ -88,9 +88,9 @@ describe("the verb is Offer wherever a hand goes up on a post", () => {
        offer; the review sends it), so the button by count and
        "Offering…" live on the review now. The strip is the zoom's. */
     for (const zoom of [web.zoom, app.zoom]) {
-      expect(zoom).toContain("You offered this.");
+      expect(zoom).toMatch(/haveItSent\(|offeredStrip\(/);
       expect(zoom).toContain("They can see your name, so keep an eye out.");
-      expect(zoom).toContain("Somebody already offered. You can too.");
+      expect(zoom).toContain("Somebody else has it too. You can still say so.");
       expect(zoom).not.toContain("in their room");
     }
   });
@@ -99,8 +99,8 @@ describe("the verb is Offer wherever a hand goes up on a post", () => {
     /* Round 16: the viewer's words everywhere a card can be offered.
        "Offer this card" and "Continue to offer" are gone. */
     for (const source of [web.sheet, app.sheet]) {
-      expect(source).toContain("I have this card");
-      expect(source).toContain("Added to your offer");
+      expect(source).toContain("HAVE_IT_COPY.button");
+      expect(source).toContain("HAVE_IT_COPY.added");
     }
     /* The hunt page opens a pocket in the viewer and hands it the
        offer block, so the words there are the viewer's own. */
@@ -122,7 +122,7 @@ describe("the verb is Offer wherever a hand goes up on a post", () => {
        carries the line; the website's single-card face is SingleFlare in
        the carousel file since round 14, so it flips at once too. */
     for (const source of [web.sheet, web.carousel, app.sheet, app.pager]) {
-      expect(source).toContain("You offered this");
+      expect(source).toMatch(/HAVE_IT_COPY\.sentTag|haveItSent\(|offeredStrip\(/);
     }
   });
 

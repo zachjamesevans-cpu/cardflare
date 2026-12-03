@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { HAVE_IT_COPY } from "../offer-message";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -2645,7 +2646,7 @@ function FlareRow({
             call. The match badge above stays a hint, not a permission. */}
         {!mine && !offering && (
           <Button
-            label={early ? "I got you. I'll bring it" : "Offer to trade"}
+            label={early ? "I got you. I'll bring it" : HAVE_IT_COPY.button}
             onPress={() => setOffering(true)}
           />
         )}
@@ -2686,7 +2687,7 @@ function FlareRow({
               maxLength={80}
             />
             <Button
-              label="Send the offer"
+              label="Send"
               onPress={() => {
                 setOffering(false);
                 onOffer(message.trim() || undefined, bringing);

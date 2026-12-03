@@ -1,5 +1,6 @@
 import { Handshake, MapPin } from "lucide-react";
 
+import { HAVE_IT_COPY } from "@/lib/local/offer-message";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -72,7 +73,7 @@ export function OfferPanel({
     <details className="group mt-2">
       <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-accent underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
         <Handshake className="size-4" aria-hidden="true" />
-        {early ? "I got you. I'll bring it" : "Offer to trade"}
+        {early ? "I got you. I'll bring it" : HAVE_IT_COPY.button}
       </summary>
 
       <form
@@ -115,8 +116,8 @@ export function OfferPanel({
           </label>
         )}
         <SubmitButton
-          label="Offer"
-          pendingLabel="Offering…"
+          label="Send"
+          pendingLabel="Sending…"
           size="sm"
           className="shrink-0"
         />

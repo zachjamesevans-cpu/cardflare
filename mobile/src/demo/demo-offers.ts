@@ -6,6 +6,7 @@ import type {
   TradeOfferView,
 } from "../api";
 import { offerLine, sidedOfferLine } from "../trade-offer-copy";
+import { haveItBody } from "../offer-message";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { demoGoingBinder, demoIsPickupBinder, demoPickupBinder } from "./demo-events";
 import { PEOPLE } from "./demo-people";
@@ -426,28 +427,21 @@ export function demoOfferCards(input: {
       yourBinders: yourBinders(),
     },
   });
+  /* "I have it" (2026-12-03): what answers it, then yours from the "+". */
+  const label = (card: { name: string; quantity: number }) =>
+    card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name;
   demoSend(
     threadId,
-    flareOfferBody(
-      youGive.map((card) => ({ name: card.name, quantity: card.quantity })),
+    haveItBody(
+      input.cards.map(label),
+      (input.give ?? []).map((card) => card.name),
       input.note,
     ),
     messageCards(youGive),
+    input.cards.length,
   );
   scheduleReaction(id);
   return { threadId, offerId: id };
-}
-
-/** "Offer on your Flare: Luffy ×2, Ace.", the server's words (binder offer-copy). */
-export function flareOfferBody(
-  cards: { name: string; quantity: number }[],
-  note: string | null,
-): string {
-  const list = cards
-    .map((card) => (card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name))
-    .join(", ");
-  const said = note?.trim() ? `\n\n${note.trim()}` : "";
-  return `Offer on your Flare: ${list}.${said}`;
 }
 
 /* ------------------------------------------------------------------ */

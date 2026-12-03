@@ -3,6 +3,8 @@ import { Text, useWindowDimensions, View } from "react-native";
 
 import { CardRail } from "./flare-deck-pager";
 import {
+  haveItAlso,
+  haveItSubtitle,
   OFFER_SIDE_EMPTY,
   OFFER_SIDES_DIVIDER,
   offerCardCount,
@@ -55,6 +57,23 @@ export function OfferMessageCard({
 }) {
   const window = useWindowDimensions();
   const width = Math.min(300, Math.round(window.width * 0.74));
+  /* "I have it" (2026-12-03): who has what, and the extras from the "+". */
+  const haveCount = view.haveCount ?? cards.length;
+  const subtitle =
+    view.kind === "have"
+      ? haveItSubtitle(
+          yours,
+          theirName,
+          cards.slice(0, haveCount).map((card) => card.name),
+        )
+      : offerSender(yours, theirName);
+  const also =
+    view.kind === "have"
+      ? haveItAlso(
+          yours,
+          cards.slice(haveCount).map((card) => card.name),
+        )
+      : null;
   const quiet = view.kind === "declined";
   const edge = quiet ? colors.borderStrong : colors.accent;
   const shelf: ZoomCard[] = cards.map((card) => ({
@@ -73,7 +92,7 @@ export function OfferMessageCard({
 
   return (
     <View
-      accessibilityLabel={`${view.title}, ${offerSender(yours, theirName)}, ${offerCardCount(cards.length)}`}
+      accessibilityLabel={`${view.title}, ${subtitle}, ${offerCardCount(cards.length)}`}
       style={{
         width,
         borderRadius: radius.card,
@@ -114,8 +133,8 @@ export function OfferMessageCard({
           >
             {view.title}
           </Text>
-          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
-            {offerSender(yours, theirName)}
+          <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 12 }}>
+            {subtitle}
           </Text>
         </View>
         <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "700" }}>
@@ -215,6 +234,11 @@ export function OfferMessageCard({
         {view.summary ? (
           <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
             {view.summary}
+          </Text>
+        ) : null}
+        {also ? (
+          <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
+            {also}
           </Text>
         ) : null}
         {view.note ? (

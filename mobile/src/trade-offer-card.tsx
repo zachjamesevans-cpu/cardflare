@@ -8,10 +8,10 @@ import { ScrollView, Text, View } from "react-native";
 import type { StackParams } from "../App";
 import { answerTradeOffer, type TradeOfferCard as Card, type TradeOfferView } from "./api";
 import { RemoteImage } from "./remote-image";
+import { agreedLine } from "./offer-message";
 import { colors, radius, spacing } from "./theme";
 import {
   ACCEPT,
-  cardList,
   CHANGE,
   DECLINE,
   OFFER_TITLE,
@@ -73,7 +73,10 @@ export function TradeOfferCard({
       >
         <Ionicons name="checkmark-circle" size={16} color={colors.success} />
         <Text numberOfLines={2} style={{ flex: 1, color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}>
-          {`Trade agreed · ${cardList(offer.youGet.map((card) => card.name)) || "nothing"} ⇄ ${cardList(offer.youGive.map((card) => card.name)) || "nothing"}`}
+          {agreedLine(
+            offer.youGet.map((card) => card.name),
+            offer.youGive.map((card) => card.name),
+          )}
         </Text>
         {onSwapped ? (
           <Tap

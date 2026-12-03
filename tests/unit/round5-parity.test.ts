@@ -255,7 +255,8 @@ describe("copy the audit sent back", () => {
      * anything so it's easier to reach." The explaining line
      * ("Replies on their Flare and lets them know.") went with the box.
      */
-    const OFFERED = "Somebody already offered. You can too.";
+    /* A Flare is answered "I have it" (2026-12-03). */
+    const OFFERED = "Somebody else has it too. You can still say so.";
     for (const zoom of [web.zoom, app.ui]) {
       expect(zoom).toContain(OFFERED);
       expect(zoom).toContain("Add a note");

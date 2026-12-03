@@ -392,7 +392,7 @@ describe("the hunt page is the open binder, minus hold to move", () => {
     );
     /* Where it went, as before. */
     expect(src.page).toContain("Open in Messages");
-    expect(src.panel).toContain("`Sent to ${ownerName} in Messages.`");
+    expect(src.panel).toContain("parts.push(`${haveItSent(ownerName)}.`);");
   });
 });
 

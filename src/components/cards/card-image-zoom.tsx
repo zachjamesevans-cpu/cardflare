@@ -42,6 +42,7 @@ import { cn } from "@/lib/cn";
 import { openCommentsOf } from "@/lib/feed/open-comments";
 import { openDirectThreadAction } from "@/lib/local/actions";
 import { listOf, offerFailureMessage, reviewLabel } from "@/lib/feed/offer-copy";
+import { HAVE_IT_COPY, haveItSent } from "@/lib/local/offer-message";
 import { offerItemsAction } from "@/lib/feed/post-actions";
 import type { CardState } from "@/lib/feed/post-schema";
 import { offerTradeAction, withdrawOfferAction } from "@/lib/matching/actions";
@@ -168,6 +169,8 @@ export interface ZoomHave {
   postId: string;
   /** Who posted it: "View offer" opens your conversation with them. */
   posterId?: string | null;
+  /** Their name: "Sent to Maya" once you said you have it (2026-12-03). */
+  posterName?: string | null;
   flareId: string;
   state: CardState;
   /** The viewer already raised a hand on it. */
@@ -289,7 +292,7 @@ function ZoomOfferBlock({ offer }: { offer: ZoomOffer }) {
       <ZoomSaid>
         <p className="min-w-0 flex-1 basis-40">
           <span className="font-medium text-accent">
-            {offer.early ? "You've got them." : "You offered."}
+            {offer.early ? "You've got them." : "Sent."}
           </span>{" "}
           {offer.own.quantity > 1 && `You said ${offer.own.quantity} copies. `}
           {offer.own.message
@@ -603,7 +606,7 @@ function ZoomHaveBlock({
       <ZoomSaid>
         <p>
           <span className="font-medium text-accent">
-            {sent.count > 1 ? `You offered ${sent.count} cards.` : "You offered this."}
+            {have.posterName ? `${haveItSent(have.posterName)}.` : "Sent."}
           </span>{" "}
           It’s in your messages with them.
           {sent.notTaken.length > 0 && ` Not taken: ${listOf(sent.notTaken)}.`}
@@ -612,8 +615,12 @@ function ZoomHaveBlock({
     ) : have.youOffered ? (
       <ZoomSaid>
         <p>
-          <span className="font-medium text-accent">You offered this.</span> It’s in
-          your messages with them.
+          <span className="font-medium text-accent">
+            {have.posterName
+              ? `${haveItSent(have.posterName)}.`
+              : `${HAVE_IT_COPY.sentTag}.`}
+          </span>{" "}
+          It’s in your messages with them.
         </p>
       </ZoomSaid>
     ) : null;
@@ -627,7 +634,7 @@ function ZoomHaveBlock({
         <>
           {have.state === "offered" && (
             <p className="text-center text-xs leading-5 text-text-muted">
-              Somebody already offered. You can too.
+              Somebody else has it too. You can still say so.
             </p>
           )}
           <Button
@@ -638,7 +645,7 @@ function ZoomHaveBlock({
             className="w-full"
           >
             {added && <Check className="size-4 text-accent" aria-hidden="true" />}
-            {added ? "Added to your offer" : "I have this card"}
+            {added ? HAVE_IT_COPY.added : HAVE_IT_COPY.button}
           </Button>
         </>
       )}
@@ -671,7 +678,7 @@ function ZoomHaveBlock({
           onClick={onViewOffer}
           className="w-full"
         >
-          View offer
+          {HAVE_IT_COPY.viewChat}
         </Button>
       ) : (
         <span aria-hidden="true" className="block h-11" />
@@ -1683,6 +1690,7 @@ export function CardImageZoom({
           onSubmit={local.submit}
           onSent={local.clear}
           addFromBinders
+          toName={cards.find((card) => card.have)?.have?.posterName ?? null}
         />
       )}
     </>

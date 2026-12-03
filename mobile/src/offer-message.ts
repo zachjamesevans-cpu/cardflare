@@ -1,8 +1,9 @@
 /**
  * A message that carries cards, drawn as one offer card in the chat
  * (founder, build 122: the offer "looks garbage", two loose cards
- * stacked). Both platforms read the same words from here:
- * src/lib/local/offer-message.ts is this file word for word, and
+ * stacked). Both platforms read the same words from here: the
+ * website's src/lib/local/offer-message.ts and the app's
+ * mobile/src/offer-message.ts are this file byte for byte, and
  * tests/unit/offer-message.test.ts walks both.
  *
  * The server writes these messages in a handful of known shapes
@@ -12,7 +13,14 @@
  */
 
 export type OfferMessageKind =
-  "offer" | "trade-offer" | "changed" | "accepted" | "declined" | "traded" | "cards";
+  | "offer"
+  | "have"
+  | "trade-offer"
+  | "changed"
+  | "accepted"
+  | "declined"
+  | "traded"
+  | "cards";
 
 export interface OfferMessageView {
   kind: OfferMessageKind;
@@ -28,10 +36,17 @@ export interface OfferMessageView {
    * old one-sided offer and on everything else, drawn as one row.
    */
   giveCount?: number;
+  /**
+   * "I have it" (2026-12-03): how many of the cards, from the first,
+   * answer their Flare or hunt; the rest are the sender's extras, from
+   * the "+". Set only on that kind.
+   */
+  haveCount?: number;
 }
 
 const TITLES: Record<OfferMessageKind, string> = {
   offer: "Offer",
+  have: "I have it",
   "trade-offer": "Trade offer",
   changed: "Offer changed",
   accepted: "Trade accepted",
@@ -85,6 +100,14 @@ export function offerMessageView(
       ? { ...view(kind, null, note), giveCount }
       : null;
 
+  if (text.startsWith(HAVE_PREFIX)) {
+    const [, note] = split(text, "\n\n");
+    const haveCount =
+      giveCount !== null && giveCount > 0 && giveCount <= cardCount
+        ? giveCount
+        : cardCount;
+    return { ...view("have", null, note), haveCount };
+  }
   if (text.startsWith(SHARED_PREFIX)) {
     const [, note] = split(text, "\n\n");
     return view("cards", null, note);
@@ -160,4 +183,100 @@ function namesLine(names: string[]): string {
 export function sharedCardsBody(names: string[], note: string | null): string {
   const said = note?.trim() ? `\n\n${note.trim()}` : "";
   return `${SHARED_PREFIX}${namesLine(names)}.${said}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* "I have it": answering a Flare or a hunt (2026-12-03)               */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The founder: responding to a Flare or a hunt is "I have it", not an
+ * "offer"; a real swap stays an Offer or a Trade offer. These are the
+ * words for the first, on both platforms.
+ */
+
+const HAVE_PREFIX = "I have it: ";
+
+export const HAVE_IT_COPY = {
+  /** The toggle on a card somebody is hunting. */
+  button: "I have it",
+  /** The same toggle once picked. */
+  added: "Added",
+  /** Over the cards the "+" added from your binders. */
+  alsoHave: "Also have",
+  /** The way into the conversation once sent. */
+  viewChat: "View chat",
+  /** On a card you already said you have. */
+  sentTag: "You have it",
+} as const;
+
+/** "Luffy", "Luffy and Ace", "Luffy + 2 more". */
+export function shortList(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names[0]} + ${names.length - 1} more`;
+}
+
+/** The way on from picking: "Review · 3 cards". */
+export function haveItReview(count: number): string {
+  return `Review · ${count} ${count === 1 ? "card" : "cards"}`;
+}
+
+/** The sheet's title: "Let Maya know". */
+export function haveItTitle(name: string): string {
+  return `Let ${name} know`;
+}
+
+/** The sheet's send button: "Send to Maya". */
+export function haveItSend(name: string): string {
+  return `Send to ${name}`;
+}
+
+/** Once sent: "Sent to Maya". */
+export function haveItSent(name: string): string {
+  return `Sent to ${name}`;
+}
+
+/**
+ * The message an "I have it" writes: the cards that answer it, the
+ * sender's extras, and the note. The inbox and the push read these
+ * words; the chat draws the "I have it" card.
+ */
+export function haveItBody(
+  asked: string[],
+  extras: string[],
+  note: string | null,
+): string {
+  const also = extras.length > 0 ? ` Also: ${shortList(extras)}.` : "";
+  const said = note?.trim() ? `\n\n${note.trim()}` : "";
+  return `${HAVE_PREFIX}${shortList(asked)}.${also}${said}`;
+}
+
+/** Under the card's title: "Maya has your Luffy" or "You told Maya you have Luffy". */
+export function haveItSubtitle(
+  yours: boolean,
+  theirName: string | null,
+  asked: string[],
+): string {
+  const name = theirName ?? "them";
+  return yours
+    ? `You told ${name} you have ${shortList(asked)}`
+    : `${theirName ?? "They"} has your ${shortList(asked)}`;
+}
+
+/** The extras line: "Also has: A and B", or "Also: A and B" on your own. */
+export function haveItAlso(yours: boolean, extras: string[]): string | null {
+  if (extras.length === 0) return null;
+  return `${yours ? "Also" : "Also has"}: ${shortList(extras)}`;
+}
+
+/**
+ * The agreed swap's strip (2026-12-03): "Agreed · You give Luffy",
+ * "Agreed · You get Ace", or both sides with the arrows.
+ */
+export function agreedLine(youGet: string[], youGive: string[]): string {
+  if (youGet.length === 0 && youGive.length === 0) return "Agreed";
+  if (youGet.length === 0) return `Agreed · You give ${shortList(youGive)}`;
+  if (youGive.length === 0) return `Agreed · You get ${shortList(youGet)}`;
+  return `Agreed · You give ${shortList(youGive)} ⇄ You get ${shortList(youGet)}`;
 }

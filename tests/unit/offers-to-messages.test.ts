@@ -14,7 +14,8 @@ describe("an offer on a Flare goes to Messages", () => {
 
   it("is a message carrying the cards, in the binder offer's words", () => {
     expect(offer).toContain("await sendCardsMessage(");
-    expect(offer).toContain('binderOfferBody("Flare", named, note)');
+    /* "I have it", not an offer (2026-12-03). */
+    expect(offer).toContain("haveItBody(");
     /* The comment and its own notice only for a guest's post. */
     expect(offer.indexOf("if (!threadId) {")).toBeLessThan(
       offer.indexOf("await writeComment("),

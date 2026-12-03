@@ -77,8 +77,8 @@ describe("the viewer is trimmed to the toggle and the tray on both platforms", (
       expect(have, name).not.toContain("+ Add another card");
       /* Round 16: the tray's words come from reviewLabel in offer-copy. */
       expect(have, name).toContain("reviewLabel(");
-      const fact = have.indexOf("Somebody already offered. You can too.");
-      const toggle = have.indexOf("I have this card");
+      const fact = have.indexOf("Somebody else has it too. You can still say so.");
+      const toggle = have.indexOf("HAVE_IT_COPY.button");
       const tray = have.indexOf(drawsTray);
       expect(fact, `${name}: the fact`).toBeGreaterThan(-1);
       expect(toggle, `${name}: the toggle`).toBeGreaterThan(fact);
@@ -130,7 +130,7 @@ describe("the website says OFFERED at once, then the refresh confirms it", () =>
       `return () => window.removeEventListener("${EVENT}", onOffered)`,
     );
     expect(web.carousel).toContain("offered.has(card.flareId)");
-    expect(web.carousel).toContain("You offered this");
+    expect(web.carousel).toContain("HAVE_IT_COPY.sentTag");
     /* The badge over the slide is the server tile's badge, in its words
        and its type. */
     const badge = between(web.carousel, "function OfferedOverlay(", "\n}\n");
@@ -205,9 +205,9 @@ describe("a one-card post flips at once on the website too", () => {
     const single = carousel.slice(carousel.indexOf("export function SingleFlare("));
     expect(single).toContain("useOfferedHere(cards)");
     expect(single).toContain("<OfferedOverlay badge={badge}>{tile}</OfferedOverlay>");
-    expect(single).toContain("You offered this");
+    expect(single).toContain("HAVE_IT_COPY.sentTag");
     expect(feedCard).toContain("<SingleFlare card={lead} tile={tiles[0]}>");
     /* The feed card no longer decides the offered line for one card. */
-    expect(feedCard).not.toContain("You offered this");
+    expect(feedCard).not.toContain("HAVE_IT_COPY.sentTag");
   });
 });

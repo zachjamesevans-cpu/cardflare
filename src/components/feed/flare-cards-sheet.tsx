@@ -1,5 +1,6 @@
 "use client";
 
+import { HAVE_IT_COPY } from "@/lib/local/offer-message";
 import { useContext, useEffect, useState } from "react";
 import { Check } from "lucide-react";
 
@@ -59,6 +60,7 @@ export function FlareCardsSheet({
   direction,
   yours,
   completed,
+  posterName = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -68,6 +70,8 @@ export function FlareCardsSheet({
   direction: "want" | "showcase";
   yours: boolean;
   completed: boolean;
+  /** Whose post: "Let Maya know" (2026-12-03). */
+  posterName?: string | null;
 }) {
   const [review, setReview] = useState(false);
 
@@ -193,7 +197,7 @@ export function FlareCardsSheet({
                 onClick={openReview}
                 className="shrink-0"
               >
-                {selection.count > 0 ? reviewLabel(selection.count) : "Review offer"}
+                {selection.count > 0 ? reviewLabel(selection.count) : "Review"}
               </Button>
             </div>
           ) : null
@@ -243,7 +247,9 @@ export function FlareCardsSheet({
                     </span>
                   </p>
                   {card.youOffered && (
-                    <p className="text-xs text-text-secondary">You offered this</p>
+                    <p className="text-xs text-text-secondary">
+                      {HAVE_IT_COPY.sentTag}
+                    </p>
                   )}
                   {pickable && (
                     <>
@@ -258,7 +264,7 @@ export function FlareCardsSheet({
                         {picked && (
                           <Check className="size-4 text-accent" aria-hidden="true" />
                         )}
-                        {picked ? "Added to your offer" : "I have this card"}
+                        {picked ? HAVE_IT_COPY.added : HAVE_IT_COPY.button}
                       </Button>
                       {/* Reserved from the start: disabled and dimmed
                           until the card is added, never absent. */}
@@ -284,6 +290,7 @@ export function FlareCardsSheet({
       {offerable && !shared && (
         <OfferReview
           addFromBinders
+          toName={posterName}
           open={review}
           onClose={() => setReview(false)}
           lines={lines}

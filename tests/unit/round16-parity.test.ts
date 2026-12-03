@@ -126,8 +126,8 @@ describe("the five copy helpers say the same thing on both platforms", () => {
 
   it("give the exact strings", () => {
     for (const copy of [web, app]) {
-      expect(copy.reviewLabel(1)).toBe("Review offer · 1 card");
-      expect(copy.reviewLabel(3)).toBe("Review offer · 3 cards");
+      expect(copy.reviewLabel(1)).toBe("Review · 1 card");
+      expect(copy.reviewLabel(3)).toBe("Review · 3 cards");
       expect(copy.inYourOfferLine(1)).toBe("1 in your offer");
       expect(copy.inYourOfferLine(3)).toBe("3 in your offer");
       expect(copy.seeAllLabel(4)).toBe("See all 4 cards");
@@ -171,7 +171,7 @@ describe("the five copy helpers say the same thing on both platforms", () => {
 });
 
 describe("one set of words wherever a card can be offered", () => {
-  const TOGGLE = ["I have this card", "Added to your offer"];
+  const TOGGLE = ["HAVE_IT_COPY.button", "HAVE_IT_COPY.added"];
   const GONE = ["Offer this card", "Continue to offer", "Offer ${count} cards"];
 
   it("the viewer, the full list and the hunt page say the toggle the same way", () => {
@@ -204,7 +204,7 @@ describe("one set of words wherever a card can be offered", () => {
     for (const source of [webHave, WEB.sheet]) {
       expect(source).toContain("<Check ");
       expect(source.indexOf("<Check ")).toBeLessThan(
-        source.indexOf("Added to your offer"),
+        source.indexOf("HAVE_IT_COPY.added"),
       );
       expect(source).not.toContain("✓");
     }

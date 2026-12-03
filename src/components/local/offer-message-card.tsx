@@ -5,6 +5,8 @@ import { cn } from "@/lib/cn";
 import {
   OFFER_SIDE_EMPTY,
   OFFER_SIDES_DIVIDER,
+  haveItAlso,
+  haveItSubtitle,
   offerCardCount,
   offerSender,
   offerSides,
@@ -42,6 +44,23 @@ export function OfferMessageCard({
   /** The trade's state, on the newest trade offer: "Your move." */
   status?: { text: string; live: boolean } | null;
 }) {
+  /* "I have it" (2026-12-03): who has what, and the extras from the "+". */
+  const haveCount = view.haveCount ?? cards.length;
+  const subtitle =
+    view.kind === "have"
+      ? haveItSubtitle(
+          yours,
+          theirName,
+          cards.slice(0, haveCount).map((card) => card.name),
+        )
+      : offerSender(yours, theirName);
+  const also =
+    view.kind === "have"
+      ? haveItAlso(
+          yours,
+          cards.slice(haveCount).map((card) => card.name),
+        )
+      : null;
   const quiet = view.kind === "declined";
   const Icon =
     view.kind === "traded" || view.kind === "accepted"
@@ -54,7 +73,7 @@ export function OfferMessageCard({
 
   return (
     <section
-      aria-label={`${view.title}, ${offerSender(yours, theirName)}, ${offerCardCount(cards.length)}`}
+      aria-label={`${view.title}, ${subtitle}, ${offerCardCount(cards.length)}`}
       className={cn(
         "flex w-[min(19rem,74vw)] max-w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-l-[3px] border-border bg-surface",
         quiet ? "border-l-border-strong" : "border-l-accent",
@@ -73,9 +92,7 @@ export function OfferMessageCard({
           <span className="truncate text-[15px] leading-tight font-extrabold text-text-primary">
             {view.title}
           </span>
-          <span className="truncate text-xs text-text-muted">
-            {offerSender(yours, theirName)}
-          </span>
+          <span className="line-clamp-2 text-xs text-text-muted">{subtitle}</span>
         </span>
         <span className="shrink-0 text-xs font-bold text-text-secondary">
           {offerCardCount(cards.length)}
@@ -115,6 +132,7 @@ export function OfferMessageCard({
         {view.summary && (
           <p className="text-[13px] leading-snug text-text-secondary">{view.summary}</p>
         )}
+        {also && <p className="text-[13px] leading-snug text-text-secondary">{also}</p>}
         {view.note && (
           <p className="border-t border-border pt-2 text-sm break-words whitespace-pre-wrap text-text-primary">
             {view.note}

@@ -40,6 +40,7 @@ import { listOf, reviewLabel } from "./offer-copy";
    and the viewer opens it. Both only touch the other inside a render,
    never while the modules load, which is what makes a cycle safe. */
 import { OfferReviewSheet } from "./offer-review-sheet";
+import { HAVE_IT_COPY, haveItSent } from "./offer-message";
 import { RemoteImage } from "./remote-image";
 
 import { youHaveLabel } from "./held-label";
@@ -511,7 +512,7 @@ function ZoomOfferForm({ offer }: { offer: ZoomOffer }) {
       <ZoomSaid>
         <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1, textAlign: "center" }}>
           <Text style={{ color: colors.accent, fontWeight: "600" }}>
-            {offer.early ? "You've got them. " : "You offered. "}
+            {offer.early ? "You've got them. " : "Sent. "}
           </Text>
           {offer.own.quantity > 1 ? `You said ${offer.own.quantity} copies. ` : ""}
           {offer.own.message
@@ -587,9 +588,16 @@ function ZoomOfferForm({ offer }: { offer: ZoomOffer }) {
   );
 }
 
-/** The strip's sentence once a hand is up, by how many cards went. */
-function offeredStrip(count: number): string {
-  return count > 1 ? `You offered ${count} cards.` : "You offered this.";
+/**
+ * The strip's sentence once a hand is up: "Sent to Maya." A Flare or a
+ * hunt is answered with "I have it", not an offer (2026-12-03); a
+ * binder's is still an offer.
+ */
+function offeredStrip(count: number, have: ZoomHave): string {
+  if (have.verb === "want") {
+    return count > 1 ? `You offered ${count} cards.` : "You offered this.";
+  }
+  return `${haveItSent(have.posterName)}.`;
 }
 
 /**
@@ -660,7 +668,7 @@ function ZoomHaveForm({
       <ZoomSaid>
         <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1, textAlign: "center" }}>
           <Text style={{ color: colors.accent, fontWeight: "600" }}>
-            {offeredStrip(sent.flareIds.length)}{" "}
+            {offeredStrip(sent.flareIds.length, have)}{" "}
           </Text>
           It’s in your messages with them.
           {sent.refused.length > 0 ? ` Not taken: ${listOf(sent.refused)}.` : ""}
@@ -672,7 +680,7 @@ function ZoomHaveForm({
       <ZoomSaid>
         <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1, textAlign: "center" }}>
           <Text style={{ color: colors.accent, fontWeight: "600" }}>
-            You offered this.{" "}
+            {offeredStrip(1, have)}{" "}
           </Text>
           It’s in your messages with them.
         </Text>
@@ -699,7 +707,11 @@ function ZoomHaveForm({
       {addable && have ? (
         <>
           {have.state === "offered" ? (
-            <Text style={styles.zoomAsk}>Somebody already offered. You can too.</Text>
+            <Text style={styles.zoomAsk}>
+              {have.verb === "want"
+                ? "Somebody already offered. You can too."
+                : "Somebody else has it too. You can still say so."}
+            </Text>
           ) : null}
           <Tap
             onPress={toggle}
@@ -719,8 +731,8 @@ function ZoomHaveForm({
                   ? BINDER_OFFER_COPY.picked
                   : BINDER_OFFER_COPY.want
                 : added
-                  ? "Added to your offer"
-                  : "I have this card"}
+                  ? HAVE_IT_COPY.added
+                  : HAVE_IT_COPY.button}
             </Text>
           </Tap>
         </>
@@ -741,7 +753,10 @@ function ZoomHaveForm({
           founder (2026-11-27): "review offer should be changed once
           it's offered." */}
       {count === 0 && (have?.youOffered || sentHere) && onViewOffer ? (
-        <Button label="View offer" onPress={onViewOffer} />
+        <Button
+          label={have?.verb === "want" ? "View offer" : HAVE_IT_COPY.viewChat}
+          onPress={onViewOffer}
+        />
       ) : (
         <View style={{ opacity: count > 0 ? 1 : 0.45 }}>
           <Button label={tray} disabled={count === 0} onPress={onReview} />
