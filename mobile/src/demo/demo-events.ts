@@ -800,3 +800,17 @@ export function demoStoreProfile(): PublicStore {
     },
   };
 }
+
+/**
+ * A Flare on the demo room's board, and whose it is: an offer on it
+ * opens the conversation with that player (demo-offers.ts). Null for
+ * one of yours, or one that is not on the board.
+ */
+export function demoRoomFlare(
+  flareId: string,
+): { flare: RoomFlare; who: DemoPersonKey } | null {
+  const flare = ROOM_FLARES.find((entry) => entry.id === flareId);
+  if (!flare || flare.playerSessionId === YOU_SESSION) return null;
+  const who = flare.playerSessionId.replace(/^demo-session-/, "") as DemoPersonKey;
+  return PEOPLE[who] ? { flare, who } : null;
+}
