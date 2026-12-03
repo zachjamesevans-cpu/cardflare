@@ -97,17 +97,23 @@ export function CosmeticZoom({
   return (
     <Modal visible transparent animationType="none" onRequestClose={close}>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]} {...swipe.panHandlers}>
-        {/* The effect itself, huge, under the blur: its colour fills the screen. */}
+        {/* The effect itself, huge, under the blur: its colour fills the screen.
+            Drawn at the crisp card's size and SCALED up, never drawn at
+            `glow`: a film is a WebView, and one painted at 1.5x the
+            screen held the shared web process for seconds, so the
+            crisp card's lava arrived ~4s after the zoom opened. Under
+            a blur nobody can tell a scaled bitmap from a sharp one. */}
         <View
           pointerEvents="none"
           style={{
             position: "absolute",
-            left: (window.width - glow) / 2,
-            top: (window.height - (glow * 88) / 63) / 2,
+            left: (window.width - width) / 2,
+            top: (window.height - (width * 88) / 63) / 2,
             opacity: 0.6,
+            transform: [{ scale: glow / width }],
           }}
         >
-          {card(glow)}
+          {card(width)}
         </View>
         <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View
