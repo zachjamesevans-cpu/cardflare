@@ -34,10 +34,22 @@ export type GrantOutcome =
   | { kind: "wrong-price" }
   | { kind: "failed" };
 
-/** What this player would get for the target, and what it costs them. */
+/**
+ * What this player would get for the target, and what it costs them.
+ *
+ * A set is sold for money only while the player owns none of it
+ * (bundleMoneyFor): owning any piece makes the whole-set price null
+ * here, so a stale screen cannot start or confirm a $9.99 set somebody
+ * already part owns. The website and the app offer "Get the rest"
+ * instead, piece by piece. `quoted` is the one exception: a Stripe
+ * checkout already charged at a price that was right when it opened
+ * (they bought a piece in between), and that money is honoured with
+ * what is left rather than kept for nothing.
+ */
 async function priceFor(
   playerId: string,
   target: Target,
+  quoted = false,
 ): Promise<{ slugs: string[]; cents: number; name: string } | null> {
   const front = await shopFront(playerId);
   if ("slug" in target) {
@@ -50,14 +62,15 @@ async function priceFor(
     };
   }
   const bundle = front.bundles.find((entry) => entry.slug === target.bundle);
-  if (!bundle?.money)
-    return bundle?.owned ? { slugs: [], cents: 0, name: bundle.name } : null;
+  if (!bundle) return null;
+  if (bundle.owned) return { slugs: [], cents: 0, name: bundle.name };
   const bySlug = new Map(front.items.map((item) => [item.slug, item]));
-  return {
-    slugs: bundle.items.filter((slug) => !bySlug.get(slug)?.owned),
-    cents: bundle.money.cents,
-    name: bundle.name,
-  };
+  const slugs = bundle.items.filter((slug) => !bySlug.get(slug)?.owned);
+  if (!bundle.money) {
+    /* Part owned: refused, unless Stripe already charged a quote. */
+    return quoted ? { slugs, cents: 0, name: bundle.name } : null;
+  }
+  return { slugs, cents: bundle.money.cents, name: bundle.name };
 }
 
 /** Records the purchase once, then hands over the cosmetics. */
@@ -89,7 +102,11 @@ async function grant(entry: {
       : { kind: "failed" };
   }
 
-  const price = await priceFor(entry.playerId, entry.target);
+  const price = await priceFor(
+    entry.playerId,
+    entry.target,
+    entry.paidWasQuoted === true,
+  );
   if (!price) return { kind: "not-for-sale" };
   if (price.slugs.length === 0) return { kind: "owned" };
   if (!entry.paidWasQuoted && entry.paidCents < price.cents) {

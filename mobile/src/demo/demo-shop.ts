@@ -248,14 +248,7 @@ function bundleOf(bundle: (typeof BUNDLES)[number]): ShopBundle {
     price: priced.price,
     fullPrice: priced.fullPrice,
     owned: priced.left === 0,
-    money: bundleMoneyFor(
-      bundle,
-      (slug) => {
-        const row = ROW_BY_SLUG.get(slug);
-        return row ? centsOf(slug, row[1]) : 0;
-      },
-      owns,
-    ),
+    money: bundleMoneyFor(bundle, owns),
   };
 }
 
@@ -398,6 +391,11 @@ export function demoBuyWithMoney(target: { slug?: string; bundle?: string }): st
   if (target.bundle) {
     const bundle = BUNDLES.find((entry) => entry.slug === target.bundle);
     if (!bundle) return null;
+    /* As the server: a set you own any of is not sold whole for money
+       ("Get the rest" sells its pieces one by one). */
+    if (bundle.items.some((piece) => owns(piece))) {
+      return bundle.items.every((piece) => owns(piece)) ? [] : null;
+    }
     const handed = bundle.items.filter((piece) => !owns(piece));
     for (const piece of handed) bought.add(piece);
     return handed;

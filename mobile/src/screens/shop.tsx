@@ -30,7 +30,7 @@ import {
   type ShopFront,
   type ShopItem,
 } from "../api";
-import { buyWithMoney, priceLabels, type MoneyOutcome } from "../cosmetic-iap";
+import { buyWithMoney, priceLabels, settleOnShopOpen, type MoneyOutcome } from "../cosmetic-iap";
 import { BundleArt, ItemArt, RARITY_COLOR, type Look, type ShopOwner } from "../shop-art";
 import {
   BundleSheet,
@@ -46,6 +46,7 @@ import {
   DISMISS,
   FIND_YOUR_STYLE,
   FIND_YOUR_STYLE_INFO,
+  GET_THE_REST,
   KIND_LABEL,
   KIND_SINGULAR,
   NOTHING_HERE,
@@ -57,6 +58,7 @@ import {
   WEARING,
   endsInLabel,
   giftedLine,
+  restOfSet,
   savingLabel,
   sortItems,
   toSpendLabel,
@@ -178,7 +180,12 @@ export function ShopScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load]),
+      /* Anything paid and never confirmed is settled whenever the shop
+         opens, as PAY_UNCONFIRMED promises, and then shows owned. */
+      void settleOnShopOpen().then((slugs) => {
+        if (slugs) void refreshShop();
+      });
+    }, [load, refreshShop]),
   );
 
   /* The countdown ticks once a minute. */
@@ -278,8 +285,15 @@ export function ShopScreen() {
         );
       }
       void refreshShop();
+    } else if (outcome.kind === "earlier") {
+      /* An older purchase came through instead: show it owned. */
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      patchItems(outcome.slugs, { owned: true });
+      void refreshShop();
     } else if (outcome.kind !== "cancelled") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      /* Whatever it was, what you own may have moved: re-read it. */
+      void refreshShop();
     }
     return outcome;
   };
@@ -646,6 +660,13 @@ function DropHero({
                     <Prices price={each.price} money={each.money} />
                     {saving ? (
                       <Text style={{ color: colors.success, fontSize: 14, fontWeight: "800" }}>{saving}</Text>
+                    ) : null}
+                    {/* Owned in part: no set price in money, the rest
+                        piece by piece (restOfSet). */}
+                    {restOfSet(pieces) ? (
+                      <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>
+                        {GET_THE_REST}
+                      </Text>
                     ) : null}
                   </View>
                 )}

@@ -18,6 +18,7 @@ import {
   NOT_FOR_SALE,
   OWNED,
   PREVIEW_NOTE,
+  restOfSet,
   TRY_AGAIN,
   TRY_IT_ON,
   WEAR_SET,
@@ -96,6 +97,8 @@ function BundleBody({
     pieces.map((piece) => ({ kind: piece.kind, slug: piece.slug })),
   );
   const [zoomed, setZoomed] = useState(false);
+  /* Owned in part: "Get the rest", piece by piece (restOfSet). */
+  const rest = restOfSet(pieces);
 
   const buy = () =>
     startTransition(async () => {
@@ -225,6 +228,16 @@ function BundleBody({
           balance={balance}
           pending={pending}
           onEmbers={buy}
+          rest={
+            rest && {
+              have: rest.have.map((piece) => piece.name),
+              missing: rest.missing.map((piece) => ({
+                slug: piece.slug,
+                name: piece.name,
+                money: piece.money,
+              })),
+            }
+          }
         />
       )}
     </div>
