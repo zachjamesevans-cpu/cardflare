@@ -3,6 +3,7 @@ import { z } from "zod";
 import { absoluteImageUrls } from "@/lib/api/absolute";
 import { apiPlayer, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
+import { offerLineInput } from "@/lib/trades/offer-lines";
 import { answerOffer, readOffer } from "@/lib/trades/trade-offers";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ offerId: string }> };
 
-const line = z.object({ entryId: z.guid(), quantity: z.number().int().min(1).max(99) });
+/* An entry, or a catalogue card asked for (offer-lines.ts). */
+const line = offerLineInput;
 const answer = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("change"),
@@ -29,6 +31,7 @@ const STATUS: Record<string, number> = {
   empty: 400,
   "not-your-turn": 409,
   closed: 409,
+  "not-yours": 403,
 };
 
 export async function GET(request: Request, { params }: Params): Promise<Response> {

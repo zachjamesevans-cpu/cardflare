@@ -7,8 +7,10 @@ import { blockedBetween, blockedSet, blockState } from "@/lib/players/safety";
 import { latestThreadTrade, type ThreadTrade } from "@/lib/trades/thread-trades";
 import { conversationIdFor, pairThreadId } from "./pairs";
 import { MESSAGE_MAX_LENGTH } from "./shared";
+import { CHAT_CARDS_MAX } from "./chat-cards-copy";
+import { sharedCardsBody } from "./offer-message";
 import { avatarSrc } from "@/lib/players/profile-image";
-import type { FlareMessageRow } from "@/lib/supabase/types";
+import type { FlareMessageInsert, FlareMessageRow } from "@/lib/supabase/types";
 import { isObjectionable } from "@/lib/moderation/objectionable";
 
 /**
@@ -105,6 +107,11 @@ export interface ThreadMessage {
    * several); `card` is the first, for the builds that read only it.
    */
   cards: { cardId: string; name: string; number: string; imageUrl: string | null }[];
+  /**
+   * A two-sided offer's step (2026-12-03): how many of `cards`, from the
+   * first, the sender gives; the rest they get. Null on everything else.
+   */
+  giveCount: number | null;
 }
 
 function trimmedBody(raw: string): string | null {
@@ -464,6 +471,8 @@ async function appendMessage(
     cardIds?: string[];
     /** One per card in cardIds, same order; null = any printing. */
     printingIds?: (string | null)[];
+    /** A two-sided offer: how many of cardIds the sender gives. */
+    giveCount?: number | null;
   },
 ): Promise<boolean> {
   /* Every message passes here: slurs and explicit words are refused
@@ -489,14 +498,23 @@ async function appendMessage(
         ? [context?.flarePrintingId ?? null]
         : [];
 
-  const { error } = await admin.from("flare_messages").insert({
+  const row = {
     thread_id: threadId,
     sender_player_id: senderId,
     body,
     card_id: cardIds[0] ?? null,
     card_ids: cardIds,
     printing_ids: printingIds,
-  });
+  };
+  const giveCount = context?.giveCount ?? null;
+  const sided: FlareMessageInsert =
+    giveCount === null ? row : { ...row, give_count: giveCount };
+  let { error } = await admin.from("flare_messages").insert(sided);
+  /* Before migration 20261209090000 the column is not there: the
+     message still goes, drawn as a one-sided offer. */
+  if (error && giveCount !== null && missingColumn(error)) {
+    ({ error } = await admin.from("flare_messages").insert(row));
+  }
 
   if (error) {
     console.error("Could not send the message", error);
@@ -523,6 +541,8 @@ export async function sendCardsMessage(
   body: string,
   cardIds: string[],
   printingIds: (string | null)[] = [],
+  /** A two-sided offer's step: how many of cardIds the sender gives. */
+  giveCount: number | null = null,
 ): Promise<string | null> {
   if (!isSupabaseConfigured()) return null;
   const conversation = await pairThreadId(recipientId, senderId);
@@ -530,8 +550,75 @@ export async function sendCardsMessage(
   const sent = await appendMessage(conversation, senderId, recipientId, body, {
     cardIds,
     printingIds,
+    giveCount,
   });
   return sent ? conversation : null;
+}
+
+/** A column a migration adds, read or written before it has run. */
+function missingColumn(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /give_count/.test(error.message ?? "")
+  );
+}
+
+export type ShareCardsFailure = "unavailable" | "not-found" | "closed" | "empty";
+
+/**
+ * "Send to chat" from the message box's "+" (2026-12-03): cards from
+ * your binders or the whole catalogue, as one message the other side
+ * can open card by card. Talking about a card gives nothing away, so
+ * any card in the catalogue may be sent; each must exist, and an art
+ * must be one of its own.
+ */
+export async function shareCardsInThread(
+  threadId: string,
+  senderId: string,
+  picks: { cardId: string; printingId: string | null }[],
+  note: string | null,
+): Promise<{ ok: true; threadId: string } | { ok: false; reason: ShareCardsFailure }> {
+  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
+  const thread = await threadForViewer(threadId, senderId);
+  if (!thread) return { ok: false, reason: "not-found" };
+  const recipient = thread.authorId === senderId ? thread.responderId : thread.authorId;
+  if (await blockedBetween(senderId, recipient)) return { ok: false, reason: "closed" };
+
+  const wanted = picks.slice(0, CHAT_CARDS_MAX);
+  const cardIds = [...new Set(wanted.map((pick) => pick.cardId))];
+  if (cardIds.length === 0) return { ok: false, reason: "empty" };
+  const admin = getSupabaseAdmin();
+  const printingIds = [
+    ...new Set(wanted.flatMap((pick) => (pick.printingId ? [pick.printingId] : []))),
+  ];
+  const [{ data: cards }, { data: printings }] = await Promise.all([
+    admin.from("cards").select("id, exact_name").in("id", cardIds),
+    printingIds.length
+      ? admin.from("card_printings").select("id, card_id").in("id", printingIds)
+      : Promise.resolve({ data: [] as { id: string; card_id: string }[] }),
+  ]);
+  const nameOf = new Map((cards ?? []).map((card) => [card.id, card.exact_name]));
+  const cardOfPrinting = new Map((printings ?? []).map((row) => [row.id, row.card_id]));
+  const kept = wanted.filter((pick) => nameOf.has(pick.cardId));
+  if (kept.length === 0) return { ok: false, reason: "empty" };
+
+  const body = sharedCardsBody(
+    kept.map((pick) => nameOf.get(pick.cardId) ?? "a card"),
+    note?.trim().slice(0, 280) || null,
+  ).slice(0, MESSAGE_MAX_LENGTH);
+  const conversation = (await conversationIdFor(threadId)) ?? threadId;
+  const sent = await appendMessage(conversation, senderId, recipient, body, {
+    cardIds: kept.map((pick) => pick.cardId),
+    printingIds: kept.map((pick) =>
+      pick.printingId && cardOfPrinting.get(pick.printingId) === pick.cardId
+        ? pick.printingId
+        : null,
+    ),
+  });
+  return sent
+    ? { ok: true, threadId: conversation }
+    : { ok: false, reason: "unavailable" };
 }
 
 export async function sendThreadMessage(
@@ -915,7 +1002,7 @@ type ThreadMessageRow = Pick<
   | "card_id"
   | "card_ids"
   | "printing_ids"
->;
+> & { give_count?: number | null };
 
 export async function readThread(
   threadId: string,
@@ -959,16 +1046,29 @@ export async function readThread(
      all. The blocker still reads what was said. */
   const hideHistory = block.blockedBy && !block.blocked;
 
-  let page = admin
-    .from("flare_messages")
-    .select("id, sender_player_id, body, created_at, card_id, card_ids, printing_ids")
-    .eq("thread_id", conversationId);
-  if (before) page = page.lt("created_at", before);
+  /* give_count arrives with migration 20261209090000; before it, the
+     same read without it, and every offer is drawn one-sided. */
+  const readPage = async (columns: string) => {
+    let page = admin
+      .from("flare_messages")
+      .select(columns)
+      .eq("thread_id", conversationId);
+    if (before) page = page.lt("created_at", before);
+    return page.order("created_at", { ascending: false }).limit(200);
+  };
+  const readMessages = async (): Promise<{ data: ThreadMessageRow[] | null }> => {
+    const base =
+      "id, sender_player_id, body, created_at, card_id, card_ids, printing_ids";
+    const sided = await readPage(`${base}, give_count`);
+    if (!sided.error) return { data: sided.data as unknown as ThreadMessageRow[] };
+    if (!missingColumn(sided.error))
+      console.error("Could not read the messages", sided.error);
+    const plain = await readPage(base);
+    return { data: (plain.data as unknown as ThreadMessageRow[] | null) ?? null };
+  };
 
   const [{ data: messages }, { data: other }, meet, trade] = await Promise.all([
-    hideHistory
-      ? Promise.resolve({ data: [] as ThreadMessageRow[] })
-      : page.order("created_at", { ascending: false }).limit(200),
+    hideHistory ? Promise.resolve({ data: [] as ThreadMessageRow[] }) : readMessages(),
     admin
       .from("players")
       .select("display_name, avatar_url, handle")
@@ -1095,6 +1195,13 @@ export async function readThread(
         yours: message.sender_player_id === viewerId,
         card: cards[0] ?? null,
         cards,
+        /* Counted against the cards that drew: a card gone from the
+           catalogue cannot shift the line between the two sides. */
+        giveCount:
+          typeof message.give_count === "number" &&
+          cards.length === carried(message).length
+            ? message.give_count
+            : null,
       };
     }),
     meet,

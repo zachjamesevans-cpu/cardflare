@@ -62,6 +62,8 @@ import { TradeOfferCard } from "../trade-offer-card";
 import { cardList, offerStatusLine } from "../trade-offer-copy";
 import { offerMessageView } from "../offer-message";
 import { OfferMessageCard } from "../offer-message-card";
+import { PlusMenu } from "../plus-menu";
+import { beginChatPick, useChatPick } from "../chat-pick";
 import { BinderStrip, TradeStrip } from "../trade-strip";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, gutter, radius, spacing } from "../theme";
@@ -543,6 +545,17 @@ export function ThreadScreen() {
     await load();
   };
 
+  /* "Send to chat" from the "+" took what was typed as its note: the
+     box empties once it has landed, and the chat is read again. */
+  const { shared } = useChatPick();
+  const sharedSeen = useRef(shared);
+  useEffect(() => {
+    if (shared === sharedSeen.current) return;
+    sharedSeen.current = shared;
+    setDraft("");
+    void load();
+  }, [shared, load]);
+
   const otherName = withName ?? "They";
   const tradePending = trade?.status === "pending";
   /* A swap started from an agreed offer: the claim came after the offer
@@ -615,7 +628,7 @@ export function ThreadScreen() {
   /* The trade's state rides on the newest trade offer's card. */
   const statusAt = (shown ?? []).reduce((last, message, at) => {
     const count = message.cards?.length ?? (message.card ? 1 : 0);
-    const kind = offerMessageView(message.body, count)?.kind;
+    const kind = offerMessageView(message.body, count, message.giveCount ?? null)?.kind;
     return kind === "trade-offer" || kind === "changed" ? at : last;
   }, -1);
   /* Line height of the composer's text, and the box's cap: five lines,
@@ -713,7 +726,11 @@ export function ThreadScreen() {
               : item.card
                 ? [item.card]
                 : [];
-          const offerView = offerMessageView(item.body, itemCards.length);
+          const offerView = offerMessageView(
+            item.body,
+            itemCards.length,
+            item.giveCount ?? null,
+          );
           /* An offer card says it all: the words are inside it. */
           const shared = offerView
             ? { postId: null, text: null }
@@ -863,15 +880,24 @@ export function ThreadScreen() {
                 onSwapped={async () => {
                   const first = offer.youGet[0] ?? offer.youGive[0];
                   if (!first) return;
-                  await proposeThreadTrade(threadId, {
-                    cardId: first.cardId,
-                    quantity: offer.youGet.length + offer.youGive.length,
-                    got: offer.youGet.length > 0,
-                    offerId: offer.id,
-                  });
+                  setTradeError(null);
+                  try {
+                    await proposeThreadTrade(threadId, {
+                      cardId: first.cardId,
+                      quantity: offer.youGet.length + offer.youGive.length,
+                      got: offer.youGet.length > 0,
+                      offerId: offer.id,
+                    });
+                  } catch (caught) {
+                    setTradeError(threadTradeFailureMessage(caught));
+                    return;
+                  }
                   await load();
                 }}
               />
+            ) : null}
+            {offer?.status === "agreed" && !swapStarted ? (
+              <ErrorLine message={tradeError} />
             ) : null}
             {/* "We traded", one line, only while there is something to
                 do (2026-12-02). A swap from an agreed offer names the
@@ -928,6 +954,20 @@ export function ThreadScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing(2) }}
             >
+              {/* The "+" (2026-12-03): Binders or Search for a card,
+                  bubbling out of the button (plus-menu.tsx). */}
+              <PlusMenu
+                onPick={(source) => {
+                  beginChatPick(threadId, tidyMessage(draft) || null);
+                  navigation.navigate("ChatPick", {
+                    threadId,
+                    source,
+                    target: "tray",
+                    otherId: withPlayerId,
+                    otherName: withName,
+                  });
+                }}
+              />
               <View style={{ flex: 1 }}>
                 {/* Grows with what is typed up to five lines, then scrolls
                     inside: it used to climb the screen with every Return. */}

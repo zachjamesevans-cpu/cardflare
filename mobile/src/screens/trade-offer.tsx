@@ -11,6 +11,7 @@ import {
   answerTradeOffer,
   getTradeOffer,
   type TradeOfferBinder,
+  type TradeOfferCard,
   type TradeOfferLine,
   type TradeOfferView,
 } from "../api";
@@ -18,6 +19,7 @@ import { RemoteImage } from "../remote-image";
 import { colors, gutter, radius, spacing } from "../theme";
 import {
   ACCEPT,
+  ASKED_FOR,
   DECLINE,
   offerStatusLine,
   SEND_BACK,
@@ -30,8 +32,26 @@ type Picks = Record<string, number>;
 
 const toPicks = (cards: { entryId: string; quantity: number }[]): Picks =>
   Object.fromEntries(cards.map((card) => [card.entryId, card.quantity]));
-const toLines = (picks: Picks): TradeOfferLine[] =>
-  Object.entries(picks).map(([entryId, quantity]) => ({ entryId, quantity }));
+/*
+ * Back to lines: a binder entry by its id, a catalogue card asked for
+ * (2026-12-03) by its card and art, never by the key it is drawn under.
+ * The website's trade-offer-editor.tsx does the same.
+ */
+const toLines = (picks: Picks, offered: TradeOfferCard[]): TradeOfferLine[] =>
+  Object.entries(picks).flatMap(([key, quantity]): TradeOfferLine[] => {
+    const asked = offered.find((card) => card.catalogue && card.entryId === key);
+    if (asked) return [{ cardId: asked.cardId, printingId: asked.printingId ?? null, quantity }];
+    return key.startsWith("catalogue:") ? [] : [{ entryId: key, quantity }];
+  });
+/* The catalogue cards on one side, drawn as one more shelf to pick from. */
+const withAsked = (binders: TradeOfferBinder[], cards: TradeOfferCard[]): TradeOfferBinder[] => {
+  const asked = cards.filter(
+    (card) => card.catalogue || !binders.some((binder) => binder.id === card.binderId),
+  );
+  return asked.length > 0
+    ? [...binders, { id: "asked", name: ASKED_FOR, cover: "", cards: asked }]
+    : binders;
+};
 const same = (a: Picks, b: Picks) =>
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([key, value]) => b[key] === value);
@@ -111,7 +131,7 @@ export function TradeOfferScreen({ offerId }: { offerId: string }) {
         ) : null}
         <Half
           title={`${YOU_GET} · from ${offer.them.displayName}`}
-          binders={offer.theirBinders}
+          binders={withAsked(offer.theirBinders, offer.youGet)}
           picks={get}
           tile={tile}
           editable={editable}
@@ -119,7 +139,7 @@ export function TradeOfferScreen({ offerId }: { offerId: string }) {
         />
         <Half
           title={`${YOU_GIVE} · from your binders`}
-          binders={offer.yourBinders}
+          binders={withAsked(offer.yourBinders, offer.youGive)}
           picks={give}
           tile={tile}
           editable={editable}
@@ -151,7 +171,13 @@ export function TradeOfferScreen({ offerId }: { offerId: string }) {
             {changed || offer.youGet.length === 0 ? (
               <Tap
                 disabled={busy || (Object.keys(get).length === 0 && Object.keys(give).length === 0)}
-                onPress={() => void act({ action: "change", get: toLines(get), give: toLines(give) })}
+                onPress={() =>
+                  void act({
+                    action: "change",
+                    get: toLines(get, offer.youGet),
+                    give: toLines(give, offer.youGive),
+                  })
+                }
                 accessibilityRole="button"
                 style={button(true)}
               >

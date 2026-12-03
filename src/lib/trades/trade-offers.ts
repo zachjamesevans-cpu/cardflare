@@ -6,7 +6,21 @@ import { sendCardsMessage } from "@/lib/local/threads";
 import { avatarSrc } from "@/lib/players/profile-image";
 import { blockedBetween } from "@/lib/players/safety";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
-import { offerLine, OFFER_MAX_CARDS } from "@/lib/trades/trade-offer-copy";
+import { listBinders } from "@/lib/binder/binder";
+import { conversationIdFor } from "@/lib/local/pairs";
+import {
+  catalogueKey,
+  checkGive,
+  cleanGet,
+  isCatalogueLine,
+  lineKey,
+  type OfferLine,
+} from "@/lib/trades/offer-lines";
+import {
+  offerLine,
+  OFFER_MAX_CARDS,
+  sidedOfferLine,
+} from "@/lib/trades/trade-offer-copy";
 
 /**
  * Two-way trade offers (2026-12-02). The founder: "attach one of my
@@ -30,10 +44,7 @@ import { offerLine, OFFER_MAX_CARDS } from "@/lib/trades/trade-offer-copy";
 
 export type OfferStatus = "open" | "countered" | "agreed" | "declined";
 
-interface OfferLine {
-  entryId: string;
-  quantity: number;
-}
+export type { OfferLine } from "@/lib/trades/offer-lines";
 
 interface OfferRow {
   id: string;
@@ -54,8 +65,17 @@ interface OfferRow {
 
 /** One card in an offer or a binder an offer can draw from. */
 export interface OfferCard {
+  /**
+   * The binder entry; on a catalogue card asked for, its key
+   * (`catalogue:<card>:<printing|any>`), which is never a binder entry.
+   */
   entryId: string;
+  /** The binder it sits in; "" on a catalogue card. */
   binderId: string;
+  /** The art: the entry's printing, or the one asked for; null for any. */
+  printingId: string | null;
+  /** True on a card asked for from the catalogue, not from a binder. */
+  catalogue: boolean;
   cardId: string;
   name: string;
   number: string;
@@ -179,6 +199,8 @@ async function bindersWithCards(binderIds: string[]): Promise<OfferBinder[]> {
             {
               entryId: row.id,
               binderId,
+              printingId: row.printing_id ?? null,
+              catalogue: false,
               cardId: row.card_id,
               name: card.exact_name,
               number: card.canonical_card_number,
@@ -206,6 +228,7 @@ function clean(lines: OfferLine[], binders: OfferBinder[]): OfferLine[] {
   const seen = new Set<string>();
   return lines
     .flatMap((line) => {
+      if (!line.entryId) return [];
       const card = byEntry.get(line.entryId);
       if (!card || seen.has(line.entryId)) return [];
       seen.add(line.entryId);
@@ -222,15 +245,184 @@ function clean(lines: OfferLine[], binders: OfferBinder[]): OfferLine[] {
     .slice(0, OFFER_MAX_CARDS);
 }
 
-function picked(lines: OfferLine[], binders: OfferBinder[]): OfferCard[] {
+function picked(
+  lines: OfferLine[],
+  binders: OfferBinder[],
+  catalogue: ReadonlyMap<string, OfferCard> = new Map(),
+): OfferCard[] {
   const byEntry = new Map(
     binders.flatMap((binder) => binder.cards.map((card) => [card.entryId, card])),
   );
   return lines.flatMap((line) => {
-    const card = byEntry.get(line.entryId);
+    const card =
+      (line.entryId ? byEntry.get(line.entryId) : undefined) ??
+      catalogue.get(lineKey(line));
     return card ? [{ ...card, quantity: line.quantity }] : [];
   });
 }
+
+/**
+ * The catalogue cards these lines ask for, drawn the way a binder card
+ * is: name, number, the art asked for (or the card's first), keyed by
+ * `catalogueKey`.
+ */
+async function catalogueCards(lines: OfferLine[]): Promise<Map<string, OfferCard>> {
+  const asked = lines.filter(isCatalogueLine);
+  const out = new Map<string, OfferCard>();
+  if (asked.length === 0) return out;
+  const admin = getSupabaseAdmin();
+  const cardIds = [...new Set(asked.map((line) => line.cardId as string))];
+  const printingIds = [
+    ...new Set(asked.flatMap((line) => (line.printingId ? [line.printingId] : []))),
+  ];
+  const [{ data: cards }, { data: printed }, { data: anyArt }] = await Promise.all([
+    admin
+      .from("cards")
+      .select("id, exact_name, canonical_card_number")
+      .in("id", cardIds),
+    printingIds.length
+      ? admin.from("card_printings").select("id, image_url").in("id", printingIds)
+      : Promise.resolve({ data: [] as { id: string; image_url: string | null }[] }),
+    admin
+      .from("card_printings")
+      .select("card_id, image_url")
+      .in("card_id", cardIds)
+      .not("image_url", "is", null),
+  ]);
+  const cardOf = new Map((cards ?? []).map((card) => [card.id, card]));
+  const artOfPrinting = new Map((printed ?? []).map((row) => [row.id, row.image_url]));
+  const artOfCard = new Map<string, string>();
+  for (const row of anyArt ?? []) {
+    if (row.image_url && !artOfCard.has(row.card_id))
+      artOfCard.set(row.card_id, row.image_url);
+  }
+  for (const line of asked) {
+    const card = cardOf.get(line.cardId as string);
+    if (!card) continue;
+    const printingId = line.printingId ?? null;
+    out.set(catalogueKey(card.id, printingId), {
+      entryId: catalogueKey(card.id, printingId),
+      binderId: "",
+      printingId,
+      catalogue: true,
+      cardId: card.id,
+      name: card.exact_name,
+      number: card.canonical_card_number,
+      imageUrl:
+        avatarSrc(
+          (printingId ? artOfPrinting.get(printingId) : null) ??
+            artOfCard.get(card.id) ??
+            null,
+        ) ?? null,
+      available: 99,
+      quantity: 0,
+    });
+  }
+  return out;
+}
+
+/**
+ * Every card these lines name, read through the lines themselves rather
+ * than through the binders an offer shows (2026-12-03). The founder: a
+ * card from your private collection may be offered, and the other side
+ * sees THE CARD, never the binder. So a binder entry is drawn from its
+ * own row, and names its binder only when that binder is one the viewer
+ * may see (`shown`); otherwise the card carries no binder at all.
+ */
+async function cardsOfLines(
+  lines: OfferLine[],
+  shown: ReadonlySet<string> | "all",
+): Promise<Map<string, OfferCard>> {
+  const entryIds = [
+    ...new Set(lines.flatMap((line) => (line.entryId ? [line.entryId] : []))),
+  ];
+  const { data: entries } = entryIds.length
+    ? await getSupabaseAdmin()
+        .from("binder_cards")
+        .select("id, binder_id")
+        .in("id", entryIds)
+    : { data: [] as { id: string; binder_id: string }[] };
+  const binderIds = [...new Set((entries ?? []).map((entry) => entry.binder_id))];
+  const [binders, asked] = await Promise.all([
+    bindersWithCards(binderIds),
+    catalogueCards(lines),
+  ]);
+  const out = new Map(asked);
+  for (const binder of binders) {
+    for (const card of binder.cards) {
+      if (!entryIds.includes(card.entryId)) continue;
+      const named = shown === "all" || shown.has(card.binderId);
+      out.set(card.entryId, named ? card : { ...card, binderId: "" });
+    }
+  }
+  return out;
+}
+
+/**
+ * Of these binders, the ones up for trade: the only ones an offer opens
+ * to the other side. A private binder a card was offered from stays
+ * private; the card goes, the binder is never attached.
+ */
+async function forTradeOnly(binderIds: string[]): Promise<string[]> {
+  if (binderIds.length === 0) return [];
+  const { data } = await getSupabaseAdmin()
+    .from("binders")
+    .select("id, for_trade")
+    .in("id", binderIds);
+  return binderIds.filter((id) =>
+    (data ?? []).some((row) => row.id === id && row.for_trade),
+  );
+}
+
+/** Each catalogue card that exists, with the arts that belong to it. */
+async function knownCards(lines: OfferLine[]): Promise<Map<string, Set<string>>> {
+  const cardIds = [
+    ...new Set(lines.filter(isCatalogueLine).map((line) => line.cardId as string)),
+  ];
+  const known = new Map<string, Set<string>>();
+  if (cardIds.length === 0) return known;
+  const admin = getSupabaseAdmin();
+  const [{ data: cards }, { data: printings }] = await Promise.all([
+    admin.from("cards").select("id").in("id", cardIds),
+    admin.from("card_printings").select("id, card_id").in("card_id", cardIds),
+  ]);
+  for (const card of cards ?? []) known.set(card.id, new Set());
+  for (const row of printings ?? []) known.get(row.card_id)?.add(row.id);
+  return known;
+}
+
+/**
+ * The binder entries among these ids that sit in a binder this player
+ * owns, any binder (a PC included): entry id to copies, and to binder.
+ */
+async function ownedEntries(
+  playerId: string,
+  entryIds: string[],
+): Promise<Map<string, { quantity: number; binderId: string }>> {
+  const owned = new Map<string, { quantity: number; binderId: string }>();
+  if (entryIds.length === 0) return owned;
+  const admin = getSupabaseAdmin();
+  const { data: entries } = await admin
+    .from("binder_cards")
+    .select("id, binder_id, quantity")
+    .in("id", entryIds);
+  const binderIds = [...new Set((entries ?? []).map((entry) => entry.binder_id))];
+  if (binderIds.length === 0) return owned;
+  const { data: binders } = await admin
+    .from("binders")
+    .select("id")
+    .eq("player_id", playerId)
+    .in("id", binderIds);
+  const mine = new Set((binders ?? []).map((binder) => binder.id));
+  for (const entry of entries ?? []) {
+    if (mine.has(entry.binder_id))
+      owned.set(entry.id, { quantity: entry.quantity, binderId: entry.binder_id });
+  }
+  return owned;
+}
+
+const quantities = (owned: Map<string, { quantity: number }>) =>
+  new Map([...owned].map(([id, entry]) => [id, entry.quantity]));
 
 /** The binders a player owns, of these ids. */
 async function ownedBy(playerId: string, binderIds: string[]): Promise<string[]> {
@@ -259,7 +451,9 @@ export type OfferFailure =
   | "blocked"
   | "empty"
   | "not-your-turn"
-  | "closed";
+  | "closed"
+  /** A card on "You give" that is not in the giver's own binders. */
+  | "not-yours";
 
 /**
  * Start an offer from a binder of somebody else's: the cards picked in
@@ -314,6 +508,9 @@ export async function createOffer(input: {
       input.note,
     ),
     cards.map((card) => card.cardId),
+    cards.map((card) => card.printingId),
+    /* One-sided: the sender gives nothing yet, the cards are theirs. */
+    0,
   );
   if (!threadId) return { ok: false, reason: "unavailable" };
 
@@ -370,6 +567,12 @@ async function viewOf(row: OfferRow, viewerId: string): Promise<OfferView> {
   const theirBinders = proposing ? receiverBinders : proposerBinders;
   const youGetLines = proposing ? row.proposer_gets : row.receiver_gets;
   const youGiveLines = proposing ? row.receiver_gets : row.proposer_gets;
+  /* Your own cards may name any binder of yours; theirs only a binder
+     the offer shows you, so their private collection stays theirs. */
+  const [theirCards, yourCards] = await Promise.all([
+    cardsOfLines(youGetLines, new Set(theirBinders.map((binder) => binder.id))),
+    cardsOfLines(youGiveLines, "all"),
+  ]);
   return {
     id: row.id,
     threadId: row.thread_id,
@@ -383,8 +586,8 @@ async function viewOf(row: OfferRow, viewerId: string): Promise<OfferView> {
       displayName: other?.display_name ?? "Someone",
       avatarUrl: avatarSrc(other?.avatar_url),
     },
-    youGet: picked(youGetLines, theirBinders),
-    youGive: picked(youGiveLines, yourBinders),
+    youGet: picked(youGetLines, [], theirCards),
+    youGive: picked(youGiveLines, [], yourCards),
     theirBinders: live ? theirBinders : [],
     yourBinders: live ? yourBinders : [],
   };
@@ -442,17 +645,34 @@ export async function answerOffer(
   let patch: Partial<OfferRow> & { updated_at: string };
   let line: string;
   let lineCards: string[] = [];
+  let linePrintings: (string | null)[] = [];
+  let lineGiveCount: number | null = null;
 
   if (answer.action === "change") {
-    const [proposerBinders, receiverBinders] = await Promise.all([
-      bindersWithCards(row.proposer_binder_ids),
-      bindersWithCards(row.receiver_binder_ids),
-    ]);
-    const theirBinders = proposing ? receiverBinders : proposerBinders;
-    const yourBinders = proposing ? proposerBinders : receiverBinders;
-    const get = clean(answer.get, theirBinders);
-    const give = clean(answer.give, yourBinders);
+    const theirIds = proposing ? row.receiver_binder_ids : row.proposer_binder_ids;
+    const yourIds = proposing ? row.proposer_binder_ids : row.receiver_binder_ids;
+    const askedOfYou = proposing ? row.receiver_gets : row.proposer_gets;
+    const offeredToYou = proposing ? row.proposer_gets : row.receiver_gets;
+    const sides = await checkSides({
+      viewerId,
+      otherId,
+      give: answer.give,
+      get: answer.get,
+      asked: askedOfYou,
+      theirBinderIds: theirIds,
+      offered: offeredToYou,
+    });
+    if (!sides.ok) return { ok: false, reason: sides.reason };
+    const { give, get } = sides;
     if (get.length === 0 && give.length === 0) return { ok: false, reason: "empty" };
+    /* Only binders up for trade are attached: a card from a private
+       binder goes on the offer, its binder does not. */
+    const [giveShown, getShown] = await Promise.all([
+      forTradeOnly(sides.giveBinderIds),
+      forTradeOnly(sides.getBinderIds),
+    ]);
+    const nextYours = [...new Set([...yourIds, ...giveShown])].slice(0, 12);
+    const nextTheirs = [...new Set([...theirIds, ...getShown])].slice(0, 12);
     patch = {
       updated_at: now,
       status: "countered",
@@ -460,13 +680,23 @@ export async function answerOffer(
       round: row.round + 1,
       proposer_gets: proposing ? get : give,
       receiver_gets: proposing ? give : get,
+      proposer_binder_ids: proposing ? nextYours : nextTheirs,
+      receiver_binder_ids: proposing ? nextTheirs : nextYours,
     };
-    const wanted = picked(get, theirBinders);
-    lineCards = wanted.map((card) => card.cardId);
-    line = offerLine(
+    const [yourCards, theirCards] = await Promise.all([
+      cardsOfLines(give, "all"),
+      cardsOfLines(get, "all"),
+    ]);
+    const giving = picked(give, [], yourCards);
+    const getting = picked(get, [], theirCards);
+    lineCards = [...giving, ...getting].map((card) => card.cardId);
+    linePrintings = [...giving, ...getting].map((card) => card.printingId);
+    lineGiveCount = giving.length;
+    line = sidedOfferLine(
       "changed",
       viewerName,
-      wanted.map((card) => card.name),
+      giving.map((card) => card.name),
+      getting.map((card) => card.name),
       null,
     );
   } else if (answer.action === "accept") {
@@ -488,9 +718,216 @@ export async function answerOffer(
     console.error("Could not answer the offer", error);
     return { ok: false, reason: "unavailable" };
   }
-  await sendCardsMessage(viewerId, otherId, line, lineCards);
+  await sendCardsMessage(
+    viewerId,
+    otherId,
+    line,
+    lineCards,
+    linePrintings,
+    lineGiveCount,
+  );
   const next = await loadRow(offerId);
   return next
     ? { ok: true, offer: await viewOf(next, viewerId) }
     : { ok: false, reason: "unavailable" };
+}
+
+/**
+ * Both sides of an offer, checked as a public POST must be:
+ *
+ *   * "You give": every binder entry must sit in one of the viewer's own
+ *     binders; a catalogue card only when the other side asked for it
+ *     (`asked`). Anything else refuses the whole offer ("not-yours").
+ *   * "You get": entries in the other player's binders the viewer may
+ *     see (up for trade) or that an offer already showed them, and any
+ *     card that exists in the catalogue. Anything else is dropped.
+ */
+async function checkSides(input: {
+  viewerId: string;
+  otherId: string;
+  give: OfferLine[];
+  get: OfferLine[];
+  asked: OfferLine[];
+  theirBinderIds: string[];
+  /**
+   * What the viewer was already offered: entries the other side put on
+   * it, which may sit in a binder of theirs the viewer cannot open (a
+   * card from their private collection). Those may be kept, never added.
+   */
+  offered?: OfferLine[];
+}): Promise<
+  | {
+      ok: true;
+      give: OfferLine[];
+      get: OfferLine[];
+      giveBinderIds: string[];
+      getBinderIds: string[];
+    }
+  | { ok: false; reason: OfferFailure }
+> {
+  const giveEntries = input.give.flatMap((line) =>
+    line.entryId ? [line.entryId] : [],
+  );
+  const owned = await ownedEntries(input.viewerId, giveEntries);
+  const give = checkGive(input.give, quantities(owned), input.asked);
+  if (!give.ok) return { ok: false, reason: give.reason };
+
+  /* Theirs: every binder of theirs up for trade, and any an offer
+     already opened to the viewer. */
+  const open = (await listBinders(input.otherId, input.viewerId)).map(
+    (binder) => binder.id,
+  );
+  const theirIds = [...new Set([...open, ...input.theirBinderIds])];
+  const getEntries = input.get.flatMap((line) => (line.entryId ? [line.entryId] : []));
+  const [theirs, known] = await Promise.all([
+    ownedEntries(input.otherId, getEntries),
+    knownCards(input.get),
+  ]);
+  const alreadyOffered = new Set(
+    (input.offered ?? []).flatMap((line) => (line.entryId ? [line.entryId] : [])),
+  );
+  const visible = new Map(
+    [...theirs].filter(
+      ([entryId, entry]) =>
+        theirIds.includes(entry.binderId) || alreadyOffered.has(entryId),
+    ),
+  );
+  const get = cleanGet(input.get, quantities(visible), known).slice(0, OFFER_MAX_CARDS);
+
+  return {
+    ok: true,
+    give: give.lines.slice(0, OFFER_MAX_CARDS),
+    get,
+    giveBinderIds: [
+      ...new Set(
+        give.lines.flatMap((line) =>
+          line.entryId ? [owned.get(line.entryId)!.binderId] : [],
+        ),
+      ),
+    ],
+    getBinderIds: [
+      ...new Set(
+        get.flatMap((line) =>
+          line.entryId ? [visible.get(line.entryId)!.binderId] : [],
+        ),
+      ),
+    ],
+  };
+}
+
+/**
+ * A two-sided offer from the conversation itself (2026-12-03): the
+ * message box's "+", then the review with "You give" and "You get".
+ * At least one card on either side: give-only is the old offer, get-only
+ * is a request. Every step is a message carrying both sides, with
+ * give_count saying where the line falls.
+ */
+export async function createThreadOffer(input: {
+  viewerId: string;
+  threadId: string;
+  give: OfferLine[];
+  get: OfferLine[];
+  note: string | null;
+}): Promise<
+  | { ok: true; offerId: string; threadId: string; otherName: string }
+  | { ok: false; reason: OfferFailure }
+> {
+  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
+  const { viewerId } = input;
+  const admin = getSupabaseAdmin();
+  const conversationId = (await conversationIdFor(input.threadId)) ?? input.threadId;
+  const { data: thread } = await admin
+    .from("flare_threads")
+    .select("id, author_player_id, responder_player_id")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (
+    !thread ||
+    (thread.author_player_id !== viewerId && thread.responder_player_id !== viewerId)
+  ) {
+    return { ok: false, reason: "not-found" };
+  }
+  const otherId =
+    thread.author_player_id === viewerId
+      ? thread.responder_player_id
+      : thread.author_player_id;
+  if (otherId === viewerId) return { ok: false, reason: "yours" };
+  if (await blockedBetween(viewerId, otherId)) return { ok: false, reason: "blocked" };
+
+  /* Nobody has asked the viewer for anything yet: a catalogue card on
+     "You give" is refused, as is any entry that is not theirs. */
+  const sides = await checkSides({
+    viewerId,
+    otherId,
+    give: input.give,
+    get: input.get,
+    asked: [],
+    theirBinderIds: [],
+  });
+  if (!sides.ok) return { ok: false, reason: sides.reason };
+  const { give, get } = sides;
+  if (give.length === 0 && get.length === 0) return { ok: false, reason: "empty" };
+
+  /* What each side trades from: the binders the cards are in, and the
+     viewer's binders up for trade, so the other side can pick back. */
+  const mineForTrade = (await listBinders(viewerId, viewerId))
+    .filter((binder) => binder.forTrade)
+    .map((binder) => binder.id);
+  const theirsOpen = (await listBinders(otherId, viewerId)).map((binder) => binder.id);
+  /* A card from a private binder goes; the binder is never attached. */
+  const proposerBinderIds = [
+    ...new Set([...(await forTradeOnly(sides.giveBinderIds)), ...mineForTrade]),
+  ].slice(0, 12);
+  const receiverBinderIds = [...new Set([...sides.getBinderIds, ...theirsOpen])].slice(
+    0,
+    12,
+  );
+
+  const [yourCards, theirCards, viewerName, otherName] = await Promise.all([
+    cardsOfLines(give, "all"),
+    cardsOfLines(get, "all"),
+    nameOf(viewerId),
+    nameOf(otherId),
+  ]);
+  const giving = picked(give, [], yourCards);
+  const getting = picked(get, [], theirCards);
+  const note = input.note?.trim().slice(0, 500) || null;
+
+  const { data, error } = await admin
+    .from("trade_offers")
+    .insert({
+      thread_id: conversationId,
+      proposer_id: viewerId,
+      receiver_id: otherId,
+      turn_player_id: otherId,
+      status: "open",
+      proposer_gets: get,
+      receiver_gets: give,
+      proposer_binder_ids: proposerBinderIds,
+      receiver_binder_ids: receiverBinderIds,
+      note,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    if (!missing(error)) console.error("Could not save the offer", error);
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const both = [...giving, ...getting];
+  await sendCardsMessage(
+    viewerId,
+    otherId,
+    sidedOfferLine(
+      "sent",
+      viewerName,
+      giving.map((card) => card.name),
+      getting.map((card) => card.name),
+      note,
+    ),
+    both.map((card) => card.cardId),
+    both.map((card) => card.printingId),
+    giving.length,
+  );
+  return { ok: true, offerId: data.id, threadId: conversationId, otherName };
 }

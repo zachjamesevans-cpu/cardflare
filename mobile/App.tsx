@@ -59,6 +59,8 @@ import { BinderScreen } from "./src/screens/binder";
 import { BindersScreen } from "./src/screens/binders";
 import { HuntsScreen } from "./src/screens/hunts";
 import { CardScreen } from "./src/screens/card";
+import { ChatPickScreen } from "./src/screens/chat-pick";
+import { OfferDraftScreen } from "./src/screens/offer-draft";
 import { SearchScreen } from "./src/screens/search";
 import { SearchLabScreen } from "./src/screens/search-lab";
 import { TradersScreen } from "./src/screens/traders";
@@ -339,7 +341,23 @@ export type StackParams = {
   /** One card, whole: the website's /cards/[cardId]. Reached from a search result. */
   /** `showcase`: opened from the Showcase's Add a card, so the card
       offers "Add to showcase" for the art on show (showcase-pick.ts). */
-  Card: { cardId: string; showcase?: boolean };
+  /** `chatPick`: opened from a conversation's "+" search, so the card
+      offers "Add to your picks" for the art on show (chat-pick.ts). */
+  Card: { cardId: string; showcase?: boolean; chatPick?: boolean };
+  /**
+   * A conversation's "+" (2026-12-03): Binders or Search for a card,
+   * with one tray (screens/chat-pick.tsx). `target` is the pile filled:
+   * the tray, or a side of the offer's review.
+   */
+  ChatPick: {
+    threadId: string;
+    source: "binders" | "search";
+    target: "tray" | "give" | "get";
+    otherId: string | null;
+    otherName: string | null;
+  };
+  /** The offer's review, both sides (screens/offer-draft.tsx). */
+  OfferDraft: { threadId: string; otherId: string | null; otherName: string | null };
   /** A game's hub: most hunted, price moves, most searched (game-hub.tsx). */
   GameHub: { game: string };
   /* The composer, pushed over wherever it was opened (src/open-composer.ts). */
@@ -1255,6 +1273,26 @@ function AppGates() {
           <Stack.Screen name="TradeOffer" options={{ title: "Trade" }}>
             {({ route }) => <TradeOfferScreen offerId={route.params.offerId} />}
           </Stack.Screen>
+          <Stack.Screen name="ChatPick" options={{ title: "Binders" }}>
+            {({ route }) => (
+              <ChatPickScreen
+                threadId={route.params.threadId}
+                source={route.params.source}
+                target={route.params.target}
+                otherId={route.params.otherId}
+                otherName={route.params.otherName}
+              />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="OfferDraft" options={{ title: "Review offer" }}>
+            {({ route }) => (
+              <OfferDraftScreen
+                threadId={route.params.threadId}
+                otherId={route.params.otherId}
+                otherName={route.params.otherName}
+              />
+            )}
+          </Stack.Screen>
           <Stack.Screen name="WhosGoing" options={{ title: "Who's going" }}>
             {({ route }) => <WhosGoingScreen code={route.params.code} />}
           </Stack.Screen>
@@ -1492,7 +1530,11 @@ function AppGates() {
             }}
           >
             {({ route }) => (
-              <CardScreen cardId={route.params.cardId} showcase={route.params.showcase} />
+              <CardScreen
+                cardId={route.params.cardId}
+                showcase={route.params.showcase}
+                chatPick={route.params.chatPick}
+              />
             )}
           </Stack.Screen>
           {/* The composer is a sheet over wherever it was opened - over a

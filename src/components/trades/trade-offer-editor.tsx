@@ -10,19 +10,39 @@ import { cn } from "@/lib/cn";
 import { answerTradeOfferAction } from "@/lib/trades/trade-offer-actions";
 import {
   ACCEPT,
+  ASKED_FOR,
   DECLINE,
   offerStatusLine,
   SEND_BACK,
   YOU_GET,
   YOU_GIVE,
 } from "@/lib/trades/trade-offer-copy";
-import type { OfferBinder, OfferView } from "@/lib/trades/trade-offers";
+import type { OfferLine } from "@/lib/trades/offer-lines";
+import type { OfferBinder, OfferCard, OfferView } from "@/lib/trades/trade-offers";
 
 type Picks = Record<string, number>;
 const toPicks = (cards: { entryId: string; quantity: number }[]): Picks =>
   Object.fromEntries(cards.map((card) => [card.entryId, card.quantity]));
-const toLines = (picks: Picks) =>
-  Object.entries(picks).map(([entryId, quantity]) => ({ entryId, quantity }));
+/*
+ * Back to lines: a binder entry by its id, a catalogue card asked for
+ * (2026-12-03) by its card and art, never by the key it is drawn under.
+ */
+const toLines = (picks: Picks, offered: OfferCard[]): OfferLine[] =>
+  Object.entries(picks).flatMap(([key, quantity]): OfferLine[] => {
+    const asked = offered.find((card) => card.catalogue && card.entryId === key);
+    if (asked)
+      return [{ cardId: asked.cardId, printingId: asked.printingId, quantity }];
+    return key.startsWith("catalogue:") ? [] : [{ entryId: key, quantity }];
+  });
+/* The catalogue cards on one side, drawn as one more shelf to pick from. */
+const withAsked = (binders: OfferBinder[], cards: OfferCard[]): OfferBinder[] => {
+  const asked = cards.filter(
+    (card) => card.catalogue || !binders.some((binder) => binder.id === card.binderId),
+  );
+  return asked.length > 0
+    ? [...binders, { id: "asked", name: ASKED_FOR, cover: "", cards: asked }]
+    : binders;
+};
 const same = (a: Picks, b: Picks) =>
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([key, value]) => b[key] === value);
@@ -43,8 +63,8 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
     input:
       | {
           action: "change";
-          get: ReturnType<typeof toLines>;
-          give: ReturnType<typeof toLines>;
+          get: OfferLine[];
+          give: OfferLine[];
         }
       | { action: "accept" }
       | { action: "decline" },
@@ -64,14 +84,14 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
       {offer.note && <p className="text-sm text-text-secondary">“{offer.note}”</p>}
       <Half
         title={`${YOU_GET} · from ${offer.them.displayName}`}
-        binders={offer.theirBinders}
+        binders={withAsked(offer.theirBinders, offer.youGet)}
         picks={get}
         editable={editable}
         onPicks={setGet}
       />
       <Half
         title={`${YOU_GIVE} · from your binders`}
-        binders={offer.yourBinders}
+        binders={withAsked(offer.yourBinders, offer.youGive)}
         picks={give}
         editable={editable}
         onPicks={setGive}
@@ -92,7 +112,11 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
                   (Object.keys(get).length === 0 && Object.keys(give).length === 0)
                 }
                 onClick={() =>
-                  act({ action: "change", get: toLines(get), give: toLines(give) })
+                  act({
+                    action: "change",
+                    get: toLines(get, offer.youGet),
+                    give: toLines(give, offer.youGive),
+                  })
                 }
                 className={cn(buttonStyles("primary", "md"), "flex-1 cursor-pointer")}
               >

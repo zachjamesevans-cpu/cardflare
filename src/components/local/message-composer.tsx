@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,11 +23,14 @@ export function MessageComposer({
   onChange,
   onSend,
   pending,
+  leading = null,
 }: {
   value: string;
   onChange: (next: string) => void;
   onSend: () => void;
   pending: boolean;
+  /** Left of the box: a conversation's "+" (chat-cards.tsx). */
+  leading?: ReactNode;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -50,6 +53,7 @@ export function MessageComposer({
 
   return (
     <div className="flex items-end gap-2">
+      {leading}
       <Textarea
         ref={box}
         rows={1}

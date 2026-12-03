@@ -59,7 +59,8 @@ describe("the block is total", () => {
   const lib = read("src/lib/players/safety.ts");
 
   it("closes every door into a conversation, both ways, without saying which side", () => {
-    expect(threads.match(/await blockedBetween\(/g)?.length).toBe(4);
+    /* Five doors since 2026-12-03: "Send to chat" from the "+" is one. */
+    expect(threads.match(/await blockedBetween\(/g)?.length).toBe(5);
     expect(threads).toContain("if (await blockedBetween(fromPlayerId, toPlayerId)) {");
     expect(lib).toContain("blocker_id.eq.${playerId},blocked_id.eq.${playerId}");
   });

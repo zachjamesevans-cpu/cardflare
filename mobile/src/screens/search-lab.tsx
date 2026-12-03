@@ -79,6 +79,7 @@ export function SearchLabScreen({
   adding = false,
   bottomInset,
   showcase = false,
+  chatPick = false,
 }: {
   /** As "Add cards" in the composer (add-cards.tsx): cards only. */
   adding?: boolean;
@@ -92,8 +93,15 @@ export function SearchLabScreen({
    * The website's EverythingSearch takes the same `showcase`.
    */
   showcase?: boolean;
+  /**
+   * A conversation's "+" (screens/chat-pick.tsx): cards only, and a
+   * result opens the Card screen with "Add to your picks" for the art
+   * on show (chat-pick.ts). The website's EverythingSearch takes the
+   * same pick mode.
+   */
+  chatPick?: boolean;
 } = {}) {
-  const picking = showcase;
+  const picking = showcase || chatPick;
   /* Players and stores are not something a Flare or a showcase holds. */
   const cardsOnly = adding || picking;
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
@@ -209,7 +217,11 @@ export function SearchLabScreen({
     void rememberCard(card).then(setRecent);
     navigation.navigate(
       "Card",
-      picking ? { cardId: card.cardId, showcase: true } : { cardId: card.cardId },
+      chatPick
+        ? { cardId: card.cardId, chatPick: true }
+        : picking
+          ? { cardId: card.cardId, showcase: true }
+          : { cardId: card.cardId },
     );
   };
 

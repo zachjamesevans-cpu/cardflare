@@ -5248,6 +5248,11 @@ export interface LocalThreadMessage {
     number: string;
     imageUrl: string | null;
   }[];
+  /**
+   * A two-sided offer's step (2026-12-03): how many of `cards`, from the
+   * first, the sender gives; the rest they get. Null or absent otherwise.
+   */
+  giveCount?: number | null;
 }
 
 export const listLocalThreads = () =>
@@ -5664,8 +5669,14 @@ export const getWhosGoing = (code: string) =>
 export type TradeOfferStatus = "open" | "countered" | "agreed" | "declined";
 
 export interface TradeOfferCard {
+  /** The binder entry; `catalogue:<card>:<printing|any>` on a card asked for. */
   entryId: string;
+  /** "" on a catalogue card. */
   binderId: string;
+  /** The art; absent from an older server. */
+  printingId?: string | null;
+  /** A card asked for from the catalogue, not a binder's (2026-12-03). */
+  catalogue?: boolean;
   cardId: string;
   name: string;
   number: string;
@@ -5696,10 +5707,48 @@ export interface TradeOfferView {
   yourBinders: TradeOfferBinder[];
 }
 
-export interface TradeOfferLine {
-  entryId: string;
-  quantity: number;
-}
+/**
+ * One line of an offer: a binder entry, or (2026-12-03) a catalogue card
+ * asked for. Only "You get" may hold a catalogue card you added; the
+ * server refuses one on "You give" (src/lib/trades/offer-lines.ts).
+ */
+export type TradeOfferLine =
+  | { entryId: string; quantity: number }
+  | { cardId: string; printingId: string | null; quantity: number };
+
+/** A card in an offer, as the line the server takes back. */
+export const offerLineOf = (card: TradeOfferCard, quantity = card.quantity): TradeOfferLine =>
+  card.catalogue
+    ? { cardId: card.cardId, printingId: card.printingId ?? null, quantity: Math.max(1, quantity) }
+    : { entryId: card.entryId, quantity: Math.max(1, quantity) };
+
+/**
+ * A two-sided offer from the conversation (2026-12-03): "You give" from
+ * your binders, "You get" from theirs or the catalogue.
+ */
+export const createThreadOffer = (input: {
+  threadId: string;
+  give: TradeOfferLine[];
+  get: TradeOfferLine[];
+  note: string | null;
+}) =>
+  call<{ ok: true; offerId: string; threadId: string; otherName: string }>(
+    "POST",
+    "/api/v1/offers",
+    input,
+  );
+
+/** "Send to chat": the picked cards as one message (2026-12-03). */
+export const shareCardsInChat = (
+  threadId: string,
+  cards: { cardId: string; printingId: string | null }[],
+  note: string | null,
+) =>
+  call<{ ok: true; threadId: string }>(
+    "POST",
+    `/api/v1/local/threads/${encodeURIComponent(threadId)}/cards`,
+    { cards, note },
+  );
 
 export const createTradeOffer = (input: {
   binderId: string;

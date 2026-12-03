@@ -22,6 +22,12 @@ export interface OfferMessageView {
   summary: string | null;
   /** What the sender wrote with it, as the card's message; null when none. */
   note: string | null;
+  /**
+   * A two-sided offer (2026-12-03): how many of the cards, from the
+   * first, the SENDER gives; the rest are what they get. Absent on an
+   * old one-sided offer and on everything else, drawn as one row.
+   */
+  giveCount?: number;
 }
 
 const TITLES: Record<OfferMessageKind, string> = {
@@ -60,6 +66,8 @@ function split(body: string, separator: string): [string, string | null] {
 export function offerMessageView(
   body: string,
   cardCount: number,
+  /** The message's give_count: set on a two-sided offer's steps. */
+  giveCount: number | null = null,
 ): OfferMessageView | null {
   if (cardCount <= 0) return null;
   const text = body.trim();
@@ -68,16 +76,29 @@ export function offerMessageView(
     summary: string | null,
     note: string | null,
   ): OfferMessageView => ({ kind, title: TITLES[kind], summary, note });
+  /* Both sides drawn as rows: the line naming them would say it twice. */
+  const sided = (
+    kind: OfferMessageKind,
+    note: string | null,
+  ): OfferMessageView | null =>
+    giveCount !== null && giveCount >= 0 && giveCount <= cardCount
+      ? { ...view(kind, null, note), giveCount }
+      : null;
 
+  if (text.startsWith(SHARED_PREFIX)) {
+    const [, note] = split(text, "\n\n");
+    return view("cards", null, note);
+  }
   if (/^Offer on your .+?: /.test(text)) {
     const [summary, note] = split(text, "\n\n");
     return view("offer", summary, note);
   }
-  if (/ sent a trade offer for /.test(text)) {
+  if (/ sent a trade offer( for |: |\.)/.test(text)) {
     const [summary, note] = split(text, "\n");
-    return view("trade-offer", summary, note);
+    return sided("trade-offer", note) ?? view("trade-offer", summary, note);
   }
-  if (/ changed the offer/.test(text)) return view("changed", text, null);
+  if (/ changed the offer/.test(text))
+    return sided("changed", null) ?? view("changed", text, null);
   if (/ accepted the trade\.$/.test(text)) return view("accepted", text, null);
   if (/ declined the trade\.$/.test(text)) return view("declined", text, null);
   if (/^✓ Traded /.test(text)) return view("traded", text, null);
@@ -90,3 +111,53 @@ export const OFFER_EMPTY_LINE = "Your offer is empty. Add a card to send it.";
 
 /** The full card view's button that takes the shown card out. */
 export const REMOVE_FROM_OFFER = "Remove from offer";
+
+/* ------------------------------------------------------------------ */
+/* Two sides, and cards sent to talk about (2026-12-03)                */
+/* ------------------------------------------------------------------ */
+
+/** "You give" on your side; "Maya gives" on theirs. */
+export function offerSideLabel(isYou: boolean, name: string | null): string {
+  return isYou ? "You give" : `${name ?? "They"} gives`;
+}
+
+/** A side of a two-sided offer with nothing on it. */
+export const OFFER_SIDE_EMPTY = "Nothing";
+
+/** The divider between the two sides. */
+export const OFFER_SIDES_DIVIDER = "⇄";
+
+/**
+ * The two rows of a two-sided offer's card, from the viewer's chair:
+ * what the sender gives first, then what the other side gives.
+ */
+export function offerSides<Card>(
+  cards: Card[],
+  giveCount: number,
+  yours: boolean,
+  theirName: string | null,
+): { label: string; cards: Card[] }[] {
+  return [
+    { label: offerSideLabel(yours, theirName), cards: cards.slice(0, giveCount) },
+    { label: offerSideLabel(!yours, theirName), cards: cards.slice(giveCount) },
+  ];
+}
+
+const SHARED_PREFIX = "Shared: ";
+
+/** Names as a sentence: "Luffy", "Luffy and Ace", "Luffy, Ace and 2 more". */
+function namesLine(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+/**
+ * The message "Send to chat" writes: the cards named, so the inbox and
+ * the push read as something, and what was typed under them. The chat
+ * draws it as the "Cards" card, never as these words.
+ */
+export function sharedCardsBody(names: string[], note: string | null): string {
+  const said = note?.trim() ? `\n\n${note.trim()}` : "";
+  return `${SHARED_PREFIX}${namesLine(names)}.${said}`;
+}

@@ -24,8 +24,24 @@ import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
 import type { TradeBinderAction } from "@/lib/trades/trade-binders";
 import { TradeOfferCard } from "@/components/trades/trade-offer-card";
 import type { OfferView } from "@/lib/trades/trade-offers";
-import { cardList, offerStatusLine } from "@/lib/trades/trade-offer-copy";
+import {
+  cardList,
+  offerStatusLine,
+  YOU_GET,
+  YOU_GIVE,
+} from "@/lib/trades/trade-offer-copy";
 import { OfferMessageCard } from "@/components/local/offer-message-card";
+import {
+  CardPickerSheet,
+  OfferBuilderSheet,
+  PickTray,
+  PlusMenu,
+  type ChatPick,
+  type PickSource,
+} from "@/components/local/chat-cards";
+import { shareCardsAction } from "@/lib/local/actions";
+import { createThreadOfferAction } from "@/lib/trades/trade-offer-actions";
+import { CHAT_CARDS_COPY } from "@/lib/local/chat-cards-copy";
 import { offerMessageView } from "@/lib/local/offer-message";
 import { threadTimeLabel } from "@/components/local/thread-time";
 import { PlayerAvatar } from "@/components/players/player-avatar";
@@ -684,6 +700,105 @@ function ThreadView({
   /* The handshake code, opened by saying "We traded". */
   const [showingCode, setShowingCode] = useState(false);
 
+  /*
+   * The "+" (2026-12-03): the tray of picked cards, the picker and which
+   * side it is filling, and the two-sided offer being built. The tray
+   * holds across sources until it is sent, offered or cleared.
+   */
+  const [tray, setTray] = useState<ChatPick[]>([]);
+  const [picker, setPicker] = useState<{
+    mode: "tray" | "give" | "get";
+    source: PickSource;
+  } | null>(null);
+  const [building, setBuilding] = useState<{
+    give: ChatPick[];
+    get: ChatPick[];
+  } | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [sharing, startSharing] = useTransition();
+
+  const togglePick = (list: ChatPick[], pick: ChatPick) =>
+    list.some((entry) => entry.key === pick.key)
+      ? list.filter((entry) => entry.key !== pick.key)
+      : [...list, pick];
+
+  const pickerPicks =
+    picker?.mode === "give"
+      ? (building?.give ?? [])
+      : picker?.mode === "get"
+        ? (building?.get ?? [])
+        : tray;
+
+  function onPickToggle(pick: ChatPick) {
+    if (!picker) return;
+    if (picker.mode === "tray") setTray((list) => togglePick(list, pick));
+    else {
+      const side = picker.mode;
+      setBuilding((current) => {
+        const sides = current ?? { give: [], get: [] };
+        return { ...sides, [side]: togglePick(sides[side], pick) };
+      });
+    }
+  }
+
+  /* "Send to chat": one message carrying the cards, the box's words under them. */
+  function shareTray() {
+    if (tray.length === 0) return;
+    setError(null);
+    startSharing(async () => {
+      const result = await shareCardsAction(threadId, {
+        cards: tray.map((pick) => ({
+          cardId: pick.cardId,
+          printingId: pick.printingId,
+        })),
+        note: tidyMessage(draft) || null,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setTray([]);
+      setPicker(null);
+      setDraft("");
+      load();
+    });
+  }
+
+  /* "Offer": your binders' cards on You give, every other on You get. */
+  function offerTray() {
+    setBuilding({
+      give: tray.filter((pick) => pick.from === "yours"),
+      get: tray.filter((pick) => pick.from !== "yours"),
+    });
+    setTray([]);
+    setPicker(null);
+    setReviewing(true);
+  }
+
+  async function sendOffer(note: string): Promise<string | null> {
+    if (!building) return null;
+    const result = await createThreadOfferAction(threadId, {
+      give: building.give.flatMap((pick) =>
+        pick.entryId ? [{ entryId: pick.entryId, quantity: pick.quantity }] : [],
+      ),
+      get: building.get.map((pick) =>
+        pick.entryId
+          ? { entryId: pick.entryId, quantity: pick.quantity }
+          : {
+              cardId: pick.cardId,
+              printingId: pick.printingId,
+              quantity: pick.quantity,
+            },
+      ),
+      note: note.trim() || null,
+    });
+    if (!result.ok) return result.message;
+    setBuilding(null);
+    setReviewing(false);
+    load();
+    return null;
+  }
+
   /* A swap started from an agreed offer: the claim came after the offer
      was agreed, so the line names the whole swap (2026-12-02). */
   const swapStarted = Boolean(
@@ -829,7 +944,11 @@ function ThreadView({
   const runs = messages ? messageRuns(messages) : [];
   /* The trade's state rides on the newest trade offer's card. */
   const statusAt = (messages ?? []).reduce((last, message, at) => {
-    const kind = offerMessageView(message.body, cardsOf(message).length)?.kind;
+    const kind = offerMessageView(
+      message.body,
+      cardsOf(message).length,
+      message.giveCount ?? null,
+    )?.kind;
     return kind === "trade-offer" || kind === "changed" ? at : last;
   }, -1);
 
@@ -906,7 +1025,11 @@ function ThreadView({
             const run = runs[index];
             const messageCards = cardsOf(message);
             /* A message carrying an offer is one card, words inside. */
-            const offerView = offerMessageView(message.body, messageCards.length);
+            const offerView = offerMessageView(
+              message.body,
+              messageCards.length,
+              message.giveCount ?? null,
+            );
             return (
               <Fragment key={message.id}>
                 {/* A time line only where the talk paused. */}
@@ -1085,10 +1208,95 @@ function ThreadView({
             onChange={setDraft}
             onSend={send}
             pending={pending}
+            leading={
+              <PlusMenu
+                disabled={messages === null}
+                onChoose={(source) =>
+                  setPicker({
+                    mode: "tray",
+                    source: source === "binders" ? "yours" : "search",
+                  })
+                }
+              />
+            }
           />
           {error && <p className="text-sm text-danger">{error}</p>}
         </div>
       )}
+      {/* The "+": the picker, then the tray's Send to chat or Offer, and
+          the two-sided review an offer is sent from (chat-cards.tsx). */}
+      <CardPickerSheet
+        open={picker !== null}
+        onClose={() => {
+          const mode = picker?.mode;
+          setPicker(null);
+          if (mode === "give" || mode === "get") setReviewing(true);
+        }}
+        title={
+          picker?.mode === "give"
+            ? YOU_GIVE
+            : picker?.mode === "get"
+              ? YOU_GET
+              : picker?.source === "search"
+                ? CHAT_CARDS_COPY.searchTitle
+                : CHAT_CARDS_COPY.binders
+        }
+        sources={
+          picker?.mode === "give"
+            ? ["yours"]
+            : picker?.mode === "get"
+              ? withPlayerId
+                ? ["theirs", "flares", "search"]
+                : ["search"]
+              : ["yours", "search"]
+        }
+        initial={picker?.source ?? "yours"}
+        otherPlayerId={withPlayerId}
+        picks={pickerPicks}
+        onToggle={onPickToggle}
+        footer={
+          picker?.mode === "tray" ? (
+            <PickTray
+              count={tray.length}
+              pending={sharing}
+              onSend={shareTray}
+              onOffer={offerTray}
+              onClear={() => setTray([])}
+            />
+          ) : (
+            <Button
+              type="button"
+              className="w-full"
+              onClick={() => {
+                setPicker(null);
+                setReviewing(true);
+              }}
+            >
+              {CHAT_CARDS_COPY.done}
+            </Button>
+          )
+        }
+      />
+      <OfferBuilderSheet
+        open={reviewing && building !== null}
+        onClose={() => setReviewing(false)}
+        give={building?.give ?? []}
+        get={building?.get ?? []}
+        onChange={(side, next) =>
+          setBuilding((current) => ({
+            ...(current ?? { give: [], get: [] }),
+            [side]: next,
+          }))
+        }
+        onAdd={(side) => {
+          setReviewing(false);
+          setPicker({
+            mode: side,
+            source: side === "give" ? "yours" : withPlayerId ? "theirs" : "search",
+          });
+        }}
+        onSend={sendOffer}
+      />
       {/* Report files the conversation, not the person, so the admin
           opens the thread the reporter was actually in. */}
       <ReportSheet

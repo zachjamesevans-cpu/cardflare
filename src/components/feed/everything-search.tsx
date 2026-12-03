@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Clock, Search, X } from "lucide-react";
 
@@ -132,7 +132,15 @@ export function EverythingSearch({
   adding: composerAdding = false,
   showcaseReturn,
   onOpenCard,
+  onChatPick,
 }: {
+  /**
+   * The message box's "+" (chat-cards.tsx, 2026-12-03): cards only, and
+   * a result is handed back here instead of opening its page, so the
+   * picker can show its arts and add the one chosen. The app's
+   * SearchLabScreen takes `chatPick`.
+   */
+  onChatPick?: (card: CardResult) => void;
   /** As "Add cards" from the composer (/search?adding=1): cards only. */
   adding?: boolean;
   /**
@@ -151,7 +159,7 @@ export function EverythingSearch({
   /** Cards from one game only, from its hub's "Search Lorcana". */
   game?: GameSlug | null;
 }) {
-  const picking = showcaseReturn !== undefined;
+  const picking = showcaseReturn !== undefined || onChatPick !== undefined;
   /* Players and stores are not something a Flare or a showcase holds. */
   const adding = composerAdding || picking;
   /* Picking: a game chosen from its tile, here, until it is cleared. */
@@ -265,17 +273,18 @@ export function EverythingSearch({
                 const art = pickBasePrinting(card.printings, card.exactName)?.imageUrl;
                 return (
                   <li key={card.id} className="border-t border-border first:border-t-0">
-                    <Link
+                    <RowLink
                       href={
-                        picking
-                          ? `/cards/${card.id}?showcase=${encodeURIComponent(showcaseReturn ?? "/profile")}`
+                        showcaseReturn !== undefined
+                          ? `/cards/${card.id}?showcase=${encodeURIComponent(showcaseReturn)}`
                           : `/cards/${card.id}`
                       }
+                      onPick={onChatPick ? () => onChatPick(card) : undefined}
                       onClick={() => {
                         opened();
                         onOpenCard?.();
                       }}
-                      className="flex items-center gap-3 py-2.5 underline-offset-4 hover:underline"
+                      className="flex w-full cursor-pointer items-center gap-3 py-2.5 text-left underline-offset-4 hover:underline"
                     >
                       {/* The art thumb: the row's shape held whether or not
                           a picture exists, so the list never reflows. */}
@@ -318,7 +327,7 @@ export function EverythingSearch({
                           )}
                         </span>
                       </span>
-                    </Link>
+                    </RowLink>
                   </li>
                 );
               })}
@@ -627,7 +636,7 @@ function Section({
   heading: string;
   visible: boolean;
   onSeeAll?: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-1">
@@ -649,5 +658,43 @@ function Section({
       </div>
       <ul className="flex flex-col">{children}</ul>
     </section>
+  );
+}
+
+/**
+ * A card result: its page, or, while the "+" in a conversation is
+ * picking, a button that hands the card back (chat-cards.tsx).
+ */
+function RowLink({
+  href,
+  onPick,
+  onClick,
+  className,
+  children,
+}: {
+  href: string;
+  onPick?: () => void;
+  onClick: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  if (onPick) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onClick();
+          onPick();
+        }}
+        className={className}
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <Link href={href} onClick={onClick} className={className}>
+      {children}
+    </Link>
   );
 }

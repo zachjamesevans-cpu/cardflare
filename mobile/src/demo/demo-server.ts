@@ -32,7 +32,21 @@ import {
   demoSupportState,
   demoWriteIn,
 } from "./demo-support";
-import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./demo-offers";
+import {
+  demoAnswerOffer,
+  demoCreateOffer,
+  demoCreateThreadOffer,
+  demoOffer,
+  demoOffersFor,
+  demoTheirBinder,
+  demoTheirBinderSummaries,
+  DEMO_PRIVATE_BINDER_ID,
+  demoPrivateBinder,
+  demoPrivateBinderSummary,
+  type DemoPicked,
+} from "./demo-offers";
+import { chatPick, lineOf, type PickedCard } from "../chat-pick";
+import { sharedCardsBody } from "../offer-message";
 import { PEOPLE } from "./demo-people";
 import {
   demoAddInviter,
@@ -236,6 +250,15 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   const route = path.split("?")[0];
   if (method !== "GET" || !value || typeof value !== "object") return value;
   const body = value as Record<string, unknown>;
+
+  /* A private binder of yours, so the "+" and an offer's "You give" have
+     your private collection to pick from (demo-offers.ts). */
+  if (route === "/api/v1/binders" && Array.isArray(body.binders)) {
+    const list = body.binders as { id: string }[];
+    if (!list.some((binder) => binder.id === DEMO_PRIVATE_BINDER_ID)) {
+      return { ...body, binders: [...list, demoPrivateBinderSummary()] };
+    }
+  }
 
   /* A card's own page: every art's printings, so a printing picked
      there for the showcase goes up with that art (showcase-add below). */
@@ -588,6 +611,9 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
           : [];
       return { value: { stores } };
     }
+    if (route === `/api/v1/binders/${DEMO_PRIVATE_BINDER_ID}`) {
+      return { value: { binder: demoPrivateBinder() } };
+    }
     /* A demo trade offer (demo-offers.ts). */
     if (parts.length === 4 && parts[2] === "offers") {
       const offer = demoOffer(parts[3]);
@@ -732,7 +758,14 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         if (going) return { value: { binder: going } };
       }
       if (parts[3] === "people") return { value: demoPeople(parts[2]) };
-      if (parts[3] === "binders") return { value: { binders: [] } };
+      /* Their trade binder, for an offer's "You get" (demo-offers.ts). */
+      if (parts[3] === "binders" && parts[4]) {
+        const theirs = demoTheirBinder(parts[2]);
+        if (theirs && theirs.id === parts[4]) return { value: { binder: theirs } };
+      }
+      if (parts[3] === "binders") {
+        return { value: { binders: demoTheirBinderSummaries(parts[2]) } };
+      }
     }
     /* The shop floor is made up on the phone (demo-shop.ts). */
     if (route === "/api/v1/shop") return { value: { ok: true, shop: demoShopFront(wornNow(), lockerExtras()) } };
@@ -911,6 +944,26 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     return { value: demoSetGoing(parts[3], method !== "DELETE") };
   }
   /* Two-way trade offers (demo-offers.ts). */
+  if (route === "/api/v1/offers" && typeof input.threadId === "string") {
+    /* The review's two piles carry each card's face (chat-pick.ts). */
+    const faced = (cards: readonly PickedCard[]): DemoPicked[] =>
+      cards.map((card) => ({
+        line: lineOf(card),
+        cardId: card.cardId,
+        name: card.name,
+        number: card.number,
+        imageUrl: card.imageUrl,
+      }));
+    const picks = chatPick();
+    return {
+      value: demoCreateThreadOffer({
+        threadId: input.threadId,
+        give: faced(picks.give),
+        get: faced(picks.get),
+        note: (input.note as string | null) ?? null,
+      }),
+    };
+  }
   if (route === "/api/v1/offers") {
     return {
       value: demoCreateOffer({
@@ -1017,6 +1070,24 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         );
       }
       return ok({ trade });
+    }
+    /* "Send to chat" from the "+" (chat-pick.ts holds the faces). */
+    if (parts[5] === "cards") {
+      const tray = chatPick().tray;
+      demoSend(
+        id,
+        sharedCardsBody(
+          tray.map((card) => card.name),
+          (input.note as string | null) ?? null,
+        ),
+        tray.map((card) => ({
+          cardId: card.cardId,
+          name: card.name,
+          number: card.number,
+          imageUrl: card.imageUrl,
+        })),
+      );
+      return ok({ threadId: id });
     }
     demoSend(id, String(input.body ?? ""));
     return ok();
