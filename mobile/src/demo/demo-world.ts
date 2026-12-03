@@ -25,6 +25,7 @@ import {
 } from "../nearby-shared";
 import { PEOPLE, type DemoPerson, type DemoPersonKey } from "./demo-people";
 import { shippedRingArt } from "../wrap-rings";
+import { sidedOfferLine } from "../trade-offer-copy";
 
 /**
  * Everything demo mode shows that is not yours: posts, hunts, comments,
@@ -793,6 +794,8 @@ const msg = (
   yours: boolean,
   body: string,
   card?: DemoCardKey | DemoCardKey[],
+  /** A two-sided offer: how many of the cards, from the first, the sender gives. */
+  giveCount?: number,
 ): LocalThreadMessage => {
   const keys = card === undefined ? [] : Array.isArray(card) ? card : [card];
   const cards = keys.map((key) => {
@@ -806,6 +809,7 @@ const msg = (
     yours,
     card: cards[0] ?? null,
     cards,
+    ...(giveCount === undefined ? {} : { giveCount }),
   };
 };
 
@@ -925,6 +929,23 @@ const threads = new Map<string, ThreadState>(
           "Offer on your Trade: Shanks, Yamato.\n\nCan bring both Friday if you're in",
           ["shanksSec", "yamatoSec"],
         ),
+        /* Then a two-sided one (2026-12-03): Jordan gives the Shanks and
+           the Yamato, and asks for your Charizard. It is live in
+           demo-offers.ts, so Accept works. */
+        msg(
+          "j4",
+          120,
+          false,
+          sidedOfferLine(
+            "sent",
+            "Jordan B",
+            ["Shanks", "Yamato"],
+            ["Charizard"],
+            "Both for your Zard? Can meet Friday",
+          ),
+          ["shanksSec", "yamatoSec", "charizardBase"],
+          2,
+        ),
       ],
       1,
     ),
@@ -997,7 +1018,12 @@ export function demoThread(id: string) {
 /** A card a demo message carries, as the thread draws it. */
 export type DemoMessageCard = NonNullable<LocalThreadMessage["card"]>;
 
-export function demoSend(id: string, body: string, cards: DemoMessageCard[] = []) {
+export function demoSend(
+  id: string,
+  body: string,
+  cards: DemoMessageCard[] = [],
+  giveCount: number | null = null,
+) {
   const t = threads.get(id);
   if (!t) return;
   const sent: LocalThreadMessage = {
@@ -1007,6 +1033,7 @@ export function demoSend(id: string, body: string, cards: DemoMessageCard[] = []
     yours: true,
     card: cards[0] ?? null,
     cards,
+    giveCount,
   };
   t.messages.push(sent);
   t.thread.lastMessageAt = sent.sentAt;
@@ -1015,7 +1042,12 @@ export function demoSend(id: string, body: string, cards: DemoMessageCard[] = []
 }
 
 /** A message from them, for demo mode's offers (demo-offers.ts). */
-export function demoReceive(id: string, body: string, cards: DemoMessageCard[] = []) {
+export function demoReceive(
+  id: string,
+  body: string,
+  cards: DemoMessageCard[] = [],
+  giveCount: number | null = null,
+) {
   const t = threads.get(id);
   if (!t) return;
   const got: LocalThreadMessage = {
@@ -1025,6 +1057,7 @@ export function demoReceive(id: string, body: string, cards: DemoMessageCard[] =
     yours: false,
     card: cards[0] ?? null,
     cards,
+    giveCount,
   };
   t.messages.push(got);
   t.thread.lastMessageAt = got.sentAt;

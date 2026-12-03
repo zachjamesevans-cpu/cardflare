@@ -2,7 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { Text, useWindowDimensions, View } from "react-native";
 
 import { CardRail } from "./flare-deck-pager";
-import { offerCardCount, offerSender, type OfferMessageView } from "./offer-message";
+import {
+  OFFER_SIDE_EMPTY,
+  OFFER_SIDES_DIVIDER,
+  offerCardCount,
+  offerSender,
+  offerSides,
+  type OfferMessageView,
+} from "./offer-message";
 import { colors, radius, spacing } from "./theme";
 import { CardImage, type ZoomCard } from "./ui";
 
@@ -116,20 +123,87 @@ export function OfferMessageCard({
         </Text>
       </View>
 
-      <CardRail inset={spacing(3)} gap={spacing(1.5)}>
-        {cards.map((card, index) => (
-          <CardImage
-            key={`${card.cardId}-${index}`}
-            imageUrl={card.imageUrl}
-            width={THUMB}
-            name={card.name}
-            cardNumber={card.number}
-            siblings={shelf}
-            position={index}
-            onTap={() => onOpenCard(card.cardId)}
-          />
-        ))}
-      </CardRail>
+      {view.giveCount !== undefined ? (
+        /* TWO SIDES (2026-12-03): "Jordan gives" over "You give", each
+           its own row of thumbnails, the ⇄ between them. */
+        <View style={{ gap: spacing(1) }}>
+          {offerSides(cards, view.giveCount, yours, theirName).map((side, sideIndex) => (
+            <View key={side.label} style={{ gap: spacing(1) }}>
+              {sideIndex === 1 ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing(2),
+                    paddingHorizontal: spacing(3),
+                  }}
+                >
+                  <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+                  <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "800" }}>
+                    {OFFER_SIDES_DIVIDER}
+                  </Text>
+                  <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+                </View>
+              ) : null}
+              <Text
+                style={{
+                  color: colors.textSecondary,
+                  fontSize: 12,
+                  fontWeight: "700",
+                  paddingHorizontal: spacing(3),
+                }}
+              >
+                {side.label}
+              </Text>
+              {side.cards.length > 0 ? (
+                <CardRail inset={spacing(3)} gap={spacing(1.5)}>
+                  {side.cards.map((card, index) => {
+                    const position = sideIndex === 0 ? index : view.giveCount! + index;
+                    return (
+                      <CardImage
+                        key={`${card.cardId}-${position}`}
+                        imageUrl={card.imageUrl}
+                        width={THUMB}
+                        name={card.name}
+                        cardNumber={card.number}
+                        siblings={shelf}
+                        position={position}
+                        onTap={() => onOpenCard(card.cardId)}
+                      />
+                    );
+                  })}
+                </CardRail>
+              ) : (
+                <Text
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: 13,
+                    paddingHorizontal: spacing(3),
+                    paddingBottom: spacing(1),
+                  }}
+                >
+                  {OFFER_SIDE_EMPTY}
+                </Text>
+              )}
+            </View>
+          ))}
+        </View>
+      ) : (
+        <CardRail inset={spacing(3)} gap={spacing(1.5)}>
+          {cards.map((card, index) => (
+            <CardImage
+              key={`${card.cardId}-${index}`}
+              imageUrl={card.imageUrl}
+              width={THUMB}
+              name={card.name}
+              cardNumber={card.number}
+              siblings={shelf}
+              position={index}
+              onTap={() => onOpenCard(card.cardId)}
+            />
+          ))}
+        </CardRail>
+      )}
 
       <View
         style={{

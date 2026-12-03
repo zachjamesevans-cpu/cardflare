@@ -192,10 +192,10 @@ describe("the Search tab", () => {
 describe("the card page", () => {
   it("is the Card route, reached from a search result and from a /cards/ link", () => {
     expect(src.app).toContain('import { CardScreen } from "./src/screens/card";');
-    expect(src.app).toContain("  Card: { cardId: string; showcase?: boolean };");
+    expect(src.app).toContain("  Card: { cardId: string; showcase?: boolean;");
     expect(src.app).toContain('name="Card"');
-    expect(src.app).toContain(
-      "<CardScreen cardId={route.params.cardId} showcase={route.params.showcase} />",
+    expect(src.app).toMatch(
+      /<CardScreen\s+cardId=\{route\.params\.cardId\}\s+showcase=\{route\.params\.showcase\}/,
     );
     expect(src.href).toContain('if (href.startsWith("/cards/")) {');
     expect(src.href).toContain('navigation.navigate("Card", { cardId });');

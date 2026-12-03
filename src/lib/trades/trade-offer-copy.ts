@@ -64,3 +64,39 @@ export function offerLine(
   if (step === "agreed") return `${who} accepted the trade.`;
   return `${who} declined the trade.`;
 }
+
+/**
+ * The line a two-sided offer's step leaves (2026-12-03). The card in the
+ * chat draws both sides as rows, so these words are what the inbox and
+ * the push say: "Maya sent a trade offer: Luffy for Shanks."
+ */
+export function sidedOfferLine(
+  step: "sent" | "changed",
+  who: string,
+  give: string[],
+  get: string[],
+  note: string | null,
+): string {
+  if (step === "changed") return `${who} changed the offer.`;
+  const tail = note?.trim() ? `\n${note.trim()}` : "";
+  const what =
+    give.length > 0 && get.length > 0
+      ? `${cardList(give)} for ${cardList(get)}`
+      : give.length > 0
+        ? cardList(give)
+        : `asks for ${cardList(get)}`;
+  return `${who} sent a trade offer: ${what}.${tail}`;
+}
+
+/** The review's title, and each side's Add (2026-12-03). */
+export const REVIEW_OFFER = "Review offer";
+export const ADD_TO_SIDE = "Add";
+/** Under an empty side of the review. */
+export const SIDE_EMPTY_GIVE = "Nothing from you yet.";
+export const SIDE_EMPTY_GET = "Nothing from them yet.";
+/** Why Send is off: neither side holds a card. */
+export const OFFER_NEEDS_A_CARD = "Add a card to either side to send it.";
+/** The shelf of catalogue cards asked for, beside the binders. */
+export const ASKED_FOR = "Asked for";
+/** A card on "You give" that is not in your binders, refused. */
+export const GIVE_NOT_YOURS = "Only cards in your own binders can go on You give.";

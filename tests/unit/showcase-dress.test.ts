@@ -265,14 +265,12 @@ describe("Add a card is the usual search, exactly", () => {
     const sheet = read("mobile/src/add-to-showcase.tsx");
     expect(sheet).toContain("<SearchLabScreen showcase");
     const search = read("mobile/src/screens/search-lab.tsx");
-    expect(search).toContain("picking ? { cardId: card.cardId, showcase: true }");
+    expect(search).toContain("? { cardId: card.cardId, showcase: true }");
     const card = read("mobile/src/screens/card.tsx");
     expect(card).toContain("label={SHOWCASE_WORDS.addThis}");
     expect(card).toContain("const printingId = shownPrinting;");
     expect(card).toContain("addToShowcase(card.cardId, printingId)");
-    expect(read("mobile/App.tsx")).toContain(
-      "<CardScreen cardId={route.params.cardId} showcase={route.params.showcase} />",
-    );
+    expect(read("mobile/App.tsx")).toContain("showcase={route.params.showcase}");
     expect(read("mobile/src/showcase-grid.tsx")).toContain(
       'navigation.navigate("ShowcaseSearch")',
     );

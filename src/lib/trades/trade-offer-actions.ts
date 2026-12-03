@@ -6,9 +6,12 @@ import { z } from "zod";
 import { getViewer } from "@/lib/auth/session";
 import { listBinders } from "@/lib/binder/binder";
 import { accountIdentity } from "@/lib/players/account-identity";
+import { GIVE_NOT_YOURS } from "@/lib/trades/trade-offer-copy";
+import { offerLineInput } from "@/lib/trades/offer-lines";
 import {
   answerOffer,
   createOffer,
+  createThreadOffer,
   type OfferFailure,
   type OfferView,
 } from "@/lib/trades/trade-offers";
@@ -19,7 +22,8 @@ import {
  * re-checked here: a Server Action is a public POST.
  */
 
-const line = z.object({ entryId: z.guid(), quantity: z.number().int().min(1).max(99) });
+/* An entry, or (on either side's "get") a catalogue card asked for. */
+const line = offerLineInput;
 
 const MESSAGES: Record<OfferFailure, string> = {
   unavailable: "Could not send that. Try again in a moment.",
@@ -29,6 +33,7 @@ const MESSAGES: Record<OfferFailure, string> = {
   empty: "Pick a card first.",
   "not-your-turn": "It's their move.",
   closed: "This offer is finished.",
+  "not-yours": GIVE_NOT_YOURS,
 };
 
 /** Your binders, to attach to an offer: every one, private included. */
@@ -115,4 +120,42 @@ export async function answerTradeOfferAction(
   revalidatePath("/local");
   revalidatePath(`/offers/${id.data}`);
   return { ok: true, offer: result.offer };
+}
+
+/**
+ * A two-sided offer from the conversation (2026-12-03): "You give" from
+ * your binders only, "You get" from theirs or the catalogue. The server
+ * checks both again (`checkSides` in trade-offers.ts).
+ */
+export async function createThreadOfferAction(
+  threadId: string,
+  input: unknown,
+): Promise<
+  { ok: true; threadId: string; message: string } | { ok: false; message: string }
+> {
+  const account = await accountIdentity(await getViewer());
+  if (!account) return { ok: false, message: "Sign in to make an offer." };
+  const id = z.guid().safeParse(threadId);
+  const parsed = z
+    .object({
+      give: z.array(line).max(30),
+      get: z.array(line).max(30),
+      note: z.string().max(500).nullable().optional(),
+    })
+    .safeParse(input);
+  if (!id.success || !parsed.success) return { ok: false, message: MESSAGES.empty };
+  const result = await createThreadOffer({
+    viewerId: account.playerId,
+    threadId: id.data,
+    give: parsed.data.give,
+    get: parsed.data.get,
+    note: parsed.data.note ?? null,
+  });
+  if (!result.ok) return { ok: false, message: MESSAGES[result.reason] };
+  revalidatePath("/local");
+  return {
+    ok: true,
+    threadId: result.threadId,
+    message: `Sent to ${result.otherName}`,
+  };
 }

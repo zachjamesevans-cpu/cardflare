@@ -3,10 +3,20 @@ import { ArrowLeftRight, CheckCircle2, GalleryHorizontal, XCircle } from "lucide
 
 import { cn } from "@/lib/cn";
 import {
+  OFFER_SIDE_EMPTY,
+  OFFER_SIDES_DIVIDER,
   offerCardCount,
   offerSender,
+  offerSides,
   type OfferMessageView,
 } from "@/lib/local/offer-message";
+
+type MessageCard = {
+  cardId: string;
+  name: string;
+  number: string;
+  imageUrl: string | null;
+};
 
 /**
  * AN OFFER IN THE CHAT, AS ONE CARD (founder, build 122).
@@ -26,7 +36,7 @@ export function OfferMessageCard({
   status = null,
 }: {
   view: OfferMessageView;
-  cards: { cardId: string; name: string; number: string; imageUrl: string | null }[];
+  cards: MessageCard[];
   yours: boolean;
   theirName: string | null;
   /** The trade's state, on the newest trade offer: "Your move." */
@@ -72,28 +82,34 @@ export function OfferMessageCard({
         </span>
       </div>
 
-      <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-3 py-2 [&::-webkit-scrollbar]:hidden">
-        {cards.map((card, index) => (
-          <Link
-            key={`${card.cardId}-${index}`}
-            href={`/cards/${card.cardId}`}
-            aria-label={`Open ${card.name}`}
-            className="block w-[3.75rem] shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated hover:ring-2 hover:ring-accent/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-          >
-            <span className="block aspect-[63/88] w-full">
-              {card.imageUrl && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={card.imageUrl}
-                  alt=""
-                  loading="lazy"
-                  className="size-full object-contain"
-                />
+      {/* A two-sided offer (2026-12-03): "Maya gives" over "You give",
+          the ⇄ between them. Everything else is one row, as it was. */}
+      {view.giveCount !== undefined ? (
+        <div className="flex flex-col px-3 py-1">
+          {offerSides(cards, view.giveCount, yours, theirName).map((side, index) => (
+            <div key={side.label} className="flex flex-col">
+              {index === 1 && (
+                <span
+                  aria-hidden="true"
+                  className="self-center py-0.5 text-sm leading-none font-bold text-accent"
+                >
+                  {OFFER_SIDES_DIVIDER}
+                </span>
               )}
-            </span>
-          </Link>
-        ))}
-      </div>
+              <span className="text-xs font-bold text-text-muted">{side.label}</span>
+              {side.cards.length > 0 ? (
+                <Thumbs cards={side.cards} className="px-0" />
+              ) : (
+                <span className="py-1.5 text-xs text-text-muted">
+                  {OFFER_SIDE_EMPTY}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Thumbs cards={cards} />
+      )}
 
       <div className="flex flex-col gap-1.5 px-3 pb-3">
         {view.summary && (
@@ -118,5 +134,38 @@ export function OfferMessageCard({
         )}
       </div>
     </section>
+  );
+}
+
+/** A row of the cards, each opening its page. */
+function Thumbs({ cards, className }: { cards: MessageCard[]; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-3 py-2 [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+    >
+      {cards.map((card, index) => (
+        <Link
+          key={`${card.cardId}-${index}`}
+          href={`/cards/${card.cardId}`}
+          aria-label={`Open ${card.name}`}
+          className="block w-[3.75rem] shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated hover:ring-2 hover:ring-accent/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span className="block aspect-[63/88] w-full">
+            {card.imageUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={card.imageUrl}
+                alt=""
+                loading="lazy"
+                className="size-full object-contain"
+              />
+            )}
+          </span>
+        </Link>
+      ))}
+    </div>
   );
 }

@@ -50,7 +50,10 @@ describe("the server", () => {
 
   it("takes a swap's cards from the exact binder entries the offer named", () => {
     expect(server).toContain('.eq("trade_id", trade.id)');
-    expect(server).toContain("binderId: entry.binder_id");
+    expect(server).toContain("return swapMoves(offer, byId);");
+    expect(read("src/lib/trades/offer-lines.ts")).toContain(
+      "binderId: entry.binder_id",
+    );
     expect(trades).toContain(".update({ trade_id: inserted.id })");
   });
 

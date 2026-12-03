@@ -18,8 +18,10 @@ import {
   openWantThread,
   readThread,
   sendThreadMessage,
+  shareCardsInThread,
   type ThreadRead,
 } from "./threads";
+import { CHAT_CARDS_MAX } from "./chat-cards-copy";
 import { tradeFailureMessage } from "@/lib/trades/thread-trade-copy";
 import {
   answerThreadTrade,
@@ -156,6 +158,56 @@ export async function sendMessageAction(
   }
 
   const outcome = await sendThreadMessage(threadId, playerId, body);
+  if (outcome.ok) return { ok: true };
+  return {
+    ok: false,
+    message: outcome.reason === "closed" ? "You can't message this player." : GENERIC,
+  };
+}
+
+/**
+ * "Send to chat" from the message box's "+" (2026-12-03): the picked
+ * cards as one message. The app's POST .../threads/[id]/cards is the
+ * same `shareCardsInThread`.
+ */
+export async function shareCardsAction(
+  threadId: string,
+  input: unknown,
+): Promise<LocalActionResult> {
+  const playerId = await viewerPlayerId();
+  if (!playerId) return { ok: false, message: SIGN_IN };
+  if (
+    !checkRateLimit(
+      `message:${playerId}`,
+      LIMITS.message.limit,
+      LIMITS.message.windowMs,
+    ).allowed
+  ) {
+    return { ok: false, message: TOO_MANY };
+  }
+  const id = z.guid().safeParse(threadId);
+  const parsed = z
+    .object({
+      cards: z
+        .array(
+          z.object({ cardId: z.guid(), printingId: z.guid().nullable().optional() }),
+        )
+        .min(1)
+        .max(CHAT_CARDS_MAX),
+      note: z.string().max(280).nullable().optional(),
+    })
+    .safeParse(input);
+  if (!id.success || !parsed.success)
+    return { ok: false, message: "Pick a card first." };
+  const outcome = await shareCardsInThread(
+    id.data,
+    playerId,
+    parsed.data.cards.map((card) => ({
+      cardId: card.cardId,
+      printingId: card.printingId ?? null,
+    })),
+    parsed.data.note ?? null,
+  );
   if (outcome.ok) return { ok: true };
   return {
     ok: false,

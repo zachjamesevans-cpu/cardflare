@@ -10,6 +10,7 @@ import {
 } from "@/lib/binder/binder";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { planGave } from "./logged-schema";
+import { swapMoves } from "./offer-lines";
 
 /**
  * A confirmed trade moves the cards in the binders (2026-12-02). The
@@ -79,42 +80,21 @@ async function linesOf(trade: {
   if (error && !notYet(error)) console.error("Could not read the swap's offer", error);
 
   if (offer) {
-    const sides = [
-      /* What the proposer gets comes out of the receiver's binders. */
-      {
-        list: offer.proposer_gets,
-        giver: offer.receiver_id,
-        receiver: offer.proposer_id,
-      },
-      {
-        list: offer.receiver_gets,
-        giver: offer.proposer_id,
-        receiver: offer.receiver_id,
-      },
-    ];
-    const entryIds = sides.flatMap((side) => side.list.map((line) => line.entryId));
-    if (entryIds.length === 0) return [];
-    const { data: entries } = await admin
-      .from("binder_cards")
-      .select("id, binder_id, card_id, printing_id, quantity")
-      .in("id", entryIds);
-    const byId = new Map((entries ?? []).map((entry) => [entry.id, entry]));
-    return sides.flatMap((side) =>
-      side.list.flatMap((line) => {
-        const entry = byId.get(line.entryId);
-        if (!entry) return [];
-        return [
-          {
-            giver: side.giver,
-            receiver: side.receiver,
-            cardId: entry.card_id,
-            printingId: entry.printing_id,
-            quantity: Math.max(1, Math.min(line.quantity, 99)),
-            binderId: entry.binder_id,
-          },
-        ];
-      }),
+    /* Both ways (2026-12-03): what the proposer gets leaves the
+       receiver's binders and the other way round. A catalogue card
+       asked for names no entry, so it is looked for in the giver's
+       binders up for trade, as a logged trade's card is. */
+    const entryIds = [...offer.proposer_gets, ...offer.receiver_gets].flatMap((line) =>
+      line.entryId ? [line.entryId] : [],
     );
+    const { data: entries } = entryIds.length
+      ? await admin
+          .from("binder_cards")
+          .select("id, binder_id, card_id, printing_id, quantity")
+          .in("id", entryIds)
+      : { data: [] };
+    const byId = new Map((entries ?? []).map((entry) => [entry.id, entry]));
+    return swapMoves(offer, byId);
   }
 
   if (!trade.requester_player_id || !trade.holder_player_id) return [];

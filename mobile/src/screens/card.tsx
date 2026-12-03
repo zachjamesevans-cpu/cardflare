@@ -33,6 +33,8 @@ import { displayCardName } from "../card-name";
 import { gameShortName } from "../games";
 import { HUNTS_ENABLED } from "../hunts-enabled";
 import { SHOWCASE_WORDS } from "../showcase-dress";
+import { CHAT_CARDS_COPY } from "../chat-cards-copy";
+import { addPick, catalogueKey, isPicked } from "../chat-pick";
 import {
   beginShowcaseAdd,
   failShowcaseAdd,
@@ -71,8 +73,12 @@ export function aboutMiles(miles: number): string {
 export function CardScreen({
   cardId,
   showcase = false,
+  chatPick = false,
 }: {
   cardId: string;
+  /** Opened from a conversation's "+" search: "Add to your picks" for
+      the art on show, then back to the search (chat-pick.ts). */
+  chatPick?: boolean;
   /** Opened from the Showcase's Add a card: "Add to showcase" for the
       art on show, then back to the profile (showcase-pick.ts). */
   showcase?: boolean;
@@ -296,6 +302,38 @@ export function CardScreen({
           behind it, and a refusal takes it back off with the reason
           under the grid. The website's card view has the same button in
           the same place. */}
+      {/* From a conversation's "+": the art on show joins the picks -
+          swipe to an alt art first to pick that one - and the card
+          closes back onto the search to pick more. The website's card
+          view has the same button. */}
+      {chatPick ? (
+        <Button
+          label={
+            isPicked(catalogueKey(card.cardId, shownPrinting))
+              ? CHAT_CARDS_COPY.added
+              : CHAT_CARDS_COPY.addThis
+          }
+          onPress={() => {
+            addPick({
+              key: catalogueKey(card.cardId, shownPrinting),
+              cardId: card.cardId,
+              printingId: shownPrinting,
+              name: card.name,
+              number: card.number,
+              imageUrl: arts[artAt]?.imageUrl ?? card.imageUrl ?? null,
+              entryId: null,
+              from: null,
+              quantity: 1,
+              max: 99,
+            });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+              () => {},
+            );
+            navigation.goBack();
+          }}
+        />
+      ) : null}
+
       {showcase ? (
         <Button
           label={SHOWCASE_WORDS.addThis}

@@ -5,7 +5,7 @@ import type {
   TradeOfferLine,
   TradeOfferView,
 } from "../api";
-import { offerLine } from "../trade-offer-copy";
+import { offerLine, sidedOfferLine } from "../trade-offer-copy";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { demoGoingBinder, demoIsPickupBinder, demoPickupBinder } from "./demo-events";
 import { PEOPLE } from "./demo-people";
@@ -71,11 +71,206 @@ interface DemoOffer {
 
 const offers = new Map<string, DemoOffer>();
 
-function pick(lines: TradeOfferLine[], binders: TradeOfferBinder[]): TradeOfferCard[] {
-  const all = binders.flatMap((binder) => binder.cards);
+function pick(
+  lines: TradeOfferLine[],
+  binders: TradeOfferBinder[],
+  known: TradeOfferCard[] = [],
+): TradeOfferCard[] {
+  const all = [...binders.flatMap((binder) => binder.cards), ...known];
   return lines.flatMap((line) => {
-    const card = all.find((entry) => entry.entryId === line.entryId);
+    const card =
+      "entryId" in line
+        ? all.find((entry) => entry.entryId === line.entryId)
+        : all.find(
+            (entry) =>
+              entry.cardId === line.cardId &&
+              (entry.printingId ?? null) === (line.printingId ?? null),
+          );
     return card ? [{ ...card, quantity: line.quantity }] : [];
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Their binders, and offers from the conversation (2026-12-03)        */
+/* ------------------------------------------------------------------ */
+
+const THEIR_TRADE_KEYS: DemoCardKey[] = [
+  "shanksSec",
+  "yamatoSec",
+  "luffySr",
+  "lawEb3",
+  "robinEb",
+  "hancockEb",
+  "pikachuA1",
+  "mewtwoBase",
+];
+
+const theirBinderId = (playerId: string) => `demo-their-trade-${playerId}`;
+
+/** A made-up player's trade binder, so "You get" has one to pick from. */
+export function demoTheirBinder(playerId: string): Binder | null {
+  const person = Object.values(PEOPLE).find((entry) => entry.playerId === playerId);
+  if (!person) return null;
+  return {
+    id: theirBinderId(playerId),
+    name: "Trades",
+    forTrade: true,
+    ownerId: playerId,
+    ownerName: person.displayName,
+    yours: false,
+    isPublic: true,
+    layout: 3,
+    cover: "lime" as Binder["cover"],
+    count: THEIR_TRADE_KEYS.length,
+    onYourHunts: 0,
+    cards: THEIR_TRADE_KEYS.map((key, pocket) => ({
+      entryId: `${theirBinderId(playerId)}-${key}`,
+      pocket,
+      cardId: DEMO_CARDS[key].cardId,
+      name: DEMO_CARDS[key].cardName,
+      number: DEMO_CARDS[key].cardNumber,
+      imageUrl: DEMO_CARDS[key].imageUrl,
+      printingLabel: DEMO_CARDS[key].printingLabel,
+      quantity: 1,
+      note: null,
+      onYourHunt: false,
+    })),
+  };
+}
+
+export function demoTheirBinderSummaries(playerId: string) {
+  const binder = demoTheirBinder(playerId);
+  if (!binder) return [];
+  const { cards: _cards, ...summary } = binder;
+  void _cards;
+  return [{ ...summary, layout: 3 as const }];
+}
+
+/** Every card a demo offer could name: yours, theirs, the made-up deck. */
+function knownCards(playerId: string): TradeOfferCard[] {
+  const theirs = demoTheirBinder(playerId);
+  return [
+    ...(theirs ? [asOfferBinder(theirs)] : []).flatMap((binder) => binder.cards),
+    ...Object.values(DEMO_CARDS).map((card) => ({
+      entryId: `catalogue:${card.cardId}:any`,
+      binderId: "",
+      printingId: null,
+      catalogue: true,
+      cardId: card.cardId,
+      name: card.cardName,
+      number: card.cardNumber,
+      imageUrl: card.imageUrl,
+      available: 99,
+      quantity: 0,
+    })),
+  ];
+}
+
+/**
+ * Your picks, as a demo offer card: demo mode's catalogue and your own
+ * binders are real, so the card's face rides in with the line.
+ */
+export interface DemoPicked {
+  line: TradeOfferLine;
+  cardId: string;
+  name: string;
+  number: string;
+  imageUrl: string | null;
+}
+
+const asCard = (picked: DemoPicked, binderId = ""): TradeOfferCard => ({
+  entryId:
+    "entryId" in picked.line
+      ? picked.line.entryId
+      : `catalogue:${picked.cardId}:${picked.line.printingId ?? "any"}`,
+  binderId,
+  printingId: "entryId" in picked.line ? null : picked.line.printingId,
+  catalogue: !("entryId" in picked.line),
+  cardId: picked.cardId,
+  name: picked.name,
+  number: picked.number,
+  imageUrl: picked.imageUrl,
+  available: 99,
+  quantity: picked.line.quantity,
+});
+
+/**
+ * "Send offer" from the conversation's review: both sides, one message
+ * carrying them with give_count, as the server writes it.
+ */
+export function demoCreateThreadOffer(input: {
+  threadId: string;
+  give: DemoPicked[];
+  get: DemoPicked[];
+  note: string | null;
+}): { ok: true; offerId: string; threadId: string; otherName: string } {
+  const playerId = input.threadId.replace(/^demo-t-/, "demo-");
+  const person =
+    Object.values(PEOPLE).find((entry) => entry.playerId === playerId) ?? PEOPLE.maya;
+  const id = `demo-offer-${Date.now()}`;
+  const youGive = input.give.map((card) => asCard(card, "yours"));
+  const youGet = input.get.map((card) => asCard(card, "theirs"));
+  const theirs = demoTheirBinder(person.playerId);
+  offers.set(id, {
+    view: {
+      id,
+      threadId: input.threadId,
+      status: "open",
+      yourTurn: false,
+      round: 1,
+      note: input.note,
+      updatedAt: new Date().toISOString(),
+      them: {
+        playerId: person.playerId,
+        displayName: person.displayName,
+        avatarUrl: person.avatarUrl,
+      },
+      youGet,
+      youGive,
+      theirBinders: theirs ? [asOfferBinder(theirs)] : [],
+      yourBinders: yourBinders(),
+    },
+  });
+  demoSend(
+    input.threadId,
+    sidedOfferLine(
+      "sent",
+      "You",
+      youGive.map((card) => card.name),
+      youGet.map((card) => card.name),
+      input.note,
+    ),
+    messageCards([...youGive, ...youGet]),
+    youGive.length,
+  );
+  return { ok: true, offerId: id, threadId: input.threadId, otherName: person.displayName };
+}
+
+/* Jordan's two-sided offer, waiting on you (demo-world.ts message j4). */
+{
+  const jordan = PEOPLE.jordan;
+  const theirs = demoTheirBinder(jordan.playerId);
+  const theirCards = theirs ? asOfferBinder(theirs).cards : [];
+  const mine = yourBinders()[0]?.cards ?? [];
+  offers.set("demo-offer-jordan", {
+    view: {
+      id: "demo-offer-jordan",
+      threadId: `demo-t-jordan`,
+      status: "open",
+      yourTurn: true,
+      round: 1,
+      note: "Both for your Zard? Can meet Friday",
+      updatedAt: new Date(Date.now() - 120 * 60_000).toISOString(),
+      them: {
+        playerId: jordan.playerId,
+        displayName: jordan.displayName,
+        avatarUrl: jordan.avatarUrl,
+      },
+      youGet: theirCards.slice(0, 2).map((card) => ({ ...card, quantity: 1 })),
+      youGive: mine.slice(0, 1).map((card) => ({ ...card, quantity: 1 })),
+      theirBinders: theirs ? [asOfferBinder(theirs)] : [],
+      yourBinders: yourBinders(),
+    },
   });
 }
 
@@ -175,7 +370,13 @@ export function demoAnswerOffer(
     entry.view = { ...entry.view, status: "declined", yourTurn: false, updatedAt: now };
     demoSend(entry.view.threadId, offerLine("declined", "You", [], null));
   } else {
-    const youGet = pick(answer.get ?? [], entry.view.theirBinders);
+    const known = [
+      ...knownCards(entry.view.them.playerId),
+      ...entry.view.youGet,
+      ...entry.view.youGive,
+    ];
+    const youGet = pick(answer.get ?? [], entry.view.theirBinders, known);
+    const youGive = pick(answer.give ?? [], entry.view.yourBinders, known);
     entry.view = {
       ...entry.view,
       status: "countered",
@@ -183,12 +384,19 @@ export function demoAnswerOffer(
       round: entry.view.round + 1,
       updatedAt: now,
       youGet,
-      youGive: pick(answer.give ?? [], entry.view.yourBinders),
+      youGive,
     };
     demoSend(
       entry.view.threadId,
-      offerLine("changed", "You", youGet.map((card) => card.name), null),
-      messageCards(youGet),
+      sidedOfferLine(
+        "changed",
+        "You",
+        youGive.map((card) => card.name),
+        youGet.map((card) => card.name),
+        null,
+      ),
+      messageCards([...youGive, ...youGet]),
+      youGive.length,
     );
   }
   return entry.view;

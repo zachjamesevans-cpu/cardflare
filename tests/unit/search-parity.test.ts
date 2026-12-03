@@ -135,7 +135,7 @@ describe("search, from the Feed", () => {
   it("the app's Search tab is the Search screen, the same three asks", () => {
     expect(app.App).toContain('name="Search"');
     expect(app.App).toContain('title: "Search"');
-    expect(app.App).toContain("Card: { cardId: string; showcase?: boolean }");
+    expect(app.App).toContain("Card: { cardId: string; showcase?: boolean;");
     expect(app.home).toContain('toTab(navigation, "Search")');
     expect(app.search).toContain("searchCards(");
     expect(app.search).toContain("searchPlayersByName(");

@@ -10,6 +10,7 @@
  * `never` and every query lose its types.
  */
 import type { UserType } from "@/lib/waitlist/schema";
+import type { OfferLine } from "@/lib/trades/offer-lines";
 
 export type WaitlistStatus = "active" | "unsubscribed" | "bounced";
 export type StoreStatus = "invited" | "active" | "paused";
@@ -1183,6 +1184,11 @@ export type FlareMessageRow = {
   card_ids: string[];
   /** The printing of each card in card_ids, same order; null = any printing. */
   printing_ids: (string | null)[];
+  /**
+   * A two-sided offer's step: how many of card_ids, from the first, the
+   * sender gives (migration 20261209090000). Null on everything else.
+   */
+  give_count?: number | null;
 };
 
 export type FlareMessageInsert = Omit<
@@ -1725,8 +1731,9 @@ export type TradeOfferRow = {
   receiver_id: string;
   turn_player_id: string;
   status: "open" | "countered" | "agreed" | "declined";
-  proposer_gets: { entryId: string; quantity: number }[];
-  receiver_gets: { entryId: string; quantity: number }[];
+  /** Binder entries, or (since 2026-12-03) catalogue cards asked for. */
+  proposer_gets: OfferLine[];
+  receiver_gets: OfferLine[];
   proposer_binder_ids: string[];
   receiver_binder_ids: string[];
   note: string | null;

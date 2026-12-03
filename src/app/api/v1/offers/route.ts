@@ -3,7 +3,8 @@ import { z } from "zod";
 import { absoluteImageUrls } from "@/lib/api/absolute";
 import { apiPlayer, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
-import { createOffer } from "@/lib/trades/trade-offers";
+import { offerLineInput } from "@/lib/trades/offer-lines";
+import { createOffer, createThreadOffer } from "@/lib/trades/trade-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -22,18 +23,49 @@ const body = z.object({
   nightId: z.guid().nullable().optional(),
 });
 
+/*
+ * Or, since 2026-12-03, from the conversation itself: both sides, "You
+ * give" from the viewer's own binders only (checked again on the
+ * server, `checkSides`), "You get" from theirs or the catalogue.
+ */
+const sided = z.object({
+  threadId: z.guid(),
+  give: z.array(offerLineInput).max(30),
+  get: z.array(offerLineInput).max(30),
+  note: z.string().max(500).nullable().optional(),
+});
+
 const STATUS: Record<string, number> = {
   unavailable: 503,
   "not-found": 404,
   yours: 400,
   blocked: 403,
   empty: 400,
+  "not-yours": 403,
 };
 
 export async function POST(request: Request): Promise<Response> {
   const player = await apiPlayer(request);
   if (!player) return unauthorized();
-  const parsed = body.safeParse(await readJsonPayload(request));
+  const payload = await readJsonPayload(request);
+  const fromThread = sided.safeParse(payload);
+  if (fromThread.success) {
+    const result = await createThreadOffer({
+      viewerId: player.playerId,
+      threadId: fromThread.data.threadId,
+      give: fromThread.data.give,
+      get: fromThread.data.get,
+      note: fromThread.data.note ?? null,
+    });
+    if (!result.ok) {
+      return Response.json(
+        { error: result.reason },
+        { status: STATUS[result.reason] ?? 400 },
+      );
+    }
+    return Response.json(result);
+  }
+  const parsed = body.safeParse(payload);
   if (!parsed.success) return Response.json({ error: "bad-request" }, { status: 400 });
   const result = await createOffer({
     viewerId: player.playerId,
