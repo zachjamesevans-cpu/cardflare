@@ -49,6 +49,9 @@ const schema = z.discriminatedUnion("action", [
        works; the server derives both from the address in that case. */
     displayName: z.string().trim().max(40).optional(),
     handle: z.string().trim().max(20).optional(),
+    /* "Invited by a friend?": the inviter's @handle, optional
+       (referrals.ts). Checked before the account is made. */
+    inviter: z.string().trim().max(40).optional(),
   }),
   z.object({
     action: z.literal("refresh"),
@@ -124,11 +127,20 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const name = body.displayName?.trim() || starterNameFromEmail(body.email);
-    const outcome = await openSignup(body.email, body.password, {
-      displayName: name,
-      handle: body.handle?.trim().toLowerCase() || handleSeedFrom(name),
-    });
+    const outcome = await openSignup(
+      body.email,
+      body.password,
+      {
+        displayName: name,
+        handle: body.handle?.trim().toLowerCase() || handleSeedFrom(name),
+      },
+      body.inviter,
+    );
     if (!outcome.ok) {
+      /* A mistyped inviter is the form's to fix, and nothing was made. */
+      if (outcome.reason === "inviter-not-found") {
+        return Response.json({ error: "inviter-not-found" }, { status: 400 });
+      }
       /* Both collisions are 409s the phone can explain; the error word
          tells it WHICH field to send its owner back to. */
       return outcome.reason === "already-registered"

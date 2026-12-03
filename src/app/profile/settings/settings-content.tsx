@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Ban,
   Bell,
+  Gift,
   ChevronRight,
   CircleUser,
   ClipboardList,
@@ -67,6 +68,8 @@ import { ProMark } from "@/components/stores/ultra-mark";
 import { formatHandle } from "@/lib/players/handle";
 import { ownProfile } from "@/lib/players/profile";
 import { listBlocked } from "@/lib/players/safety";
+import { ReferralsPanel } from "@/components/players/referrals-panel";
+import { touchReferrals } from "@/lib/players/referrals";
 
 /**
  * Settings: everything that used to be the account page.
@@ -470,6 +473,16 @@ export async function SettingsContent({
     );
 
   /*
+   * Referrals: your link, your friends, your inviter (referrals-panel.tsx).
+   * Only drawn on its own page, where opening it checks and pays.
+   */
+  const referralsBlock =
+    playerId && section === "referrals" ? (
+      <ReferralsPanel key="referrals" playerId={playerId} />
+    ) : null;
+  if (playerId && section === "referrals") touchReferrals(playerId);
+
+  /*
    * EACH CATEGORY'S CARDS, the same as the app's (mobile/src/screens/
    * settings.tsx): the founder, "group settings into categories".
    */
@@ -480,6 +493,7 @@ export async function SettingsContent({
     display: [feedViewCard, lookCard],
     collection: [collectionCard, deckListCard, roomsCard],
     stores: [storesCard],
+    referrals: [referralsBlock],
     help: [helpCard],
   };
 
@@ -501,6 +515,7 @@ export async function SettingsContent({
       : null,
     stores:
       storeAreas.length > 0 ? storeAreas.map((area) => area.label).join(", ") : null,
+    referrals: null,
     help: null,
   };
   const shown = SETTINGS_SECTIONS.filter(
@@ -613,5 +628,6 @@ const SECTION_ICONS: Record<SettingsSection, typeof Bell> = {
   display: Palette,
   collection: Library,
   stores: Store,
+  referrals: Gift,
   help: LifeBuoy,
 };

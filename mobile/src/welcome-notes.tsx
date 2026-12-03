@@ -12,13 +12,15 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 import { markWelcomeSeen } from "./api";
+import { cachedPlayerId } from "./cache";
 import { SPARKS, Spark, useCountUp } from "./ember-burst";
 import { FloatBackdrop } from "./float-backdrop";
 import {
   FOUNDER_NOTE_BODY,
   FOUNDER_NOTE_GO,
-  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_ROLE,
   FOUNDER_NOTE_SIGN,
   FOUNDER_NOTE_TITLE,
@@ -37,6 +39,54 @@ import { Button } from "./ui";
  */
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+
+/*
+ * Seen, remembered on this phone too, per account. The server keeps it
+ * on the account, but build 121 showed the shop popup on every visit
+ * (the founder: "make sure the 150 embers intro message doesn't appear
+ * every time"), so a lost or failed save must never bring a note back.
+ * A note already seen here is closed quietly and the server is told
+ * again.
+ */
+type Note = "shop" | "founder-note";
+const seenKey = (note: Note, playerId: string) => `cf.note-seen.${note}.${playerId}`;
+
+async function seenHere(note: Note): Promise<boolean> {
+  try {
+    const playerId = await cachedPlayerId();
+    return playerId ? (await AsyncStorage.getItem(seenKey(note, playerId))) === "1" : false;
+  } catch {
+    return false;
+  }
+}
+
+async function rememberSeen(note: Note): Promise<void> {
+  try {
+    const playerId = await cachedPlayerId();
+    if (playerId) await AsyncStorage.setItem(seenKey(note, playerId), "1");
+  } catch {
+    /* The server's copy still counts. */
+  }
+  await markWelcomeSeen(note).catch(() => {});
+}
+
+/** Whether this phone already closed `note` for this account; null while checking. */
+function useSeenHere(note: Note): boolean | null {
+  const [seen, setSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void seenHere(note).then((value) => {
+      if (!live) return;
+      setSeen(value);
+      /* Shown again by a stale server: tell it once more. */
+      if (value) void markWelcomeSeen(note).catch(() => {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [note]);
+  return seen;
+}
 
 /** One centred card on the blur every overlay floats on. */
 function NoteModal({
@@ -89,13 +139,14 @@ function NoteModal({
 export function WelcomeShopPopup({ amount, onClose }: { amount: number; onClose: () => void }) {
   const [open, setOpen] = useState(true);
   const [shown, setShown] = useState(false);
+  const seen = useSeenHere("shop");
   const close = () => {
     setOpen(false);
-    void markWelcomeSeen("shop").catch(() => {});
+    void rememberSeen("shop");
     onClose();
   };
   return (
-    <NoteModal visible={open} onClose={close} onShow={() => setShown(true)}>
+    <NoteModal visible={open && seen === false} onClose={close} onShow={() => setShown(true)}>
       <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800", textAlign: "center" }}>
         {WELCOME_TITLE}
       </Text>
@@ -226,9 +277,6 @@ export function FounderNote({ visible, onClose }: { visible: boolean; onClose: (
       </Text>
       <ScrollView style={{ alignSelf: "stretch", flexGrow: 0 }}>
         <View style={{ gap: spacing(3) }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "600", lineHeight: 25 }}>
-            {FOUNDER_NOTE_LEAD}
-          </Text>
           <Text style={{ color: colors.textSecondary, fontSize: 16, lineHeight: 25 }}>
             {FOUNDER_NOTE_BODY}
             {/* Text presentation, so it takes the brand green rather than
@@ -284,12 +332,18 @@ export function FounderNoteOnFeed({
   onClosed: () => void;
 }) {
   const [closed, setClosed] = useState(false);
+  const seen = useSeenHere("founder-note");
+  /* Already closed on this phone: the Feed's next step may go. */
+  useEffect(() => {
+    if (owed && seen) onClosed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owed, seen]);
   return (
     <FounderNote
-      visible={owed && focused && !closed}
+      visible={owed && focused && !closed && seen === false}
       onClose={() => {
         setClosed(true);
-        void markWelcomeSeen("founder-note").catch(() => {});
+        void rememberSeen("founder-note");
         onClosed();
       }}
     />

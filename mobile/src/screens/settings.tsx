@@ -44,6 +44,7 @@ import {
 import { SHOW_IN_ROOMS, SHOW_IN_ROOMS_HINT } from "../room-presence-copy";
 import { GiftBar } from "../gift-bar";
 import { NearbyCard } from "../nearby";
+import { ReferralsSection } from "../referrals";
 import {
   SETTINGS_SECTIONS,
   displaySummary,
@@ -532,6 +533,9 @@ export function SettingsScreen() {
         );
       case "stores":
         return page(storesBlock);
+      case "referrals":
+        /* Your link, your friends, your inviter (referrals.tsx). */
+        return page(<ReferralsSection />);
       case "help":
         return page(<HelpCard />);
     }
@@ -553,6 +557,7 @@ export function SettingsScreen() {
       ? `${me.collection.cardsMatched.toLocaleString()} cards imported`
       : null,
     stores: ownedGifts.length > 0 ? ownedGifts.map((row) => row.name).join(", ") : null,
+    referrals: null,
     help: null,
   };
 
@@ -643,6 +648,7 @@ const SECTION_ICONS: Record<SettingsSection, React.ComponentProps<typeof Ionicon
   display: "color-palette-outline",
   collection: "albums-outline",
   stores: "storefront-outline",
+  referrals: "gift-outline",
   help: "help-circle-outline",
 };
 

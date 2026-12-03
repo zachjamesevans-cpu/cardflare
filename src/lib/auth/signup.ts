@@ -4,6 +4,7 @@ import { followWelcomeAccount } from "@/lib/players/welcome-follow";
 import { grantWelcomeGift } from "@/lib/players/welcome-gift";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { createPlayerWithFreeName } from "@/lib/players/accounts";
+import { inviterAtSignup, playerByHandle } from "@/lib/players/referrals";
 
 /**
  * Open sign-up: an account from nothing but an address and a password.
@@ -28,7 +29,10 @@ import { createPlayerWithFreeName } from "@/lib/players/accounts";
 
 export type SignupOutcome =
   | { ok: true }
-  | { ok: false; reason: "already-registered" | "handle-taken" | "failed" };
+  | {
+      ok: false;
+      reason: "already-registered" | "handle-taken" | "inviter-not-found" | "failed";
+    };
 
 export async function openSignup(
   email: string,
@@ -39,8 +43,19 @@ export async function openSignup(
    * moment it exists instead of carrying a placeholder off the address.
    */
   identity: { displayName: string; handle: string },
+  /**
+   * "Invited by a friend?": the inviter's @handle, optional. Checked
+   * BEFORE the account is made, so a typo is a form error rather than an
+   * account with no inviter; recorded right after (referrals.ts).
+   */
+  inviter?: string | null,
 ): Promise<SignupOutcome> {
   if (!isSupabaseConfigured()) return { ok: false, reason: "failed" };
+
+  const inviterHandle = inviter?.trim() ? inviter.trim() : null;
+  if (inviterHandle && !(await playerByHandle(inviterHandle))) {
+    return { ok: false, reason: "inviter-not-found" };
+  }
 
   const admin = getSupabaseAdmin();
 
@@ -86,6 +101,8 @@ export async function openSignup(
   await followWelcomeAccount(created.user.id);
   /* Enough for a first card border, once (welcome-gift.ts). */
   await grantWelcomeGift(created.user.id);
+  /* Who invited them, when they said (referrals.ts). Never fails sign-up. */
+  if (inviterHandle) await inviterAtSignup(created.user.id, inviterHandle);
 
   return { ok: true };
 }

@@ -34,6 +34,13 @@ import {
 } from "./demo-support";
 import { demoAnswerOffer, demoCreateOffer, demoOffer, demoOffersFor } from "./demo-offers";
 import { PEOPLE } from "./demo-people";
+import {
+  demoAddInviter,
+  demoInvite,
+  demoReferralPopupOwed,
+  demoReferralPopupSeen,
+  demoReferrals,
+} from "./demo-referrals";
 import { shippedRingArt } from "../wrap-rings";
 import {
   demoBalance,
@@ -102,10 +109,11 @@ export type DemoAnswer = {
 } | null;
 
 /* What the real server has told us, for the writes that need it. */
-let me: { playerId: string; displayName: string; avatarUrl: string | null } = {
+let me: { playerId: string; displayName: string; avatarUrl: string | null; handle: string } = {
   playerId: "demo-you",
   displayName: "You",
   avatarUrl: null,
+  handle: "you",
 };
 const cardsSeen = new Map<string, Omit<FeedCard, "match">>();
 const huntsSeen = new Map<string, string>();
@@ -301,16 +309,27 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       );
     }
     const player = body.player as
-      | { id: string; displayName: string; avatarUrl?: string | null; founderNote?: boolean }
+      | {
+          id: string;
+          displayName: string;
+          handle?: string;
+          avatarUrl?: string | null;
+          founderNote?: boolean;
+          referralPopup?: boolean;
+        }
       | undefined;
     /* The founder's note (welcome-notes.tsx): once a demo session, on
        the Feed after the intro, so the founder can see it. */
     if (player) player.founderNote = !founderNoteSeen;
+    /* The Feed's invite card (referrals.tsx): once a demo session, after
+       the founder's note (demo-referrals.ts). */
+    if (player) player.referralPopup = demoReferralPopupOwed();
     if (player) {
       me = {
         playerId: player.id,
         displayName: player.displayName,
         avatarUrl: player.avatarUrl ?? null,
+        handle: player.handle ?? me.handle,
       };
     }
   }
@@ -654,6 +673,11 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         },
       };
     }
+    /* Settings -> Referrals and an invite link (demo-referrals.ts). */
+    if (route === "/api/v1/referrals") return { value: demoReferrals(me.handle) };
+    if (parts.length === 4 && parts[2] === "invite") {
+      return { value: demoInvite(parts[3]) };
+    }
     if (route === "/api/v1/notifications") return { value: demoNotifications() };
     if (route === "/api/v1/notifications/unread") return { value: demoUnread() };
     if (route === "/api/v1/local/threads") return { value: demoThreads() };
@@ -714,6 +738,18 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     if (route === "/api/v1/shop") return { value: { ok: true, shop: demoShopFront(wornNow(), lockerExtras()) } };
     /* Everything else is real: your profile, your binders, the catalogue. */
     return null;
+  }
+
+  /* --- Referrals: an inviter added, the Feed's card closed --------- */
+  if (route === "/api/v1/referrals") {
+    if (input.action === "popup-seen") {
+      demoReferralPopupSeen();
+      return ok();
+    }
+    if (input.action === "add-inviter") {
+      return { value: demoAddInviter(typeof input.handle === "string" ? input.handle : "") };
+    }
+    return ok();
   }
 
   /* --- A new player's two notes, closed (welcome-notes.tsx) -------- */

@@ -1096,6 +1096,8 @@ export type PlayerRow = {
    */
   welcome_shop_seen_at?: string | null;
   founder_note_seen_at?: string | null;
+  /** When the Feed's "Know other collectors?" card was closed (20261208090000). */
+  referral_popup_seen_at?: string | null;
   /** Membership tier: free, pro, ultra or max. Admin-set for now. */
   tier: string;
   /**
@@ -1543,6 +1545,30 @@ export type PlayerCosmeticRow = {
 
 export type EmberReason =
   "trade" | "purchase" | "grant" | "attendance" | "reversal" | "milestone";
+
+/** Who invited whom (20261208090000_referrals.sql). One inviter per invitee. */
+export type ReferralRow = {
+  id: string;
+  created_at: string;
+  inviter_id: string;
+  invitee_id: string;
+  /** "signup": named at sign-up. "later": added from Settings or a link. */
+  source: "signup" | "later";
+  /** When the invitee first met every rule. */
+  qualified_at: string | null;
+  /** When both sides were paid. */
+  rewarded_at: string | null;
+};
+
+export type ReferralInsert = Pick<ReferralRow, "inviter_id" | "invitee_id"> &
+  Partial<Omit<ReferralRow, "inviter_id" | "invitee_id">>;
+
+/** One UTC day a player used cardflare (20261208090000_referrals.sql). */
+export type PlayerActiveDayRow = {
+  player_id: string;
+  /** "YYYY-MM-DD". */
+  day: string;
+};
 
 export type EmberLedgerRow = {
   id: string;
@@ -2289,7 +2315,8 @@ export type NotificationRow = {
     | "night-reminder"
     | "pages-ready"
     | "support-reply"
-    | "support-new";
+    | "support-new"
+    | "referral-reward";
   title: string;
   body: string | null;
   /** A site-relative path (the room to open), never an absolute URL. */
@@ -2563,6 +2590,8 @@ export type Database = {
         StoreCandidateRejectionInsert
       >;
       player_games: Table<PlayerGameRow, PlayerGameInsert>;
+      referrals: Table<ReferralRow, ReferralInsert>;
+      player_active_days: Table<PlayerActiveDayRow, PlayerActiveDayRow>;
       pack_series_items: Table<PackSeriesItemRow, PackSeriesItemInsert>;
       player_cosmetics: Table<
         PlayerCosmeticRow,
@@ -2650,6 +2679,12 @@ export type Database = {
         Returns: boolean;
       };
       /* Balance only, never the badge: an admin gift is not a trade. */
+      /* Pays a referral to both sides, once, under the inviter's monthly
+         limit (20261208090000_referrals.sql). */
+      pay_referral: {
+        Args: { target_referral: string; amount: number; monthly_cap: number };
+        Returns: "paid" | "already" | "capped" | "not-qualified" | "missing";
+      };
       grant_embers: {
         Args: {
           target_player: string;

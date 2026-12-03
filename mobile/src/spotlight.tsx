@@ -48,6 +48,32 @@ export function useSpotlightTarget(): React.RefObject<View | null> {
 
 const listeners = new Set<() => void>();
 
+/*
+ * Whether a spotlight is up right now: due, and not yet closed. The
+ * Feed's invite card (referrals.tsx) waits behind it, the way the
+ * spotlight waits behind the founder's note.
+ */
+let up = false;
+const upListeners = new Set<(value: boolean) => void>();
+
+function setSpotlightUp(value: boolean): void {
+  up = value;
+  for (const listener of upListeners) listener(value);
+}
+
+/** True while a spotlight is due or showing. */
+export function useSpotlightUp(): boolean {
+  const [value, setValue] = useState(up);
+  useEffect(() => {
+    upListeners.add(setValue);
+    setValue(up);
+    return () => {
+      upListeners.delete(setValue);
+    };
+  }, []);
+  return value;
+}
+
 export async function queueSpotlight(): Promise<void> {
   try {
     await SecureStore.setItemAsync(PENDING_KEY, "1");
@@ -108,6 +134,7 @@ export function Spotlight({
     const check = () => {
       void takeSpotlight().then((due) => {
         if (!due || !live) return;
+        setSpotlightUp(true);
         /*
          * Measured again for the first few seconds, not once. The Feed
          * is often still settling when it is due - a sheet closing over
@@ -134,7 +161,10 @@ export function Spotlight({
     top: hole.y + hole.height / 2 - size / 2,
     size,
   };
-  const close = () => setHole(null);
+  const close = () => {
+    setHole(null);
+    setSpotlightUp(false);
+  };
 
 
   return (

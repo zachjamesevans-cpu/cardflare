@@ -10,7 +10,6 @@ import {
 } from "@/lib/players/ember-rules";
 import {
   FOUNDER_NOTE_BODY,
-  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_GO,
   FOUNDER_NOTE_LABEL,
   FOUNDER_NOTE_ROLE,
@@ -245,7 +244,6 @@ describe("the words", () => {
     );
     expect(WELCOME_START).toBe("Start shopping");
     expect(FOUNDER_NOTE_TITLE).toBe("Thanks for being here");
-    expect(FOUNDER_NOTE_LEAD).toBe("Thank you for downloading CardFlare.");
     expect(FOUNDER_NOTE_BODY).toBe(
       "People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further",
     );
@@ -266,7 +264,6 @@ describe("the words", () => {
       welcomeBody(150),
       WELCOME_START,
       FOUNDER_NOTE_TITLE,
-      FOUNDER_NOTE_LEAD,
       FOUNDER_NOTE_BODY,
       FOUNDER_NOTE_SIGN,
       FOUNDER_NOTE_ROLE,
@@ -302,8 +299,9 @@ describe("the words", () => {
 describe("where the notes show", () => {
   it("the founder's note goes first on the Feed; the spotlight waits", () => {
     const web = read("src/app/feed/page.tsx");
-    expect(web).toContain(
-      "<FounderNoteOnFeed after={tour ? <PostSpotlight /> : null} />",
+    /* The invite card (referrals.ts) queues after the note as well. */
+    expect(web.replace(/\s+/g, " ")).toContain(
+      "<FounderNoteOnFeed after={ tour ? <PostSpotlight /> : referralPopup ? <ReferralPopup /> : null } />",
     );
     const app = read("mobile/src/screens/home.tsx");
     expect(app).toContain("hold={founderNoteOwed}");

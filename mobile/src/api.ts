@@ -6,6 +6,16 @@ import { EXPERIMENT_API_BASE, experimentPath, UI_EXPERIMENT } from "./ui-experim
 import type { GiftBar } from "./gift-copy";
 import { clearCache } from "./cache";
 import type { RoomTimerWire } from "./room-timer-wire";
+import {
+  inviteHandle,
+  inviterRefusalLine,
+  type InviterRefusal,
+  type InviteView,
+  type ReferralFriend,
+  type ReferralPerson,
+  type ReferralsPage,
+} from "./referral-rules";
+
 
 import { API_BASE } from "./config";
 import type { ArtFile } from "./cosmetic-film";
@@ -301,6 +311,9 @@ export async function signUp(
      from the address in that case. */
   displayName?: string,
   handle?: string,
+  /* "Invited by a friend?": the inviter's @handle, optional
+     (referral-rules.ts). Checked by the server before the account is made. */
+  inviter?: string,
 ): Promise<AuthResult> {
   const result = await authRequest({
     action: "sign-up",
@@ -308,6 +321,7 @@ export async function signUp(
     password,
     displayName,
     handle,
+    ...(inviter ? { inviter } : {}),
   });
 
   if (result.accessToken) {
@@ -329,6 +343,14 @@ export async function signUp(
     return {
       ok: false,
       message: "That is a lot of new accounts. Try again in a little while.",
+    };
+  }
+
+  /* An inviter handle nobody has: nothing was made, the field is the fix. */
+  if (result.errorCode === "inviter-not-found") {
+    return {
+      ok: false,
+      message: inviterRefusalLine("not-found", inviteHandle(inviter) ?? undefined),
     };
   }
 
@@ -779,6 +801,11 @@ export interface Me {
      * shown it (welcome-notes.tsx). Absent on an older server: not owed.
      */
     founderNote?: boolean;
+    /**
+     * The Feed's "Know other collectors?" card is owed (referrals.tsx).
+     * Absent on an older server: not owed.
+     */
+    referralPopup?: boolean;
   };
   wants: {
     id: string;
@@ -5850,6 +5877,32 @@ export const shopGift = (slug: string, to: string, note: string | null) =>
  */
 export const markWelcomeSeen = (seen: "shop" | "founder-note") =>
   call<{ ok: true }>("POST", "/api/v1/welcome", { seen });
+
+/* ------------------------------------------------------------------ */
+/* Referrals (referral-rules.ts, referrals.tsx)                        */
+/* ------------------------------------------------------------------ */
+
+/* The shapes live with the rules, twinned with the website's. */
+export type { InviteView, ReferralFriend, ReferralPerson, ReferralsPage };
+
+/** Settings -> Referrals: the website's page, from the same function. */
+export const getReferrals = () => call<ReferralsPage>("GET", "/api/v1/referrals");
+
+export type AddInviterAnswer =
+  | { ok: true; inviter: ReferralPerson }
+  | { ok: false; refusal: InviterRefusal | "failed"; message: string };
+
+/** "Add <name> as my inviter". Every rule is checked on the server. */
+export const addInviter = (handle: string) =>
+  call<AddInviterAnswer>("POST", "/api/v1/referrals", { action: "add-inviter", handle });
+
+/** The Feed's "Know other collectors?" card, closed for good. */
+export const markReferralPopupSeen = () =>
+  call<{ ok: true }>("POST", "/api/v1/referrals", { action: "popup-seen" });
+
+/** What an invite link shows: who invited you, and whether they can be added. */
+export const getInvite = (handle: string) =>
+  call<InviteView>("GET", `/api/v1/invite/${encodeURIComponent(handle)}`);
 
 /** Wear one cosmetic, or take a kind off with null. */
 export const shopWear = (kind: ShopKind, slug: string | null) =>
