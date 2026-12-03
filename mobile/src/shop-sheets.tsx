@@ -90,9 +90,10 @@ export interface ShopSheetActions {
   canGift: boolean;
   buy: (item: ShopItem) => Promise<ShopBuyOutcome>;
   buyBundle: (bundle: ShopBundle) => Promise<ShopBuyOutcome>;
-  /** Bought outright, at its price point, through the App Store. */
-  buyMoney: (item: ShopItem) => Promise<MoneyOutcome>;
-  buyBundleMoney: (bundle: ShopBundle) => Promise<MoneyOutcome>;
+  /** Bought outright, at its price point, through the App Store.
+      `onPaid`: StoreKit took the money, the server's confirm is running. */
+  buyMoney: (item: ShopItem, onPaid?: () => void) => Promise<MoneyOutcome>;
+  buyBundleMoney: (bundle: ShopBundle, onPaid?: () => void) => Promise<MoneyOutcome>;
   wear: (item: ShopItem, on: boolean) => Promise<boolean>;
   wearBundle: (bundle: ShopBundle) => Promise<boolean>;
   wish: (item: ShopItem, on: boolean) => void;
@@ -226,6 +227,17 @@ export function moneyLine(outcome: MoneyOutcome): string | null {
 }
 
 /**
+ * What the money button says between StoreKit's "paid" and the
+ * server's confirm. Build 120 showed a bare spinner for that whole
+ * wait (~25 s in TestFlight); now the purchase reads as landing the
+ * moment Apple says so.
+ */
+export const UNLOCKING = "Unlocking…";
+
+/** Where a buy is: which button is busy, or paid and being unlocked. */
+export type BuyBusy = "money" | "embers" | "unlocking" | null;
+
+/**
  * The two ways to buy: outright first ("Buy for $4.99", Apple's price
  * string), then "🔥 600 Embers", greyed with a line under it when the
  * balance is short. Only the Embers button when it has no money price.
@@ -241,11 +253,20 @@ export function BuyButtons({
   price: number;
   money: PricePoint | null;
   balance: number;
-  busy: "money" | "embers" | null;
+  busy: BuyBusy;
   onMoney: () => void;
   onEmbers: () => void;
 }) {
   const label = useContext(MoneyLabel);
+  /* Paid: the Embers half has nothing left to offer, and the money
+     button says the item is on its way rather than spinning. */
+  if (busy === "unlocking") {
+    return (
+      <View style={{ gap: spacing(2) }}>
+        <Button label={UNLOCKING} onPress={() => {}} disabled />
+      </View>
+    );
+  }
   const short = balance < price;
   const solo = !money;
   return (
@@ -372,7 +393,7 @@ export function ItemSheet({
 }) {
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
-  const [paying, setPaying] = useState<"money" | "embers" | null>(null);
+  const [paying, setPaying] = useState<BuyBusy>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [notPro, setNotPro] = useState(false);
   const [justBought, setJustBought] = useState(false);
@@ -398,9 +419,11 @@ export function ItemSheet({
     setPaying("money");
     setMessage(null);
     const outcome = await actions
-      .buyMoney(item)
+      .buyMoney(item, () => setPaying("unlocking"))
       .catch((): MoneyOutcome => ({ kind: "failed", message: "" }));
-    setPaying(null);
+    /* Paid but not yet confirmed: it stays "Unlocking…" (never a second
+       Buy button for the same thing) until next launch settles it. */
+    setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
     setJustBought(outcome.kind === "bought");
     setMessage(outcome.kind === "bought" ? boughtLine(item.name) : moneyLine(outcome));
   };
@@ -516,7 +539,7 @@ export function BundleSheet({
 }) {
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
-  const [paying, setPaying] = useState<"money" | "embers" | null>(null);
+  const [paying, setPaying] = useState<BuyBusy>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [good, setGood] = useState(false);
   const [notPro, setNotPro] = useState(false);
@@ -537,9 +560,11 @@ export function BundleSheet({
     setPaying("money");
     setMessage(null);
     const outcome = await actions
-      .buyBundleMoney(bundle)
+      .buyBundleMoney(bundle, () => setPaying("unlocking"))
       .catch((): MoneyOutcome => ({ kind: "failed", message: "" }));
-    setPaying(null);
+    /* Paid but not yet confirmed: it stays "Unlocking…" (never a second
+       Buy button for the same thing) until next launch settles it. */
+    setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
     setGood(outcome.kind === "bought");
     setMessage(outcome.kind === "bought" ? boughtLine(bundle.name) : moneyLine(outcome));
   };

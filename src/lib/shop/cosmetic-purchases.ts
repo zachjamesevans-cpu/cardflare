@@ -4,6 +4,7 @@ import {
   APPLE_BUNDLE_ID,
   lookUpAppleTransaction,
   sandboxMayEntitle,
+  type AppleEnvironment,
 } from "@/lib/billing/apple";
 import { createCosmeticCheckoutSession } from "@/lib/billing/stripe";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -134,8 +135,10 @@ export async function confirmAppleCosmetic(
   playerId: string,
   transactionId: string,
   target: Target,
+  /** StoreKit's word on where the transaction lives: which host first. */
+  prefer: AppleEnvironment | null = null,
 ): Promise<AppleCosmeticOutcome> {
-  const lookup = await lookUpAppleTransaction(transactionId);
+  const lookup = await lookUpAppleTransaction(transactionId, prefer);
   if (lookup.outcome === "not-configured") return { kind: "not-configured" };
   if (lookup.outcome !== "found") {
     return { kind: lookup.outcome === "error" ? "failed" : "invalid" };

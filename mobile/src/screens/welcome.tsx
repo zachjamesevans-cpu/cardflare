@@ -526,6 +526,10 @@ function AccountStep({
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
+        /* "username", not "emailAddress": the address IS the login, and
+           iOS pairs a new password with the username field beside it
+           when it saves the strong password it suggested. */
+        textContentType="username"
         autoComplete="email"
       />
       {emailSuggestion ? (
@@ -535,21 +539,36 @@ function AccountStep({
           </Text>
         </Tap>
       ) : null}
+      {/* Apple's suggested strong password has to land here untouched:
+          no transform on change, no maxLength, and every field around
+          it saying what it is. Build 120 left the name and handle
+          untyped, so iOS read the field after the password as a
+          "confirm password" and pushed its generated password there
+          too, where the handle's character filter rewrote it on every
+          fill and the form locked (dots missing, field frozen,
+          backspace dead). tests/unit/app-signup-autofill.test.ts. */}
       <Input
         value={password}
         onChangeText={setPassword}
         placeholder="Password (at least 8 characters)"
         secureTextEntry
+        textContentType="newPassword"
         autoComplete="new-password"
+        passwordRules="minlength: 8;"
+        autoCapitalize="none"
+        autoCorrect={false}
       />
       <Input
         value={name}
         onChangeText={setName}
         placeholder="Your name"
         autoCorrect={false}
+        textContentType="name"
+        autoComplete="name"
         maxLength={40}
       />
       <HandleInput
+        textContentType="nickname"
         value={handle}
         onChangeText={(next) => setHandle(handleWhileTyping(next))}
         placeholder="your_handle"

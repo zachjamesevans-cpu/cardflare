@@ -4738,10 +4738,16 @@ export const setCustomizeEquip = (kind: CustomizeKind, slug: string | null) =>
  * writing anything, so a made-up id buys nothing. Returns whether the
  * player is Pro NOW, from the server's own read.
  */
-export const syncApplePurchase = (originalTransactionId: string) =>
-  call<{ ok: true; pro: boolean }>("POST", "/api/v1/billing/apple", {
-    originalTransactionId,
-  });
+export const syncApplePurchase = (
+  originalTransactionId: string,
+  /** StoreKit's environmentIOS: which of Apple's hosts to ask first. */
+  environment?: string | null,
+) =>
+  call<{ ok: true; pro: boolean }>(
+    "POST",
+    "/api/v1/billing/apple",
+    environment ? { originalTransactionId, environment } : { originalTransactionId },
+  );
 
 /**
  * A pasted deck list, saved to the want list under one name.
@@ -5868,9 +5874,15 @@ export type CosmeticTarget = { slug: string } | { bundle: string };
  * Apple charged but it cannot be honoured as asked: stop retrying,
  * finish it, send them to support. A 503 means try again later.
  */
-export const confirmAppleCosmetic = (transactionId: string, target: CosmeticTarget) =>
+export const confirmAppleCosmetic = (
+  transactionId: string,
+  target: CosmeticTarget,
+  /** StoreKit's environmentIOS ("Sandbox" under TestFlight): which of
+      Apple's hosts the server asks first. A hint, never a proof. */
+  environment?: string | null,
+) =>
   call<{ ok: boolean; slugs?: string[]; reason?: string }>(
     "POST",
     "/api/v1/shop/apple",
-    { transactionId, ...target },
+    environment ? { transactionId, ...target, environment } : { transactionId, ...target },
   );

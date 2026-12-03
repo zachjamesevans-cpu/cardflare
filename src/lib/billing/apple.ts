@@ -37,6 +37,44 @@ const BUNDLE_ID = process.env.APPLE_BUNDLE_ID ?? "gg.cardflare.app";
 
 export type AppleEnvironment = "production" | "sandbox";
 
+/**
+ * How long one call to Apple may take before it counts as an outage.
+ * Build 120's purchase sat ~25 s with no ceiling at all; a stalled
+ * socket would have held the confirm for as long as the platform let
+ * the function run. A timeout reads as "error", which the app treats
+ * as "unconfirmed" and settles on the next launch.
+ */
+export const APPLE_FETCH_TIMEOUT_MS = 8000;
+
+/**
+ * Which host to ask first. StoreKit tells the app which environment a
+ * transaction lives in, so a TestFlight purchase goes straight to the
+ * sandbox instead of paying for a production 404 first. The other host
+ * is still asked when the first has never heard of it: the hint is a
+ * shortcut, never a gate (a wrong one costs one round trip, as before).
+ */
+export function appleHosts(prefer?: AppleEnvironment | null): string[] {
+  return prefer === "sandbox"
+    ? [SANDBOX_HOST, PRODUCTION_HOST]
+    : [PRODUCTION_HOST, SANDBOX_HOST];
+}
+
+/**
+ * The environment StoreKit reports ("Production", "Sandbox", "Xcode"),
+ * as the lookups take it. Anything else is no hint at all.
+ */
+export function appleEnvironmentHint(value: unknown): AppleEnvironment | null {
+  if (typeof value !== "string") return null;
+  const lower = value.toLowerCase();
+  if (lower === "production") return "production";
+  if (lower === "sandbox" || lower === "xcode") return "sandbox";
+  return null;
+}
+
+function hostEnvironment(host: string): AppleEnvironment {
+  return host === PRODUCTION_HOST ? "production" : "sandbox";
+}
+
 export type AppleLookup =
   | { outcome: "found"; facts: AppleFacts; environment: AppleEnvironment }
   | { outcome: "not-found" }
@@ -96,12 +134,14 @@ function apiToken(creds: {
 /**
  * What is this subscription's status, per Apple, right now?
  *
- * Production first; a transaction the production environment has never
- * heard of retries against sandbox, which is how TestFlight and sandbox
+ * Production first, unless the caller knows better (`prefer`, from
+ * StoreKit); a transaction the first environment has never heard of
+ * retries against the other, which is how TestFlight and sandbox
  * testers work without a switch anywhere.
  */
 export async function lookUpAppleSubscription(
   originalTransactionId: string,
+  prefer?: AppleEnvironment | null,
 ): Promise<AppleLookup> {
   const creds = config();
   if (!creds) return { outcome: "not-configured" };
@@ -111,17 +151,18 @@ export async function lookUpAppleSubscription(
     return { outcome: "not-found" };
   }
 
-  for (const host of [PRODUCTION_HOST, SANDBOX_HOST]) {
+  for (const host of appleHosts(prefer)) {
     try {
       const response = await fetch(
         `${host}/inApps/v1/subscriptions/${originalTransactionId}`,
         {
           headers: { authorization: `Bearer ${apiToken(creds)}` },
           cache: "no-store",
+          signal: AbortSignal.timeout(APPLE_FETCH_TIMEOUT_MS),
         },
       );
 
-      if (response.status === 404) continue; // unknown here; try sandbox
+      if (response.status === 404) continue; // unknown here; try the other
       if (response.status === 401) {
         console.error("App Store Server API refused our key");
         return { outcome: "error" };
@@ -136,7 +177,7 @@ export async function lookUpAppleSubscription(
         ? {
             outcome: "found",
             facts,
-            environment: host === PRODUCTION_HOST ? "production" : "sandbox",
+            environment: hostEnvironment(host),
           }
         : { outcome: "not-found" };
     } catch (caught) {
@@ -208,21 +249,23 @@ export type AppleTransactionLookup =
 /**
  * A single transaction (a consumable, like Embers), asked of Apple over
  * TLS: the same trust design as the subscription lookup above, so the
- * signed payload is read, not re-verified. Production first, then
- * sandbox, for TestFlight.
+ * signed payload is read, not re-verified. The environment StoreKit
+ * named first (`prefer`), else production; then the other.
  */
 export async function lookUpAppleTransaction(
   transactionId: string,
+  prefer?: AppleEnvironment | null,
 ): Promise<AppleTransactionLookup> {
   const creds = config();
   if (!creds) return { outcome: "not-configured" };
   if (!/^[0-9A-Za-z_.-]{1,64}$/.test(transactionId)) return { outcome: "not-found" };
 
-  for (const host of [PRODUCTION_HOST, SANDBOX_HOST]) {
+  for (const host of appleHosts(prefer)) {
     try {
       const response = await fetch(`${host}/inApps/v1/transactions/${transactionId}`, {
         headers: { authorization: `Bearer ${apiToken(creds)}` },
         cache: "no-store",
+        signal: AbortSignal.timeout(APPLE_FETCH_TIMEOUT_MS),
       });
       if (response.status === 404) continue;
       if (!response.ok) {
@@ -245,7 +288,7 @@ export async function lookUpAppleTransaction(
       if (!info.transactionId || !info.productId) return { outcome: "not-found" };
       return {
         outcome: "found",
-        environment: host === PRODUCTION_HOST ? "production" : "sandbox",
+        environment: hostEnvironment(host),
         transaction: {
           transactionId: info.transactionId,
           productId: info.productId,

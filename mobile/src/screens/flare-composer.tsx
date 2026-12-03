@@ -58,7 +58,8 @@ import { NearbyCard } from "../nearby";
 import type { PostRef } from "../post-social";
 import { postSummary } from "../post-summary";
 import { PlayerAvatar } from "../player-avatar";
-import { whoHasItLine } from "../who-has-it-copy";
+import { pingLine, whoHasItLine } from "../who-has-it-copy";
+import { FadeIn } from "../fade-in";
 import { RemoteImage } from "../remote-image";
 import { Stepper } from "../stepper";
 import { colors, gutter, spacing } from "../theme";
@@ -1426,33 +1427,58 @@ function WhoHasIt({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, intent]);
-  if (people === null) return null;
-  const line = whoHasItLine({
-    names: people.map((person) => person.displayName),
-    near,
-    cardCount: cardIds.length,
-    firstName,
-    intent,
-  });
-  if (!line) return null;
-  if (people.length === 0) return <Muted>{line}</Muted>;
+  /*
+   * Never waits to say something. Build 120 drew nothing until the
+   * card pages answered, so each card added made this line vanish and
+   * pop back about a second later. Now a want says its promise the
+   * moment the card lands, in a row whose height is held from the start
+   * (the faces' height), and the faces fade in over it only when the
+   * server names somebody. The website's WhoHasIt does the same.
+   */
+  const named = people ?? [];
+  const line =
+    named.length > 0
+      ? whoHasItLine({
+          names: named.map((person) => person.displayName),
+          near,
+          cardCount: cardIds.length,
+          firstName,
+          intent,
+        })
+      : intent === "want"
+        ? pingLine(cardIds.length)
+        : null;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-      <View style={{ flexDirection: "row" }}>
-        {people.slice(0, 3).map((person, index) => (
-          <View key={person.playerId} style={{ marginLeft: index === 0 ? 0 : -8 }}>
-            <PlayerAvatar
-              displayName={person.displayName}
-              seed={person.playerId}
-              avatarUrl={person.avatarUrl}
-              size={26}
-            />
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ minHeight: 28, justifyContent: "center" }}
+    >
+      {line && named.length === 0 ? (
+        <FadeIn key="ping">
+          <Muted>{line}</Muted>
+        </FadeIn>
+      ) : line ? (
+        <FadeIn
+          key={`faces:${key}`}
+          style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}
+        >
+          <View style={{ flexDirection: "row" }}>
+            {named.slice(0, 3).map((person, index) => (
+              <View key={person.playerId} style={{ marginLeft: index === 0 ? 0 : -8 }}>
+                <PlayerAvatar
+                  displayName={person.displayName}
+                  seed={person.playerId}
+                  avatarUrl={person.avatarUrl}
+                  size={26}
+                />
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-      <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}>
-        {line}
-      </Text>
+          <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}>
+            {line}
+          </Text>
+        </FadeIn>
+      ) : null}
     </View>
   );
 }

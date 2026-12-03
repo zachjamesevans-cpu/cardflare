@@ -39,8 +39,11 @@ class FakeApiError extends Error {
 }
 vi.mock("../../mobile/src/api", () => ({
   ApiError: FakeApiError,
-  confirmAppleCosmetic: (id: string, target: unknown) =>
-    confirmAppleCosmetic(id, target),
+  /* StoreKit's environment rides third, only when StoreKit named one. */
+  confirmAppleCosmetic: (id: string, target: unknown, environment?: string | null) =>
+    environment
+      ? confirmAppleCosmetic(id, target, environment)
+      : confirmAppleCosmetic(id, target),
 }));
 const storage = new Map<string, string>();
 vi.mock("../../mobile/node_modules/@react-native-async-storage/async-storage", () => ({
@@ -424,6 +427,87 @@ describe("cosmetics through StoreKit", async () => {
     expect(finishTransaction).toHaveBeenCalledTimes(1);
     /* Settled: nothing left to settle next launch. */
     expect(await mod.readIntents()).toEqual([]);
+  });
+
+  it("says paid the moment StoreKit does, and still finishes only after the confirm", async () => {
+    storage.clear();
+    const order: string[] = [];
+    const listeners: ((p: P & { environmentIOS?: string }) => void)[] = [];
+    confirmAppleCosmetic.mockImplementationOnce(async () => {
+      order.push("confirm");
+      return { ok: true, slugs: ["scene-snow"] };
+    });
+    const finishTransaction = vi.fn(async () => {
+      order.push("finish");
+    });
+    const iap = {
+      purchaseUpdatedListener: (fn: (p: P) => void) => {
+        listeners.push(fn);
+        return { remove: () => {} };
+      },
+      purchaseErrorListener: () => ({ remove: () => {} }),
+      finishTransaction,
+      requestPurchase: async () => {
+        setTimeout(
+          () =>
+            listeners.forEach((fn) =>
+              fn({
+                productId: PRODUCT,
+                transactionId: "78",
+                environmentIOS: "Sandbox",
+              }),
+            ),
+          0,
+        );
+      },
+    };
+    const outcome = await (
+      mod.purchaseWith as unknown as (
+        ...args: [Fake, string, unknown, typeof point, () => void]
+      ) => Promise<{ kind: string }>
+    )(iap as never, "player-uuid", { slug: "scene-snow" }, point, () =>
+      order.push("paid"),
+    );
+    expect(outcome.kind).toBe("bought");
+    /* "Unlocking…" before the server, the transaction after it. */
+    expect(order).toEqual(["paid", "confirm", "finish"]);
+    /* The server is told which of Apple's hosts to ask first. */
+    expect(confirmAppleCosmetic).toHaveBeenLastCalledWith(
+      "78",
+      { slug: "scene-snow" },
+      "Sandbox",
+    );
+  });
+
+  it("never says paid for a pending or cancelled purchase", async () => {
+    storage.clear();
+    const paid = vi.fn();
+    const listeners: ((p: P) => void)[] = [];
+    const iap = {
+      purchaseUpdatedListener: (fn: (p: P) => void) => {
+        listeners.push(fn);
+        return { remove: () => {} };
+      },
+      purchaseErrorListener: () => ({ remove: () => {} }),
+      finishTransaction: vi.fn(async () => {}),
+      requestPurchase: async () => {
+        setTimeout(
+          () =>
+            listeners.forEach((fn) =>
+              fn({ productId: PRODUCT, transactionId: "79", purchaseState: "pending" }),
+            ),
+          0,
+        );
+      },
+    };
+    const outcome = await (
+      mod.purchaseWith as unknown as (
+        ...args: [Fake, string, unknown, typeof point, () => void]
+      ) => Promise<{ kind: string }>
+    )(iap as never, "player-uuid", { slug: "scene-snow" }, point, paid);
+    expect(outcome.kind).toBe("pending");
+    expect(paid).not.toHaveBeenCalled();
+    expect(iap.finishTransaction).not.toHaveBeenCalled();
   });
 
   it("settles a closed-app purchase from its intent, and never one without", async () => {

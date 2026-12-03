@@ -16,7 +16,7 @@ import type { MoneyOutcome } from "./cosmetic-iap";
 import { CosmeticCard } from "./cosmetic-card";
 import { WornBackground } from "./cosmetic-paint";
 import { DRESS_ROWS, SHOWCASE_WORDS, type CardDressKind, type DressRow } from "./showcase-dress";
-import { BuyButtons, moneyLine, refusal } from "./shop-sheets";
+import { BuyButtons, moneyLine, refusal, type BuyBusy } from "./shop-sheets";
 import { boughtLine, TRY_AGAIN, type PricePoint } from "./shop-rules";
 import { colors, radius, spacing } from "./theme";
 import { Button, Input, Tap } from "./ui";
@@ -84,7 +84,12 @@ export function DressSheet({
   last: boolean;
   onPick: (row: DressRow, slug: string | null) => void;
   onBuyEmbers: (slug: string) => Promise<ShopBuyOutcome>;
-  onBuyMoney: (slug: string, money: PricePoint) => Promise<MoneyOutcome>;
+  /** `onPaid`: StoreKit took the money; the server's confirm is running. */
+  onBuyMoney: (
+    slug: string,
+    money: PricePoint,
+    onPaid?: () => void,
+  ) => Promise<MoneyOutcome>;
   /** Bought: wear it and drop the lock. */
   onBought: (row: DressRow, slug: string) => void;
   onApplyAll: () => void;
@@ -104,7 +109,7 @@ export function DressSheet({
   const [preview, setPreview] = useState<{ row: DressRow; option: DressOption } | null>(
     null,
   );
-  const [paying, setPaying] = useState<"money" | "embers" | null>(null);
+  const [paying, setPaying] = useState<BuyBusy>(null);
   const [buyMessage, setBuyMessage] = useState<string | null>(null);
   const cardId = card?.id ?? null;
   useEffect(() => {
@@ -144,6 +149,8 @@ export function DressSheet({
 
   const choose = (row: DressRow, option: DressOption | null) => {
     setBuyMessage(null);
+    /* "Unlocking…" belongs to the option that was paid for. */
+    if (paying === "unlocking") setPaying(null);
     if (option && !option.owned && option.shop) {
       setPreview((now) => (now?.option.slug === option.slug ? null : { row, option }));
       return;
@@ -175,10 +182,12 @@ export function DressSheet({
     const money = preview.option.shop.money;
     setPaying("money");
     setBuyMessage(null);
-    const outcome = await onBuyMoney(option.slug, money).catch(
-      (): MoneyOutcome => ({ kind: "failed", message: "" }),
-    );
-    setPaying(null);
+    const outcome = await onBuyMoney(option.slug, money, () =>
+      setPaying("unlocking"),
+    ).catch((): MoneyOutcome => ({ kind: "failed", message: "" }));
+    /* Paid but not yet confirmed: it stays "Unlocking…" (never a second
+       Buy button for the same thing) until next launch settles it. */
+    setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
     if (outcome.kind === "bought") landed(row, option);
     else setBuyMessage(moneyLine(outcome));
   };

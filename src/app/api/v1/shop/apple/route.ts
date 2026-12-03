@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
+import { appleEnvironmentHint } from "@/lib/billing/apple";
 import { confirmAppleCosmetic } from "@/lib/shop/cosmetic-purchases";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +13,13 @@ export const dynamic = "force-dynamic";
  * handing anything over (src/lib/shop/cosmetic-purchases.ts).
  */
 const slug = z.string().min(1).max(80);
+/* StoreKit's environment ("Production", "Sandbox", "Xcode"): a hint for
+   which of Apple's hosts to ask first, never a reason to believe more.
+   Older builds do not send it. */
+const environment = z.string().max(32).optional();
 const schema = z.union([
-  z.object({ transactionId: z.string().min(1).max(64), slug }),
-  z.object({ transactionId: z.string().min(1).max(64), bundle: slug }),
+  z.object({ transactionId: z.string().min(1).max(64), slug, environment }),
+  z.object({ transactionId: z.string().min(1).max(64), bundle: slug, environment }),
 ]);
 
 export async function POST(request: Request): Promise<Response> {
@@ -22,9 +27,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!player) return unauthorized();
   const parsed = schema.safeParse(await readJsonPayload(request));
   if (!parsed.success) return badRequest("Could not read the purchase");
-  const { transactionId, ...rest } = parsed.data;
+  const { transactionId, environment: hint, ...rest } = parsed.data;
   const target = "slug" in rest ? { slug: rest.slug } : { bundle: rest.bundle };
-  const outcome = await confirmAppleCosmetic(player.playerId, transactionId, target);
+  const outcome = await confirmAppleCosmetic(
+    player.playerId,
+    transactionId,
+    target,
+    appleEnvironmentHint(hint),
+  );
   switch (outcome.kind) {
     case "granted":
     case "already":

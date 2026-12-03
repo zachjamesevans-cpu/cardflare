@@ -145,7 +145,10 @@ export async function buyPro(playerId: string): Promise<BuyOutcome> {
             finish({ kind: "unconfirmed" });
             return;
           }
-          const result = await syncApplePurchase(original);
+          const result = await syncApplePurchase(
+            original,
+            "environmentIOS" in purchase ? purchase.environmentIOS : null,
+          );
           /* Only finish what the server has recorded. An unfinished
              transaction is redelivered on next launch, so a network
              blip costs a retry, never the purchase. */
@@ -249,7 +252,10 @@ async function confirmAll(iap: Iap, purchases: Purchase[]): Promise<SyncOutcome>
     const original = originalIdOf(purchase);
     if (!original) continue;
     try {
-      const result = await syncApplePurchase(original);
+      const result = await syncApplePurchase(
+        original,
+        "environmentIOS" in purchase ? purchase.environmentIOS : null,
+      );
       if (result.pro) pro = true;
       await iap.finishTransaction({ purchase, isConsumable: false }).catch(() => {});
     } catch (caught) {
