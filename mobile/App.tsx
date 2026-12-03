@@ -31,6 +31,7 @@ import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   AppState,
+  Linking,
   LogBox,
   Pressable,
   ScrollView,
@@ -41,6 +42,8 @@ import {
 } from "react-native";
 
 import { PlayerProfileScreen } from "./src/screens/player-profile";
+import { InviteScreen } from "./src/screens/invite";
+import { noteInviteUrl } from "./src/invite-link";
 import { WantedNearYouScreen } from "./src/screens/wanted";
 import { NewMessageScreen } from "./src/screens/new-message";
 import { WANTED_HEADING } from "./src/nearby-shared";
@@ -238,6 +241,8 @@ export type StackParams = {
   Scan: { trade?: boolean } | undefined;
   /** A trade handshake link opened by a phone's own camera: /t/TOKEN. */
   Handshake: { token: string };
+  /** An invite link, cardflare.gg/i/<handle> (referral-rules.ts). */
+  Invite: { handle: string };
   /** No section is the menu; a section opens that category (settings-sections.ts). */
   Settings: { section?: import("./src/settings-sections").SettingsSection } | undefined;
   /* Paste a deck list: every card goes up as one Flare post. */
@@ -884,6 +889,8 @@ const linking: LinkingOptions<StackParams> = {
       Binder: "b/:binderId",
       /* A trade's handshake code read by the phone's own camera. */
       Handshake: "t/:token",
+      /* An invite link: "<Name> invited you" (screens/invite.tsx). */
+      Invite: "i/:handle",
       /* A support notice's path (src/lib/notifications/notify.ts). */
       /* The website's Who's going page. */
       WhosGoing: "e/:code/going",
@@ -936,6 +943,9 @@ export default function App() {
  */
 let afterWelcome: "post" | "scan" | "binder" | null = null;
 
+/* Whether the link that launched the app has been read for an invite. */
+let launchUrlRead = false;
+
 function followWelcome(
   end: "post" | "look" | "scan" | "binder",
   navigation: { navigate: (...args: never[]) => void },
@@ -971,6 +981,11 @@ function AppGates() {
    * if storage is slow.
    */
   const [gate, setGate] = useState<"checking" | "welcome" | "open">("checking");
+  /* The gate as of now, for the link listener below. */
+  const gateNow = useRef(gate);
+  useEffect(() => {
+    gateNow.current = gate;
+  }, [gate]);
   /* Where the player was before a backdrop change redrew the app
      (src/backdrop.ts), taken once so they land back on Settings. */
   const [restored] = useState(takeNavigation);
@@ -1037,6 +1052,31 @@ function AppGates() {
     if (gate !== "open") return;
     const subscription =
       Notifications.addNotificationResponseReceivedListener(openNotificationLink);
+    return () => subscription.remove();
+  }, [gate]);
+
+  /*
+   * An invite link (cardflare.gg/i/<handle>) while the welcome gate is
+   * up. There is no navigator yet for the linking config to hand it to,
+   * so the inviter is noted (invite-link.ts) and the welcome's splash and
+   * sign-up form pick it up. With the tabs open the linking config opens
+   * the Invite screen instead, and nothing here is needed.
+   */
+  useEffect(() => {
+    if (gate !== "welcome") return;
+    /* The link that launched the app, once per launch: a sign-out later
+       must not bring back an invite that was already used. */
+    if (!launchUrlRead) {
+      launchUrlRead = true;
+      void Linking.getInitialURL()
+        .then((url) => {
+          if (gateNow.current === "welcome") noteInviteUrl(url);
+        })
+        .catch(() => {});
+    }
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      if (gateNow.current === "welcome") noteInviteUrl(url);
+    });
     return () => subscription.remove();
   }, [gate]);
 
@@ -1297,6 +1337,10 @@ function AppGates() {
             component={HandshakeLinkScreen}
             options={{ title: "Confirm trade" }}
           />
+          {/* An invite link, opened in the app (screens/invite.tsx). */}
+          <Stack.Screen name="Invite" options={{ title: "Invite" }}>
+            {({ route }) => <InviteScreen handle={route.params.handle} />}
+          </Stack.Screen>
           {/* Development builds only, like the Settings card that
               opens it: a release binary has no route to it at all. */}
           {__DEV__ ? (

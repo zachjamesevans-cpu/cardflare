@@ -20,6 +20,7 @@ export type SettingsSection =
   | "display"
   | "collection"
   | "stores"
+  | "referrals"
   | "help";
 
 export const SETTINGS_SECTIONS: {
@@ -42,6 +43,8 @@ export const SETTINGS_SECTIONS: {
     blurb: "Your collection, deck lists and rooms",
   },
   { key: "stores", title: "Your stores", blurb: "The stores you run" },
+  /* Referrals (2026-12-08): your invite link and the friends it brought. */
+  { key: "referrals", title: "Referrals", blurb: "Invite friends, both get 50 Embers" },
   { key: "help", title: "Help", blurb: "Contact us, terms and privacy" },
 ];
 

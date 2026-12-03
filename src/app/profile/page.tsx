@@ -42,6 +42,7 @@ import { cn } from "@/lib/cn";
 import { BinderHighlights } from "@/components/binder/binder-highlights";
 import { BinderList } from "@/components/binder/binder-list";
 import { CreateBinder } from "@/components/binder/create-binder";
+import { touchReferrals } from "@/lib/players/referrals";
 
 export const metadata: Metadata = {
   title: "Your profile",
@@ -102,6 +103,9 @@ export default async function ProfilePage({
    * page IS their account, exactly as it was before the rename.
    */
   if (!playerId) redirect("/profile/settings");
+
+  /* A day they used cardflare, and their referral checked (referrals.ts). */
+  touchReferrals(playerId);
 
   /*
    * An account that never chose a username is sent to finish that

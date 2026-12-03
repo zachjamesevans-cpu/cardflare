@@ -299,8 +299,9 @@ describe("the words", () => {
 describe("where the notes show", () => {
   it("the founder's note goes first on the Feed; the spotlight waits", () => {
     const web = read("src/app/feed/page.tsx");
-    expect(web).toContain(
-      "<FounderNoteOnFeed after={tour ? <PostSpotlight /> : null} />",
+    /* The invite card (referrals.ts) queues after the note as well. */
+    expect(web.replace(/\s+/g, " ")).toContain(
+      "<FounderNoteOnFeed after={ tour ? <PostSpotlight /> : referralPopup ? <ReferralPopup /> : null } />",
     );
     const app = read("mobile/src/screens/home.tsx");
     expect(app).toContain("hold={founderNoteOwed}");

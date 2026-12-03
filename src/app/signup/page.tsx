@@ -1,5 +1,14 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
+
+import {
+  INVITE_COOKIE,
+  REWARD_LINE,
+  inviteCardTitle,
+  inviteHandle,
+} from "@/lib/players/referral-rules";
+import { playerByHandle } from "@/lib/players/referrals";
 import { redirect } from "next/navigation";
 import { Flame, MapPin, Radio } from "lucide-react";
 
@@ -47,6 +56,15 @@ export default async function SignupPage(props: {
   if (viewer.kind === "player") redirect(next ?? "/profile");
   if (viewer.kind !== "anonymous") return <AlreadySignedIn viewer={viewer} />;
 
+  /* Who invited them, when an invite link sent them here: the link's
+     ?invite= first, then the cookie /i/<handle>/join left. Only a
+     handle that belongs to somebody is filled in. */
+  const rawInvite = Array.isArray(params.invite) ? params.invite[0] : params.invite;
+  const invitedBy = await playerByHandle(
+    inviteHandle(rawInvite) ??
+      inviteHandle((await cookies()).get(INVITE_COOKIE)?.value),
+  );
+
   return (
     <>
       {/* The front door's wall of cards, frosted behind the form - the
@@ -91,7 +109,13 @@ export default async function SignupPage(props: {
           </li>
         </ul>
 
-        <SignupForm next={next} />
+        {invitedBy && (
+          <p className="text-center text-sm font-semibold text-accent">
+            {inviteCardTitle(invitedBy.displayName)}. {REWARD_LINE}
+          </p>
+        )}
+
+        <SignupForm next={next} inviter={invitedBy?.handle ?? ""} />
 
         {/* The same promise the app's welcome screen makes. */}
         <p className="text-center text-sm text-text-muted">

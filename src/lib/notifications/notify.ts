@@ -17,6 +17,12 @@ import {
   WANTED_PATH,
 } from "@/lib/nearby/shared";
 import { siteUrl } from "@/lib/site";
+import {
+  REFERRALS_PATH,
+  REWARD_NOTICE_BODY,
+  REWARD_NOTICE_BODY_INVITEE,
+  rewardNoticeTitle,
+} from "@/lib/players/referral-rules";
 import { STORE_POST_NOTICES_PER_DAY } from "@/lib/stores/post-schema";
 
 /**
@@ -143,7 +149,8 @@ async function record(entry: {
     | "night-reminder"
     | "pages-ready"
     | "support-reply"
-    | "support-new";
+    | "support-new"
+    | "referral-reward";
   title: string;
   body: string | null;
   url: string;
@@ -1484,4 +1491,59 @@ export async function notifySupportNew(
       }
     }),
   );
+}
+
+/**
+ * A referral paid (referrals.ts): both players get the same notice, each
+ * naming the other and wearing their face. Once per side, by the dedupe
+ * key, however often the payout is checked. A tap opens Referrals.
+ */
+export async function notifyReferralReward(
+  inviterId: string,
+  inviteeId: string,
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const { data } = await getSupabaseAdmin()
+      .from("players")
+      .select("id, display_name")
+      .in("id", [inviterId, inviteeId]);
+    const name = (id: string) =>
+      (data ?? []).find((row) => row.id === id)?.display_name ?? "your friend";
+    const sides = [
+      { to: inviterId, other: inviteeId, side: "inviter", body: REWARD_NOTICE_BODY },
+      {
+        to: inviteeId,
+        other: inviterId,
+        side: "invitee",
+        body: REWARD_NOTICE_BODY_INVITEE,
+      },
+    ] as const;
+    await Promise.all(
+      sides.map(async ({ to, other, side, body }) => {
+        const title = rewardNoticeTitle(name(other));
+        const id = await record({
+          playerId: to,
+          kind: "referral-reward",
+          title,
+          body,
+          url: REFERRALS_PATH,
+          dedupeKey: `referral-reward:${inviteeId}:${side}`,
+          actorId: other,
+        });
+        if (id) {
+          await deliverByPush(
+            to,
+            title,
+            body,
+            REFERRALS_PATH,
+            "referral-reward",
+            other,
+          );
+        }
+      }),
+    );
+  } catch (error) {
+    console.error("Could not announce the referral reward", error);
+  }
 }

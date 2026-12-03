@@ -5,6 +5,7 @@ import { feedViewFor } from "@/lib/feed/view-settings";
 import { collectionSyncFor } from "@/lib/players/collection";
 import { listLocals } from "@/lib/players/locals";
 import { welcomeNotesFor } from "@/lib/players/welcome-notes";
+import { referralPopupFor, touchReferrals } from "@/lib/players/referrals";
 import {
   foundCardsFor,
   listOfferings,
@@ -82,6 +83,7 @@ export async function GET(request: Request): Promise<Response> {
     email,
     isAdmin,
     welcome,
+    referralPopup,
   ] = await Promise.all([
     listWants(player.playerId),
     /* Both directions on one list: see the Flare tab. */
@@ -137,7 +139,13 @@ export async function GET(request: Request): Promise<Response> {
     })(),
     /* The founder's note, owed once to a new player (welcome-notes.ts). */
     welcomeNotesFor(player.playerId),
+    /* "Know other collectors?", owed once after 3 active days (referrals.ts). */
+    referralPopupFor(player.playerId),
   ]);
+
+  /* The app opening is a day they used cardflare, and their own
+     referral is checked on it (referrals.ts). After the response. */
+  touchReferrals(player.playerId);
 
   return Response.json({
     player: {
@@ -148,6 +156,8 @@ export async function GET(request: Request): Promise<Response> {
       isAdmin,
       /* The founder's note, still to be shown on the Feed. */
       founderNote: welcome.founderNote,
+      /* The Feed's invite card, still to be shown. */
+      referralPopup,
       embersBalance: account.data?.embers_balance ?? 0,
       /*
        * How they want the Feed drawn. Here as well as on the profile

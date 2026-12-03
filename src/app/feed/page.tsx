@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 
 import { PostSpotlight } from "@/components/onboarding/post-spotlight";
 import { FounderNoteOnFeed } from "@/components/onboarding/welcome-notes";
+import { ReferralPopup } from "@/components/players/referral-controls";
+import { referralPopupFor, touchReferrals } from "@/lib/players/referrals";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { FeedList, GuestDoor, HowItWorks } from "@/components/feed/feed-list";
 import { Search } from "lucide-react";
@@ -94,6 +96,7 @@ function Shell({
   unread = 0,
   tour = false,
   founderNote = false,
+  referralPopup = false,
   children,
 }: {
   playerId?: string | null;
@@ -105,6 +108,12 @@ function Shell({
    * the spotlight waits for it to close, so the two never stack.
    */
   founderNote?: boolean;
+  /**
+   * "Know other collectors?" is owed (referrals.ts). Queued like the
+   * spotlight: after the founder's note closes, never on top of it, and
+   * not on a visit the spotlight has (it waits for the next one).
+   */
+  referralPopup?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -121,9 +130,15 @@ function Shell({
             {/* No + up here any more: posting is the Flare button above
                 the tab bar, on every page (flare-button.tsx). */}
             {founderNote ? (
-              <FounderNoteOnFeed after={tour ? <PostSpotlight /> : null} />
+              <FounderNoteOnFeed
+                after={
+                  tour ? <PostSpotlight /> : referralPopup ? <ReferralPopup /> : null
+                }
+              />
+            ) : tour ? (
+              <PostSpotlight />
             ) : (
-              tour && <PostSpotlight />
+              referralPopup && <ReferralPopup />
             )}
           </>
         ) : undefined
@@ -186,7 +201,10 @@ export default async function FeedPage({
   }
 
   const session = await sessionForPlayer(playerId);
-  const [items, unread, welcome] = await Promise.all([
+  /* Today counts as a day they used cardflare, and their own referral
+     is checked (referrals.ts). After the response. */
+  touchReferrals(playerId);
+  const [items, unread, welcome, referralPopup] = await Promise.all([
     /* Remembered for half a minute: the Feed and Nearby are two reads
        of this one list, and a tab tap must not rebuild it. See memo.ts. */
     rememberFeed(playerId, () => listFeed(playerId, session?.id ?? null)),
@@ -194,6 +212,8 @@ export default async function FeedPage({
     unreadCount(playerId),
     /* The founder's note, owed once to a new player. */
     welcomeNotesFor(playerId),
+    /* "Know other collectors?", owed once after 3 active days. */
+    referralPopupFor(playerId),
   ]);
 
   /* The Following half of the server's list; Nearby draws the other
@@ -217,6 +237,7 @@ export default async function FeedPage({
       unread={unread}
       tour={tour === "post"}
       founderNote={welcome.founderNote}
+      referralPopup={referralPopup}
     >
       {/* Just posted: "Your Flare is up", then gone (posted-line.tsx). */}
       <Suspense fallback={null}>

@@ -113,7 +113,8 @@ import {
   useHeaderScroll,
 } from "../collapsing-header";
 import { NearbyLocationAsk } from "../nearby-location-ask";
-import { Spotlight } from "../spotlight";
+import { Spotlight, useSpotlightUp } from "../spotlight";
+import { ReferralPopupOnFeed } from "../referrals";
 import { FounderNoteOnFeed } from "../welcome-notes";
 import { NearbyHeader } from "../nearby-parts";
 import { planNearby } from "../nearby-plan";
@@ -695,6 +696,18 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   /* The Feed tab only, never Nearby, and never for a guest. */
   const founderNoteOwed =
     mode === "following" && !guest && Boolean(me?.player.founderNote) && !founderNoteDone;
+  /*
+   * "Know other collectors?" (referrals.tsx), once, after 3 active days.
+   * Queued like the spotlight: it waits while the founder's note or the
+   * + spotlight is up and comes after, never on top of either.
+   */
+  const spotlightUp = useSpotlightUp();
+  const referralOwed =
+    mode === "following" &&
+    !guest &&
+    Boolean(me?.player.referralPopup) &&
+    !founderNoteOwed &&
+    !spotlightUp;
   /* Your binders up for trade: Nearby's "Yours" (NearbyYours). */
   const [tradeBinders, setTradeBinders] = useState<BinderSummary[]>([]);
   const readTradeBinders = useCallback(() => {
@@ -2240,6 +2253,13 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       {founderNoteOwed ? (
         <FounderNoteOnFeed owed focused={focused} onClosed={() => setFounderNoteDone(true)} />
       ) : null}
+      {/* The invite card, once (referrals.tsx): Invite friends opens
+          Settings -> Referrals. */}
+      <ReferralPopupOnFeed
+        owed={referralOwed}
+        focused={focused}
+        onInvite={() => navigation.navigate("Settings", { section: "referrals" })}
+      />
       {/* A new player's one-time pointer at the +, after the intro. */}
       {guest ? null : (
         <Spotlight onOpen={() => openComposer(navigation)} hold={founderNoteOwed} />

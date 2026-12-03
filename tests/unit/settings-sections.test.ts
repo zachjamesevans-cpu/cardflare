@@ -22,7 +22,7 @@ const root = path.resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 describe("the categories", () => {
-  it("are these seven, in this order", () => {
+  it("are these eight, in this order", () => {
     expect(SETTINGS_SECTIONS.map((section) => section.title)).toEqual([
       "Account",
       "Notifications",
@@ -30,6 +30,7 @@ describe("the categories", () => {
       "Feed & display",
       "Collection & Flares",
       "Your stores",
+      "Referrals",
       "Help",
     ]);
     expect(isSettingsSection("privacy")).toBe(true);

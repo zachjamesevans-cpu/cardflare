@@ -231,6 +231,8 @@ describe("GET /api/v1/me", () => {
       isAdmin: false,
       /* No welcome gift in this fixture: no founder's note owed. */
       founderNote: false,
+      /* No active days in this fixture: no invite card owed (referrals.ts). */
+      referralPopup: false,
     });
     expect(body.wants).toHaveLength(1);
     // The deck label rides the snapshot so the app can re-post the folder.
