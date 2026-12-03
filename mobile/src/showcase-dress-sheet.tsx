@@ -17,7 +17,8 @@ import { CosmeticCard } from "./cosmetic-card";
 import { WornBackground } from "./cosmetic-paint";
 import { DRESS_ROWS, SHOWCASE_WORDS, type CardDressKind, type DressRow } from "./showcase-dress";
 import { BuyButtons, moneyLine, refusal } from "./shop-sheets";
-import { boughtLine, TRY_AGAIN, type PricePoint } from "./shop-rules";
+import { CosmeticZoom } from "./cosmetic-zoom";
+import { boughtLine, TRY_AGAIN, ZOOM_CARD, type PricePoint } from "./shop-rules";
 import { colors, radius, spacing } from "./theme";
 import { Button, Input, Tap } from "./ui";
 
@@ -106,6 +107,7 @@ export function DressSheet({
   );
   const [paying, setPaying] = useState<"money" | "embers" | null>(null);
   const [buyMessage, setBuyMessage] = useState<string | null>(null);
+  const [zoomed, setZoomed] = useState(false);
   const cardId = card?.id ?? null;
   useEffect(() => {
     setNote(card?.note ?? "");
@@ -141,6 +143,12 @@ export function DressSheet({
     preview && preview.row !== "background"
       ? { ...worn, [preview.row]: preview.option.slug }
       : worn;
+  /* Tapped, the big card opens full screen, as the shop's does. */
+  const bigFace = (
+    <Tap onPress={() => setZoomed(true)} accessibilityLabel={ZOOM_CARD}>
+      {face(shown, 180)}
+    </Tap>
+  );
 
   const choose = (row: DressRow, option: DressOption | null) => {
     setBuyMessage(null);
@@ -264,12 +272,18 @@ export function DressSheet({
                         radius={radius.control}
                       />
                     </View>
-                    {face(shown, 180)}
+                    {bigFace}
                   </View>
                 ) : (
-                  face(shown, 180)
+                  bigFace
                 )}
               </View>
+              {zoomed ? (
+                <CosmeticZoom
+                  onClose={() => setZoomed(false)}
+                  card={(size) => face(shown, size)}
+                />
+              ) : null}
 
               {preview?.option.shop ? (
                 <View

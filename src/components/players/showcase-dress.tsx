@@ -17,7 +17,9 @@ import {
   type ShelfLegacy,
 } from "@/components/players/showcase-shelf";
 import { Rail } from "@/components/lists/rail";
+import { CosmeticZoom } from "@/components/players/cosmetic-zoom";
 import { BuyButtons } from "@/components/shop/buy-buttons";
+import { ZOOM_CARD } from "@/lib/shop/shop-rules";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import type { ShowcaseCard } from "@/lib/players/profile";
@@ -436,6 +438,7 @@ function DressView({
   onRemove: () => void;
 }) {
   /* A locked option being tried on: shown, never saved. */
+  const [zoomed, setZoomed] = useState(false);
   const [preview, setPreview] = useState<{ row: DressRow; option: DressOption } | null>(
     null,
   );
@@ -482,16 +485,30 @@ function DressView({
     });
   };
 
+  const face = (
+    <ShowcaseFace
+      card={card}
+      worn={shown}
+      art={art}
+      legacy={legacy}
+      imagesEnabled={imagesEnabled}
+    />
+  );
+  /* Tapped, the card opens full screen, as the shop's does. */
   const bigCard = (
-    <div className="mx-auto w-44">
-      <ShowcaseFace
-        card={card}
-        worn={shown}
-        art={art}
-        legacy={legacy}
-        imagesEnabled={imagesEnabled}
-      />
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={() => setZoomed(true)}
+        aria-label={ZOOM_CARD}
+        className="mx-auto block w-44 cursor-zoom-in rounded-[var(--radius-control)] transition-transform hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98]"
+      >
+        {face}
+      </button>
+      <CosmeticZoom open={zoomed} onClose={() => setZoomed(false)} label={card.name}>
+        {face}
+      </CosmeticZoom>
+    </>
   );
 
   return (

@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   bundlePriceFor,
   endsInLabel,
+  previewsCardOnly,
   savingLabel,
+  SHOP_KINDS,
   sortItems,
   toSpendLabel,
   type Sortable,
@@ -307,6 +309,29 @@ describe("the shop's previews show only what they sell", () => {
       );
       expect(source, path).not.toMatch(/wearing\(\s*look/);
     }
+  });
+
+  it("a card border is tried on the card alone, and every card zooms", () => {
+    /* The founder (2026-12-06): a border's Try it on showed his picture
+       next to the card; it shows only the card now, bigger. */
+    expect(previewsCardOnly("border")).toBe(true);
+    for (const kind of SHOP_KINDS.filter((k) => k !== "border"))
+      expect(previewsCardOnly(kind)).toBe(false);
+
+    const item = read("src/components/shop/item-sheet.tsx");
+    expect(item).toContain("cardOnly={previewsCardOnly(item.kind)}");
+    expect(read("mobile/src/shop-sheets.tsx")).toContain(
+      "cardOnly={previewsCardOnly(item.kind)}",
+    );
+    /* Tapping the card opens it full screen, on both platforms. */
+    for (const path of [
+      "src/components/shop/item-sheet.tsx",
+      "src/components/shop/bundle-sheet.tsx",
+      "src/components/players/showcase-dress.tsx",
+      "mobile/src/shop-sheets.tsx",
+      "mobile/src/showcase-dress-sheet.tsx",
+    ])
+      expect(read(path), path).toContain("<CosmeticZoom");
   });
 
   it("the bundle tiles start from nothing too", () => {

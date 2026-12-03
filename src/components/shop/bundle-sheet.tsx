@@ -23,7 +23,8 @@ import {
   WEAR_SET,
 } from "@/lib/shop/shop-rules";
 import { BuyButtons } from "./buy-buttons";
-import { LookPreview } from "./look-preview";
+import { CosmeticZoom } from "@/components/players/cosmetic-zoom";
+import { LookPreview, ZoomedLook } from "./look-preview";
 import { Price } from "./price";
 import { bare, onlyThese, type ArtMap, type ShopOwner } from "./types";
 
@@ -91,6 +92,10 @@ function BundleBody({
     const item = items.get(slug);
     return item ? [item] : [];
   });
+  const tried = onlyThese(
+    pieces.map((piece) => ({ kind: piece.kind, slug: piece.slug })),
+  );
+  const [zoomed, setZoomed] = useState(false);
 
   const buy = () =>
     startTransition(async () => {
@@ -126,8 +131,16 @@ function BundleBody({
             pieces.map((piece) => ({ kind: piece.kind, slug: piece.slug })),
           )}
           art={art}
+          onZoom={() => setZoomed(true)}
         />
         <p className="text-xs text-text-muted">{PREVIEW_NOTE}</p>
+        <CosmeticZoom
+          open={zoomed}
+          onClose={() => setZoomed(false)}
+          label={bundle.name}
+        >
+          <ZoomedLook owner={bare(owner)} look={tried} art={art} />
+        </CosmeticZoom>
       </div>
 
       <div className="flex items-start justify-between gap-3">

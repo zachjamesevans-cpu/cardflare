@@ -1,10 +1,11 @@
-import { View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
 
 import type { ArtFile } from "./cosmetic-film";
 import { CosmeticCard } from "./cosmetic-card";
 import { WornBackground, WornScene } from "./cosmetic-paint";
 import { PlayerAvatar } from "./player-avatar";
-import type { Rarity, ShopKind } from "./shop-rules";
+import { ZOOM_CARD, type Rarity, type ShopKind } from "./shop-rules";
 import { colors, radius, spacing } from "./theme";
 import { WornBadge, WornName, WornTitle } from "./worn-name";
 
@@ -99,12 +100,45 @@ export function LookPreview({
   look,
   width,
   height = 230,
+  cardOnly = false,
+  onZoom,
 }: {
   owner: ShopOwner;
   look: Look;
   width: number;
   height?: number;
+  /**
+   * A card border's try-on (previewsCardOnly): the card alone, bigger,
+   * in the middle - no picture, no name.
+   */
+  cardOnly?: boolean;
+  /** Makes the card a button that opens it full screen (CosmeticZoom). */
+  onZoom?: () => void;
 }) {
+  if (cardOnly) {
+    const tall = Math.max(height, 300);
+    const big = Math.round(Math.min(((tall - spacing(10)) * 63) / 88, width * 0.6));
+    return (
+      <View
+        style={{
+          width,
+          height: tall,
+          borderRadius: radius.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <ZoomTap onZoom={onZoom}>
+          <LookCard owner={owner} look={look} width={big} />
+        </ZoomTap>
+      </View>
+    );
+  }
+
   const card = Math.round(Math.min(height * 0.46, width * 0.24));
   const swatch = { w: Math.round(card * 1.6), h: Math.round((card * 84) / 60) + spacing(5) };
   const avatar = Math.round(Math.min(height * 0.36, 96));
@@ -176,17 +210,65 @@ export function LookPreview({
             <WornBackground background={background} width={swatch.w} height={swatch.h} radius={0} />
           </View>
         ) : null}
-        <CosmeticCard
-          imageUrl={owner.cardImage}
-          width={card}
-          frame={null}
-          holo={null}
-          effect={null}
-          border={slot(look, "border")}
-          pattern={slot(look, "pattern")}
-          animation={slot(look, "animation")}
-        />
+        <ZoomTap onZoom={onZoom}>
+          <LookCard owner={owner} look={{ ...look, background: null }} width={card} />
+        </ZoomTap>
       </View>
+    </View>
+  );
+}
+
+/** A card that opens full screen when tapped, or just the card. */
+function ZoomTap({ onZoom, children }: { onZoom?: () => void; children: ReactNode }) {
+  if (!onZoom) return <>{children}</>;
+  return (
+    <Pressable
+      onPress={onZoom}
+      accessibilityRole="button"
+      accessibilityLabel={ZOOM_CARD}
+      style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/**
+ * One of the viewer's cards wearing the look's border, pattern and
+ * animation at `width` - on its showcase background when the look has
+ * one. What a preview shows and what the full-screen zoom draws.
+ */
+export function LookCard({ owner, look, width }: { owner: ShopOwner; look: Look; width: number }) {
+  const background = slot(look, "background");
+  const drawn = (
+    <CosmeticCard
+      imageUrl={owner.cardImage}
+      width={background ? Math.round(width * 0.82) : width}
+      frame={null}
+      holo={null}
+      effect={null}
+      border={slot(look, "border")}
+      pattern={slot(look, "pattern")}
+      animation={slot(look, "animation")}
+    />
+  );
+  if (!background) return drawn;
+  const height = Math.round((width * 88) / 63);
+  return (
+    <View
+      style={{
+        width,
+        height,
+        borderRadius: radius.card,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <View style={{ position: "absolute", left: 0, top: 0 }}>
+        <WornBackground background={background} width={width} height={height} radius={0} />
+      </View>
+      {drawn}
     </View>
   );
 }
