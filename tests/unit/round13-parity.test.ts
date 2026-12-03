@@ -189,7 +189,7 @@ describe("the wait after a send is the server's, not the page rebuild's", () => 
     /* The refresh is an effect on the recorded send, not a step of it. */
     const sendBlock = between(
       web.zoom,
-      "const submit = async (message: string): Promise<OfferOutcome> => {",
+      "): Promise<OfferOutcome> => {",
       "const closeReview = useCallback",
     );
     expect(sendBlock.length).toBeGreaterThan(0);
@@ -203,7 +203,7 @@ describe("the wait after a send is the server's, not the page rebuild's", () => 
     ] as const) {
       const offerPath = between(
         screen,
-        "offer: async (items, message) => {",
+        "offer: async (items, message, give) => {",
         "return result",
       );
       expect(offerPath.length, `${name}: the post ref's offer`).toBeGreaterThan(0);

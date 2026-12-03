@@ -23,7 +23,11 @@ import {
   X,
 } from "lucide-react";
 
-import type { OfferLine, OfferOutcome } from "@/components/flares/offer-review";
+import type {
+  OfferExtra,
+  OfferLine,
+  OfferOutcome,
+} from "@/components/flares/offer-review";
 import { ZoomManageMenu } from "@/components/lists/remove-entry";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { CardNoteField } from "@/components/flares/card-note-field";
@@ -416,7 +420,7 @@ export interface OfferBuild {
   /** What the review lists: the picks, named and pictured. */
   lines: OfferLine[];
   /** One send, one notice, however many lines: the review's "Send offer". */
-  submit: (message: string) => Promise<OfferOutcome>;
+  submit: (message: string, give?: OfferExtra[]) => Promise<OfferOutcome>;
 }
 
 /**
@@ -424,7 +428,12 @@ export interface OfferBuild {
  * offer sends its lines as one message. Given one, the hook hands the
  * lines over and leaves the outcome to it.
  */
-export type OfferSend = (lines: OfferLine[], message: string) => Promise<OfferOutcome>;
+export type OfferSend = (
+  lines: OfferLine[],
+  message: string,
+  /** Cards of yours from the review's "+" (2026-12-03), on the same offer. */
+  give?: OfferExtra[],
+) => Promise<OfferOutcome>;
 
 /** The post's offer, when a viewer is drawn inside one. */
 export const OfferPicksContext = createContext<OfferBuild | null>(null);
@@ -483,9 +492,12 @@ export function useOfferBuild(
       return next;
     });
 
-  const submit = async (message: string): Promise<OfferOutcome> => {
+  const submit = async (
+    message: string,
+    give: OfferExtra[] = [],
+  ): Promise<OfferOutcome> => {
     /* A binder's offer: its own send, its own outcome. */
-    if (send) return send(lines, message);
+    if (send) return send(lines, message, give);
     if (!postId) {
       return { ok: false, message: offerFailureMessage("unknown"), refused: [] };
     }
@@ -494,6 +506,7 @@ export function useOfferBuild(
       postId,
       lines.map((line) => ({ flareId: line.key, quantity: line.quantity })),
       message,
+      give,
     );
     if (!result.ok) return result;
     const refused = new Set(result.refused);
@@ -1669,7 +1682,7 @@ export function CardImageZoom({
           onRemove={local.remove}
           onSubmit={local.submit}
           onSent={local.clear}
-          to={{ kind: "post", id: feedPostId }}
+          addFromBinders
         />
       )}
     </>

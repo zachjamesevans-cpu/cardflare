@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { TradeOfferLine } from "./api";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -22,13 +23,8 @@ import { offerFailureMessage, selectionSummary } from "./offer-copy";
 import { CardRail, STRIP_TILE } from "./flare-deck-pager";
 import { OFFER_EMPTY_LINE, REMOVE_FROM_OFFER } from "./offer-message";
 import { QuantityBadge } from "./quantity-badge";
-import {
-  OwnBinderPicker,
-  PlusTile,
-  sendOfferExtras,
-  useOfferExtras,
-  type OfferTo,
-} from "./offer-plus";
+import { lineOf, noteFaces } from "./chat-pick";
+import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
 import {
@@ -92,7 +88,7 @@ export function OfferReviewSheet({
   sendLabel = "Send offer",
   notePlaceholder = "A note, like where you will be (optional)",
   failure = offerErrorMessage,
-  to = null,
+  addFromBinders = false,
 }: {
   postId: string;
   posterName: string;
@@ -110,7 +106,12 @@ export function OfferReviewSheet({
   /** "Back", before anything is sent. The X's close when not given. */
   onBack?: () => void;
   /** The door the offer goes through; the post's own when not given. */
-  send?: (items: OfferItem[], message: string) => Promise<OfferOutcome>;
+  send?: (
+    items: OfferItem[],
+    message: string,
+    /** Cards of yours from the row's "+", carried by the same offer. */
+    give?: TradeOfferLine[],
+  ) => Promise<OfferOutcome>;
   /*
    * The words, where the offer is not on a Flare. An offer on a trade
    * binder says the website's BINDER_OFFER_COPY.send and its note
@@ -124,11 +125,10 @@ export function OfferReviewSheet({
   /** A refusal, in words. `offerErrorMessage` when not given. */
   failure?: (caught: unknown) => string;
   /**
-   * Whom the offer is to, for the row's "+" (2026-12-03): cards from
-   * your binders added to it go there too (offer-plus.tsx). No "+"
-   * without it.
+   * The row's "+" (2026-12-03): cards from your binders, carried by this
+   * same offer (offer-plus.tsx). No "+" without it.
    */
-  to?: OfferTo | null;
+  addFromBinders?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [message, setMessage] = useState("");
@@ -155,25 +155,20 @@ export function OfferReviewSheet({
       quantity: line.quantity,
     }));
     try {
-      let offered = 0;
-      let refused: string[] = [];
-      if (items.length > 0) {
-        const result = send
-          ? await send(items, message.trim())
-          : await offerItemsOnPost(postId, items, message.trim());
-        refused = result.refused ?? [];
-        offered = result.offered ?? items.length - refused.length;
-        if (offered === 0) {
-          setError(offerFailureMessage("nothing-left"));
-          return;
-        }
+      /* One offer: the cards asked for and the ones the "+" added. */
+      const give = extras.map(lineOf);
+      noteFaces(extras);
+      const result = send
+        ? await send(items, message.trim(), give)
+        : await offerItemsOnPost(postId, items, message.trim(), give);
+      const refused = result.refused ?? [];
+      let offered = result.offered ?? items.length - refused.length;
+      if (offered === 0) {
+        setError(offerFailureMessage("nothing-left"));
+        return;
       }
-      /* Then the cards the "+" added, to the same person. */
-      if (to && extras.length > 0) {
-        await sendOfferExtras(to, extras);
-        offered += extras.length;
-        more.clear();
-      }
+      offered += extras.length;
+      more.clear();
       setOutcome(
         refused.length > 0
           ? `Offered ${cardsLabel(offered)}. Not taken: ${refused.map(nameOf).join(", ")}.`
@@ -242,7 +237,7 @@ export function OfferReviewSheet({
                  * the full view, where the count is raised and a card is
                  * taken out.
                  */}
-                {total > 0 || to ? (
+                {total > 0 || addFromBinders ? (
                   <CardRail bleed={spacing(4)}>
                     {lines.map((line, index) => (
                       <View key={line.flareId} style={{ width: STRIP_TILE }}>
@@ -279,7 +274,9 @@ export function OfferReviewSheet({
                         />
                       </View>
                     ))}
-                    {to ? <PlusTile width={STRIP_TILE} onPress={() => setPicking(true)} /> : null}
+                    {addFromBinders ? (
+                      <PlusTile width={STRIP_TILE} onPress={() => setPicking(true)} />
+                    ) : null}
                   </CardRail>
                 ) : (
                   <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
@@ -355,11 +352,11 @@ export function OfferReviewSheet({
                 <View style={{ flexDirection: "row", gap: spacing(2) }}>
                   {/* Dimmed while empty: the app's primary button does
                       not look disabled on its own. */}
-                  <View style={{ flex: 1, opacity: total === 0 ? 0.4 : 1 }}>
+                  <View style={{ flex: 1, opacity: lines.length === 0 ? 0.4 : 1 }}>
                     <AsyncButton
                       label={sendLabel}
                       pendingLabel="Sending…"
-                      disabled={total === 0}
+                      disabled={lines.length === 0}
                       onPress={submit}
                     />
                   </View>

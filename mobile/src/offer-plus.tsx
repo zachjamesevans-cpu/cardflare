@@ -3,10 +3,9 @@ import { useState } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { createOfferTo } from "./api";
 import { BinderShelves } from "./binder-shelves";
 import { CHAT_CARDS_COPY, CHAT_CARDS_MAX } from "./chat-cards-copy";
-import { lineOf, noteFaces, type PickedCard } from "./chat-pick";
+import { type PickedCard } from "./chat-pick";
 import { colors, gutter, radius, spacing } from "./theme";
 import { Button, Tap } from "./ui";
 
@@ -21,13 +20,11 @@ import { Button, Tap } from "./ui";
  * yours, private included, several at once), and what is picked joins
  * the offer beside the cards the sheet started with.
  *
- * The extra cards go to whoever the sheet is about as one two-sided
- * offer in your conversation with them (`createOfferTo`), "You give"
- * checked on the server like every offer's: your own binders only.
+ * The extra cards ride on the sheet's own offer, ONE offer and one
+ * message with every card (the founder: one offer, not two): the Flare's
+ * or hunt's cards and yours, "You give" checked on the server like every
+ * offer's, your own binders only (trade-offers.ts `createCardsOffer`).
  */
-
-/** Whom the sheet's offer is to, as the server finds them. */
-export type OfferTo = { kind: "post" | "binder" | "hunt" | "player"; id: string };
 
 /** The cards the "+" added, kept by the sheet. */
 export function useOfferExtras() {
@@ -54,13 +51,6 @@ export function useOfferExtras() {
       ),
     clear: () => setExtras([]),
   };
-}
-
-/** The extra cards, sent: after the sheet's own offer has landed. */
-export async function sendOfferExtras(to: OfferTo, extras: PickedCard[]): Promise<void> {
-  if (extras.length === 0) return;
-  noteFaces(extras);
-  await createOfferTo({ to, give: extras.map(lineOf), note: null });
 }
 
 /** The "+" tile at the end of a sheet's row: the thumbnails' size, dashed. */

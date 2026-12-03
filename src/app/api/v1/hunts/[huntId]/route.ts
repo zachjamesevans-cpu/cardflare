@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { offerLineInput } from "@/lib/trades/offer-lines";
 import { absoluteAvatars } from "@/lib/api/absolute-avatars";
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
@@ -41,6 +42,8 @@ const offerSchema = z.object({
     .min(1)
     .max(120),
   message: z.string().max(280).default(""),
+  /* Cards of yours from the review's "+" (2026-12-03): one offer. */
+  give: z.array(offerLineInput).max(30).default([]),
 });
 
 /**
@@ -74,6 +77,7 @@ export async function POST(
     { id: player.playerId, displayName: player.displayName },
     parsed.data.lines,
     parsed.data.message,
+    parsed.data.give,
   );
 
   if (!outcome.ok) {

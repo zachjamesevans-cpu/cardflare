@@ -611,7 +611,7 @@ export function FlareFeedCard({
       {reviewing ? (
         <OfferReviewSheet
           postId={post.postId}
-          to={{ kind: "post", id: post.postId }}
+          addFromBinders
           posterName={post.posterName ?? item.displayName}
           lines={Object.entries(picks).map(([flareId, quantity]) => {
             const card = cards.find((entry) => entry.flareId === flareId);
@@ -632,8 +632,8 @@ export function FlareFeedCard({
           }}
           /* The same door the viewer sends through: the post's, which
              marks the cards offered at once and reloads behind it. */
-          send={async (items, note) =>
-            (await post.offer(items, note)) ?? { offered: items.length, refused: [] }
+          send={async (items, note, give) =>
+            (await post.offer(items, note, give)) ?? { offered: items.length, refused: [] }
           }
           onSent={() => onPicks({})}
           onClose={() => setReviewing(false)}

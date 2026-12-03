@@ -1,4 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import type { TradeOfferLine } from "./api";
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import {
@@ -321,7 +322,12 @@ export interface ZoomHave {
    * with what the server took; throws an ApiError whose code is the
    * server's reason when it refused.
    */
-  onOffer: (items: OfferItem[], note: string) => Promise<OfferOutcome>;
+  onOffer: (
+    items: OfferItem[],
+    note: string,
+    /** Cards of yours from the review's "+" (2026-12-03), on the same offer. */
+    give?: TradeOfferLine[],
+  ) => Promise<OfferOutcome>;
   /*
    * THE SAME STACK ON A TRADE BINDER. The founder: "Any card in a
    * trade binder you should be able to do the same stack as making an
@@ -1705,9 +1711,9 @@ export function CardImage({
         {reviewing && door ? (
           <OfferReviewSheet
             postId={door.postId}
-            /* The "+" adds cards from your binders: to the poster, or the
-               binder's owner (offer-plus.tsx). */
-            to={{ kind: door.verb === "want" ? "binder" : "post", id: door.postId }}
+            /* The "+" adds cards from your binders to this same offer
+               (offer-plus.tsx). */
+            addFromBinders
             posterName={door.posterName}
             lines={Object.entries(picks).map(([flareId, quantity]) => ({
               flareId,

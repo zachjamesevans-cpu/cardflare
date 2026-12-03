@@ -337,8 +337,8 @@ export function FlarePostScreen({ postId }: { postId: string }) {
     viewOffer: () => {
       if (post.author.playerId) void openOfferThread(navigation, post.author.playerId);
     },
-    offer: async (items, message) => {
-      const result = await offerItemsOnPost(post.postId, items, message);
+    offer: async (items, message, give) => {
+      const result = await offerItemsOnPost(post.postId, items, message, give);
       const taken = new Set(
         items.map((line) => line.flareId).filter((id) => !result.refused.includes(id)),
       );

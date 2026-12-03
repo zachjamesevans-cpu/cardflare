@@ -25,7 +25,8 @@ import { huntRowLine } from "./hunt-copy";
 import { HUNT_EXPLAINER, HuntSheet, type HuntSheetMode } from "./hunt-sheet";
 import { reviewLabel, selectionSummary } from "./offer-copy";
 import { RemoteImage } from "./remote-image";
-import { OwnBinderPicker, PlusTile, sendOfferExtras, useOfferExtras } from "./offer-plus";
+import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
+import { lineOf, noteFaces } from "./chat-pick";
 import { REMOVE_FROM_OFFER } from "./offer-message";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
@@ -580,7 +581,9 @@ export function HuntOfferReview({
     }
     let outcome;
     try {
-      outcome = await offerOnHunt(hunt.id, lines, message.trim());
+      /* One offer: the hunt's cards and the ones the "+" added. */
+      noteFaces(more.extras);
+      outcome = await offerOnHunt(hunt.id, lines, message.trim(), more.extras.map(lineOf));
     } catch (caught) {
       /* A 409 is the server declining in words: "That one is yours.",
          "Those cards were all found already." Anything else is a
@@ -595,16 +598,7 @@ export function HuntOfferReview({
       setError(outcome.message);
       return;
     }
-    /* Then the cards the "+" added, to the hunt's owner. */
-    if (hunt.id && more.extras.length > 0) {
-      try {
-        await sendOfferExtras({ kind: "hunt", id: hunt.id }, more.extras);
-        more.clear();
-      } catch (caught) {
-        setError(serverMessage(caught) ?? `That did not send. ${friendlyError(caught)}`);
-        return;
-      }
-    }
+    more.clear();
     setMessage("");
     onSent(huntOfferSentLine(outcome, ownerName));
   };

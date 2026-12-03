@@ -1,5 +1,7 @@
 "use server";
 
+import { offerLineInput } from "@/lib/trades/offer-lines";
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 
 import { LIMITS } from "@/lib/api/throttle";
@@ -29,6 +31,8 @@ export async function offerOnHuntAction(
   huntId: string,
   lines: HuntOfferLine[],
   message: string,
+  /** Cards of yours from the review's "+" (2026-12-03): one offer. */
+  give: unknown = [],
 ): Promise<HuntOfferOutcome> {
   const player = await viewerPlayer(await getViewer());
   if (!player) return { ok: false, message: "Sign in first.", refused: [] };
@@ -50,7 +54,15 @@ export async function offerOnHuntAction(
     };
   }
 
-  const outcome = await offerOnHunt(huntId, player, lines, message);
+  const giveLines = z.array(offerLineInput).max(30).safeParse(give);
+  if (!giveLines.success) {
+    return {
+      ok: false,
+      message: "Only cards in your own binders can go on your offer.",
+      refused: [],
+    };
+  }
+  const outcome = await offerOnHunt(huntId, player, lines, message, giveLines.data);
 
   revalidatePath("/feed");
   revalidatePath("/local");

@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { TradeOfferLine } from "../api";
 import { HeaderButton } from "../header";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -743,7 +744,7 @@ export function BinderScreen({
   const ownerName = binder?.ownerName ?? "";
   const ownId = binder?.id ?? "";
   const sendOffer = useCallback(
-    async (items: OfferItem[], note: string): Promise<OfferOutcome> => {
+    async (items: OfferItem[], note: string, give?: TradeOfferLine[]): Promise<OfferOutcome> => {
       /* A two-way trade offer, the same as the bar's, with your binders
          up for trade attached for them to pick back from (2026-12-02). */
       const mine = await listBinders().catch(() => ({ binders: [] }));
@@ -753,6 +754,7 @@ export function BinderScreen({
         attachBinderIds: mine.binders.filter((binder) => binder.forTrade).map((binder) => binder.id),
         note: note.trim() || null,
         nightId: nightId ?? null,
+        give,
       });
       lastSent.current = { threadId: result.threadId };
       return { offered: items.length, refused: [] };

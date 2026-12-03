@@ -319,11 +319,6 @@ export function demoIsOfferBinder(binderId: string): boolean {
   return binderOf(binderId) !== null;
 }
 
-/** Whose a demo binder is, for an offer sheet's "+" (offer-plus.tsx). */
-export function demoBinderOwner(binderId: string): string | null {
-  return binderOf(binderId)?.playerId ?? null;
-}
-
 export function demoCreateOffer(input: {
   binderId: string;
   items: TradeOfferLine[];
@@ -397,6 +392,8 @@ export function demoOfferCards(input: {
   to: DemoContact;
   cards: DemoWantedCard[];
   note: string | null;
+  /** Cards of yours from the review's "+": on the same, one offer. */
+  give?: DemoPicked[];
 }): { threadId: string; offerId: string } {
   const threadId = demoEnsureThread(input.to);
   const id = nextOfferId();
@@ -412,6 +409,7 @@ export function demoOfferCards(input: {
     available: card.quantity,
     quantity: card.quantity,
   }));
+  youGive.push(...(input.give ?? []).map((card) => asCard(card, "yours")));
   offers.set(id, {
     view: {
       id,
@@ -428,7 +426,14 @@ export function demoOfferCards(input: {
       yourBinders: yourBinders(),
     },
   });
-  demoSend(threadId, flareOfferBody(input.cards, input.note), messageCards(youGive));
+  demoSend(
+    threadId,
+    flareOfferBody(
+      youGive.map((card) => ({ name: card.name, quantity: card.quantity })),
+      input.note,
+    ),
+    messageCards(youGive),
+  );
   scheduleReaction(id);
   return { threadId, offerId: id };
 }

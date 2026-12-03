@@ -5,6 +5,8 @@ import { cardFacts } from "./repository";
 import { binderOfferBody } from "@/lib/binder/offer-copy";
 import { slabOf, type Slab } from "@/lib/flares/slab";
 import { sendCardsMessage } from "@/lib/local/threads";
+import { checkOwnGive, createCardsOffer } from "@/lib/trades/trade-offers";
+import type { OfferLine } from "@/lib/trades/offer-lines";
 import { huntStartPosts } from "@/lib/feed/hunt-starts";
 import { randomUUID } from "node:crypto";
 
@@ -943,7 +945,9 @@ export type OfferItemsOutcome =
         | "at-cap"
         | "unavailable"
         | "nothing-left"
-        | "too-many";
+        | "too-many"
+        /** A card from the "+" that is not in the viewer's binders. */
+        | "not-yours";
     };
 
 /**
@@ -963,9 +967,30 @@ export async function offerItems(
   displayName: string,
   items: { flareId: string; quantity: number }[],
   message: string,
-): Promise<OfferItemsOutcome & { refused?: string[] }> {
+  options: {
+    /**
+     * Cards of the viewer's from the review's "+" (2026-12-03): with
+     * them, the Flare's cards and these go as ONE trade offer and one
+     * message (trade-offers.ts `createCardsOffer`).
+     */
+    give?: OfferLine[];
+    /** Write the offers but no message: a hunt sends its own, once. */
+    quiet?: boolean;
+  } = {},
+): Promise<
+  OfferItemsOutcome & {
+    refused?: string[];
+    /** The cards offered, for a caller that writes the message itself. */
+    asked?: { cardId: string; printingId: string | null; quantity: number }[];
+  }
+> {
   if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
   if (items.length === 0) return { ok: false, reason: "nothing-left" };
+  const give = options.give ?? [];
+  /* Yours, checked before anything is written: never half an offer. */
+  if (give.length > 0 && !(await checkOwnGive(playerId, give))) {
+    return { ok: false, reason: "not-yours" };
+  }
 
   const context = await postContext(postId);
   if (!context) return { ok: false, reason: "not-found" };
@@ -1083,6 +1108,38 @@ export async function offerItems(
    */
   const first = sent[0];
   const flareOf = (flareId: string) => context.flares.find((row) => row.id === flareId);
+  const asked = sent.flatMap((item) => {
+    const flare = flareOf(item.flareId);
+    return flare
+      ? [
+          {
+            cardId: flare.cardId,
+            printingId: flare.printingId,
+            quantity: Math.max(1, Math.min(flare.quantity, Math.round(item.quantity))),
+          },
+        ]
+      : [];
+  });
+  if (options.quiet && context.ownerPlayerId) {
+    return { ok: true, offered, refused, threadId: null, asked };
+  }
+  /* With cards from the "+": one trade offer and one message, all cards. */
+  if (give.length > 0 && context.ownerPlayerId) {
+    const combined = await createCardsOffer({
+      viewerId: playerId,
+      otherId: context.ownerPlayerId,
+      label: "Flare",
+      asked,
+      give,
+      note,
+    });
+    return combined.ok
+      ? { ok: true, offered, refused, threadId: combined.threadId }
+      : {
+          ok: false,
+          reason: combined.reason === "not-yours" ? "not-yours" : "unavailable",
+        };
+  }
   const threadId = context.ownerPlayerId
     ? await sendCardsMessage(
         playerId,

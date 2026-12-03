@@ -83,7 +83,7 @@ describe("answering a hunt", () => {
 
   it("offers on the post where there is one and messages the owner where there is not", () => {
     expect(offers).toMatch(
-      /await offerItems\(\s*postId,\s*player\.id,\s*player\.displayName,\s*group,\s*note,?\s*\)/,
+      /await offerItems\(\s*postId,\s*player\.id,\s*player\.displayName,\s*group,\s*note,/,
     );
     expect(offers).toContain("openDirectThread(player.id, hunt.player_id)");
     expect(offers).toContain("from your ${hunt.name} hunt.");

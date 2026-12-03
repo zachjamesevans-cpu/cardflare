@@ -38,7 +38,6 @@ describe("the sheets", () => {
     const sheet = read("mobile/src/offer-review-sheet.tsx");
     expect(sheet).toContain("<PlusTile width={STRIP_TILE}");
     expect(sheet).toContain("<OwnBinderPicker");
-    expect(sheet).toContain("await sendOfferExtras(to, extras);");
     expect(sheet).toContain("selectionSummary(total, copies)");
     const plus = read("mobile/src/offer-plus.tsx");
     expect(plus).toContain('borderStyle: "dashed"');
@@ -49,28 +48,43 @@ describe("the sheets", () => {
     }
   });
 
-  it("pass whom the offer is to from every place it starts", () => {
-    expect(read("mobile/src/flare-feed-card.tsx")).toContain(
-      'to={{ kind: "post", id: post.postId }}',
+  it("send the + cards on the SAME offer, never a second one", () => {
+    const sheet = read("mobile/src/offer-review-sheet.tsx");
+    expect(sheet).toContain("await send(items, message.trim(), give)");
+    expect(sheet).toContain(
+      "await offerItemsOnPost(postId, items, message.trim(), give)",
     );
-    expect(read("mobile/src/flare-cards-sheet.tsx")).toContain(
-      'to={{ kind: "post", id: open.postId }}',
+    expect(read("mobile/src/hunts-panel.tsx")).toContain(
+      "outcome = await offerOnHunt(hunt.id, lines, message.trim(), more.extras.map(lineOf));",
     );
-    expect(read("mobile/src/ui.tsx")).toContain(
-      'kind: door.verb === "want" ? "binder" : "post"',
+    expect(read("mobile/src/send-offer.tsx")).toContain(
+      "give: more.extras.map(lineOf),",
     );
-    expect(read("src/components/feed/post-actions.tsx")).toContain(
-      'to={{ kind: "post", id: post.postId }}',
-    );
-    expect(read("src/components/feed/flare-cards-sheet.tsx")).toContain(
-      'to={{ kind: "post", id: postId }}',
-    );
-    expect(read("src/components/players/hunt-binder.tsx")).toContain(
-      'to={{ kind: "hunt", id: hunt.id }}',
-    );
-    expect(read("src/components/binder/binder-page.tsx")).toContain(
-      "to={offerToBinder(binder.id)}",
-    );
+    const web = read("src/components/flares/offer-review.tsx");
+    expect(web).toContain("const outcome = await onSubmit(message, extraLines());");
+    for (const path of [
+      "mobile/src/offer-plus.tsx",
+      "mobile/src/offer-review-sheet.tsx",
+      "src/components/flares/offer-review.tsx",
+      "mobile/src/api.ts",
+    ]) {
+      expect(read(path)).not.toContain("createOfferTo");
+    }
+  });
+
+  it("show the + wherever an offer is reviewed", () => {
+    for (const path of [
+      "mobile/src/flare-feed-card.tsx",
+      "mobile/src/flare-cards-sheet.tsx",
+      "mobile/src/ui.tsx",
+      "src/components/feed/post-actions.tsx",
+      "src/components/feed/flare-cards-sheet.tsx",
+      "src/components/players/hunt-binder.tsx",
+      "src/components/binder/binder-page.tsx",
+      "src/components/cards/card-image-zoom.tsx",
+    ]) {
+      expect(read(path), path).toContain("addFromBinders");
+    }
   });
 
   it("do the same on the website", () => {
@@ -78,7 +92,6 @@ describe("the sheets", () => {
     expect(web).toContain("aria-label={CHAT_CARDS_COPY.addFromBinders}");
     expect(web).toContain("border-dashed");
     expect(web).toContain('sources={["yours"]}');
-    expect(web).toContain("createOfferToAction(to, {");
   });
 
   it("share the binder picker with the conversation's +", () => {
@@ -92,22 +105,44 @@ describe("the sheets", () => {
 
 describe("the server", () => {
   const server = read("src/lib/trades/trade-offers.ts");
+  const posts = read("src/lib/feed/posts.ts");
+  const hunts = read("src/lib/players/hunt-offers.ts");
 
-  it("checks the extra cards as every You give is: your own binders only", () => {
-    expect(server).toContain("export async function createOfferTo(");
-    expect(server).toMatch(/return createThreadOffer\(\{\s*viewerId: input\.viewerId,/);
+  it("checks the + cards as every You give is: your own binders only", () => {
+    expect(server).toMatch(
+      /const checked = checkGive\(\s*\[\.\.\.askedLines, \.\.\.input\.give\],\s*quantities\(owned\),\s*askedLines,?\s*\);/,
+    );
+    expect(server).toContain(
+      "if (!checked.ok) return { ok: false, reason: checked.reason };",
+    );
+    expect(posts).toContain(
+      "if (give.length > 0 && !(await checkOwnGive(playerId, give))) {",
+    );
+    expect(hunts).toContain(
+      "if (give.length > 0 && !(await checkOwnGive(player.id, give))) {",
+    );
     expect(server).toContain(
       "const giveCheck = checkGive(input.give ?? [], quantities(owned), []);",
     );
-    expect(server).toContain(
-      "if (!giveCheck.ok) return { ok: false, reason: giveCheck.reason };",
-    );
   });
 
-  it("finds whom a post, a binder or a hunt is", () => {
-    expect(server).toContain('.from("flare_posts")');
-    expect(server).toContain('.from("hunts")');
-    expect(server).toContain('if (to.kind === "binder") return binderOwner(to.id);');
+  it("makes a Flare or hunt offer with + cards ONE offer and ONE message", () => {
+    /* createCardsOffer: one trade offer row, one message. */
+    const combined = server.slice(
+      server.indexOf("export async function createCardsOffer("),
+    );
+    expect(combined.match(/\.from\("trade_offers"\)\s*\.insert\(/g)?.length).toBe(1);
+    expect(combined.match(/await sendCardsMessage\(/g)?.length).toBe(1);
+    expect(combined).toContain("receiver_gets: give,");
+    /* The Flare's offer hands over to it before its own message. */
+    const flare = posts.slice(posts.indexOf("export async function offerItems("));
+    expect(flare.indexOf("await createCardsOffer({")).toBeGreaterThan(0);
+    expect(flare.indexOf("await createCardsOffer({")).toBeLessThan(
+      flare.indexOf("? await sendCardsMessage("),
+    );
+    /* A hunt writes its posts' offers quietly, then the one offer. */
+    expect(hunts).toContain("{ quiet: give.length > 0 },");
+    expect(hunts).toContain("const combined = await createCardsOffer({");
   });
 });
 
@@ -148,25 +183,57 @@ describe("demo mode", async () => {
         max: 1,
       },
     ]);
-    const sent = demoAnswer("POST", "/api/v1/offers", {
-      to: { kind: "post", id: post.postId },
+    const detail = (
+      demoAnswer("GET", `/api/v1/posts/${post.postId}`, null)?.value as {
+        post: { cards: { flareId: string; cardName: string }[] };
+      }
+    ).post;
+    const flare = detail.cards[0];
+    const threads = () =>
+      (
+        demoAnswer("GET", "/api/v1/local/threads", null)?.value as {
+          threads: { threadId: string; withPlayerId: string }[];
+        }
+      ).threads;
+    const before = threads().find((row) => row.withPlayerId === author);
+    /* Counted now: the demo store hands back its live arrays. */
+    const read0 = before
+      ? (demoAnswer("GET", `/api/v1/local/threads/${before.threadId}`, null)?.value as {
+          messages: unknown[];
+          offers?: unknown[];
+        })
+      : null;
+    const messagesBefore = read0?.messages.length ?? 0;
+    const offersBefore = read0?.offers?.length ?? 0;
+    demoAnswer("POST", `/api/v1/posts/${post.postId}`, {
+      action: "offer-items",
+      items: [{ flareId: flare.flareId, quantity: 1 }],
+      message: "",
       give: [{ entryId: "entry-1", quantity: 1 }],
-      get: [],
-      note: null,
-    })?.value as { ok: boolean; threadId: string };
-    expect(sent.ok).toBe(true);
-    const thread = () =>
-      demoAnswer("GET", `/api/v1/local/threads/${sent.threadId}`, null)?.value as {
-        withPlayerId: string;
-        messages: { body: string; yours: boolean; giveCount?: number | null }[];
-      };
-    expect(thread().withPlayerId).toBe(author);
-    expect(thread().messages.at(-1)).toMatchObject({
-      body: "You sent a trade offer: Neheb.",
-      yours: true,
-      giveCount: 1,
     });
+    const id = threads().find((row) => row.withPlayerId === author)!.threadId;
+    const thread = () =>
+      demoAnswer("GET", `/api/v1/local/threads/${id}`, null)?.value as {
+        messages: { body: string; yours: boolean; cards?: { name: string }[] }[];
+        offers?: { youGive: { name: string }[] }[];
+      };
+    /* Exactly one new message and one new offer, carrying every card. */
+    expect(thread().messages.length - messagesBefore).toBe(1);
+    expect((thread().offers?.length ?? 0) - offersBefore).toBe(1);
+    const sent = thread().messages.at(-1)!;
+    expect(sent.yours).toBe(true);
+    expect(sent.body).toBe(`Offer on your Flare: ${flare.cardName}, Neheb.`);
+    expect(sent.cards?.map((card) => card.name)).toEqual([flare.cardName, "Neheb"]);
+    expect(thread().offers?.[0]?.youGive.map((card) => card.name)).toEqual([
+      flare.cardName,
+      "Neheb",
+    ]);
+    /* And one answer. */
     vi.advanceTimersByTime(4000);
-    expect(thread().messages.at(-1)?.yours).toBe(false);
+    const replies = thread().messages.slice(messagesBefore + 1);
+    expect(replies.every((message) => !message.yours)).toBe(true);
+    expect(replies.filter((message) => / the trade\.$/.test(message.body)).length).toBe(
+      1,
+    );
   });
 });

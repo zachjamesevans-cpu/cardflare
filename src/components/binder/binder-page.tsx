@@ -10,8 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { Tour } from "@/components/onboarding/tour";
-import type { OfferExtra } from "@/components/flares/offer-review";
-import { offerToBinder } from "@/lib/trades/offer-to";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -418,20 +416,18 @@ export function BinderView({
   /* Your binders that go with the offer, for them to pick back from
      (2026-12-02): null until the list arrives, then your trade ones. */
   const [attach, setAttach] = useState<string[] | null>(null);
-  /* Cards of yours the review's "+" added: "You give" on this offer. */
-  const extrasRef = useRef<OfferExtra[]>([]);
-  const sendOffer: OfferSend = async (lines, message) => {
+  /* Cards of yours the review's "+" added ride as "You give" on it. */
+  const sendOffer: OfferSend = async (lines, message, give = []) => {
     const result = await createTradeOfferAction(
       binder.id,
       {
         items: lines.map((line) => ({ entryId: line.key, quantity: line.quantity })),
         note: message.trim() || null,
         attachBinderIds: attach ?? undefined,
-        give: extrasRef.current,
+        give,
       },
       nightId,
     );
-    extrasRef.current = [];
     if (!result.ok) return { ok: false, message: result.message, refused: [] };
     setSent({ message: result.message, threadId: result.threadId });
     return { ok: true, offered: lines.length, refused: [] };
@@ -928,10 +924,7 @@ export function BinderView({
           notePlaceholder={BINDER_OFFER_COPY.notePlaceholder}
           noteMax={BINDER_OFFER_NOTE_MAX}
           closeOnSent
-          to={offerToBinder(binder.id)}
-          mergeExtras={(extras) => {
-            extrasRef.current = extras;
-          }}
+          addFromBinders
         />
       )}
     </div>

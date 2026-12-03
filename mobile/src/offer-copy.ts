@@ -22,6 +22,8 @@ export function offerFailureMessage(reason: OfferFailure | string): string {
       return "You have offers on the most cards this room allows.";
     case "too-many":
       return "That is a lot of offers. Give it a minute.";
+    case "not-yours":
+      return "Only cards in your own binders can go on your offer.";
     default:
       return "Could not send the offer. Try again.";
   }

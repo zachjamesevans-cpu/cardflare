@@ -203,9 +203,7 @@ describe("one send, one notice, through the door that answers", () => {
   it("keeps the zoom up after a send", () => {
     /* The confirmation strip takes the block's place; nothing closes the dialog. */
     /* Round 16 moved the send into useOfferBuild, in the same file. */
-    const from = web.zoom.indexOf(
-      "const submit = async (message: string): Promise<OfferOutcome> => {",
-    );
+    const from = web.zoom.indexOf("): Promise<OfferOutcome> => {");
     const sendBlock = web.zoom.slice(
       from,
       web.zoom.indexOf("const closeReview = useCallback", from),

@@ -387,7 +387,9 @@ describe("the hunt page is the open binder, minus hold to move", () => {
     expect(review).toContain("<Stepper");
     expect(review).toContain("max={remaining}");
     expect(review).toMatch(/>\s*Remove\s*</);
-    expect(review).toContain("offerOnHunt(hunt.id, lines, message.trim())");
+    expect(review).toContain(
+      "offerOnHunt(hunt.id, lines, message.trim(), more.extras.map(lineOf))",
+    );
     /* Where it went, as before. */
     expect(src.page).toContain("Open in Messages");
     expect(src.panel).toContain("`Sent to ${ownerName} in Messages.`");

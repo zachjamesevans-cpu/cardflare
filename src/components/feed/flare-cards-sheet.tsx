@@ -283,17 +283,18 @@ export function FlareCardsSheet({
       {/* The sheet's own review, only when no post draws one. */}
       {offerable && !shared && (
         <OfferReview
-          to={{ kind: "post", id: postId }}
+          addFromBinders
           open={review}
           onClose={() => setReview(false)}
           lines={lines}
           onQuantity={selection.setQuantity}
           onRemove={selection.remove}
-          onSubmit={async (message) => {
+          onSubmit={async (message, give) => {
             const result = await offerItemsAction(
               postId,
               lines.map((line) => ({ flareId: line.key, quantity: line.quantity })),
               message,
+              give,
             );
             if (result.ok) {
               /* The same word the zoom sends, so the carousel behind

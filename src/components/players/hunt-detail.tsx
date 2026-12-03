@@ -4,7 +4,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, Undo2 } from "lucide-react";
 
-import { useSelection, type OfferLine } from "@/components/flares/offer-review";
+import {
+  useSelection,
+  type OfferExtra,
+  type OfferLine,
+} from "@/components/flares/offer-review";
 import { Button } from "@/components/ui/button";
 import { TextInput, Textarea } from "@/components/ui/controls";
 import { reviewLabel, selectionSummary } from "@/lib/feed/offer-copy";
@@ -161,11 +165,12 @@ export function useHuntOffer(hunt: Hunt, cards: LiveHuntCard[]) {
       return card ? [card.requestId] : [];
     });
 
-  const submit = async (message: string) => {
+  const submit = async (message: string, give: OfferExtra[] = []) => {
     const outcome = await offerOnHuntAction(
       hunt.id,
       lines.map((line) => ({ requestId: line.key, quantity: line.quantity })),
       message,
+      give,
     );
     if (outcome.ok) setSent(outcome);
     return { ...outcome, refused: keysFor(outcome.refused) };

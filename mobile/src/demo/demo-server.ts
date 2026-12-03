@@ -41,7 +41,6 @@ import {
   demoOffersFor,
   demoTheirBinder,
   demoTheirBinderSummaries,
-  demoBinderOwner,
   demoOfferCards,
   demoReactToShare,
   type DemoWantedCard,
@@ -90,8 +89,6 @@ import {
   demoLike,
   demoMarkRead,
   demoRememberPlayer,
-  demoEnsureThread,
-  demoPerson,
   demoTradeHistory,
   type DemoContact,
   demoNotifications,
@@ -1004,34 +1001,6 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       }),
     };
   }
-  /* An offer sheet's "+" (offer-plus.tsx): cards of yours, to whoever
-     the sheet is about, as a two-sided offer in your chat with them. */
-  if (route === "/api/v1/offers" && input.to && typeof input.to === "object") {
-    const to = input.to as { kind: string; id: string };
-    const person: DemoContact | null =
-      to.kind === "post"
-        ? (postOf(to.id)?.author ?? null)
-        : to.kind === "hunt"
-          ? (() => {
-              const hunt = huntOf(to.id);
-              return hunt
-                ? { playerId: hunt.playerId, displayName: hunt.ownerName, avatarUrl: hunt.avatarUrl }
-                : null;
-            })()
-          : to.kind === "binder"
-            ? demoPerson(demoBinderOwner(to.id) ?? "")
-            : demoPerson(to.id);
-    if (!person) return { value: { ok: false } };
-    const threadId = demoEnsureThread(person);
-    return {
-      value: demoCreateThreadOffer({
-        threadId,
-        give: facedLines(input.give),
-        get: [],
-        note: (input.note as string | null) ?? null,
-      }),
-    };
-  }
   if (route === "/api/v1/offers") {
     return {
       value: demoCreateOffer({
@@ -1117,7 +1086,13 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         : [];
     });
     if (post?.author && cards.length > 0) {
-      demoOfferCards({ to: post.author, cards, note: String(input.message ?? "") || null });
+      /* Cards of yours from the "+" ride on the same, one offer. */
+      demoOfferCards({
+        to: post.author,
+        cards,
+        note: String(input.message ?? "") || null,
+        give: facedLines(input.give),
+      });
     }
     return ok({ offered: items.length, refused: [] });
   }
@@ -1309,6 +1284,7 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         to: { playerId: hunt.playerId, displayName: hunt.ownerName, avatarUrl: hunt.avatarUrl },
         cards,
         note: String(input.message ?? "") || null,
+        give: facedLines(input.give),
       });
       return ok({ offered: 0, messaged: cards.length, threadId: sent.threadId, refused: [] });
     }

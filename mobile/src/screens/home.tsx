@@ -1219,8 +1219,8 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
         item.playerId
           ? void openOfferThread(navigation, item.playerId)
           : setCommentsFor(item.postId),
-      offer: async (items, message) => {
-        const result = await offerItemsOnPost(item.postId, items, message);
+      offer: async (items, message, give) => {
+        const result = await offerItemsOnPost(item.postId, items, message, give);
         /* OFFERED at once. The founder: "immediately visually show that
          I've made an offer on it without having to refresh the feed."
          The cards the server took are patched on this post here, so the

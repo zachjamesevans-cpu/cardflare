@@ -108,7 +108,7 @@ describe("the website says OFFERED at once, then the refresh confirms it", () =>
     /* Round 16: the send is useOfferBuild's, in the same file. */
     const sendBlock = between(
       web.zoom,
-      "const submit = async (message: string): Promise<OfferOutcome> => {",
+      "): Promise<OfferOutcome> => {",
       "const closeReview = useCallback",
     );
     expect(sendBlock.length).toBeGreaterThan(0);
@@ -177,7 +177,7 @@ describe("the app patches its state before the Feed reloads", () => {
     ] as const) {
       const offerPath = between(
         screen,
-        "offer: async (items, message) => {",
+        "offer: async (items, message, give) => {",
         "return result",
       );
       expect(offerPath.length, `${name}: the post ref's offer`).toBeGreaterThan(0);

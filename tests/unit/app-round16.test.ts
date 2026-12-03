@@ -173,7 +173,7 @@ describe("the picks live on the post, not in the viewer", () => {
     expect(src.card).toContain("onPress={() => setReviewing(true)}");
     /* The door opens the one review sheet, through the post's own send. */
     expect(src.card).toContain("<OfferReviewSheet");
-    expect(src.card).toContain("await post.offer(items, note)");
+    expect(src.card).toContain("await post.offer(items, note, give)");
     /* Sending clears the line. */
     expect(src.card).toContain("onSent={() => onPicks({})}");
   });
@@ -206,7 +206,7 @@ describe("the review has a stepper and a Remove on every line", () => {
     );
     expect(src.review).toContain("removeLabel={REMOVE_FROM_OFFER}");
     expect(src.review).toContain("{OFFER_EMPTY_LINE}");
-    expect(src.review).toContain("disabled={total === 0}");
+    expect(src.review).toContain("disabled={lines.length === 0}");
     expect(src.review).not.toContain("if (lines.length === 1) (onBack ?? onClose)();");
   });
 

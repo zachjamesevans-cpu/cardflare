@@ -11,8 +11,6 @@ import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { OfferCardViewer } from "@/components/flares/offer-card-viewer";
 import { CardPickerSheet, type ChatPick } from "@/components/local/chat-cards";
 import { CHAT_CARDS_COPY, CHAT_CARDS_MAX } from "@/lib/local/chat-cards-copy";
-import { createOfferToAction } from "@/lib/trades/trade-offer-actions";
-import type { OfferTo } from "@/lib/trades/offer-to";
 import { OFFER_EMPTY_LINE } from "@/lib/local/offer-message";
 import { selectionSummary } from "@/lib/feed/offer-copy";
 import { MAX_OFFER_MESSAGE } from "@/lib/matching/schema";
@@ -105,13 +103,6 @@ export function useSelection(maxFor: (key: string) => number) {
   };
 }
 
-/*
- * Whom an offer is to, for the row's "+" (2026-12-03). The founder, on
- * this sheet: "the + button should also exist on this screen - like you
- * should be able to add cards from your binders here to offer."
- */
-export type { OfferTo } from "@/lib/trades/offer-to";
-
 /** A card the "+" added from your binders, as the server takes it. */
 export interface OfferExtra {
   entryId: string;
@@ -130,8 +121,7 @@ export function OfferReview({
   notePlaceholder = "Where to find you, or what you would take for them",
   noteMax = MAX_OFFER_MESSAGE,
   closeOnSent = false,
-  to = null,
-  mergeExtras,
+  addFromBinders = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -140,7 +130,7 @@ export function OfferReview({
   onQuantity: (key: string, value: number) => void;
   /** A line's Remove was pressed. */
   onRemove: (key: string) => void;
-  onSubmit: (message: string) => Promise<OfferOutcome>;
+  onSubmit: (message: string, give: OfferExtra[]) => Promise<OfferOutcome>;
   /** Called once an offer landed, so the caller can clear its selection. */
   onSent: () => void;
   /** The send button's word. A binder's offer says its own. */
@@ -155,17 +145,14 @@ export function OfferReview({
    */
   closeOnSent?: boolean;
   /**
-   * Whom the offer is to: with it, the row ends in a "+" that adds cards
-   * from your binders (every one, private included), sent to them as a
-   * two-sided offer after this one lands. The app's offer-plus.tsx.
+   * The row's "+" (2026-12-03). The founder, on this sheet: "the +
+   * button should also exist on this screen - like you should be able
+   * to add cards from your binders here to offer." What it adds (every
+   * binder of yours, private included) rides on this same offer: ONE
+   * offer, handed to `onSubmit` as its second argument. The app's
+   * offer-plus.tsx.
    */
-  to?: OfferTo | null;
-  /**
-   * When the caller's own send can carry the extra cards (a binder's
-   * trade offer takes a "You give"), it is handed them here, just
-   * before `onSubmit`, instead of their going as an offer of their own.
-   */
-  mergeExtras?: (extras: OfferExtra[]) => void;
+  addFromBinders?: boolean;
 }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -209,27 +196,11 @@ export function OfferReview({
   };
 
   const send = () => {
-    if (pending || total === 0) return;
+    if (pending || lines.length === 0) return;
     setError(null);
     start(async () => {
-      const merging = Boolean(mergeExtras);
-      mergeExtras?.(extraLines());
-      const outcome =
-        lines.length > 0
-          ? await onSubmit(message)
-          : ({ ok: true, offered: 0, refused: [] } as OfferOutcome);
-      /* Then the cards the "+" added, to the same person, unless the
-         caller's own send carried them. */
-      if (outcome.ok && !merging && to && extras.length > 0) {
-        const added = await createOfferToAction(to, {
-          give: extraLines(),
-          note: null,
-        });
-        if (!added.ok) {
-          setError(added.message);
-          return;
-        }
-      }
+      /* One offer: the cards asked for and the ones the "+" added. */
+      const outcome = await onSubmit(message, extraLines());
       if (outcome.ok) {
         outcome.offered = (outcome.offered ?? lines.length) + extras.length;
         setExtras([]);
@@ -273,7 +244,7 @@ export function OfferReview({
             <Button
               type="button"
               onClick={send}
-              disabled={pending || total === 0}
+              disabled={pending || lines.length === 0}
               className="w-full"
             >
               {pending ? "Sending…" : sendLabel}
@@ -309,7 +280,7 @@ export function OfferReview({
            * the cards; a click opens the full view, where the count is
            * raised and a card is taken out. The app draws the same row.
            */}
-          {total > 0 || to ? (
+          {total > 0 || addFromBinders ? (
             <div className="-mx-4 flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 [&::-webkit-scrollbar]:hidden">
               {lines.map((line, index) => (
                 <button
@@ -366,7 +337,7 @@ export function OfferReview({
                 </button>
               ))}
               {/* The "+": cards from your binders, added to this offer. */}
-              {to && (
+              {addFromBinders && (
                 <button
                   type="button"
                   onClick={() => setPicking(true)}
@@ -461,7 +432,7 @@ export function OfferReview({
           )}
         </div>
       )}
-      {to && (
+      {addFromBinders && (
         <CardPickerSheet
           open={picking}
           onClose={() => setPicking(false)}
