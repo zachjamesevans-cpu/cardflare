@@ -26,7 +26,8 @@ import {
 import type { MoneyOutcome } from "./cosmetic-iap";
 import { PlayerAvatar } from "./player-avatar";
 import { ProMark } from "./pro-mark";
-import { bare, ItemArt, LookPreview, onlyThese, RARITY_COLOR, type Look, type ShopOwner } from "./shop-art";
+import { CosmeticZoom } from "./cosmetic-zoom";
+import { bare, ItemArt, LookCard, LookPreview, onlyThese, RARITY_COLOR, type Look, type ShopOwner } from "./shop-art";
 import {
   CANNOT_GIFT,
   GIFT,
@@ -44,6 +45,7 @@ import {
   PAY_UNAVAILABLE,
   PAY_UNCONFIRMED,
   PREVIEW_NOTE,
+  previewsCardOnly,
   RARITY_LABEL,
   SEND_GIFT,
   TAKE_OFF,
@@ -372,6 +374,8 @@ export function ItemSheet({
 }) {
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const zoom = () => setZoomed(true);
   const [paying, setPaying] = useState<"money" | "embers" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [notPro, setNotPro] = useState(false);
@@ -429,7 +433,19 @@ export function ItemSheet({
         </Text>
         <SheetClose onPress={onClose} />
       </View>
-      <LookPreview owner={bare(owner)} look={onlyThese([item])} width={width - spacing(8)} />
+      <LookPreview
+        owner={bare(owner)}
+        look={onlyThese([item])}
+        width={width - spacing(8)}
+        cardOnly={previewsCardOnly(item.kind)}
+        onZoom={zoom}
+      />
+      {zoomed ? (
+        <CosmeticZoom
+          onClose={() => setZoomed(false)}
+          card={(size) => <LookCard owner={bare(owner)} look={onlyThese([item])} width={size} />}
+        />
+      ) : null}
       <Muted>{PREVIEW_NOTE}</Muted>
 
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing(3) }}>
@@ -516,6 +532,8 @@ export function BundleSheet({
 }) {
   const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const zoom = () => setZoomed(true);
   const [paying, setPaying] = useState<"money" | "embers" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [good, setGood] = useState(false);
@@ -562,7 +580,18 @@ export function BundleSheet({
         </Text>
         <SheetClose onPress={onClose} />
       </View>
-      <LookPreview owner={bare(owner)} look={onlyThese(pieces)} width={width - spacing(8)} />
+      <LookPreview
+        owner={bare(owner)}
+        look={onlyThese(pieces)}
+        width={width - spacing(8)}
+        onZoom={zoom}
+      />
+      {zoomed ? (
+        <CosmeticZoom
+          onClose={() => setZoomed(false)}
+          card={(size) => <LookCard owner={bare(owner)} look={onlyThese(pieces)} width={size} />}
+        />
+      ) : null}
       <Muted>{PREVIEW_NOTE}</Muted>
 
       <View style={{ gap: spacing(1) }}>

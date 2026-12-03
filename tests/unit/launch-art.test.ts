@@ -41,6 +41,7 @@ describe("the shipped-art list", () => {
     expect(hasShippedArt("scene-snow")).toBe(true);
     expect(hasShippedArt("scene-falling-embers")).toBe(true);
     expect(hasShippedArt("border-ice")).toBe(true);
+    expect(hasShippedArt("border-lava-cracks")).toBe(true);
     expect(hasShippedArt("scene-rain")).toBe(false);
     expect(hasShippedArt("toString")).toBe(false);
     expect(hasShippedArt(null)).toBe(false);
@@ -76,6 +77,7 @@ describe.each([
   ["scene-snow", "xMidYMin slice"],
   ["scene-falling-embers", "xMidYMax slice"],
   ["border-ice", "none"],
+  ["border-lava-cracks", "none"],
 ])("the shipped %s drawing", (slug, fit) => {
   const source = read(`src/cosmetics/${slug}.tsx`);
   const shipped = read(`public/cosmetics/${slug}.svg`);
@@ -113,9 +115,12 @@ describe.each([
 describe("the catalogue switch", () => {
   const sql = read("supabase/migrations/20261203180000_launch_art.sql");
 
+  const lava = read("supabase/migrations/20261206090000_lava_cracks_art.sql");
+
   it("makes all three drawings, carrying only their own art", () => {
     expect(sql).toContain("art_kind = 'svg'");
     for (const [slug, path] of Object.entries(SHIPPED_ART)) {
+      if (slug === "border-lava-cracks") continue;
       expect(sql).toContain(`when '${slug}' then '${path}'`);
     }
     expect(sql).toContain("rive_path = null");
@@ -123,6 +128,14 @@ describe("the catalogue switch", () => {
     expect(sql).toContain(
       "where slug in ('scene-snow', 'scene-falling-embers', 'border-ice')",
     );
+  });
+
+  it("makes Lava Cracks a drawing too, carrying only its own art", () => {
+    expect(lava).toContain("art_kind = 'svg'");
+    expect(lava).toContain(`svg_path = '${SHIPPED_ART["border-lava-cracks"]}'`);
+    expect(lava).toContain("rive_path = null");
+    expect(lava).toContain("html_path = null");
+    expect(lava).toContain("where slug = 'border-lava-cracks';");
   });
 });
 

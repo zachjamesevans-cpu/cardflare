@@ -27,6 +27,7 @@ import {
   NOT_FOR_SALE,
   OWNED,
   PREVIEW_NOTE,
+  previewsCardOnly,
   RARITY_LABEL,
   REMOVE_WISH,
   SEND_GIFT,
@@ -39,7 +40,8 @@ import {
 } from "@/lib/shop/shop-rules";
 import { BuyButtons } from "./buy-buttons";
 import { GiftPicker, type GiftPerson } from "./gift-picker";
-import { LookPreview } from "./look-preview";
+import { CosmeticZoom } from "@/components/players/cosmetic-zoom";
+import { LookPreview, ZoomedLook } from "./look-preview";
 import { Price } from "./price";
 import { RARITY_TEXT } from "./rarity";
 import { bare, onlyThese, type ArtMap, type Look, type ShopOwner } from "./types";
@@ -151,6 +153,8 @@ function ItemBody({
   const [gifting, setGifting] = useState(startWithGift && canGift);
   const [to, setTo] = useState<GiftPerson | null>(null);
   const [giftNote, setGiftNote] = useState("");
+  const [zoomed, setZoomed] = useState(false);
+  const tried = onlyThese([{ kind: item.kind, slug: item.slug }]);
 
   const buy = () =>
     startTransition(async () => {
@@ -204,8 +208,13 @@ function ItemBody({
           owner={bare(owner)}
           look={onlyThese([{ kind: item.kind, slug: item.slug }])}
           art={art}
+          cardOnly={previewsCardOnly(item.kind)}
+          onZoom={() => setZoomed(true)}
         />
         <p className="text-xs text-text-muted">{PREVIEW_NOTE}</p>
+        <CosmeticZoom open={zoomed} onClose={() => setZoomed(false)} label={item.name}>
+          <ZoomedLook owner={bare(owner)} look={tried} art={art} />
+        </CosmeticZoom>
       </div>
 
       <div className="flex items-start justify-between gap-3">

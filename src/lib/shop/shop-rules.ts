@@ -335,6 +335,18 @@ export const DISMISS = "Dismiss";
 export const TRY_IT_ON = "Try it on";
 export const PREVIEW_NOTE =
   "Just this, without the rest of your look. Nothing changes until you wear it.";
+/** Tapping a preview's card opens it full screen. */
+export const ZOOM_CARD = "View full screen";
+
+/**
+ * Whether Try it on shows the card alone. The founder (2026-12-06):
+ * opening a card border showed his picture next to the card; a border
+ * is worn by the card and nothing else, so the card is all there is to
+ * see - bigger, in the middle. Every other kind keeps the whole look.
+ */
+export function previewsCardOnly(kind: ShopKind): boolean {
+  return kind === "border";
+}
 export const IN_THIS_SET = "In this set";
 export const FIND_YOUR_STYLE_INFO =
   "Everything on sale. Tap one to try it on you. The heart keeps it on your wishlist.";
