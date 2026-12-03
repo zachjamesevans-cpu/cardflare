@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Flame } from "lucide-react";
+import { ChevronRight, Flame, Heart } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { SPARKS, useCountUp } from "@/components/trades/ember-burst";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   FOUNDER_NOTE_BODY,
   FOUNDER_NOTE_GO,
+  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_ROLE,
   FOUNDER_NOTE_SIGN,
   FOUNDER_NOTE_TITLE,
@@ -124,13 +125,30 @@ export function WelcomeShopPopup({ amount }: { amount: number }) {
 export function FounderNote({ onClose }: { onClose: () => void }) {
   return (
     <NoteDialog label={FOUNDER_NOTE_TITLE} onClose={onClose}>
-      <h2 className="text-xl font-bold">{FOUNDER_NOTE_TITLE}</h2>
-      <p className="text-left text-[0.95rem] leading-relaxed text-text-secondary">
-        {FOUNDER_NOTE_BODY}
-      </p>
-      <div className="flex w-full flex-col items-start gap-0.5 text-left">
-        <p className="font-semibold">{FOUNDER_NOTE_SIGN}</p>
-        <p className="text-xs text-text-muted">{FOUNDER_NOTE_ROLE}</p>
+      <span
+        aria-hidden="true"
+        className="grid size-16 place-items-center rounded-full border border-accent/40 bg-accent/10 shadow-[0_0_28px_-4px] shadow-accent/50"
+      >
+        <Heart className="size-7 fill-accent text-accent" />
+      </span>
+      <h2 className="text-2xl font-bold">{FOUNDER_NOTE_TITLE}</h2>
+      <div className="flex flex-col gap-3 text-left">
+        <p className="text-[1.05rem] leading-relaxed font-semibold text-text-primary">
+          {FOUNDER_NOTE_LEAD}
+        </p>
+        <p className="leading-relaxed text-text-secondary">
+          {FOUNDER_NOTE_BODY}{" "}
+          <Heart
+            aria-label="love"
+            className="inline size-4 -translate-y-px fill-accent align-middle text-accent"
+          />
+        </p>
+      </div>
+      <div className="flex w-full flex-col items-start gap-1 border-t border-border pt-3 text-left">
+        <p className="text-lg font-bold italic">{FOUNDER_NOTE_SIGN}</p>
+        <p className="text-[0.7rem] font-bold tracking-[0.12em] text-text-muted uppercase">
+          {FOUNDER_NOTE_ROLE}
+        </p>
       </div>
       <Button type="button" className="mt-1 w-full" onClick={onClose} autoFocus>
         {FOUNDER_NOTE_GO}

@@ -18,6 +18,7 @@ import { FloatBackdrop } from "./float-backdrop";
 import {
   FOUNDER_NOTE_BODY,
   FOUNDER_NOTE_GO,
+  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_ROLE,
   FOUNDER_NOTE_SIGN,
   FOUNDER_NOTE_TITLE,
@@ -200,19 +201,65 @@ function Burst({ amount }: { amount: number }) {
 export function FounderNote({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
     <NoteModal visible={visible} onClose={onClose}>
-      <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800", textAlign: "center" }}>
+      {/* A heart in CardFlare green, in the same soft ring the welcome
+          popup puts its flame in. */}
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: 32,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.accentTint,
+          borderWidth: 1,
+          borderColor: colors.accentMuted,
+          shadowColor: colors.accent,
+          shadowOpacity: 0.45,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 0 },
+        }}
+      >
+        <Ionicons name="heart" size={30} color={colors.accent} />
+      </View>
+      <Text style={{ color: colors.textPrimary, fontSize: 24, fontWeight: "800", textAlign: "center" }}>
         {FOUNDER_NOTE_TITLE}
       </Text>
       <ScrollView style={{ alignSelf: "stretch", flexGrow: 0 }}>
-        <Text style={{ color: colors.textSecondary, fontSize: 16, lineHeight: 24 }}>
-          {FOUNDER_NOTE_BODY}
-        </Text>
+        <View style={{ gap: spacing(3) }}>
+          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "600", lineHeight: 25 }}>
+            {FOUNDER_NOTE_LEAD}
+          </Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 16, lineHeight: 25 }}>
+            {FOUNDER_NOTE_BODY}
+            {/* Text presentation, so it takes the brand green rather than
+                the emoji's own. */}
+            <Text style={{ color: colors.accent, fontWeight: "800" }}>{" \u2665\uFE0E"}</Text>
+          </Text>
+        </View>
       </ScrollView>
-      <View style={{ alignSelf: "stretch", gap: 2 }}>
-        <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
+      <View
+        style={{
+          alignSelf: "stretch",
+          gap: 3,
+          paddingTop: spacing(3),
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        }}
+      >
+        <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: "700", fontStyle: "italic" }}>
           {FOUNDER_NOTE_SIGN}
         </Text>
-        <Text style={{ color: colors.textMuted, fontSize: 12 }}>{FOUNDER_NOTE_ROLE}</Text>
+        <Text
+          style={{
+            color: colors.textMuted,
+            fontSize: 11,
+            fontWeight: "700",
+            letterSpacing: 1.2,
+            textTransform: "uppercase",
+          }}
+        >
+          {FOUNDER_NOTE_ROLE}
+        </Text>
       </View>
       <View style={{ alignSelf: "stretch" }}>
         <Button label={FOUNDER_NOTE_GO} onPress={onClose} />
