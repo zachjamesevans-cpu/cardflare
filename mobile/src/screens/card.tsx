@@ -33,7 +33,12 @@ import { displayCardName } from "../card-name";
 import { gameShortName } from "../games";
 import { HUNTS_ENABLED } from "../hunts-enabled";
 import { SHOWCASE_WORDS } from "../showcase-dress";
-import { markShowcaseAdded } from "../showcase-pick";
+import {
+  beginShowcaseAdd,
+  failShowcaseAdd,
+  rereadShowcaseAdd,
+  settleShowcaseAdd,
+} from "../showcase-pick";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, radius, spacing } from "../theme";
 import {
@@ -91,7 +96,6 @@ export function CardScreen({
   const [added, setAdded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
-  const [showcaseFailed, setShowcaseFailed] = useState<string | null>(null);
   /* The first card a new player opens: the + and the arts (tour.tsx).
      Up here with every other hook, above the loading return: below it,
      the first render after loading had two hooks more than the one
@@ -287,38 +291,58 @@ export function CardScreen({
 
       {/* From the Showcase's Add a card: the art on show goes up - swipe
           to an alt art first to put that one up - and the card closes
-          back onto the profile, past the search. The website's card
-          view has the same button in the same place. */}
+          back onto the profile, past the search, at once: the card is
+          already on the grid (showcase-pick.ts) while the write runs
+          behind it, and a refusal takes it back off with the reason
+          under the grid. The website's card view has the same button in
+          the same place. */}
       {showcase ? (
-        <View style={{ gap: spacing(2) }}>
-          <AsyncButton
-            label={SHOWCASE_WORDS.addThis}
-            pendingLabel="Adding…"
-            onPress={async () => {
-              setShowcaseFailed(null);
-              try {
-                await addToShowcase(card.cardId, shownPrinting);
-              } catch (caught) {
-                const code = caught instanceof ApiError ? caught.code : "";
-                setShowcaseFailed(
-                  code === "full"
-                    ? SHOWCASE_WORDS.full
-                    : code === "duplicate"
-                      ? SHOWCASE_WORDS.already
-                      : SHOWCASE_WORDS.failed,
-                );
-                return;
-              }
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-                () => {},
+        <Button
+          label={SHOWCASE_WORDS.addThis}
+          onPress={() => {
+            const printingId = shownPrinting;
+            const key = beginShowcaseAdd({
+              cardId: card.cardId,
+              printingId,
+              name: card.name,
+              number: card.number,
+              imageUrl: arts[artAt]?.imageUrl ?? card.imageUrl ?? null,
+              position: Number.MAX_SAFE_INTEGER,
+              frame: null,
+              holo: null,
+              note: null,
+              dress: {},
+            });
+            /* Null: this art is already on its way up; just go back. */
+            if (key) {
+              addToShowcase(card.cardId, printingId).then(
+                (result) => {
+                  if (result.id) settleShowcaseAdd(key, result.id);
+                  else rereadShowcaseAdd(key);
+                },
+                (caught: unknown) => {
+                  const code = caught instanceof ApiError ? caught.code : "";
+                  Haptics.notificationAsync(
+                    Haptics.NotificationFeedbackType.Error,
+                  ).catch(() => {});
+                  failShowcaseAdd(
+                    key,
+                    code === "full"
+                      ? SHOWCASE_WORDS.full
+                      : code === "duplicate"
+                        ? SHOWCASE_WORDS.already
+                        : SHOWCASE_WORDS.failed,
+                  );
+                },
               );
-              markShowcaseAdded();
-              /* The card, then the search under it. */
-              navigation.dispatch(StackActions.pop(2));
-            }}
-          />
-          <ErrorLine message={showcaseFailed} />
-        </View>
+            }
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+              () => {},
+            );
+            /* The card, then the search under it. */
+            navigation.dispatch(StackActions.pop(2));
+          }}
+        />
       ) : null}
 
       {/* Market prices from Scrydex, loaded after the card: the

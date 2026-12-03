@@ -4,6 +4,7 @@ import { showInRoomsFor } from "@/lib/stores/room-presence";
 import { feedViewFor } from "@/lib/feed/view-settings";
 import { collectionSyncFor } from "@/lib/players/collection";
 import { listLocals } from "@/lib/players/locals";
+import { welcomeNotesFor } from "@/lib/players/welcome-notes";
 import {
   foundCardsFor,
   listOfferings,
@@ -80,6 +81,7 @@ export async function GET(request: Request): Promise<Response> {
     foundCards,
     email,
     isAdmin,
+    welcome,
   ] = await Promise.all([
     listWants(player.playerId),
     /* Both directions on one list: see the Flare tab. */
@@ -133,6 +135,8 @@ export async function GET(request: Request): Promise<Response> {
       if (error) console.error("Could not read the admin list", error);
       return Boolean(data);
     })(),
+    /* The founder's note, owed once to a new player (welcome-notes.ts). */
+    welcomeNotesFor(player.playerId),
   ]);
 
   return Response.json({
@@ -142,6 +146,8 @@ export async function GET(request: Request): Promise<Response> {
       handle: player.handle,
       avatarUrl: account.data?.avatar_url ?? null,
       isAdmin,
+      /* The founder's note, still to be shown on the Feed. */
+      founderNote: welcome.founderNote,
       embersBalance: account.data?.embers_balance ?? 0,
       /*
        * How they want the Feed drawn. Here as well as on the profile

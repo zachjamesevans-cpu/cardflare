@@ -27,8 +27,10 @@ import { shippedRingArt } from "../wrap-rings";
  * phone, and nothing in it ever leaves it:
  *
  * - the Fire & Ice drop, with the Inferno and Frost sets and two
- *   singles, at the prices and rarities of the real launch migration
- *   (supabase/migrations/20261203090000_shop_overhaul.sql);
+ *   singles, at the rarities of the real launch migration
+ *   (supabase/migrations/20261203090000_shop_overhaul.sql) and the
+ *   Embers prices of the cut (20261205120000_ember_prices.sql): border
+ *   150, ring 200, scene 250, any other kind a quarter of what it was;
  * - a broad grid of live cosmetics across every kind, each one a slug
  *   with art in cosmetic-art.css, so every tile draws;
  * - 25,000 Embers, a gift from Maya waiting, a few hearts;
@@ -46,16 +48,16 @@ const DROP = "fire-and-ice";
 
 /** The launch drop, as the migration seeds it. */
 const FIRE_AND_ICE: Row[] = [
-  ["ring-inferno", "ring", "Inferno", 600, "epic", "Molten flame wrapped around your picture, white-hot at the core."],
-  ["aura-sparks", "aura", "Sparks", 450, "rare", "Sparks and embers rising off you."],
-  ["border-lava-cracks", "border", "Lava Cracks", 500, "epic", "Black stone, split open, glowing underneath."],
-  ["scene-falling-embers", "scene", "Falling Embers", 700, "legendary", "Embers drifting down behind your whole profile."],
-  ["ring-frozen", "ring", "Frozen", 600, "epic", "Crystal facets catching cold light."],
-  ["aura-snow", "aura", "Snow", 450, "rare", "Snow drifting slowly around you."],
-  ["border-ice", "border", "Ice", 500, "epic", "Frost creeping in from every corner."],
-  ["scene-snow", "scene", "Snow", 700, "legendary", "A quiet snowfall behind your whole profile."],
-  ["border-holographic-chrome", "border", "Holographic Chrome", 900, "legendary", "Mirror metal with a rainbow sweeping across it."],
-  ["pattern-cracked-ice", "pattern", "Cracked Ice", 400, "rare", "Shattered-glass foil, throwing prisms."],
+  ["ring-inferno", "ring", "Inferno", 200, "epic", "Molten flame wrapped around your picture, white-hot at the core."],
+  ["aura-sparks", "aura", "Sparks", 110, "rare", "Sparks and embers rising off you."],
+  ["border-lava-cracks", "border", "Lava Cracks", 150, "epic", "Black stone, split open, glowing underneath."],
+  ["scene-falling-embers", "scene", "Falling Embers", 250, "legendary", "Embers drifting down behind your whole profile."],
+  ["ring-frozen", "ring", "Frozen", 200, "epic", "Crystal facets catching cold light."],
+  ["aura-snow", "aura", "Snow", 110, "rare", "Snow drifting slowly around you."],
+  ["border-ice", "border", "Ice", 150, "epic", "Frost creeping in from every corner."],
+  ["scene-snow", "scene", "Snow", 250, "legendary", "A quiet snowfall behind your whole profile."],
+  ["border-holographic-chrome", "border", "Holographic Chrome", 250, "legendary", "Mirror metal with a rainbow sweeping across it."],
+  ["pattern-cracked-ice", "pattern", "Cracked Ice", 100, "rare", "Shattered-glass foil, throwing prisms."],
 ];
 /* For sale at launch (20261203170000 in_shop): the ring, border and
    scene of each set. Everything else is yours in demo, in the Locker,
@@ -73,66 +75,66 @@ const IN_DROP = ON_SALE;
 
 /** The rest of the floor: real catalogue slugs, every kind. */
 const FLOOR: Row[] = [
-  ["ring-galaxy", "ring", "Galaxy", 850, "legendary", "A slow purple and blue nebula."],
-  ["ring-aurora", "ring", "Aurora", 400, "rare", "Green and blue, slowly shifting."],
-  ["ring-sakura", "ring", "Sakura", 150, "common", "Petals drifting around the picture."],
-  ["ring-electric", "ring", "Electric", 600, "epic", "Small lightning arcs around the rim."],
-  ["ring-gold-foil", "ring", "Gold Foil", 250, "uncommon", "Reflective gold, catching the light."],
-  ["ring-black-flame", "ring", "Black Flame", 850, "legendary", "Flame in black, for the quietly frightening."],
-  ["ring-crown", "ring", "Crown", 400, "rare", "A little crown above the picture."],
-  ["ring-vaporwave", "ring", "Vaporwave", 150, "common", "Pink and cyan glow."],
-  ["ring-diamond", "ring", "Diamond", 600, "epic", "Crystal facets catching the light."],
-  ["aura-hearts", "aura", "Hearts", 850, "legendary", "Small hearts floating up around your picture."],
-  ["aura-sakura", "aura", "Sakura", 400, "rare", "Petals drifting around your picture."],
-  ["aura-stars", "aura", "Stars", 150, "common", "Stars in slow orbit."],
-  ["aura-bubbles", "aura", "Bubbles", 600, "epic", "Bubbles wobbling upward."],
-  ["aura-static", "aura", "Static", 250, "uncommon", "Little arcs jumping now and then."],
-  ["aura-holo-shards", "aura", "Holo Shards", 850, "legendary", "Shards of foil catching the light."],
-  ["border-galaxy", "border", "Galaxy", 250, "uncommon", "Deep space wrapped around the card."],
-  ["border-aurora", "border", "Aurora", 850, "legendary", "Green and blue, slowly shifting."],
-  ["border-gold-filigree", "border", "Gold Filigree", 400, "rare", "Playing-card scrollwork."],
+  ["ring-galaxy", "ring", "Galaxy", 200, "legendary", "A slow purple and blue nebula."],
+  ["ring-aurora", "ring", "Aurora", 200, "rare", "Green and blue, slowly shifting."],
+  ["ring-sakura", "ring", "Sakura", 200, "common", "Petals drifting around the picture."],
+  ["ring-electric", "ring", "Electric", 200, "epic", "Small lightning arcs around the rim."],
+  ["ring-gold-foil", "ring", "Gold Foil", 200, "uncommon", "Reflective gold, catching the light."],
+  ["ring-black-flame", "ring", "Black Flame", 200, "legendary", "Flame in black, for the quietly frightening."],
+  ["ring-crown", "ring", "Crown", 200, "rare", "A little crown above the picture."],
+  ["ring-vaporwave", "ring", "Vaporwave", 200, "common", "Pink and cyan glow."],
+  ["ring-diamond", "ring", "Diamond", 200, "epic", "Crystal facets catching the light."],
+  ["aura-hearts", "aura", "Hearts", 210, "legendary", "Small hearts floating up around your picture."],
+  ["aura-sakura", "aura", "Sakura", 100, "rare", "Petals drifting around your picture."],
+  ["aura-stars", "aura", "Stars", 40, "common", "Stars in slow orbit."],
+  ["aura-bubbles", "aura", "Bubbles", 150, "epic", "Bubbles wobbling upward."],
+  ["aura-static", "aura", "Static", 60, "uncommon", "Little arcs jumping now and then."],
+  ["aura-holo-shards", "aura", "Holo Shards", 210, "legendary", "Shards of foil catching the light."],
+  ["border-galaxy", "border", "Galaxy", 150, "uncommon", "Deep space wrapped around the card."],
+  ["border-aurora", "border", "Aurora", 150, "legendary", "Green and blue, slowly shifting."],
+  ["border-gold-filigree", "border", "Gold Filigree", 150, "rare", "Playing-card scrollwork."],
   ["border-neon-pink", "border", "Neon Pink", 150, "common", "A pink tube, lit."],
-  ["border-cosmic-flame", "border", "Cosmic Flame", 600, "epic", "Flame in the colours of deep space."],
-  ["border-circuit-board", "border", "Circuit Board", 250, "uncommon", "Traces and solder points."],
-  ["border-rainbow", "border", "Rainbow", 850, "legendary", "The whole spectrum, edge to edge."],
-  ["border-obsidian", "border", "Obsidian", 400, "rare", "Black glass with a hard shine."],
-  ["scene-shooting-stars", "scene", "Shooting Stars", 150, "common", "Streaks across the background."],
-  ["scene-sakura-petals", "scene", "Sakura Petals", 600, "epic", "Petals drifting across."],
+  ["border-cosmic-flame", "border", "Cosmic Flame", 150, "epic", "Flame in the colours of deep space."],
+  ["border-circuit-board", "border", "Circuit Board", 150, "uncommon", "Traces and solder points."],
+  ["border-rainbow", "border", "Rainbow", 150, "legendary", "The whole spectrum, edge to edge."],
+  ["border-obsidian", "border", "Obsidian", 150, "rare", "Black glass with a hard shine."],
+  ["scene-shooting-stars", "scene", "Shooting Stars", 250, "common", "Streaks across the background."],
+  ["scene-sakura-petals", "scene", "Sakura Petals", 250, "epic", "Petals drifting across."],
   ["scene-aurora", "scene", "Aurora", 250, "uncommon", "Green and blue across the top."],
-  ["scene-lightning-flashes", "scene", "Lightning Flashes", 850, "legendary", "The page lights, occasionally."],
-  ["scene-galaxy-particles", "scene", "Galaxy Particles", 400, "rare", "Dust moving slowly."],
-  ["scene-floating-holo-shards", "scene", "Floating Holo Shards", 150, "common", "Foil fragments, turning."],
-  ["bg-galaxy", "background", "Galaxy", 150, "common", "Deep space and colour."],
-  ["bg-neon-city", "background", "Neon City", 600, "epic", "Signs in the rain."],
-  ["bg-sakura-garden", "background", "Sakura Garden", 250, "uncommon", "Blossom and quiet."],
-  ["bg-underwater", "background", "Underwater", 850, "legendary", "Light coming down through water."],
-  ["bg-vaporwave-grid", "background", "Vaporwave Grid", 400, "rare", "Pink horizon, endless grid."],
-  ["bg-gold-luxury", "background", "Gold Luxury", 150, "common", "Deep black and warm metal."],
-  ["pattern-galaxy", "pattern", "Galaxy", 400, "rare", "Deep and starry."],
-  ["pattern-prism", "pattern", "Prism", 150, "common", "Two rainbows crossing."],
-  ["pattern-sakura-petals", "pattern", "Sakura Petals", 600, "epic", "Petals across the face."],
-  ["pattern-gold-flecks", "pattern", "Gold Flecks", 250, "uncommon", "Warm metal, scattered."],
-  ["pattern-oil-slick", "pattern", "Oil Slick", 850, "legendary", "Iridescent, unpredictable."],
-  ["pattern-secret-rare", "pattern", "Secret Rare", 400, "rare", "Diagonal rainbow streaks."],
-  ["anim-ember-sparks", "animation", "Ember Sparks", 850, "legendary", "Sparks rising off the card."],
-  ["anim-floating-stars", "animation", "Floating Stars", 400, "rare", "Stars rising slowly."],
-  ["anim-holo-flare", "animation", "Holo Flare", 150, "common", "A flare travelling the face."],
-  ["anim-electric-arcs", "animation", "Electric Arcs", 600, "epic", "Arcs jumping the edges."],
-  ["anim-sakura-petals", "animation", "Sakura Petals", 250, "uncommon", "Petals drifting past."],
-  ["anim-light-sweep", "animation", "Light Sweep", 850, "legendary", "A bar of light crossing."],
-  ["name-holographic-name", "nameplate", "Holographic", 850, "legendary", "Every colour, shifting."],
-  ["name-gold-name", "nameplate", "Gold", 400, "rare", "Your name in warm metal."],
-  ["name-flame-name", "nameplate", "Flame", 150, "common", "Your name on fire."],
-  ["name-ice-name", "nameplate", "Ice", 600, "epic", "Your name in frost."],
-  ["name-glitch-name", "nameplate", "Glitch", 250, "uncommon", "Your name, occasionally displaced."],
-  ["name-gradient-name", "nameplate", "Gradient", 850, "legendary", "Two colours, blended."],
-  ["title-collector", "title", "Collector", 150, "common", "For the ones who keep everything."],
-  ["title-closer", "title", "Closer", 600, "epic", "For the ones who finish trades."],
-  ["title-regular", "title", "Regular", 250, "uncommon", "For the ones always at the counter."],
-  ["badge-early-adopter", "badge", "Early Adopter", 150, "common", "Signed up in the first season."],
-  ["badge-100-trades", "badge", "100 Trades", 600, "epic", "One hundred confirmed."],
-  ["badge-vendor", "badge", "Vendor", 250, "uncommon", "Sells at shows."],
-  ["badge-500-trades", "badge", "500 Trades", 850, "legendary", "Five hundred confirmed."],
+  ["scene-lightning-flashes", "scene", "Lightning Flashes", 250, "legendary", "The page lights, occasionally."],
+  ["scene-galaxy-particles", "scene", "Galaxy Particles", 250, "rare", "Dust moving slowly."],
+  ["scene-floating-holo-shards", "scene", "Floating Holo Shards", 250, "common", "Foil fragments, turning."],
+  ["bg-galaxy", "background", "Galaxy", 40, "common", "Deep space and colour."],
+  ["bg-neon-city", "background", "Neon City", 150, "epic", "Signs in the rain."],
+  ["bg-sakura-garden", "background", "Sakura Garden", 60, "uncommon", "Blossom and quiet."],
+  ["bg-underwater", "background", "Underwater", 210, "legendary", "Light coming down through water."],
+  ["bg-vaporwave-grid", "background", "Vaporwave Grid", 100, "rare", "Pink horizon, endless grid."],
+  ["bg-gold-luxury", "background", "Gold Luxury", 40, "common", "Deep black and warm metal."],
+  ["pattern-galaxy", "pattern", "Galaxy", 100, "rare", "Deep and starry."],
+  ["pattern-prism", "pattern", "Prism", 40, "common", "Two rainbows crossing."],
+  ["pattern-sakura-petals", "pattern", "Sakura Petals", 150, "epic", "Petals across the face."],
+  ["pattern-gold-flecks", "pattern", "Gold Flecks", 60, "uncommon", "Warm metal, scattered."],
+  ["pattern-oil-slick", "pattern", "Oil Slick", 210, "legendary", "Iridescent, unpredictable."],
+  ["pattern-secret-rare", "pattern", "Secret Rare", 100, "rare", "Diagonal rainbow streaks."],
+  ["anim-ember-sparks", "animation", "Ember Sparks", 210, "legendary", "Sparks rising off the card."],
+  ["anim-floating-stars", "animation", "Floating Stars", 100, "rare", "Stars rising slowly."],
+  ["anim-holo-flare", "animation", "Holo Flare", 40, "common", "A flare travelling the face."],
+  ["anim-electric-arcs", "animation", "Electric Arcs", 150, "epic", "Arcs jumping the edges."],
+  ["anim-sakura-petals", "animation", "Sakura Petals", 60, "uncommon", "Petals drifting past."],
+  ["anim-light-sweep", "animation", "Light Sweep", 210, "legendary", "A bar of light crossing."],
+  ["name-holographic-name", "nameplate", "Holographic", 210, "legendary", "Every colour, shifting."],
+  ["name-gold-name", "nameplate", "Gold", 100, "rare", "Your name in warm metal."],
+  ["name-flame-name", "nameplate", "Flame", 40, "common", "Your name on fire."],
+  ["name-ice-name", "nameplate", "Ice", 150, "epic", "Your name in frost."],
+  ["name-glitch-name", "nameplate", "Glitch", 60, "uncommon", "Your name, occasionally displaced."],
+  ["name-gradient-name", "nameplate", "Gradient", 210, "legendary", "Two colours, blended."],
+  ["title-collector", "title", "Collector", 40, "common", "For the ones who keep everything."],
+  ["title-closer", "title", "Closer", 150, "epic", "For the ones who finish trades."],
+  ["title-regular", "title", "Regular", 60, "uncommon", "For the ones always at the counter."],
+  ["badge-early-adopter", "badge", "Early Adopter", 40, "common", "Signed up in the first season."],
+  ["badge-100-trades", "badge", "100 Trades", 150, "epic", "One hundred confirmed."],
+  ["badge-vendor", "badge", "Vendor", 60, "uncommon", "Sells at shows."],
+  ["badge-500-trades", "badge", "500 Trades", 210, "legendary", "Five hundred confirmed."],
 ];
 
 /** Money prices by kind, in cents, as the money migration sets them. */
@@ -154,18 +156,18 @@ const centsOf = (slug: string, kind: ShopKind) => CENTS_OVERRIDE[slug] ?? KIND_C
 const BUNDLES = [
   {
     slug: "inferno-set",
-    name: "Inferno",
+    name: "Flame-Flame Collection",
     tagline: "Ring, card border and scene. Everything on fire.",
     items: ["ring-inferno", "border-lava-cracks", "scene-falling-embers"],
-    price: 1500,
+    price: 450,
     priceCents: 999,
   },
   {
     slug: "frost-set",
-    name: "Frost",
+    name: "Frost Collection",
     tagline: "Ring, card border and scene. Everything frozen.",
     items: ["ring-frozen", "border-ice", "scene-snow"],
-    price: 1500,
+    price: 450,
     priceCents: 999,
   },
 ];
@@ -179,6 +181,11 @@ let balance = 25_000;
 const bought = new Set<string>();
 const wished = new Set<string>(["ring-galaxy", "border-holographic-chrome", "scene-aurora"]);
 let giftsSeen = false;
+/* The welcome gift's popup (welcome-notes.tsx) on the first shop visit
+   of a demo session, so the founder can see it, until it is closed.
+   The balance is not raised for it: demo already holds plenty. */
+const DEMO_WELCOME = 150;
+let welcomeSeen = false;
 
 const owns = (slug: string) => !DROP_SLUGS.has(slug) || bought.has(slug);
 
@@ -300,6 +307,10 @@ export function demoShopFront(
     items: items.filter((item) => ON_SALE.has(item.slug)),
     locker: [...items.filter((item) => item.owned), ...own],
     gifts: giftsSeen ? [] : [GIFT],
+    welcome: welcomeSeen ? null : DEMO_WELCOME,
+    /* The demo player may gift: the two-weeks-and-a-trade rule is the
+       server's, and demo never reaches it. */
+    canGift: true,
   };
 }
 
@@ -368,6 +379,11 @@ export function demoShopGift(slug: string): GiftOutcome {
   if (balance < row[3]) return "too-expensive";
   balance -= row[3];
   return "sent";
+}
+
+/** The welcome popup, closed for this demo session. */
+export function demoWelcomeSeen(): void {
+  welcomeSeen = true;
 }
 
 export function demoGiftsSeen(): void {

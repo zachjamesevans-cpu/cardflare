@@ -2,10 +2,18 @@
 
 import { FlareButton } from "@/components/flares/flare-button";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+
+/**
+ * Closes the card over the page, for something inside it that is done:
+ * "Add to showcase" goes back to the profile underneath this way, the
+ * page there exactly as it was, instead of loading it again. Null on a
+ * card's own full page.
+ */
+export const CardModalClose = createContext<(() => void) | null>(null);
 
 /** The close animation's length, before the route goes back. */
 const CLOSE_MS = 220;
@@ -94,7 +102,7 @@ export function CardModal({
             if (event.target === event.currentTarget) close();
           }}
         >
-          {children}
+          <CardModalClose.Provider value={close}>{children}</CardModalClose.Provider>
           <div aria-hidden="true" className="min-h-28 flex-1" onClick={close} />
         </div>
         {/* The Flare button, for THIS card (flare-button.tsx). */}

@@ -1089,6 +1089,13 @@ export type PlayerRow = {
   cosmetics_unlocked_draft: boolean;
   /** When setup finished. Null means a username was never chosen. */
   onboarded_at: string | null;
+  /**
+   * When the shop's welcome popup and the Feed's founder note were
+   * dismissed (welcome-notes.ts). Null means not yet; both only ever
+   * show to a player the welcome gift was paid to.
+   */
+  welcome_shop_seen_at?: string | null;
+  founder_note_seen_at?: string | null;
   /** Membership tier: free, pro, ultra or max. Admin-set for now. */
   tier: string;
   /**
@@ -1216,6 +1223,8 @@ export type PlayerInsert = Omit<
   | "cosmetics_unlocked"
   | "cosmetics_unlocked_draft"
   | "onboarded_at"
+  | "welcome_shop_seen_at"
+  | "founder_note_seen_at"
   | "postal_code"
   | "local_radius_miles"
   | "nearby_matching"
@@ -1250,6 +1259,8 @@ export type PlayerInsert = Omit<
   cosmetics_unlocked?: boolean;
   cosmetics_unlocked_draft?: boolean;
   onboarded_at?: string | null;
+  welcome_shop_seen_at?: string | null;
+  founder_note_seen_at?: string | null;
   tier?: string;
 };
 

@@ -14,7 +14,7 @@ import { Check, Flame } from "lucide-react";
  * The app plays the same burst with Reanimated (mobile/src/ember-burst.tsx).
  */
 
-const SPARKS = 12;
+export const SPARKS = 12;
 const COUNT_MS = 700;
 
 export interface Burst {
@@ -105,7 +105,7 @@ export function EmberBurst({ burst, onDone }: { burst: Burst; onDone: () => void
 }
 
 /** 0 up to the amount, eased, once. */
-function useCountUp(target: number): number {
+export function useCountUp(target: number): number {
   const [value, setValue] = useState(0);
   useEffect(() => {
     if (target <= 0) return;

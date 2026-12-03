@@ -218,7 +218,7 @@ describe("demo mode's shop", async () => {
 
   it("answers every action on the phone", () => {
     expect(post({ action: "buy", slug: "border-ice" }).outcome).toBe("bought");
-    expect(front().balance).toBe(25_000 - 500);
+    expect(front().balance).toBe(25_000 - 150);
     expect(post({ action: "buy", slug: "border-ice" }).outcome).toBe("owned");
     expect(post({ action: "buy-bundle", bundle: "inferno-set" }).outcome).toBe(
       "bought",

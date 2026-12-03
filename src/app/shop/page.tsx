@@ -5,6 +5,7 @@ import { Flame } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import { BoughtBanner, type Bought } from "@/components/shop/bought-banner";
+import { WelcomeShopPopup } from "@/components/onboarding/welcome-notes";
 import { ShopFloor } from "@/components/shop/shop-floor";
 import type { ArtMap, Look, ShopOwner } from "@/components/shop/types";
 import { BackLink } from "@/components/ui/back-link";
@@ -144,6 +145,10 @@ export default async function ShopPage({
 
           {bought && <BoughtBanner bought={bought} />}
 
+          {/* The welcome gift's popup, once, on a new player's first
+              visit (welcome-notes.ts). The app shows the same. */}
+          {front.welcome ? <WelcomeShopPopup amount={front.welcome} /> : null}
+
           <ShopFloor
             items={front.items}
             bundles={front.bundles}
@@ -154,6 +159,7 @@ export default async function ShopPage({
             art={art}
             owner={owner}
             balance={front.balance}
+            canGift={front.canGift}
             initialKind={initialKind}
           />
 

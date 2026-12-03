@@ -12,7 +12,6 @@ import type { ShopBundle, ShopItem } from "@/lib/shop/shop";
 import { buyShopBundleAction, wearBundleAction } from "@/lib/shop/shop-actions";
 import {
   boughtLine,
-  bundleSize,
   IN_THIS_SET,
   KIND_SINGULAR,
   NOT_ENOUGH,
@@ -133,9 +132,6 @@ function BundleBody({
 
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-xs font-bold text-accent">
-            {bundleSize(bundle.items.length)}
-          </p>
           <h2 className="text-xl font-bold text-text-primary">{bundle.name}</h2>
           {bundle.tagline && (
             <p className="text-sm text-text-secondary">{bundle.tagline}</p>

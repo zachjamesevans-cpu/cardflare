@@ -78,7 +78,14 @@ interface Hole {
  * Drawn by the Feed. Waits for a queued spotlight, measures the +, and
  * covers the window around it.
  */
-export function Spotlight({ onOpen }: { onOpen: () => void }) {
+export function Spotlight({
+  onOpen,
+  hold = false,
+}: {
+  onOpen: () => void;
+  /** Wait: the founder's note is up (welcome-notes.tsx), and goes first. */
+  hold?: boolean;
+}) {
   const [hole, setHole] = useState<Hole | null>(null);
   const window = useWindowDimensions();
 
@@ -119,7 +126,7 @@ export function Spotlight({ onOpen }: { onOpen: () => void }) {
     };
   }, []);
 
-  if (!hole) return null;
+  if (!hole || hold) return null;
 
   const size = Math.max(hole.width, hole.height) + RING_PAD * 2;
   const ring = {

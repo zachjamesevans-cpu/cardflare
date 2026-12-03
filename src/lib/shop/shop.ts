@@ -2,7 +2,8 @@ import "server-only";
 
 import { artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
 import { purchaseRef } from "@/lib/players/ember-rules";
-import { spendEmbers } from "@/lib/players/embers";
+import { mayGiftNow, spendEmbers } from "@/lib/players/embers";
+import { welcomeNotesFor } from "@/lib/players/welcome-notes";
 import { EQUIP_KINDS, getEquips, setEquip, type EquipKind } from "@/lib/players/equips";
 import { ownedCosmetics, ownsCosmetic } from "@/lib/players/cosmetics";
 import { blockedBetween } from "@/lib/players/safety";
@@ -106,6 +107,18 @@ export interface ShopFront {
   locker: ShopItem[];
   /** Gifts not yet seen, newest first. */
   gifts: ShopGift[];
+  /**
+   * The welcome gift's Embers while its popup is owed: the first shop
+   * visit of a player the gift was paid to, until they close it
+   * (welcome-notes.ts). Null for everybody else, and after.
+   */
+  welcome: number | null;
+  /**
+   * May this player send a gift: two weeks old and a paid trade
+   * (ember-rules.ts, mayGift). False draws the Gift button off, with
+   * GIFT_LOCKED under it.
+   */
+  canGift: boolean;
 }
 
 const EMPTY: ShopFront = {
@@ -116,6 +129,8 @@ const EMPTY: ShopFront = {
   items: [],
   locker: [],
   gifts: [],
+  welcome: null,
+  canGift: false,
 };
 
 function isShopKind(kind: string): kind is ShopKind {
@@ -128,32 +143,45 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
   const admin = getSupabaseAdmin();
   const now = new Date().toISOString();
 
-  const [player, catalog, owned, wishlist, equips, drops, bundles, gifts] =
-    await Promise.all([
-      admin
-        .from("players")
-        .select("embers_balance, embers_earned")
-        .eq("id", playerId)
-        .maybeSingle(),
-      admin.from("cosmetics").select("*").eq("status", "live").order("sort_order"),
-      ownedCosmetics(playerId),
-      admin.from("player_wishlist").select("cosmetic_slug").eq("player_id", playerId),
-      getEquips(playerId),
-      admin
-        .from("shop_drops")
-        .select("*")
-        .lte("starts_at", now)
-        .order("position")
-        .order("starts_at", { ascending: false }),
-      admin.from("shop_bundles").select("*").eq("status", "live").order("position"),
-      admin
-        .from("cosmetic_gifts")
-        .select("id, from_player_id, cosmetic_slug, note, created_at")
-        .eq("to_player_id", playerId)
-        .is("seen_at", null)
-        .order("created_at", { ascending: false })
-        .limit(10),
-    ]);
+  const [
+    player,
+    catalog,
+    owned,
+    wishlist,
+    equips,
+    drops,
+    bundles,
+    gifts,
+    welcome,
+    canGift,
+  ] = await Promise.all([
+    admin
+      .from("players")
+      .select("embers_balance, embers_earned")
+      .eq("id", playerId)
+      .maybeSingle(),
+    admin.from("cosmetics").select("*").eq("status", "live").order("sort_order"),
+    ownedCosmetics(playerId),
+    admin.from("player_wishlist").select("cosmetic_slug").eq("player_id", playerId),
+    getEquips(playerId),
+    admin
+      .from("shop_drops")
+      .select("*")
+      .lte("starts_at", now)
+      .order("position")
+      .order("starts_at", { ascending: false }),
+    admin.from("shop_bundles").select("*").eq("status", "live").order("position"),
+    admin
+      .from("cosmetic_gifts")
+      .select("id, from_player_id, cosmetic_slug, note, created_at")
+      .eq("to_player_id", playerId)
+      .is("seen_at", null)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    /* The welcome popup, owed once to a player the gift was paid to. */
+    welcomeNotesFor(playerId),
+    mayGiftNow(playerId),
+  ]);
 
   const wished = new Set(
     missing(wishlist.error)
@@ -280,6 +308,8 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
     items,
     locker,
     gifts: shapedGifts,
+    welcome: welcome.shop,
+    canGift,
   };
 }
 
@@ -393,11 +423,19 @@ export async function setWished(
 }
 
 export type GiftOutcome =
-  "sent" | "they-own-it" | "too-expensive" | "not-for-sale" | "not-allowed" | "failed";
+  | "sent"
+  | "they-own-it"
+  | "too-expensive"
+  | "not-for-sale"
+  | "not-allowed"
+  | "too-new"
+  | "failed";
 
 /**
  * A cosmetic bought for somebody else: "thanks for the trade". Paid by
- * the giver, owned by the receiver, and never across a block.
+ * the giver, owned by the receiver, and never across a block. Only from
+ * an account two weeks old with a paid trade ("too-new" otherwise,
+ * mayGiftNow), so new accounts cannot pour welcome gifts into one.
  */
 export async function giftShopItem(
   playerId: string,
@@ -408,6 +446,7 @@ export async function giftShopItem(
   if (!isSupabaseConfigured()) return "failed";
   if (toPlayerId === playerId) return "not-allowed";
   if (await blockedBetween(playerId, toPlayerId)) return "not-allowed";
+  if (!(await mayGiftNow(playerId))) return "too-new";
   const admin = getSupabaseAdmin();
 
   const [{ data: item }, { data: receiver }] = await Promise.all([

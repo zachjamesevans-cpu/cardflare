@@ -40,6 +40,13 @@ import {
   type DressRow,
 } from "@/lib/players/showcase-dress";
 import { SHOWCASE_NOTE_MAX } from "@/lib/players/showcase-note";
+import {
+  clearShowcaseFailed,
+  forgetShowcaseCard,
+  showcaseTileKey,
+  useShowcasePending,
+  withSettled,
+} from "@/lib/players/showcase-pending";
 import type { ShopBuyOutcome } from "@/lib/shop/shop";
 import { buyShopItemAction } from "@/lib/shop/shop-actions";
 import {
@@ -129,12 +136,29 @@ export function OwnShowcase({
      once. A fresh read from the server (after each write) replaces it. */
   const [cards, setCards] = useState(given);
   const [equips, setEquips] = useState(givenEquips);
+  /* Writes still out. Each one's answer re-renders the page, and an
+     answer to the first of two quick taps would put the second back the
+     way it was for a moment; a fresh read is taken once they are all in. */
+  const [writing, setWriting] = useState(0);
   const [seen, setSeen] = useState({ given, givenEquips });
-  if (seen.given !== given || seen.givenEquips !== givenEquips) {
+  if (writing === 0 && (seen.given !== given || seen.givenEquips !== givenEquips)) {
     setSeen({ given, givenEquips });
     setCards(given);
     setEquips(givenEquips);
   }
+
+  /* Cards put up from a card's view ahead of the server
+     (showcase-pending.ts): drawn at once, after the rest. One whose
+     write has landed is an ordinary card, dressed and moved like any;
+     one still saving is drawn but not opened, since it has no id yet. */
+  const pending = useShowcasePending();
+  const merged = (now: readonly ShowcaseCard[]) => withSettled(now, pending.adds);
+  const live = merged(cards);
+  const saving = pending.adds.filter(
+    (add) => add.saving && !live.some((card) => card.id === add.card.id),
+  );
+  const shown = [...live, ...saving.map((add) => add.card)];
+  const savingKeys = new Set(saving.map((add) => add.key));
 
   /* Bought here, ahead of the refreshed page: the lock comes off now. */
   const [boughtHere, setBoughtHere] = useState<ReadonlySet<string>>(new Set());
@@ -143,8 +167,8 @@ export function OwnShowcase({
   const [openId, setOpenId] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [, startTransition] = useTransition();
-  const open = cards.find((card) => card.id === openId) ?? null;
-  const index = open ? cards.indexOf(open) : -1;
+  const open = live.find((card) => card.id === openId) ?? null;
+  const index = open ? live.indexOf(open) : -1;
 
   const allArt: ShelfArt = { ...art };
   for (const row of DRESS_ROWS) {
@@ -158,7 +182,9 @@ export function OwnShowcase({
     write: () => Promise<boolean>,
   ) => {
     setFailed(null);
+    clearShowcaseFailed();
     apply();
+    setWriting((now) => now + 1);
     startTransition(async () => {
       let landed = false;
       try {
@@ -166,6 +192,7 @@ export function OwnShowcase({
       } catch {
         landed = false;
       }
+      setWriting((now) => now - 1);
       if (!landed) {
         undo();
         setFailed(SHOWCASE_WORDS.failed);
@@ -195,13 +222,15 @@ export function OwnShowcase({
     optimistic(
       () =>
         setCards((now) =>
-          now.map((card) =>
+          merged(now).map((card) =>
             card.id === id ? { ...card, dress: { ...card.dress, [kind]: next } } : card,
           ),
         ),
       () =>
         setCards((now) =>
-          now.map((card) => (card.id === id ? { ...card, dress: beforeDress } : card)),
+          merged(now).map((card) =>
+            card.id === id ? { ...card, dress: beforeDress } : card,
+          ),
         ),
       () => dressCardAction(id, kind, next),
     );
@@ -219,9 +248,10 @@ export function OwnShowcase({
   const applyAll = () => {
     if (!open) return;
     const look = wornOnCard(open.dress);
-    const beforeCards = cards;
+    const beforeCards = live;
     optimistic(
-      () => setCards((now) => now.map((card) => ({ ...card, dress: { ...look } }))),
+      () =>
+        setCards((now) => merged(now).map((card) => ({ ...card, dress: { ...look } }))),
       () => setCards(beforeCards),
       () => dressAllCardsAction(look),
     );
@@ -230,9 +260,9 @@ export function OwnShowcase({
   const move = (step: -1 | 1) => {
     if (!open || index < 0) return;
     const to = index + step;
-    if (to < 0 || to >= cards.length) return;
-    const before = cards;
-    const next = [...cards];
+    if (to < 0 || to >= live.length) return;
+    const before = live;
+    const next = [...live];
     [next[index], next[to]] = [next[to], next[index]];
     optimistic(
       () => setCards(next),
@@ -243,17 +273,20 @@ export function OwnShowcase({
 
   const remove = () => {
     if (!open) return;
-    const before = cards;
+    const before = live;
     const id = open.id;
     setOpenId(null);
     optimistic(
-      () => setCards((now) => now.filter((card) => card.id !== id)),
+      () => {
+        forgetShowcaseCard(id);
+        setCards((now) => merged(now).filter((card) => card.id !== id));
+      },
       () => setCards(before),
       () => removeCardAction(id),
     );
   };
 
-  if (cards.length === 0) {
+  if (shown.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-[var(--radius-control)] border border-dashed border-border-strong px-4 py-8 text-center">
         <p className="text-base font-semibold text-text-primary">
@@ -263,6 +296,11 @@ export function OwnShowcase({
           {SHOWCASE_WORDS.emptyOwnBody}
         </p>
         {addButton}
+        {pending.failed && (
+          <p role="status" className="text-sm text-danger">
+            {pending.failed}
+          </p>
+        )}
       </div>
     );
   }
@@ -279,16 +317,23 @@ export function OwnShowcase({
           aria-label={SHOWCASE_WORDS.tab}
           data-tour="profile:showcase"
         >
-          {cards.map((card) => (
-            <li key={card.id} className="flex min-w-0 flex-col gap-1">
+          {shown.map((card) => (
+            <li key={showcaseTileKey(card.id)} className="flex min-w-0 flex-col gap-1">
               <button
                 type="button"
                 onClick={() => {
+                  if (savingKeys.has(card.id)) return;
                   setFailed(null);
+                  clearShowcaseFailed();
                   setOpenId(card.id);
                 }}
                 aria-label={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
-                className="w-full cursor-pointer rounded-[7px] transition-transform duration-[var(--duration-base)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-95"
+                aria-busy={savingKeys.has(card.id) || undefined}
+                className={cn(
+                  "w-full cursor-pointer rounded-[7px] transition-[transform,opacity] duration-[var(--duration-base)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-95",
+                  /* Still saving: drawn, a touch faded, not opened yet. */
+                  savingKeys.has(card.id) && "cursor-default opacity-70",
+                )}
               >
                 <ShowcaseFace
                   card={card}
@@ -301,16 +346,16 @@ export function OwnShowcase({
               <span className="truncate text-xs text-text-secondary">{card.name}</span>
             </li>
           ))}
-          {cards.length < SHOWCASE_MAX && <li className="min-w-0">{addTile}</li>}
+          {shown.length < SHOWCASE_MAX && <li className="min-w-0">{addTile}</li>}
         </ul>
       </ShowcasePanel>
 
       <p className="text-xs text-text-muted">
-        {cards.length >= SHOWCASE_MAX ? SHOWCASE_WORDS.full : SHOWCASE_WORDS.hint}
+        {shown.length >= SHOWCASE_MAX ? SHOWCASE_WORDS.full : SHOWCASE_WORDS.hint}
       </p>
-      {failed && !open && (
+      {(failed ?? pending.failed) && !open && (
         <p role="status" className="text-sm text-danger">
-          {failed}
+          {failed ?? pending.failed}
         </p>
       )}
 
@@ -338,7 +383,7 @@ export function OwnShowcase({
             failed={failed}
             shopHref={shopHref}
             first={index === 0}
-            last={index === cards.length - 1}
+            last={index === live.length - 1}
             onPick={pick}
             onBought={bought}
             onApplyAll={applyAll}

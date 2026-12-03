@@ -55,7 +55,6 @@ import {
   SORT_LABEL,
   WEAR,
   WEARING,
-  bundleSize,
   endsInLabel,
   giftedLine,
   savingLabel,
@@ -65,6 +64,7 @@ import {
   type ShopSort,
 } from "../shop-rules";
 import { HeaderBalance } from "../header";
+import { WelcomeShopPopup } from "../welcome-notes";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Muted, Tap } from "../ui";
 
@@ -112,6 +112,8 @@ export function ShopScreen() {
   const [seed, setSeed] = useState(0);
   const [sorting, setSorting] = useState(false);
   const [giftGone, setGiftGone] = useState(false);
+  /* The welcome popup, closed: once, whatever a refresh says after. */
+  const [welcomeGone, setWelcomeGone] = useState(false);
   const [now, setNow] = useState(Date.now());
   /* Apple's price strings for the points, once the store answers. */
   const [moneyLabels, setMoneyLabels] = useState<Record<string, string>>({});
@@ -263,6 +265,8 @@ export function ShopScreen() {
 
   const actions: ShopSheetActions = {
     balance: shop?.balance ?? 0,
+    /* An older server leaves it out, and never refused: allowed. */
+    canGift: shop?.canGift ?? true,
     buyMoney: async (item) => {
       if (!item.money || !profile?.playerId) return { kind: "unavailable" };
       return afterMoney(await buyWithMoney(profile.playerId, { slug: item.slug }, item.money));
@@ -405,6 +409,11 @@ export function ShopScreen() {
         />
       </ScrollView>
 
+      {/* The welcome gift's popup, a new player's first visit, once
+          (welcome-notes.tsx). The website shows the same. */}
+      {shop.welcome && !welcomeGone ? (
+        <WelcomeShopPopup amount={shop.welcome} onClose={() => setWelcomeGone(true)} />
+      ) : null}
       {item ? (
         <ItemSheet item={item} owner={owner} look={look} actions={actions} onClose={() => setOpenItem(null)} />
       ) : null}
@@ -577,7 +586,7 @@ function DropHero({
             <Tap
               key={each.slug}
               onPress={() => onBundle(each)}
-              accessibilityLabel={`${bundleSize(each.items.length)} ${each.name}`}
+              accessibilityLabel={each.name}
               style={{
                 width: BUNDLE_TILE.w,
                 height: BUNDLE_TILE.h,
@@ -596,7 +605,7 @@ function DropHero({
               />
               <View style={{ padding: spacing(3), gap: spacing(1) }}>
                 <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "900" }}>
-                  {`${bundleSize(each.items.length)} ${each.name}`}
+                  {each.name}
                 </Text>
                 {each.owned ? (
                   <Text style={{ color: worn ? colors.accent : colors.textSecondary, fontSize: 14, fontWeight: "700" }}>

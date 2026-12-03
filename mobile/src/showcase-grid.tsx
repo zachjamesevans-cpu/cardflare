@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 
 import type { StackParams } from "../App";
@@ -23,7 +23,13 @@ import { CosmeticCard } from "./cosmetic-card";
 import { WornBackground } from "./cosmetic-paint";
 import { PROFILE_INSET } from "./profile-tabs";
 import { DressSheet, type DressOptions } from "./showcase-dress-sheet";
-import { takeShowcaseAdded } from "./showcase-pick";
+import {
+  clearShowcaseFailed,
+  forgetShowcaseCard,
+  showcaseTileKey,
+  useShowcasePending,
+  withSettled,
+} from "./showcase-pick";
 import { useTourTarget } from "./tour";
 import {
   DRESS_ROWS,
@@ -255,15 +261,38 @@ export function OwnShowcase({
 
   const [openId, setOpenId] = useState<string | null>(null);
   /* Add a card: the Search screen, whose card view puts the art on show
-     up (add-to-showcase.tsx). Back in front after an add, read again. */
+     up (add-to-showcase.tsx) and comes straight back with it drawn. */
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
-  const startAdding = () => navigation.navigate("ShowcaseSearch");
+  const startAdding = () => {
+    clearShowcaseFailed();
+    navigation.navigate("ShowcaseSearch");
+  };
   const tourShowcase = useTourTarget("profile", "showcase");
-  useFocusEffect(
-    useCallback(() => {
-      if (takeShowcaseAdded()) onChanged();
-    }, [onChanged]),
+
+  /* Cards put up from the Card screen ahead of the server
+     (showcase-pick.ts): drawn at once, after the rest. One whose write
+     has landed is an ordinary card, dressed and moved like any; one
+     still saving is drawn but not opened, since it has no id yet. */
+  const pending = useShowcasePending();
+  const merged = (now: readonly ShowcaseCard[]) => withSettled(now, pending.adds);
+  const live = merged(cards);
+  const saving = pending.adds.filter(
+    (add) => add.saving && !live.some((card) => card.id === add.card.id),
   );
+  const shown = [...live, ...saving.map((add) => add.card)];
+  const savingKeys = new Set(saving.map((add) => add.key));
+  /* An older server did not name the new row: read the profile again. */
+  const reread = pending.reread;
+  const onChangedRef = useRef(onChanged);
+  useEffect(() => {
+    onChangedRef.current = onChanged;
+  }, [onChanged]);
+  const rereadSeen = useRef(reread);
+  useEffect(() => {
+    if (reread === rereadSeen.current) return;
+    rereadSeen.current = reread;
+    onChangedRef.current();
+  }, [reread]);
   const [failed, setFailed] = useState<string | null>(null);
   const [options, setOptions] = useState<DressOptions>(EMPTY_OPTIONS);
   const [balance, setBalance] = useState(0);
@@ -295,19 +324,32 @@ export function OwnShowcase({
   }, [shopOpen]);
   useEffect(() => loadOptions(), [loadOptions]);
 
-  const open = cards.find((card) => card.id === openId) ?? null;
-  const index = open ? cards.indexOf(open) : -1;
+  const open = live.find((card) => card.id === openId) ?? null;
+  const index = open ? live.indexOf(open) : -1;
+
+  /* Writes still out. The profile is read again once they are all in,
+     not after each: a read answering the first of two quick taps put
+     the second back the way it was for a moment. */
+  const writing = useRef(0);
 
   /** Lays a change over the screen, runs the write, puts it back if refused. */
   const optimistic = (apply: () => void, undo: () => void, write: () => Promise<unknown>) => {
     setFailed(null);
+    clearShowcaseFailed();
     apply();
+    writing.current += 1;
     write()
-      .then(() => onChanged())
-      .catch(() => {
-        undo();
-        setFailed(SHOWCASE_WORDS.failed);
-      });
+      .then(
+        () => {
+          writing.current -= 1;
+          if (writing.current === 0) onChanged();
+        },
+        () => {
+          writing.current -= 1;
+          undo();
+          setFailed(SHOWCASE_WORDS.failed);
+        },
+      );
   };
 
   const pick = (row: DressRow, slug: string | null) => {
@@ -333,13 +375,15 @@ export function OwnShowcase({
     optimistic(
       () =>
         setCards((now) =>
-          now.map((card) =>
+          merged(now).map((card) =>
             card.id === id ? { ...card, dress: { ...card.dress, [kind]: next } } : card,
           ),
         ),
       () =>
         setCards((now) =>
-          now.map((card) => (card.id === id ? { ...card, dress: beforeDress } : card)),
+          merged(now).map((card) =>
+            card.id === id ? { ...card, dress: beforeDress } : card,
+          ),
         ),
       () => dressShowcaseKind(id, kind, next),
     );
@@ -364,9 +408,10 @@ export function OwnShowcase({
     if (!open) return;
     tick();
     const look = wornOnCard(open.dress);
-    const beforeCards = cards;
+    const beforeCards = live;
     optimistic(
-      () => setCards((now) => now.map((card) => ({ ...card, dress: { ...look } }))),
+      () =>
+        setCards((now) => merged(now).map((card) => ({ ...card, dress: { ...look } }))),
       () => setCards(beforeCards),
       () => dressWholeShowcase(look),
     );
@@ -375,10 +420,10 @@ export function OwnShowcase({
   const move = (step: -1 | 1) => {
     if (!open || index < 0) return;
     const to = index + step;
-    if (to < 0 || to >= cards.length) return;
+    if (to < 0 || to >= live.length) return;
     tick();
-    const before = cards;
-    const next = [...cards];
+    const before = live;
+    const next = [...live];
     [next[index], next[to]] = [next[to], next[index]];
     optimistic(
       () => setCards(next),
@@ -389,21 +434,24 @@ export function OwnShowcase({
 
   const remove = () => {
     if (!open) return;
-    const before = cards;
+    const before = live;
     const id = open.id;
     setOpenId(null);
     optimistic(
-      () => setCards((now) => now.filter((card) => card.id !== id)),
+      () => {
+        forgetShowcaseCard(id);
+        setCards((now) => merged(now).filter((card) => card.id !== id));
+      },
       () => setCards(before),
       () => removeFromShowcase(id),
     );
   };
 
-  const room = cards.length < limit;
+  const room = shown.length < limit;
 
   return (
     <View style={{ gap: spacing(2) }}>
-      {cards.length === 0 ? (
+      {shown.length === 0 ? (
         /* The empty showcase: one clear invitation, one tap to start. */
         <View
           style={{
@@ -434,21 +482,32 @@ export function OwnShowcase({
           </Text>
           <Button label={SHOWCASE_WORDS.emptyOwnButton} onPress={startAdding} />
         </View>
-      ) : cards.length > 0 ? (
+      ) : shown.length > 0 ? (
         <>
           {/* The profile tour's last stop: "Tap a showcase card to dress it." */}
           <View ref={tourShowcase} collapsable={false}>
             <ShowcasePanel background={equips.background ?? null}>
               <Grid>
-                {cards.map((card) => (
-                  <View key={card.id} style={{ width: tile, gap: spacing(1) }}>
+                {shown.map((card) => (
+                  <View
+                    key={showcaseTileKey(card.id)}
+                    style={{
+                      width: tile,
+                      gap: spacing(1),
+                      /* Still saving: drawn, a touch faded, not opened yet. */
+                      opacity: savingKeys.has(card.id) ? 0.7 : 1,
+                    }}
+                  >
                     <Tap
                       onPress={() => {
+                        if (savingKeys.has(card.id)) return;
                         setFailed(null);
+                        clearShowcaseFailed();
                         loadOptions();
                         setOpenId(card.id);
                       }}
                       accessibilityLabel={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
+                      accessibilityState={{ busy: savingKeys.has(card.id) }}
                     >
                       <ShowcaseFace
                         card={card}
@@ -493,8 +552,10 @@ export function OwnShowcase({
         </>
       ) : null}
 
-      {failed && !open ? (
-        <Text style={{ color: colors.danger, fontSize: 13 }}>{failed}</Text>
+      {(failed ?? pending.failed) && !open ? (
+        <Text style={{ color: colors.danger, fontSize: 13 }}>
+          {failed ?? pending.failed}
+        </Text>
       ) : null}
 
 
@@ -507,7 +568,7 @@ export function OwnShowcase({
         legacy={legacy}
         failed={failed}
         first={index === 0}
-        last={index === cards.length - 1}
+        last={index === live.length - 1}
         onPick={pick}
         onBuyEmbers={(slug) => shopBuy(slug).then((result) => result.outcome)}
         onBuyMoney={(slug, money) => buyWithMoney(playerId, { slug }, money)}

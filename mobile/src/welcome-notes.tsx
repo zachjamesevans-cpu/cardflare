@@ -1,0 +1,250 @@
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { useEffect, useState, type ReactNode } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+
+import { markWelcomeSeen } from "./api";
+import { SPARKS, Spark, useCountUp } from "./ember-burst";
+import { FloatBackdrop } from "./float-backdrop";
+import {
+  FOUNDER_NOTE_BODY,
+  FOUNDER_NOTE_GO,
+  FOUNDER_NOTE_ROLE,
+  FOUNDER_NOTE_SIGN,
+  FOUNDER_NOTE_TITLE,
+} from "./intro-copy";
+import { WELCOME_START, WELCOME_TITLE, welcomeAmountLine, welcomeBody } from "./shop-rules";
+import { colors, radius, spacing } from "./theme";
+import { Button } from "./ui";
+
+/**
+ * A new player's two once-only notes (2026-12-05): the shop's welcome
+ * popup and the Feed's founder note. Whether each is owed comes from
+ * the server (the shop's `welcome`, /me's `founderNote`), which keeps
+ * "seen" on the account, so closing one on the website closes it here
+ * too. The website draws the same two
+ * (src/components/onboarding/welcome-notes.tsx), same words.
+ */
+
+const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+
+/** One centred card on the blur every overlay floats on. */
+function NoteModal({
+  visible,
+  onClose,
+  onShow,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onShow?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onShow={onShow} onRequestClose={onClose}>
+      <FloatBackdrop />
+      <Pressable
+        onPress={onClose}
+        accessibilityLabel="Close"
+        style={{ flex: 1, justifyContent: "center", paddingHorizontal: spacing(6) }}
+      >
+        {/* Taps on the card stay on the card. */}
+        <Pressable
+          onPress={() => {}}
+          style={{
+            alignItems: "center",
+            gap: spacing(4),
+            borderRadius: radius.panel,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            paddingHorizontal: spacing(6),
+            paddingTop: spacing(7),
+            paddingBottom: spacing(6),
+            maxHeight: "86%",
+          }}
+        >
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/**
+ * The shop's welcome popup, the first time a player the welcome gift
+ * was paid to opens the shop: the flame pops with its sparks, as a
+ * trade's burst does, and the Embers count up to the gift.
+ */
+export function WelcomeShopPopup({ amount, onClose }: { amount: number; onClose: () => void }) {
+  const [open, setOpen] = useState(true);
+  const [shown, setShown] = useState(false);
+  const close = () => {
+    setOpen(false);
+    void markWelcomeSeen("shop").catch(() => {});
+    onClose();
+  };
+  return (
+    <NoteModal visible={open} onClose={close} onShow={() => setShown(true)}>
+      <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800", textAlign: "center" }}>
+        {WELCOME_TITLE}
+      </Text>
+      {/* Played once the fade has finished, or it is spent behind it. */}
+      {shown ? <Burst amount={amount} /> : <View style={{ height: 96 + 56 }} />}
+      <Text style={{ color: colors.textSecondary, fontSize: 15, lineHeight: 21, textAlign: "center" }}>
+        {welcomeBody(amount)}
+      </Text>
+      <View style={{ alignSelf: "stretch" }}>
+        <Button label={WELCOME_START} onPress={close} />
+      </View>
+    </NoteModal>
+  );
+}
+
+function Burst({ amount }: { amount: number }) {
+  const counted = useCountUp(amount);
+  const pop = useSharedValue(0.3);
+  const ring = useSharedValue(0);
+  const fly = useSharedValue(0);
+  useEffect(() => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    pop.value = withSequence(
+      withTiming(1.18, { duration: 290, easing: EASE }),
+      withTiming(1, { duration: 230, easing: EASE }),
+    );
+    ring.value = withDelay(120, withTiming(1, { duration: 900, easing: EASE }));
+    fly.value = withDelay(140, withTiming(1, { duration: 800, easing: EASE }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const popStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, pop.value * 2),
+    transform: [{ scale: pop.value }],
+  }));
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: 0.9 * (1 - ring.value),
+    transform: [{ scale: 0.2 + ring.value * 2.2 }],
+  }));
+  return (
+    <View style={{ alignItems: "center", gap: spacing(2) }}>
+      <View style={{ width: 96, height: 96, alignItems: "center", justifyContent: "center" }}>
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              width: 96,
+              height: 96,
+              borderRadius: 48,
+              borderWidth: 2,
+              borderColor: colors.ember,
+            },
+            ringStyle,
+          ]}
+        />
+        {Array.from({ length: SPARKS }, (_, index) => (
+          <Spark key={index} index={index} fly={fly} />
+        ))}
+        <Animated.View
+          style={[
+            {
+              width: 80,
+              height: 80,
+              borderRadius: 40,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(255,138,61,0.16)",
+              borderWidth: 1,
+              borderColor: "rgba(255,138,61,0.5)",
+              shadowColor: colors.ember,
+              shadowOpacity: 0.8,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 0 },
+            },
+            popStyle,
+          ]}
+        >
+          <Ionicons name="flame" size={42} color={colors.ember} />
+        </Animated.View>
+      </View>
+      <Animated.View
+        entering={FadeInDown.delay(220).duration(420)}
+        accessible
+        accessibilityLabel={welcomeAmountLine(amount)}
+        style={{ flexDirection: "row", alignItems: "baseline", gap: spacing(2) }}
+      >
+        <Text
+          style={{
+            color: colors.textPrimary,
+            fontSize: 40,
+            fontWeight: "800",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {`+${counted}`}
+        </Text>
+        <Text style={{ color: colors.ember, fontSize: 22, fontWeight: "700" }}>Embers</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** The founder's note itself: his words, signed, one button. */
+export function FounderNote({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  return (
+    <NoteModal visible={visible} onClose={onClose}>
+      <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800", textAlign: "center" }}>
+        {FOUNDER_NOTE_TITLE}
+      </Text>
+      <ScrollView style={{ alignSelf: "stretch", flexGrow: 0 }}>
+        <Text style={{ color: colors.textSecondary, fontSize: 16, lineHeight: 24 }}>
+          {FOUNDER_NOTE_BODY}
+        </Text>
+      </ScrollView>
+      <View style={{ alignSelf: "stretch", gap: 2 }}>
+        <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
+          {FOUNDER_NOTE_SIGN}
+        </Text>
+        <Text style={{ color: colors.textMuted, fontSize: 12 }}>{FOUNDER_NOTE_ROLE}</Text>
+      </View>
+      <View style={{ alignSelf: "stretch" }}>
+        <Button label={FOUNDER_NOTE_GO} onPress={onClose} />
+      </View>
+    </NoteModal>
+  );
+}
+
+/**
+ * On the Feed, once: the founder's note for a new player, closed for
+ * good on the account. `owed` is /me's `founderNote`; `focused` keeps it
+ * off a Flare composer the intro opened over the Feed, so it waits for
+ * the Feed itself. `onClosed` lets the Feed's spotlight go next.
+ */
+export function FounderNoteOnFeed({
+  owed,
+  focused,
+  onClosed,
+}: {
+  owed: boolean;
+  focused: boolean;
+  onClosed: () => void;
+}) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <FounderNote
+      visible={owed && focused && !closed}
+      onClose={() => {
+        setClosed(true);
+        void markWelcomeSeen("founder-note").catch(() => {});
+        onClosed();
+      }}
+    />
+  );
+}

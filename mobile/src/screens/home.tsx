@@ -6,7 +6,13 @@ import { openComposer } from "../open-composer";
 import { FirstFlareCard } from "../first-flare-card";
 import { TradersStrip } from "../traders-strip";
 import { UI_EXPERIMENT } from "../ui-experiment";
-import { type RouteProp, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
+import {
+  type RouteProp,
+  useFocusEffect,
+  useIsFocused,
+  useNavigation,
+  useRoute,
+} from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animated, {
@@ -108,6 +114,7 @@ import {
 } from "../collapsing-header";
 import { NearbyLocationAsk } from "../nearby-location-ask";
 import { Spotlight } from "../spotlight";
+import { FounderNoteOnFeed } from "../welcome-notes";
 import { NearbyHeader } from "../nearby-parts";
 import { planNearby } from "../nearby-plan";
 import { answerDraft } from "../nearby-shared";
@@ -645,6 +652,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     if (arrival) toTop(false);
   }, [arrival]);
   const [me, setMe] = useState<Me | null>(null);
+  /* The founder's note (welcome-notes.tsx): /me says it is owed; closed
+     here, it stays closed whatever a refresh of /me says after. */
+  const focused = useIsFocused();
+  const [founderNoteDone, setFounderNoteDone] = useState(false);
   /* The Nearby tour's stops (tour.tsx): Wanted near you, the ZIP ask. */
   const tourWanted = useTourTarget("nearby", "wanted");
   const tourLocation = useTourTarget("nearby", "location");
@@ -681,6 +692,9 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
    * sample shows whole; every action on it is a door to sign-up.
    */
   const [guest, setGuest] = useState(false);
+  /* The Feed tab only, never Nearby, and never for a guest. */
+  const founderNoteOwed =
+    mode === "following" && !guest && Boolean(me?.player.founderNote) && !founderNoteDone;
   /* Your binders up for trade: Nearby's "Yours" (NearbyYours). */
   const [tradeBinders, setTradeBinders] = useState<BinderSummary[]>([]);
   const readTradeBinders = useCallback(() => {
@@ -2220,9 +2234,15 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
         onInbox={guest ? toSignUp : () => navigation.navigate("Inbox")}
         unread={unread}
       />
+      {/* A new player's founder note, once, on the Feed after the intro
+          (welcome-notes.tsx), and only while the Feed is the screen in
+          front. It goes first: the spotlight waits for it. */}
+      {founderNoteOwed ? (
+        <FounderNoteOnFeed owed focused={focused} onClosed={() => setFounderNoteDone(true)} />
+      ) : null}
       {/* A new player's one-time pointer at the +, after the intro. */}
       {guest ? null : (
-        <Spotlight onOpen={() => openComposer(navigation)} />
+        <Spotlight onOpen={() => openComposer(navigation)} hold={founderNoteOwed} />
       )}
       {/* A new player's first Nearby: two stops, once (tour.tsx). A stop
           with nothing showing - no matches yet, a ZIP already saved - is

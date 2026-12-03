@@ -154,7 +154,7 @@ describe("demo mode's Dress view", async () => {
     ).toEqual(["border-ice", "border-lava-cracks"]);
     for (const item of border.slice(0, 2)) {
       expect(item.owned).toBe(false);
-      expect(item.shop?.price).toBe(500);
+      expect(item.shop?.price).toBe(150);
       expect(item.shop?.money?.cents).toBe(299);
     }
     expect(border.find((item) => item.slug === "border-galaxy")?.shop).toBeNull();
@@ -171,7 +171,7 @@ describe("demo mode's Dress view", async () => {
     expect(
       after.sections[0].items.find((item) => item.slug === "border-ice")?.owned,
     ).toBe(true);
-    expect(after.balance).toBe(25_000 - 500);
+    expect(after.balance).toBe(25_000 - 150);
   });
 
   it("buys with money on the spot and unlocks it there", () => {

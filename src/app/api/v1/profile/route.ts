@@ -434,7 +434,7 @@ export async function POST(request: Request): Promise<Response> {
       { frame: body.frame ?? null, holo: body.holo ?? null },
     );
     return outcome.ok
-      ? Response.json({ ok: true })
+      ? Response.json({ ok: true, id: outcome.id })
       : Response.json({ error: outcome.reason }, { status: 400 });
   }
 

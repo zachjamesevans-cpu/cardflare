@@ -6,6 +6,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { PostSpotlight } from "@/components/onboarding/post-spotlight";
+import { FounderNoteOnFeed } from "@/components/onboarding/welcome-notes";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { FeedList, GuestDoor, HowItWorks } from "@/components/feed/feed-list";
 import { Search } from "lucide-react";
@@ -15,6 +16,7 @@ import { belongsToTab } from "@/lib/feed/repository";
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth/session";
+import { welcomeNotesFor } from "@/lib/players/welcome-notes";
 import { playerForUser, sessionForPlayer } from "@/lib/players/accounts";
 import { listFeed } from "@/lib/feed/repository";
 import { rememberFeed } from "@/lib/feed/memo";
@@ -91,12 +93,18 @@ function Shell({
   playerId = null,
   unread = 0,
   tour = false,
+  founderNote = false,
   children,
 }: {
   playerId?: string | null;
   unread?: number;
   /** A new player's first look, from the intro: point at the + (PostSpotlight). */
   tour?: boolean;
+  /**
+   * A new player's founder note, owed (welcome-notes.ts). Shown first;
+   * the spotlight waits for it to close, so the two never stack.
+   */
+  founderNote?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -112,7 +120,11 @@ function Shell({
           <>
             {/* No + up here any more: posting is the Flare button above
                 the tab bar, on every page (flare-button.tsx). */}
-            {tour && <PostSpotlight />}
+            {founderNote ? (
+              <FounderNoteOnFeed after={tour ? <PostSpotlight /> : null} />
+            ) : (
+              tour && <PostSpotlight />
+            )}
           </>
         ) : undefined
       }
@@ -174,12 +186,14 @@ export default async function FeedPage({
   }
 
   const session = await sessionForPlayer(playerId);
-  const [items, unread] = await Promise.all([
+  const [items, unread, welcome] = await Promise.all([
     /* Remembered for half a minute: the Feed and Nearby are two reads
        of this one list, and a tab tap must not rebuild it. See memo.ts. */
     rememberFeed(playerId, () => listFeed(playerId, session?.id ?? null)),
     /* The bell's dot. */
     unreadCount(playerId),
+    /* The founder's note, owed once to a new player. */
+    welcomeNotesFor(playerId),
   ]);
 
   /* The Following half of the server's list; Nearby draws the other
@@ -198,7 +212,12 @@ export default async function FeedPage({
   const shown = items.filter((item) => belongsToTab(item, "following"));
 
   return (
-    <Shell playerId={playerId} unread={unread} tour={tour === "post"}>
+    <Shell
+      playerId={playerId}
+      unread={unread}
+      tour={tour === "post"}
+      founderNote={welcome.founderNote}
+    >
       {/* Just posted: "Your Flare is up", then gone (posted-line.tsx). */}
       <Suspense fallback={null}>
         <PostedLine />
