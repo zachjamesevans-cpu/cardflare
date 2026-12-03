@@ -22,6 +22,13 @@ import { offerFailureMessage, selectionSummary } from "./offer-copy";
 import { CardRail, STRIP_TILE } from "./flare-deck-pager";
 import { OFFER_EMPTY_LINE, REMOVE_FROM_OFFER } from "./offer-message";
 import { QuantityBadge } from "./quantity-badge";
+import {
+  OwnBinderPicker,
+  PlusTile,
+  sendOfferExtras,
+  useOfferExtras,
+  type OfferTo,
+} from "./offer-plus";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
 import {
@@ -85,6 +92,7 @@ export function OfferReviewSheet({
   sendLabel = "Send offer",
   notePlaceholder = "A note, like where you will be (optional)",
   failure = offerErrorMessage,
+  to = null,
 }: {
   postId: string;
   posterName: string;
@@ -115,6 +123,12 @@ export function OfferReviewSheet({
   notePlaceholder?: string;
   /** A refusal, in words. `offerErrorMessage` when not given. */
   failure?: (caught: unknown) => string;
+  /**
+   * Whom the offer is to, for the row's "+" (2026-12-03): cards from
+   * your binders added to it go there too (offer-plus.tsx). No "+"
+   * without it.
+   */
+  to?: OfferTo | null;
 }) {
   const insets = useSafeAreaInsets();
   const [message, setMessage] = useState("");
@@ -125,7 +139,14 @@ export function OfferReviewSheet({
 
   const nameOf = (flareId: string) =>
     lines.find((line) => line.flareId === flareId)?.name ?? "one card";
-  const copies = lines.reduce((sum, line) => sum + line.quantity, 0);
+  /* The cards the "+" added from your binders. */
+  const more = useOfferExtras();
+  const [picking, setPicking] = useState(false);
+  const extras = more.extras;
+  const copies =
+    lines.reduce((sum, line) => sum + line.quantity, 0) +
+    extras.reduce((sum, card) => sum + card.quantity, 0);
+  const total = lines.length + extras.length;
 
   const submit = async () => {
     setError(null);
@@ -134,14 +155,24 @@ export function OfferReviewSheet({
       quantity: line.quantity,
     }));
     try {
-      const result = send
-        ? await send(items, message.trim())
-        : await offerItemsOnPost(postId, items, message.trim());
-      const refused = result.refused ?? [];
-      const offered = result.offered ?? items.length - refused.length;
-      if (offered === 0) {
-        setError(offerFailureMessage("nothing-left"));
-        return;
+      let offered = 0;
+      let refused: string[] = [];
+      if (items.length > 0) {
+        const result = send
+          ? await send(items, message.trim())
+          : await offerItemsOnPost(postId, items, message.trim());
+        refused = result.refused ?? [];
+        offered = result.offered ?? items.length - refused.length;
+        if (offered === 0) {
+          setError(offerFailureMessage("nothing-left"));
+          return;
+        }
+      }
+      /* Then the cards the "+" added, to the same person. */
+      if (to && extras.length > 0) {
+        await sendOfferExtras(to, extras);
+        offered += extras.length;
+        more.clear();
       }
       setOutcome(
         refused.length > 0
@@ -211,7 +242,7 @@ export function OfferReviewSheet({
                  * the full view, where the count is raised and a card is
                  * taken out.
                  */}
-                {lines.length > 0 ? (
+                {total > 0 || to ? (
                   <CardRail bleed={spacing(4)}>
                     {lines.map((line, index) => (
                       <View key={line.flareId} style={{ width: STRIP_TILE }}>
@@ -231,6 +262,24 @@ export function OfferReviewSheet({
                         />
                       </View>
                     ))}
+                    {extras.map((card, index) => (
+                      <View key={card.key} style={{ width: STRIP_TILE }}>
+                        <CardImage
+                          imageUrl={card.imageUrl}
+                          width={STRIP_TILE}
+                          name={card.name}
+                          cardNumber=""
+                          onTap={() => setViewing(lines.length + index)}
+                          onLongPress={() => setViewing(lines.length + index)}
+                        />
+                        <QuantityBadge
+                          quantity={card.quantity}
+                          size="md"
+                          style={{ position: "absolute", top: 4, left: 4 }}
+                        />
+                      </View>
+                    ))}
+                    {to ? <PlusTile width={STRIP_TILE} onPress={() => setPicking(true)} /> : null}
                   </CardRail>
                 ) : (
                   <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
@@ -239,17 +288,39 @@ export function OfferReviewSheet({
                 )}
                 {viewing !== null ? (
                   <OfferCardViewer
-                    cards={lines.map((line) => ({
-                      key: line.flareId,
-                      imageUrl: line.imageUrl ?? null,
-                      name: line.name,
-                      caption: printingLabel(line.printingLabel),
-                    }))}
+                    cards={[
+                      ...lines.map((line) => ({
+                        key: line.flareId,
+                        imageUrl: line.imageUrl ?? null,
+                        name: line.name,
+                        caption: printingLabel(line.printingLabel),
+                      })),
+                      ...extras.map((card) => ({
+                        key: card.key,
+                        imageUrl: card.imageUrl,
+                        name: card.name,
+                        caption: card.number,
+                      })),
+                    ]}
                     index={viewing}
                     onClose={() => setViewing(null)}
-                    onRemove={(flareId) => onChange(flareId, 0)}
+                    onRemove={(key) =>
+                      more.isPicked(key) ? more.remove(key) : onChange(key, 0)
+                    }
                     removeLabel={REMOVE_FROM_OFFER}
                     below={(flareId) => {
+                      const extra = extras.find((card) => card.key === flareId);
+                      if (extra) {
+                        return extra.max > 1 ? (
+                          <Stepper
+                            value={extra.quantity}
+                            min={1}
+                            max={extra.max}
+                            onChange={(value) => more.setQuantity(extra.key, value)}
+                            label={`copies of ${extra.name}`}
+                          />
+                        ) : null;
+                      }
                       const line = lines.find((entry) => entry.flareId === flareId);
                       if (!line || line.max <= 1) return null;
                       return (
@@ -266,11 +337,11 @@ export function OfferReviewSheet({
                 ) : null}
                 {/* "2 cards · 3 copies": no "selected", so it fits a
                     phone's width on one line. */}
-                {lines.length > 0 ? (
+                {total > 0 ? (
                   <Text
                     style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}
                   >
-                    {selectionSummary(lines.length, copies)}
+                    {selectionSummary(total, copies)}
                   </Text>
                 ) : null}
                 <Input
@@ -284,11 +355,11 @@ export function OfferReviewSheet({
                 <View style={{ flexDirection: "row", gap: spacing(2) }}>
                   {/* Dimmed while empty: the app's primary button does
                       not look disabled on its own. */}
-                  <View style={{ flex: 1, opacity: lines.length === 0 ? 0.4 : 1 }}>
+                  <View style={{ flex: 1, opacity: total === 0 ? 0.4 : 1 }}>
                     <AsyncButton
                       label={sendLabel}
                       pendingLabel="Sending…"
-                      disabled={lines.length === 0}
+                      disabled={total === 0}
                       onPress={submit}
                     />
                   </View>
@@ -306,6 +377,13 @@ export function OfferReviewSheet({
           </SwipeToClose>
         </Pressable>
       </KeyboardAvoidingView>
+      <OwnBinderPicker
+        visible={picking}
+        isPicked={more.isPicked}
+        onPick={more.toggle}
+        count={extras.length}
+        onClose={() => setPicking(false)}
+      />
     </Modal>
   );
 }

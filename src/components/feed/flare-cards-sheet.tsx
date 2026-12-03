@@ -283,6 +283,7 @@ export function FlareCardsSheet({
       {/* The sheet's own review, only when no post draws one. */}
       {offerable && !shared && (
         <OfferReview
+          to={{ kind: "post", id: postId }}
           open={review}
           onClose={() => setReview(false)}
           lines={lines}

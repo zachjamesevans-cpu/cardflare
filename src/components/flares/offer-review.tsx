@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,10 @@ import { Textarea } from "@/components/ui/controls";
 import { Stepper } from "@/components/ui/stepper";
 import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { OfferCardViewer } from "@/components/flares/offer-card-viewer";
+import { CardPickerSheet, type ChatPick } from "@/components/local/chat-cards";
+import { CHAT_CARDS_COPY, CHAT_CARDS_MAX } from "@/lib/local/chat-cards-copy";
+import { createOfferToAction } from "@/lib/trades/trade-offer-actions";
+import type { OfferTo } from "@/lib/trades/offer-to";
 import { OFFER_EMPTY_LINE } from "@/lib/local/offer-message";
 import { selectionSummary } from "@/lib/feed/offer-copy";
 import { MAX_OFFER_MESSAGE } from "@/lib/matching/schema";
@@ -101,6 +105,19 @@ export function useSelection(maxFor: (key: string) => number) {
   };
 }
 
+/*
+ * Whom an offer is to, for the row's "+" (2026-12-03). The founder, on
+ * this sheet: "the + button should also exist on this screen - like you
+ * should be able to add cards from your binders here to offer."
+ */
+export type { OfferTo } from "@/lib/trades/offer-to";
+
+/** A card the "+" added from your binders, as the server takes it. */
+export interface OfferExtra {
+  entryId: string;
+  quantity: number;
+}
+
 export function OfferReview({
   open,
   onClose,
@@ -113,6 +130,8 @@ export function OfferReview({
   notePlaceholder = "Where to find you, or what you would take for them",
   noteMax = MAX_OFFER_MESSAGE,
   closeOnSent = false,
+  to = null,
+  mergeExtras,
 }: {
   open: boolean;
   onClose: () => void;
@@ -135,13 +154,43 @@ export function OfferReview({
    * says what happened (a binder's offer, with its way into the chat).
    */
   closeOnSent?: boolean;
+  /**
+   * Whom the offer is to: with it, the row ends in a "+" that adds cards
+   * from your binders (every one, private included), sent to them as a
+   * two-sided offer after this one lands. The app's offer-plus.tsx.
+   */
+  to?: OfferTo | null;
+  /**
+   * When the caller's own send can carry the extra cards (a binder's
+   * trade offer takes a "You give"), it is handed them here, just
+   * before `onSubmit`, instead of their going as an offer of their own.
+   */
+  mergeExtras?: (extras: OfferExtra[]) => void;
 }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ offered: number; refused: string[] } | null>(null);
   const [pending, start] = useTransition();
 
-  const copies = lines.reduce((sum, line) => sum + line.quantity, 0);
+  /* The cards the "+" added from your binders. */
+  const [extras, setExtras] = useState<ChatPick[]>([]);
+  const [picking, setPicking] = useState(false);
+  const toggleExtra = (pick: ChatPick) =>
+    setExtras((current) =>
+      current.some((card) => card.key === pick.key)
+        ? current.filter((card) => card.key !== pick.key)
+        : current.length >= CHAT_CARDS_MAX || !pick.entryId
+          ? current
+          : [...current, { ...pick, quantity: 1 }],
+    );
+  const extraLines = (): OfferExtra[] =>
+    extras.flatMap((card) =>
+      card.entryId ? [{ entryId: card.entryId, quantity: card.quantity }] : [],
+    );
+  const total = lines.length + extras.length;
+  const copies =
+    lines.reduce((sum, line) => sum + line.quantity, 0) +
+    extras.reduce((sum, card) => sum + card.quantity, 0);
   const refusedNames = (keys: string[]) =>
     keys
       .map((key) => lines.find((line) => line.key === key)?.name)
@@ -160,10 +209,31 @@ export function OfferReview({
   };
 
   const send = () => {
-    if (pending || lines.length === 0) return;
+    if (pending || total === 0) return;
     setError(null);
     start(async () => {
-      const outcome = await onSubmit(message);
+      const merging = Boolean(mergeExtras);
+      mergeExtras?.(extraLines());
+      const outcome =
+        lines.length > 0
+          ? await onSubmit(message)
+          : ({ ok: true, offered: 0, refused: [] } as OfferOutcome);
+      /* Then the cards the "+" added, to the same person, unless the
+         caller's own send carried them. */
+      if (outcome.ok && !merging && to && extras.length > 0) {
+        const added = await createOfferToAction(to, {
+          give: extraLines(),
+          note: null,
+        });
+        if (!added.ok) {
+          setError(added.message);
+          return;
+        }
+      }
+      if (outcome.ok) {
+        outcome.offered = (outcome.offered ?? lines.length) + extras.length;
+        setExtras([]);
+      }
       if (!outcome.ok) {
         const names = refusedNames(outcome.refused);
         setError(
@@ -195,15 +265,15 @@ export function OfferReview({
           </Button>
         ) : (
           <div className="flex flex-col gap-2">
-            {lines.length > 0 && (
+            {total > 0 && (
               <p className="text-xs text-text-muted tabular-nums">
-                {selectionSummary(lines.length, copies)}
+                {selectionSummary(total, copies)}
               </p>
             )}
             <Button
               type="button"
               onClick={send}
-              disabled={pending || lines.length === 0}
+              disabled={pending || total === 0}
               className="w-full"
             >
               {pending ? "Sending…" : sendLabel}
@@ -239,7 +309,7 @@ export function OfferReview({
            * the cards; a click opens the full view, where the count is
            * raised and a card is taken out. The app draws the same row.
            */}
-          {lines.length > 0 ? (
+          {total > 0 || to ? (
             <div className="-mx-4 flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 [&::-webkit-scrollbar]:hidden">
               {lines.map((line, index) => (
                 <button
@@ -268,22 +338,95 @@ export function OfferReview({
                   />
                 </button>
               ))}
+              {extras.map((card, index) => (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => setViewing(lines.length + index)}
+                  aria-label={`View ${card.name}`}
+                  className="relative w-24 shrink-0 cursor-pointer snap-start overflow-hidden rounded-[6px] border border-border bg-elevated transition-transform hover:ring-2 hover:ring-accent/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-95"
+                >
+                  <span className="block aspect-[63/88] w-full">
+                    {card.imageUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={card.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="size-full object-contain"
+                      />
+                    )}
+                  </span>
+                  <QuantityBadge
+                    quantity={card.quantity}
+                    size="md"
+                    className="absolute top-1 left-1"
+                  />
+                </button>
+              ))}
+              {/* The "+": cards from your binders, added to this offer. */}
+              {to && (
+                <button
+                  type="button"
+                  onClick={() => setPicking(true)}
+                  aria-label={CHAT_CARDS_COPY.addFromBinders}
+                  className="flex aspect-[63/88] w-24 shrink-0 cursor-pointer snap-start items-center justify-center rounded-[6px] border-[1.5px] border-dashed border-border-strong bg-elevated text-accent transition-transform hover:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-95"
+                >
+                  <Plus className="size-7" aria-hidden="true" />
+                </button>
+              )}
             </div>
           ) : (
             <p className="text-sm text-text-secondary">{OFFER_EMPTY_LINE}</p>
           )}
           {viewing !== null && (
             <OfferCardViewer
-              cards={lines.map((line) => ({
-                key: line.key,
-                imageUrl: line.imageUrl,
-                name: line.name,
-                caption: line.printingLabel ?? "Any printing",
-              }))}
+              cards={[
+                ...lines.map((line) => ({
+                  key: line.key,
+                  imageUrl: line.imageUrl,
+                  name: line.name,
+                  caption: line.printingLabel ?? "Any printing",
+                })),
+                ...extras.map((card) => ({
+                  key: card.key,
+                  imageUrl: card.imageUrl,
+                  name: card.name,
+                  caption: card.printingLabel ?? card.number,
+                })),
+              ]}
               index={viewing}
               onClose={closeViewer}
-              onRemove={onRemove}
+              onRemove={(key) =>
+                extras.some((card) => card.key === key)
+                  ? setExtras((current) => current.filter((card) => card.key !== key))
+                  : onRemove(key)
+              }
               below={(key) => {
+                const extra = extras.find((card) => card.key === key);
+                if (extra) {
+                  return extra.max > 1 ? (
+                    <Stepper
+                      value={extra.quantity}
+                      min={1}
+                      max={extra.max}
+                      label={`copies of ${extra.name}`}
+                      onChange={(value) =>
+                        setExtras((current) =>
+                          current.map((card) =>
+                            card.key === key
+                              ? {
+                                  ...card,
+                                  quantity: Math.max(1, Math.min(card.max, value)),
+                                }
+                              : card,
+                          ),
+                        )
+                      }
+                    />
+                  ) : null;
+                }
                 const line = lines.find((entry) => entry.key === key);
                 if (!line || line.max <= 1) return null;
                 return (
@@ -317,6 +460,25 @@ export function OfferReview({
             </p>
           )}
         </div>
+      )}
+      {to && (
+        <CardPickerSheet
+          open={picking}
+          onClose={() => setPicking(false)}
+          title={CHAT_CARDS_COPY.yourBinders}
+          sources={["yours"]}
+          initial="yours"
+          otherPlayerId={null}
+          picks={extras}
+          onToggle={toggleExtra}
+          footer={
+            <Button type="button" onClick={() => setPicking(false)} className="w-full">
+              {extras.length > 0
+                ? `${CHAT_CARDS_COPY.done} (${extras.length})`
+                : CHAT_CARDS_COPY.done}
+            </Button>
+          }
+        />
       )}
     </Sheet>
   );

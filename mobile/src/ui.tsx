@@ -1705,6 +1705,9 @@ export function CardImage({
         {reviewing && door ? (
           <OfferReviewSheet
             postId={door.postId}
+            /* The "+" adds cards from your binders: to the poster, or the
+               binder's owner (offer-plus.tsx). */
+            to={{ kind: door.verb === "want" ? "binder" : "post", id: door.postId }}
             posterName={door.posterName}
             lines={Object.entries(picks).map(([flareId, quantity]) => ({
               flareId,

@@ -175,7 +175,7 @@ describe("the Flare stack is unchanged", () => {
   it("still sends a Feed offer the way it did", () => {
     expect(postActions).toContain("const build = useOfferBuild(post.postId, cards);");
     expect(postActions).toMatch(
-      /<OfferReview\s+open=\{build\.reviewOpen\}\s+onClose=\{build\.closeReview\}\s+lines=\{build\.lines\}\s+onQuantity=\{build\.setQuantity\}\s+onRemove=\{build\.remove\}\s+onSubmit=\{build\.submit\}\s+onSent=\{build\.clear\}\s+\/>/,
+      /<OfferReview\s+open=\{build\.reviewOpen\}\s+onClose=\{build\.closeReview\}\s+lines=\{build\.lines\}\s+onQuantity=\{build\.setQuantity\}\s+onRemove=\{build\.remove\}\s+onSubmit=\{build\.submit\}\s+onSent=\{build\.clear\}\s+to=\{\{ kind: \"post\", id: post\.postId \}\}\s+\/>/,
     );
     /* The hook's own send is used only when given one. */
     expect(zoom).toContain("if (send) return send(lines, message);");

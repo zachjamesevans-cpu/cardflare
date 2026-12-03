@@ -1669,6 +1669,7 @@ export function CardImageZoom({
           onRemove={local.remove}
           onSubmit={local.submit}
           onSent={local.clear}
+          to={{ kind: "post", id: feedPostId }}
         />
       )}
     </>

@@ -11,6 +11,7 @@ import { offerLineInput } from "@/lib/trades/offer-lines";
 import {
   answerOffer,
   createOffer,
+  createOfferTo,
   createThreadOffer,
   type OfferFailure,
   type OfferView,
@@ -65,6 +66,7 @@ export async function createTradeOfferAction(
       items: z.array(line).min(1).max(30),
       note: z.string().max(500).nullable().optional(),
       attachBinderIds: z.array(z.guid()).max(10).optional(),
+      give: z.array(line).max(30).optional(),
     })
     .safeParse(input);
   const id = z.guid().safeParse(binderId);
@@ -85,6 +87,7 @@ export async function createTradeOfferAction(
     attachBinderIds: attach,
     note: parsed.data.note ?? null,
     nightId: night?.success ? night.data : null,
+    give: parsed.data.give ?? [],
   });
   if (!result.ok) return { ok: false, message: MESSAGES[result.reason] };
   revalidatePath("/local");
@@ -158,4 +161,40 @@ export async function createThreadOfferAction(
     threadId: result.threadId,
     message: `Sent to ${result.otherName}`,
   };
+}
+
+/**
+ * The cards an offer sheet's "+" added from your binders (2026-12-03),
+ * to whoever the sheet is about. "You give" is checked on the server
+ * as every offer's is: your own binders only.
+ */
+export async function createOfferToAction(
+  to: unknown,
+  input: unknown,
+): Promise<{ ok: true; threadId: string } | { ok: false; message: string }> {
+  const account = await accountIdentity(await getViewer());
+  if (!account) return { ok: false, message: "Sign in to make an offer." };
+  const whom = z
+    .object({
+      kind: z.enum(["post", "binder", "hunt", "player"]),
+      id: z.guid(),
+    })
+    .safeParse(to);
+  const parsed = z
+    .object({
+      give: z.array(line).min(1).max(30),
+      note: z.string().max(500).nullable().optional(),
+    })
+    .safeParse(input);
+  if (!whom.success || !parsed.success) return { ok: false, message: MESSAGES.empty };
+  const result = await createOfferTo({
+    viewerId: account.playerId,
+    to: whom.data,
+    give: parsed.data.give,
+    get: [],
+    note: parsed.data.note ?? null,
+  });
+  if (!result.ok) return { ok: false, message: MESSAGES[result.reason] };
+  revalidatePath("/local");
+  return { ok: true, threadId: result.threadId };
 }

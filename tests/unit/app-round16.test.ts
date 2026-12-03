@@ -201,15 +201,17 @@ describe("the review has a stepper and a Remove on every line", () => {
      one line saying why (offer-message.test.ts holds the words). */
   it("removes a card from its full view and stays up when empty", () => {
     expect(src.review).toContain("<OfferCardViewer");
-    expect(src.review).toContain("onRemove={(flareId) => onChange(flareId, 0)}");
+    expect(src.review).toContain(
+      "more.isPicked(key) ? more.remove(key) : onChange(key, 0)",
+    );
     expect(src.review).toContain("removeLabel={REMOVE_FROM_OFFER}");
     expect(src.review).toContain("{OFFER_EMPTY_LINE}");
-    expect(src.review).toContain("disabled={lines.length === 0}");
+    expect(src.review).toContain("disabled={total === 0}");
     expect(src.review).not.toContain("if (lines.length === 1) (onBack ?? onClose)();");
   });
 
   it("sums up as N cards · M copies", () => {
-    expect(src.review).toContain("{selectionSummary(lines.length, copies)}");
+    expect(src.review).toContain("{selectionSummary(total, copies)}");
     expect(src.review).not.toContain("copiesLabel(line.quantity)");
   });
 

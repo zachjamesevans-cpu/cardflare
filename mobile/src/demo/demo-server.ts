@@ -41,6 +41,7 @@ import {
   demoOffersFor,
   demoTheirBinder,
   demoTheirBinderSummaries,
+  demoBinderOwner,
   demoOfferCards,
   demoReactToShare,
   type DemoWantedCard,
@@ -49,7 +50,7 @@ import {
   demoPrivateBinderSummary,
   type DemoPicked,
 } from "./demo-offers";
-import { chatPick, lineOf, type PickedCard } from "../chat-pick";
+import { chatPick, faceOf, lineOf, type PickedCard } from "../chat-pick";
 import { sharedCardsBody } from "../offer-message";
 import { PEOPLE } from "./demo-people";
 import {
@@ -89,6 +90,8 @@ import {
   demoLike,
   demoMarkRead,
   demoRememberPlayer,
+  demoEnsureThread,
+  demoPerson,
   demoTradeHistory,
   type DemoContact,
   demoNotifications,
@@ -1001,12 +1004,41 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       }),
     };
   }
+  /* An offer sheet's "+" (offer-plus.tsx): cards of yours, to whoever
+     the sheet is about, as a two-sided offer in your chat with them. */
+  if (route === "/api/v1/offers" && input.to && typeof input.to === "object") {
+    const to = input.to as { kind: string; id: string };
+    const person: DemoContact | null =
+      to.kind === "post"
+        ? (postOf(to.id)?.author ?? null)
+        : to.kind === "hunt"
+          ? (() => {
+              const hunt = huntOf(to.id);
+              return hunt
+                ? { playerId: hunt.playerId, displayName: hunt.ownerName, avatarUrl: hunt.avatarUrl }
+                : null;
+            })()
+          : to.kind === "binder"
+            ? demoPerson(demoBinderOwner(to.id) ?? "")
+            : demoPerson(to.id);
+    if (!person) return { value: { ok: false } };
+    const threadId = demoEnsureThread(person);
+    return {
+      value: demoCreateThreadOffer({
+        threadId,
+        give: facedLines(input.give),
+        get: [],
+        note: (input.note as string | null) ?? null,
+      }),
+    };
+  }
   if (route === "/api/v1/offers") {
     return {
       value: demoCreateOffer({
         binderId: String(input.binderId ?? ""),
         items: (input.items as { entryId: string; quantity: number }[]) ?? [],
         note: (input.note as string | null) ?? null,
+        give: facedLines(input.give),
       }),
     };
   }
@@ -1397,4 +1429,22 @@ function huntOf(huntId: string): SeenHunt | null {
     };
   }
   return seenHunts.get(huntId) ?? null;
+}
+
+/** Lines sent from an offer sheet's "+", with the faces the sheet noted. */
+function facedLines(raw: unknown): DemoPicked[] {
+  const lines = Array.isArray(raw) ? (raw as { entryId?: string; quantity: number }[]) : [];
+  return lines.flatMap((line) => {
+    const face = line.entryId ? faceOf(line.entryId) : null;
+    if (!face || !line.entryId) return [];
+    return [
+      {
+        line: { entryId: line.entryId, quantity: line.quantity },
+        cardId: face.cardId,
+        name: face.name,
+        number: face.number,
+        imageUrl: face.imageUrl,
+      },
+    ];
+  });
 }

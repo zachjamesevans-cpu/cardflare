@@ -5738,6 +5738,23 @@ export const createThreadOffer = (input: {
     input,
   );
 
+/**
+ * The extra cards an offer sheet's "+" added from your binders
+ * (2026-12-03), to whoever the sheet is about: a Flare's post, a binder
+ * or a hunt. A two-sided offer in your conversation with them, "You
+ * give" checked on the server like every offer's.
+ */
+export const createOfferTo = (input: {
+  to: { kind: "post" | "binder" | "hunt" | "player"; id: string };
+  give: TradeOfferLine[];
+  note: string | null;
+}) =>
+  call<{ ok: true; offerId: string; threadId: string; otherName: string }>(
+    "POST",
+    "/api/v1/offers",
+    { ...input, get: [] },
+  );
+
 /** "Send to chat": the picked cards as one message (2026-12-03). */
 export const shareCardsInChat = (
   threadId: string,
@@ -5756,6 +5773,8 @@ export const createTradeOffer = (input: {
   attachBinderIds: string[];
   note: string | null;
   nightId: string | null;
+  /** Cards of yours from the sheet's "+": your binders only (2026-12-03). */
+  give?: TradeOfferLine[];
 }) =>
   call<{ ok: true; offerId: string; threadId: string; ownerName: string }>(
     "POST",

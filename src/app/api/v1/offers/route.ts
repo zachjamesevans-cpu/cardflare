@@ -4,7 +4,11 @@ import { absoluteImageUrls } from "@/lib/api/absolute";
 import { apiPlayer, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
 import { offerLineInput } from "@/lib/trades/offer-lines";
-import { createOffer, createThreadOffer } from "@/lib/trades/trade-offers";
+import {
+  createOffer,
+  createOfferTo,
+  createThreadOffer,
+} from "@/lib/trades/trade-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +23,8 @@ const body = z.object({
   binderId: z.guid(),
   items: z.array(line).min(1).max(30),
   attachBinderIds: z.array(z.guid()).max(10).default([]),
+  /* Cards of yours from the sheet's "+" (2026-12-03): your binders only. */
+  give: z.array(offerLineInput).max(30).optional(),
   note: z.string().max(500).nullable().optional(),
   nightId: z.guid().nullable().optional(),
 });
@@ -30,6 +36,20 @@ const body = z.object({
  */
 const sided = z.object({
   threadId: z.guid(),
+  give: z.array(offerLineInput).max(30),
+  get: z.array(offerLineInput).max(30),
+  note: z.string().max(500).nullable().optional(),
+});
+
+/*
+ * Or (2026-12-03) the extra cards an offer sheet's "+" added from your
+ * binders, to whoever the sheet is about: a post, a binder or a hunt.
+ */
+const toWhom = z.object({
+  to: z.object({
+    kind: z.enum(["post", "binder", "hunt", "player"]),
+    id: z.string().min(1).max(80),
+  }),
   give: z.array(offerLineInput).max(30),
   get: z.array(offerLineInput).max(30),
   note: z.string().max(500).nullable().optional(),
@@ -48,6 +68,23 @@ export async function POST(request: Request): Promise<Response> {
   const player = await apiPlayer(request);
   if (!player) return unauthorized();
   const payload = await readJsonPayload(request);
+  const extra = toWhom.safeParse(payload);
+  if (extra.success) {
+    const result = await createOfferTo({
+      viewerId: player.playerId,
+      to: extra.data.to,
+      give: extra.data.give,
+      get: extra.data.get,
+      note: extra.data.note ?? null,
+    });
+    if (!result.ok) {
+      return Response.json(
+        { error: result.reason },
+        { status: STATUS[result.reason] ?? 400 },
+      );
+    }
+    return Response.json(result);
+  }
   const fromThread = sided.safeParse(payload);
   if (fromThread.success) {
     const result = await createThreadOffer({
@@ -74,6 +111,7 @@ export async function POST(request: Request): Promise<Response> {
     attachBinderIds: parsed.data.attachBinderIds,
     note: parsed.data.note ?? null,
     nightId: parsed.data.nightId ?? null,
+    give: parsed.data.give ?? [],
   });
   if (!result.ok) {
     return Response.json(

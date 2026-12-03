@@ -149,6 +149,7 @@ export function PostOffer({
           onRemove={build.remove}
           onSubmit={build.submit}
           onSent={build.clear}
+          to={{ kind: "post", id: post.postId }}
         />
       )}
     </OfferPicksContext.Provider>

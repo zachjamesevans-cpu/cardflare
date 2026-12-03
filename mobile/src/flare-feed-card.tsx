@@ -611,6 +611,7 @@ export function FlareFeedCard({
       {reviewing ? (
         <OfferReviewSheet
           postId={post.postId}
+          to={{ kind: "post", id: post.postId }}
           posterName={post.posterName ?? item.displayName}
           lines={Object.entries(picks).map(([flareId, quantity]) => {
             const card = cards.find((entry) => entry.flareId === flareId);

@@ -193,3 +193,17 @@ export function lineOf(card: PickedCard): TradeOfferLine {
     ? { entryId: card.entryId, quantity: card.quantity }
     : { cardId: card.cardId, printingId: card.printingId, quantity: card.quantity };
 }
+
+/* The faces of cards sent by key, for demo mode, which has no server
+   to read a binder entry's name and art from (demo-server.ts). */
+const faces = new Map<string, PickedCard>();
+
+/** Remembers how these cards look, by entry: demo mode draws them. */
+export function noteFaces(cards: readonly PickedCard[]): void {
+  for (const card of cards) faces.set(card.entryId ?? card.key, card);
+}
+
+/** A card remembered by `noteFaces`, by its entry or key. */
+export function faceOf(key: string): PickedCard | null {
+  return faces.get(key) ?? null;
+}

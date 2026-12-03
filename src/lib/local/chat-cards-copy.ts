@@ -37,6 +37,8 @@ export const CHAT_CARDS_COPY = {
   /** The tray's button when the picker is filling one side of an offer. */
   done: "Done",
   clear: "Clear",
+  /** An offer sheet's "+" tile, for a screen reader (2026-12-03). */
+  addFromBinders: "Add cards from your binders",
   /** Said when a catalogue card cannot be given. */
   catalogueNote: "Cards from search can be talked about or asked for.",
 } as const;

@@ -157,6 +157,7 @@ export function FlareCardsSheet({
     return (
       <OfferReviewSheet
         postId={open.postId}
+        to={{ kind: "post", id: open.postId }}
         posterName={open.posterName}
         lines={chosen.map((card) => ({
           flareId: card.flareId ?? "",

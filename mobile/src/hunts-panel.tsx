@@ -25,6 +25,8 @@ import { huntRowLine } from "./hunt-copy";
 import { HUNT_EXPLAINER, HuntSheet, type HuntSheetMode } from "./hunt-sheet";
 import { reviewLabel, selectionSummary } from "./offer-copy";
 import { RemoteImage } from "./remote-image";
+import { OwnBinderPicker, PlusTile, sendOfferExtras, useOfferExtras } from "./offer-plus";
+import { REMOVE_FROM_OFFER } from "./offer-message";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
 import {
@@ -35,6 +37,7 @@ import {
   ErrorLine,
   Input,
   Muted,
+  OfferCardViewer,
   Tap,
   Title,
 } from "./ui";
@@ -553,11 +556,17 @@ export function HuntOfferReview({
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const copies = items.reduce((sum, item) => sum + item.quantity, 0);
+  /* The cards the "+" added from your binders (offer-plus.tsx). */
+  const more = useOfferExtras();
+  const [picking, setPicking] = useState(false);
+  const [viewingExtra, setViewingExtra] = useState<number | null>(null);
+  const copies =
+    items.reduce((sum, item) => sum + item.quantity, 0) +
+    more.extras.reduce((sum, card) => sum + card.quantity, 0);
 
   const remove = (requestId: string) => {
     onChange(requestId, 0);
-    if (items.length === 1) onClose();
+    if (items.length === 1 && more.extras.length === 0) onClose();
   };
 
   const send = async () => {
@@ -585,6 +594,16 @@ export function HuntOfferReview({
     if (!outcome.ok) {
       setError(outcome.message);
       return;
+    }
+    /* Then the cards the "+" added, to the hunt's owner. */
+    if (hunt.id && more.extras.length > 0) {
+      try {
+        await sendOfferExtras({ kind: "hunt", id: hunt.id }, more.extras);
+        more.clear();
+      } catch (caught) {
+        setError(serverMessage(caught) ?? `That did not send. ${friendlyError(caught)}`);
+        return;
+      }
     }
     setMessage("");
     onSent(huntOfferSentLine(outcome, ownerName));
@@ -713,8 +732,29 @@ export function HuntOfferReview({
                 );
               })}
             </ScrollView>
+            {/* The "+": cards from your binders, added to the offer. */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: spacing(2) }}
+            >
+              {more.extras.map((card, index) => (
+                <Tap
+                  key={card.key}
+                  onPress={() => setViewingExtra(index)}
+                  accessibilityLabel={card.name}
+                >
+                  <RemoteImage
+                    uri={card.imageUrl}
+                    style={{ width: 64, aspectRatio: 63 / 88, borderRadius: 6 }}
+                  />
+                </Tap>
+              ))}
+              <PlusTile width={64} onPress={() => setPicking(true)} />
+            </ScrollView>
             <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-              {selectionSummary(items.length, copies)}
+              {selectionSummary(items.length + more.extras.length, copies)}
             </Text>
             <Input
               value={message}
@@ -740,6 +780,27 @@ export function HuntOfferReview({
           </View>
         </View>
       </KeyboardAvoidingView>
+      {viewingExtra !== null && more.extras.length > 0 ? (
+        <OfferCardViewer
+          cards={more.extras.map((card) => ({
+            key: card.key,
+            imageUrl: card.imageUrl,
+            name: card.name,
+            caption: card.number,
+          }))}
+          index={viewingExtra}
+          onClose={() => setViewingExtra(null)}
+          onRemove={(key) => more.remove(key)}
+          removeLabel={REMOVE_FROM_OFFER}
+        />
+      ) : null}
+      <OwnBinderPicker
+        visible={picking}
+        isPicked={more.isPicked}
+        onPick={more.toggle}
+        count={more.extras.length}
+        onClose={() => setPicking(false)}
+      />
     </Modal>
   );
 }

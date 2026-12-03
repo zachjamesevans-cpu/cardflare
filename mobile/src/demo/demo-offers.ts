@@ -319,10 +319,17 @@ export function demoIsOfferBinder(binderId: string): boolean {
   return binderOf(binderId) !== null;
 }
 
+/** Whose a demo binder is, for an offer sheet's "+" (offer-plus.tsx). */
+export function demoBinderOwner(binderId: string): string | null {
+  return binderOf(binderId)?.playerId ?? null;
+}
+
 export function demoCreateOffer(input: {
   binderId: string;
   items: TradeOfferLine[];
   note: string | null;
+  /** Cards of yours from the sheet's "+", with their faces. */
+  give?: DemoPicked[];
 }): { ok: true; offerId: string; threadId: string; ownerName: string } {
   const found = binderOf(input.binderId);
   const person = (found && demoPerson(found.playerId)) || contactOf(PEOPLE.maya);
@@ -330,6 +337,7 @@ export function demoCreateOffer(input: {
   const threadId = demoEnsureThread(person);
   const id = nextOfferId();
   const youGet = pick(input.items, theirs);
+  const youGive = (input.give ?? []).map((card) => asCard(card, "yours"));
   const view: TradeOfferView = {
     id,
     threadId,
@@ -340,17 +348,26 @@ export function demoCreateOffer(input: {
     updatedAt: new Date().toISOString(),
     them: person,
     youGet,
-    youGive: [],
+    youGive,
     theirBinders: theirs,
     yourBinders: yourBinders(),
   };
   offers.set(id, { view });
-  /* As the server writes it: the cards are theirs, you give nothing yet. */
+  /* As the server writes it: what you give first; none, and the cards
+     are all theirs. */
   demoSend(
     threadId,
-    offerLine("sent", "You", youGet.map((card) => card.name), input.note),
-    messageCards(youGet),
-    0,
+    youGive.length > 0
+      ? sidedOfferLine(
+          "sent",
+          "You",
+          youGive.map((card) => card.name),
+          youGet.map((card) => card.name),
+          input.note,
+        )
+      : offerLine("sent", "You", youGet.map((card) => card.name), input.note),
+    messageCards([...youGive, ...youGet]),
+    youGive.length,
   );
   scheduleReaction(id);
   return { ok: true, offerId: id, threadId, ownerName: person.displayName };

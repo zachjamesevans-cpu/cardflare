@@ -298,7 +298,7 @@ describe("the review has a stepper and a Remove on every line", () => {
      an emptied review stays up with Send off and a line saying why. */
   it("removes a card from its full view and stays up when empty, on both", () => {
     expect(WEB.review).toContain("<OfferCardViewer");
-    expect(WEB.review).toContain("onRemove={onRemove}");
+    expect(WEB.review).toContain(": onRemove(key)");
     expect(WEB.review).toContain("{OFFER_EMPTY_LINE}");
     expect(WEB.review).not.toContain("if (lines.length === 1) close();");
     expect(APP.review).toContain("<OfferCardViewer");
@@ -306,8 +306,8 @@ describe("the review has a stepper and a Remove on every line", () => {
   });
 
   it("sums up as N cards · M copies, on both", () => {
-    expect(WEB.review).toContain("{selectionSummary(lines.length, copies)}");
-    expect(APP.review).toContain("selectionSummary(lines.length, copies)");
+    expect(WEB.review).toContain("{selectionSummary(total, copies)}");
+    expect(APP.review).toContain("selectionSummary(total, copies)");
     expect(WEB.sheet).toContain("selectionSummary(selection.count, selection.copies)");
     expect(WEB.hunt).toContain("{selectionSummary(cards, copies)}");
     expect(APP.hunt).toContain("selectionSummary(cards, copies)");
