@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   FOUNDER_NOTE_BODY,
   FOUNDER_NOTE_GO,
-  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_ROLE,
   FOUNDER_NOTE_SIGN,
   FOUNDER_NOTE_TITLE,
@@ -133,9 +132,6 @@ export function FounderNote({ onClose }: { onClose: () => void }) {
       </span>
       <h2 className="text-2xl font-bold">{FOUNDER_NOTE_TITLE}</h2>
       <div className="flex flex-col gap-3 text-left">
-        <p className="text-[1.05rem] leading-relaxed font-semibold text-text-primary">
-          {FOUNDER_NOTE_LEAD}
-        </p>
         <p className="leading-relaxed text-text-secondary">
           {FOUNDER_NOTE_BODY}{" "}
           <Heart

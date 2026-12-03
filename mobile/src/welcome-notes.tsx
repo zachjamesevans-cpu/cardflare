@@ -21,7 +21,6 @@ import { FloatBackdrop } from "./float-backdrop";
 import {
   FOUNDER_NOTE_BODY,
   FOUNDER_NOTE_GO,
-  FOUNDER_NOTE_LEAD,
   FOUNDER_NOTE_ROLE,
   FOUNDER_NOTE_SIGN,
   FOUNDER_NOTE_TITLE,
@@ -278,9 +277,6 @@ export function FounderNote({ visible, onClose }: { visible: boolean; onClose: (
       </Text>
       <ScrollView style={{ alignSelf: "stretch", flexGrow: 0 }}>
         <View style={{ gap: spacing(3) }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "600", lineHeight: 25 }}>
-            {FOUNDER_NOTE_LEAD}
-          </Text>
           <Text style={{ color: colors.textSecondary, fontSize: 16, lineHeight: 25 }}>
             {FOUNDER_NOTE_BODY}
             {/* Text presentation, so it takes the brand green rather than
