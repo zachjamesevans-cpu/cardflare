@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import {
@@ -31,6 +30,7 @@ import { Intro } from "../intro";
 import { WHERE_BODY, WHERE_SKIP, WHERE_TITLE, introGame } from "../intro-copy";
 import { NearbyLocationAsk } from "../nearby-location-ask";
 import { SignInScreen } from "./sign-in";
+import { WelcomeWall } from "../welcome-wall";
 import {
   AsyncButton,
   Body,
@@ -111,8 +111,9 @@ type Step = "splash" | "account" | "games" | "where" | "intro" | "signin";
  * How a welcome ended: "post" from the intro's last button (open the
  * composer), "look" from its quieter one or Skip (the Feed, with the +
  * pointed at), "binder" from the link beside it (your binders, to add
- * the first one), "scan" from the splash's guest door (the scanner, no
- * account), or nothing - signed in, where no intro is shown.
+ * the first one), "scan" (the scanner, no account - the splash's guest
+ * door used to end this way; nothing on the splash does now, and App.tsx
+ * still honours it), or nothing - signed in, where no intro is shown.
  */
 export type WelcomeEnd = "post" | "look" | "binder" | "scan" | undefined;
 
@@ -154,12 +155,12 @@ export function WelcomeScreen({
     /* The launch screen's green-grey under every step, so the first run
        is one surface from the launch screen to the intro. */
     <View style={{ flex: 1, backgroundColor: LAUNCH_BACKGROUND }}>
+      {/* The wall of cards behind every step up to the intro, mounted
+          once so it never restarts: sharp behind the splash, blurred
+          and still drifting behind each form (welcome-wall.tsx). */}
+      {step !== "intro" && <WelcomeWall blurred={step !== "splash"} />}
       {step === "splash" && (
-        <Splash
-          onCreate={() => setStep("account")}
-          onSignIn={() => setStep("signin")}
-          onScan={() => done("scan")}
-        />
+        <Splash onCreate={() => setStep("account")} onSignIn={() => setStep("signin")} />
       )}
       {step === "account" && (
         <StepShell
@@ -236,33 +237,23 @@ export function WelcomeScreen({
  * for collectors, not marketplaces". "I already have an account" is a
  * link under the one button rather than a second button.
  *
- * "At a store? Scan the code" replaced "Browse without an account". The
- * guest door is for a player at a store joining a room without signing
- * up - PRODUCT.md's front door - and "browse" read like a skip that led
- * to a Feed a guest can do little with. It ends the welcome straight on
- * the scanner (welcome end "scan").
+ * The guest door under the buttons is gone too. The founder
+ * (2026-12-02): "delete the 'at a store, scan the code' text. it's
+ * redundant now".
  *
- * On the launch screen's green-grey, the founder's "trademark dark
- * green/gray", so the hand-over from the launch screen does not change.
- * The mark does not move: the launch path loads no Skia and no
- * Reanimated, and the founder cut both the glow and the pulse.
+ * Over the wall of cards (welcome-wall.tsx), which WelcomeScreen draws
+ * behind every step: the founder, "i want it to look instantly pretty
+ * the second people open the app." The mark itself does not move: the
+ * launch path loads no Skia and no Reanimated, and the founder cut both
+ * the glow and the pulse.
  */
-function Splash({
-  onCreate,
-  onSignIn,
-  onScan,
-}: {
-  onCreate: () => void;
-  onSignIn: () => void;
-  onScan: () => void;
-}) {
+function Splash({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => void }) {
   const insets = useSafeAreaInsets();
 
   return (
     <View
       style={{
         flex: 1,
-        backgroundColor: LAUNCH_BACKGROUND,
         paddingHorizontal: spacing(6),
         paddingTop: insets.top,
         paddingBottom: insets.bottom + spacing(6),
@@ -314,8 +305,12 @@ function Splash({
           style={{
             color: colors.textPrimary,
             fontSize: 17,
-            fontWeight: "500",
+            fontWeight: "600",
             textAlign: "center",
+            /* Over moving art: a soft shadow keeps it legible. */
+            textShadowColor: "rgba(0,0,0,0.8)",
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 8,
           }}
         >
           Find your cards. Trade in person.
@@ -338,23 +333,6 @@ function Splash({
             Sign in
           </Text>
         </Text>
-        <Tap
-          onPress={onScan}
-          hitSlop={8}
-          accessibilityLabel="At a store? Scan the code"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: spacing(1.5),
-            paddingVertical: spacing(2),
-          }}
-        >
-          <Ionicons name="qr-code-outline" size={16} color={colors.textMuted} />
-          <Text style={{ color: colors.textMuted, fontSize: 14, fontWeight: "600" }}>
-            At a store? Scan the code
-          </Text>
-        </Tap>
       </View>
     </View>
   );

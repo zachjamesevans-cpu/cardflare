@@ -88,6 +88,7 @@ import { ShopScreen } from "./src/screens/shop";
 import { ProScreen } from "./src/screens/pro";
 import { SignInScreen } from "./src/screens/sign-in";
 import { WelcomeScreen, forgetWelcome, hasSeenWelcome } from "./src/screens/welcome";
+import { preloadWelcomeWall } from "./src/welcome-wall";
 import { onSignedOut, storedAccessToken } from "./src/api";
 import { startProSync } from "./src/pro";
 import { startCosmeticSync } from "./src/cosmetic-iap";
@@ -979,6 +980,20 @@ function AppGates() {
     void (async () => {
       const [seen, token] = await Promise.all([hasSeenWelcome(), storedAccessToken()]);
       if (!live) return;
+      /*
+       * The front door's wall of cards, decoded while the launch screen
+       * is still up, so the welcome's first frame already has every
+       * card on it: the founder, "this needs to load instantly and
+       * shouldn't 'pop in'". Bundled files, no network; capped so a
+       * slow phone still moves on and the wall fades in whole instead.
+       */
+      if (!token && !seen) {
+        await Promise.race([
+          preloadWelcomeWall(),
+          new Promise((resolve) => setTimeout(resolve, 600)),
+        ]);
+        if (!live) return;
+      }
       setGate(token || seen ? "open" : "welcome");
       /*
        * Once per launch, with a session and without a prompt: the token
