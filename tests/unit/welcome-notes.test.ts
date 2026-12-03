@@ -251,10 +251,10 @@ describe("the words", () => {
        an emoji (the founder, 2026-12-06). */
     expect(FOUNDER_NOTE_BODY.endsWith(".")).toBe(false);
     expect(FOUNDER_NOTE_BODY).not.toContain("💚");
-    expect(FOUNDER_NOTE_SIGN).toBe("Love, Zach");
-    expect(FOUNDER_NOTE_ROLE).toBe("CardFlare Founder & CEO");
+    expect(FOUNDER_NOTE_SIGN).toBe("Love, Zach & Savannah");
+    expect(FOUNDER_NOTE_ROLE).toBe("CardFlare Cofounders");
     expect(FOUNDER_NOTE_GO).toBe("Let's go");
-    expect(FOUNDER_NOTE_LABEL).toBe("A note from Zach");
+    expect(FOUNDER_NOTE_LABEL).toBe("A note from Zach & Savannah");
   });
 
   it("carry no em dash (the founder: they 'make things clearly look AI')", () => {
