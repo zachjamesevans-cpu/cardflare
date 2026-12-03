@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { ShowcaseCard } from "./api";
+import { onSignedOut, type ShowcaseCard } from "./api";
 
 /**
  * Cards put on the Showcase ahead of the server, in the app.
@@ -48,6 +48,14 @@ function set(next: Pending): void {
   state = next;
   for (const listener of listeners) listener();
 }
+
+/* Cards on their way up belong to the account that put them there:
+   signing out drops them, so the next account's showcase never draws
+   them. */
+onSignedOut(() => {
+  keys.clear();
+  set({ adds: [], failed: null, reread: 0 });
+});
 
 /**
  * Puts a card up on screen. Null when this very art is already on its

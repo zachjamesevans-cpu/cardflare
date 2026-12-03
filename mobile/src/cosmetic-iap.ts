@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ApiError, confirmAppleCosmetic, type CosmeticTarget } from "./api";
+import { cachedPlayerId } from "./cache";
 import { demoOn } from "./demo/demo-mode";
 import { PRICE_POINTS, type PricePoint } from "./shop-rules";
 
@@ -49,6 +50,21 @@ export interface CosmeticIntent {
   at: number;
   /** The transaction it was matched to, once one was seen. */
   transactionId?: string;
+  /**
+   * The account that opened the sheet: the same id StoreKit carries as
+   * the transaction's appAccountToken. Absent on intents written before
+   * build 122, which settle as they always did.
+   *
+   * The store is deliberately NOT cleared on sign-out (a paid, unsettled
+   * purchase must survive it), so it is keyed by this instead: a second
+   * account signed in on the phone never settles the first one's
+   * purchase. The server refuses a transaction whose appAccountToken is
+   * not the caller with a 400, and a 400 FINISHES the transaction - so
+   * trying it under the wrong account would have thrown the first
+   * account's cosmetic away. Left alone, it waits, unfinished, until
+   * its own account is signed in again.
+   */
+  playerId?: string;
 }
 
 const INTENTS_KEY = "cardflare.cosmetic-intents";
@@ -89,19 +105,39 @@ async function forgetIntent(intent: CosmeticIntent): Promise<void> {
 }
 
 /**
+ * Whether this intent may be settled by whoever is signed in now. An
+ * intent with no account (written before intents carried one) is
+ * anybody's, as it always was; one with an account is only its own.
+ */
+export function intentBelongsTo(intent: CosmeticIntent, playerId: string | null | undefined): boolean {
+  return !intent.playerId || intent.playerId === playerId;
+}
+
+/**
  * The intent a transaction settles: the one already matched to its id,
  * else the oldest unmatched one for its product (which is then matched,
  * so a retry lands on the same cosmetic). Null when nothing was asked
- * for on this phone.
+ * for on this phone, or when what was asked for belongs to another
+ * account than `playerId`.
  */
-export async function intentFor(purchase: { productId: string; transactionId?: string | null }): Promise<CosmeticIntent | null> {
+export async function intentFor(
+  purchase: { productId: string; transactionId?: string | null; appAccountToken?: string | null },
+  playerId?: string | null,
+): Promise<CosmeticIntent | null> {
   const id = purchase.transactionId ?? null;
   if (!id) return null;
+  /* Apple's own word on whose it is, when StoreKit hands it over. */
+  if (purchase.appAccountToken && playerId && purchase.appAccountToken !== playerId) return null;
   const intents = await readIntents();
   const matched = intents.find((intent) => intent.transactionId === id);
-  if (matched) return matched;
+  if (matched) return intentBelongsTo(matched, playerId) ? matched : null;
   const open = intents
-    .filter((intent) => intent.productId === purchase.productId && !intent.transactionId)
+    .filter(
+      (intent) =>
+        intent.productId === purchase.productId &&
+        !intent.transactionId &&
+        intentBelongsTo(intent, playerId),
+    )
     .sort((a, b) => a.at - b.at)[0];
   if (!open) return null;
   open.transactionId = id;
@@ -240,9 +276,14 @@ export async function confirmThenFinish(
  * Settles one transaction from what the phone remembers it was for. No
  * intent: nothing is done and it stays unfinished.
  */
-export async function settle(iap: Pick<Iap, "finishTransaction">, purchase: Purchase): Promise<Confirmed | null> {
+export async function settle(
+  iap: Pick<Iap, "finishTransaction">,
+  purchase: Purchase,
+  /** Who is signed in: only their intents settle. */
+  playerId?: string | null,
+): Promise<Confirmed | null> {
   if (!isCosmetic(purchase) || isPending(purchase)) return null;
-  const intent = await intentFor(purchase);
+  const intent = await intentFor(purchase, playerId);
   if (!intent) return null;
   const outcome = await confirmThenFinish(iap, purchase, intent.target);
   if (outcome.kind !== "unconfirmed") await forgetIntent(intent).catch(() => {});
@@ -267,7 +308,7 @@ export async function purchaseWith(
   point: PricePoint,
   onPaid?: () => void,
 ): Promise<MoneyOutcome> {
-  const intent: CosmeticIntent = { productId: point.appleProductId, target, at: Date.now() };
+  const intent: CosmeticIntent = { productId: point.appleProductId, target, at: Date.now(), playerId };
   try {
     await rememberIntent(intent);
   } catch {
@@ -388,13 +429,15 @@ export async function buyWithMoney(
  */
 export async function finishUnfinishedCosmetics(
   iap: Pick<Iap, "getAvailablePurchases" | "finishTransaction">,
+  /** Who is signed in: only their intents settle. */
+  playerId?: string | null,
 ): Promise<number> {
   let settled = 0;
   try {
     const waiting = (await iap.getAvailablePurchases()) ?? [];
     for (const purchase of waiting.filter(isCosmetic)) {
       try {
-        const outcome = await settle(iap, purchase);
+        const outcome = await settle(iap, purchase, playerId);
         if (outcome?.kind === "bought") settled += 1;
       } catch {
         /* Next launch tries again. */
@@ -416,12 +459,14 @@ let listening = false;
 export async function startCosmeticSync(): Promise<number> {
   const iap = await store();
   if (!iap) return 0;
-  const settled = await finishUnfinishedCosmetics(iap).catch(() => 0);
+  /* The account /me last named (cache.ts), read each time: a purchase
+     only settles for the account that made it. */
+  const settled = await finishUnfinishedCosmetics(iap, await cachedPlayerId()).catch(() => 0);
   if (!listening) {
     listening = true;
     iap.purchaseUpdatedListener((purchase) => {
       if (buying) return;
-      void settle(iap, purchase).catch(() => {});
+      void (async () => settle(iap, purchase, await cachedPlayerId()))().catch(() => {});
     });
   }
   return settled;

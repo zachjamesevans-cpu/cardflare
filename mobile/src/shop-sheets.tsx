@@ -124,7 +124,14 @@ function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode
               borderWidth: 1,
               borderColor: colors.border,
               paddingTop: spacing(2),
-              paddingBottom: spacing(4) + insets.bottom,
+              /* No bottom padding on the panel itself: the panel runs to
+                 the screen's bottom edge, under the home indicator, and
+                 the space the indicator needs is the LIST's padding
+                 below. Build 121's panel stopped its list short by
+                 spacing(4) + insets.bottom, so a tall sheet (the Flame
+                 Flame Fruit set) cut its contents off above an empty
+                 strip of panel - the founder's "black bar at bottom, so
+                 it's not a true slide up". */
               maxHeight: "92%",
             }}
           >
@@ -141,7 +148,11 @@ function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode
             <ScrollView
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
-              contentContainerStyle={{ paddingHorizontal: spacing(4), gap: spacing(3) }}
+              contentContainerStyle={{
+                paddingHorizontal: spacing(4),
+                paddingBottom: spacing(4) + insets.bottom,
+                gap: spacing(3),
+              }}
             >
               {children}
             </ScrollView>
