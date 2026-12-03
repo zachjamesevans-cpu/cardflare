@@ -132,7 +132,7 @@ export function FounderNote({ onClose }: { onClose: () => void }) {
         <Heart className="size-7 fill-accent text-accent" />
       </span>
       <h2 className="text-2xl font-bold">{FOUNDER_NOTE_TITLE}</h2>
-      <div className="flex flex-col gap-3 text-left">
+      <div className="flex flex-col gap-3 text-center">
         <p className="text-[1.05rem] leading-relaxed font-semibold text-text-primary">
           {FOUNDER_NOTE_LEAD}
         </p>
@@ -144,7 +144,7 @@ export function FounderNote({ onClose }: { onClose: () => void }) {
           />
         </p>
       </div>
-      <div className="flex w-full flex-col items-start gap-1 border-t border-border pt-3 text-left">
+      <div className="flex w-full flex-col items-center gap-1 border-t border-border pt-3 text-center">
         <p className="text-lg font-bold italic">{FOUNDER_NOTE_SIGN}</p>
         <p className="text-[0.7rem] font-bold tracking-[0.12em] text-text-muted uppercase">
           {FOUNDER_NOTE_ROLE}
