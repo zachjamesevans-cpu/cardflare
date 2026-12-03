@@ -124,7 +124,11 @@ export function TradeOfferCard({
         borderRadius: radius.card,
         borderWidth: 1,
         borderColor: live && offer.yourTurn ? colors.accent : colors.border,
-        backgroundColor: colors.elevated,
+        /* The accent edge every offer in the chat wears (build 122), so
+           this card and the offer cards above it read as one family. */
+        borderLeftWidth: 3,
+        borderLeftColor: colors.accent,
+        backgroundColor: colors.surface,
         padding: spacing(3),
       }}
     >

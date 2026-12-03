@@ -223,18 +223,34 @@ describe("full-height sheets close like a screen", () => {
     expect(swipe).toContain("onStartShouldSetResponder={() => true}");
   });
 
-  it.each([
-    ["mobile/src/card-select.tsx"],
-    ["mobile/src/offer-review-sheet.tsx"],
-    ["mobile/src/flare-cards-sheet.tsx"],
-  ])("%s uses the one shared panel, and its list puts the keyboard away", (path) => {
-    const source = read(path);
+  /*
+   * The offer review is the exception (founder, build 122): its cards
+   * are one sideways row, and swiping them must NOT take the keyboard
+   * down while a note is being typed. So it uses the panel, and its
+   * rail (CardRail) keeps the keyboard up.
+   */
+  it("the offer review uses the panel and keeps the keyboard up on a swipe", () => {
+    const source = read("mobile/src/offer-review-sheet.tsx");
     expect(source).toContain('import { SwipeToClose } from "./sheet-swipe";');
     expect(source).toContain("<SwipeToClose");
-    expect(source).toContain("onClose={onClose}");
-    expect(source).toContain('keyboardDismissMode="on-drag"');
-    expect(source).not.toContain("onPress={() => undefined}");
+    expect(source).not.toContain('keyboardDismissMode="on-drag"');
+    expect(source).toContain("<CardRail");
+    const rail = read("mobile/src/flare-deck-pager.tsx");
+    expect(rail).toContain('keyboardShouldPersistTaps="handled"');
+    expect(rail).toContain('keyboardDismissMode="none"');
   });
+
+  it.each([["mobile/src/card-select.tsx"], ["mobile/src/flare-cards-sheet.tsx"]])(
+    "%s uses the one shared panel, and its list puts the keyboard away",
+    (path) => {
+      const source = read(path);
+      expect(source).toContain('import { SwipeToClose } from "./sheet-swipe";');
+      expect(source).toContain("<SwipeToClose");
+      expect(source).toContain("onClose={onClose}");
+      expect(source).toContain('keyboardDismissMode="on-drag"');
+      expect(source).not.toContain("onPress={() => undefined}");
+    },
+  );
 
   it("the binder's add menu is the card picker, and its pasted list dismisses too", () => {
     const binderAdd = read("mobile/src/binder-add-sheet.tsx");

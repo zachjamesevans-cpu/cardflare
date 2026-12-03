@@ -199,8 +199,11 @@ describe("a message carrying many cards", () => {
   it("draws every card as a bubble, and the one card for older messages", () => {
     expect(local).toContain("<MessageCards message={message} />");
     const cards = fn(local, "MessageCards");
-    expect(cards).toContain("message.cards && message.cards.length > 0");
-    expect(cards).toContain("? [message.card]");
+    /* An offer is one card now (offer-message-card.tsx); what a message
+       carries is read in one place for both. */
+    expect(cards).toContain("cardsOf(message)");
+    expect(fn(local, "cardsOf")).toContain("message.cards && message.cards.length > 0");
+    expect(fn(local, "cardsOf")).toContain("? [message.card]");
     expect(cards).toContain("flex-wrap");
     expect(cards).toContain('message.yours ? "justify-end" : "justify-start"');
     expect(cards).toContain("<CardBubble key=");

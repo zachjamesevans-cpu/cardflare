@@ -61,6 +61,10 @@ const asOfferBinder = (binder: Binder): TradeOfferBinder => ({
   })),
 });
 
+/** An offer's cards, as the chat message carries them. */
+const messageCards = (cards: { cardId: string; name: string; number: string; imageUrl: string | null }[]) =>
+  cards.map(({ cardId, name, number, imageUrl }) => ({ cardId, name, number, imageUrl }));
+
 interface DemoOffer {
   view: TradeOfferView;
 }
@@ -117,7 +121,11 @@ export function demoCreateOffer(input: {
     yourBinders: yourBinders(),
   };
   offers.set(id, { view });
-  demoSend(threadId, offerLine("sent", "You", youGet.map((card) => card.name), input.note));
+  demoSend(
+    threadId,
+    offerLine("sent", "You", youGet.map((card) => card.name), input.note),
+    messageCards(youGet),
+  );
 
   /* They pick back two of yours a moment later: your move. */
   setTimeout(() => {
@@ -135,6 +143,7 @@ export function demoCreateOffer(input: {
     demoReceive(
       threadId,
       offerLine("changed", person.displayName, give.map((card) => card.name), null),
+      messageCards(give),
     );
   }, 4000);
 
@@ -176,7 +185,11 @@ export function demoAnswerOffer(
       youGet,
       youGive: pick(answer.give ?? [], entry.view.yourBinders),
     };
-    demoSend(entry.view.threadId, offerLine("changed", "You", youGet.map((card) => card.name), null));
+    demoSend(
+      entry.view.threadId,
+      offerLine("changed", "You", youGet.map((card) => card.name), null),
+      messageCards(youGet),
+    );
   }
   return entry.view;
 }

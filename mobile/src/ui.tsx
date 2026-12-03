@@ -1094,8 +1094,10 @@ export function CardImage({
   const artOf = (
     flareId: string,
   ): { imageUrl: string | null; caption: string | null } => {
+    /* The card on screen, not the thumbnail that opened the viewer: a
+       pick made two swipes along showed the first card's art. */
     if (have?.flareId === flareId)
-      return { imageUrl: ownImageUrl, caption: ownCaption ?? null };
+      return { imageUrl, caption: caption ?? null };
     const card = shelf?.find((entry) => entry.have?.flareId === flareId);
     return { imageUrl: card?.imageUrl ?? null, caption: card?.caption ?? null };
   };
@@ -1749,6 +1751,209 @@ export function CardImage({
         ) : null}
       </Modal>
     </>
+  );
+}
+
+/** One card in `OfferCardViewer`: what it shows, and the key it is removed by. */
+export interface OfferViewerCard {
+  key: string;
+  imageUrl: string | null;
+  name: string;
+  /** The printing, under the name. */
+  caption?: string | null;
+}
+
+/**
+ * THE CLASSIC FULL VIEW, FOR THE CARDS IN AN OFFER BEING BUILT.
+ *
+ * The founder (build 122), on the review before an offer goes: tapping
+ * a card opens "the classic CardFlare full-card view: blurred
+ * background, card large, swipe left/right between all cards in the
+ * offer", with "Remove from offer" in it. This is the zoom's look built
+ * from the zoom's own parts (the blur, `ZoomArt`, the paging rail, the
+ * corner X), but owned by the review rather than by a thumbnail:
+ * CardImage's zoom lives inside the thumbnail that opened it, and here
+ * the thumbnail is the thing being removed.
+ *
+ * Remove takes the shown card out at once, no confirm. The caller drops
+ * it from `cards`; the viewer stays on the same place in the row, which
+ * is now the next card, or the one before when the last went, and
+ * closes itself when nothing is left.
+ */
+export function OfferCardViewer({
+  cards,
+  index,
+  onClose,
+  onRemove,
+  removeLabel,
+  below,
+}: {
+  cards: OfferViewerCard[];
+  /** The card it opens on. */
+  index: number;
+  onClose: () => void;
+  onRemove: (key: string) => void;
+  removeLabel: string;
+  /** Anything else under the card, for the shown one: the review's stepper. */
+  below?: (key: string) => ReactNode;
+}) {
+  const window = useWindowDimensions();
+  const [at, setAt] = useState(Math.max(0, Math.min(index, cards.length - 1)));
+  const rail = useRef<ScrollView>(null);
+  const fade = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(fade, { toValue: 1, duration: 160, useNativeDriver: true }).start();
+  }, [fade]);
+
+  const close = () => {
+    Animated.timing(fade, { toValue: 0, duration: 120, useNativeDriver: true }).start(
+      () => onClose(),
+    );
+  };
+
+  const shelf = cards.length > 1;
+  const heightHero = Math.floor(((window.height - 320) * 63) / 88);
+  const hero = Math.min(Math.round(window.width * 0.7), heightHero, 340);
+  const page = hero + PEEK_GAP;
+  const sidePad = (window.width - hero) / 2;
+
+  /* A card went: stay where we were, which is now the next card (or the
+     one before, when it was the last); nothing left, and the view goes. */
+  const count = cards.length;
+  useEffect(() => {
+    if (count === 0) {
+      onClose();
+      return;
+    }
+    const next = Math.min(at, count - 1);
+    if (next !== at) setAt(next);
+    rail.current?.scrollTo({ x: next * page, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count]);
+
+  const shown = cards[Math.min(at, cards.length - 1)];
+  if (!shown) return null;
+
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={close}>
+      <Animated.View style={[styles.zoomBackdrop, { opacity: fade }]}>
+        <BlurView
+          intensity={40}
+          tint="dark"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+        <View style={styles.zoomFill} pointerEvents="box-none">
+          <Animated.View
+            style={[
+              styles.zoomPanel,
+              { width: window.width },
+              {
+                transform: [
+                  {
+                    scale: fade.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.97, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Pressable style={{ alignSelf: "stretch" }} onPress={close}>
+              <Text
+                style={[styles.title, { textAlign: "center", paddingHorizontal: spacing(9) }]}
+                numberOfLines={1}
+              >
+                {shown.name}
+              </Text>
+              <Text
+                style={[styles.muted, { textAlign: "center", paddingHorizontal: spacing(9) }]}
+                numberOfLines={1}
+              >
+                {shown.caption ?? "Any printing"}
+              </Text>
+            </Pressable>
+            <View
+              style={{
+                width: window.width,
+                marginHorizontal: -spacing(4),
+                height: Math.round((hero * 88) / 63),
+              }}
+            >
+              <ScrollView
+                ref={rail}
+                horizontal
+                scrollEnabled={shelf}
+                showsHorizontalScrollIndicator={false}
+                {...IMMEDIATE_TOUCHES}
+                snapToInterval={page}
+                snapToAlignment="start"
+                decelerationRate="fast"
+                disableIntervalMomentum
+                contentOffset={{ x: at * page, y: 0 }}
+                style={{ flex: 1 }}
+                contentContainerStyle={{
+                  paddingHorizontal: sidePad,
+                  gap: PEEK_GAP,
+                  alignItems: "center",
+                }}
+                onMomentumScrollEnd={(event) => {
+                  const landed = Math.round(event.nativeEvent.contentOffset.x / page);
+                  if (landed >= 0 && landed < cards.length) setAt(landed);
+                }}
+              >
+                {cards.map((card) => (
+                  <ZoomArt
+                    key={card.key}
+                    imageUrl={card.imageUrl}
+                    name={card.name}
+                    cardNumber=""
+                    width={hero}
+                    state="open"
+                  />
+                ))}
+              </ScrollView>
+            </View>
+            <View style={[styles.zoomBar, { alignItems: "center" }]}>
+              {/* Held at one height, so Remove does not jump between a
+                  card with a stepper and one without. */}
+              {below && cards.some((card) => below(card.key)) ? (
+                <View style={{ minHeight: 44, justifyContent: "center" }}>
+                  {below(shown.key)}
+                </View>
+              ) : null}
+              <Tap
+                onPress={() => onRemove(shown.key)}
+                accessibilityRole="button"
+                accessibilityLabel={`${removeLabel}: ${shown.name}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing(1.5),
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: colors.borderStrong,
+                  backgroundColor: "rgba(0,0,0,0.55)",
+                  paddingHorizontal: spacing(4),
+                  paddingVertical: spacing(2.5),
+                }}
+              >
+                <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                <Text style={{ color: colors.danger, fontSize: 15, fontWeight: "700" }}>
+                  {removeLabel}
+                </Text>
+              </Tap>
+            </View>
+            <Tap onPress={close} accessibilityLabel="Close" style={styles.zoomClose}>
+              <Ionicons name="close" size={22} color={colors.textSecondary} />
+            </Tap>
+          </Animated.View>
+        </View>
+      </Animated.View>
+    </Modal>
   );
 }
 

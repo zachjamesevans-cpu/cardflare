@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import { setCardNote, setCardSlab, type FeedCard } from "./api";
@@ -318,21 +319,7 @@ export function FlareStrip({
   const height = Math.round((STRIP_TILE * 88) / 63);
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -bleed }}
-      contentContainerStyle={{
-        gap: GAP,
-        /* Room for a held card's ring, which sits just outside, on all
-           four sides. The sides used to have only the bleed, so a screen
-           that passed none cut the first card's ring off at its left
-           edge - the founder, of a Flare opened from a chat: "the shanks
-           card outline is kinda clipping on the left hand side". */
-        paddingHorizontal: Math.max(bleed, RING_ROOM),
-        paddingVertical: RING_ROOM,
-      }}
-    >
+    <CardRail bleed={bleed}>
       {cards.map((card, index) => {
         return (
           <View key={card.cardId} style={{ width: STRIP_TILE }}>
@@ -379,6 +366,49 @@ export function FlareStrip({
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>more</Text>
         </Tap>
       ) : null}
+    </CardRail>
+  );
+}
+
+/**
+ * THE RAIL THE FEED'S CARDS RIDE ON, for anything else that shows a
+ * row of cards: an offer in the chat and the review before an offer is
+ * sent (founder, build 122: "the same UI element as the Feed's Flare
+ * carousel"). Sideways only, and it never dismisses the keyboard: the
+ * review keeps its note field up while the row is swiped.
+ */
+export function CardRail({
+  children,
+  bleed = 0,
+  gap = GAP,
+  inset,
+}: {
+  children: ReactNode;
+  /** The parent's side padding, so the rail can run to its edges. */
+  bleed?: number;
+  gap?: number;
+  /** The first card's distance from the edge, when a ring has no say. */
+  inset?: number;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="none"
+      style={{ marginHorizontal: -bleed, flexGrow: 0 }}
+      contentContainerStyle={{
+        gap,
+        /* Room for a held card's ring, which sits just outside, on all
+           four sides. The sides used to have only the bleed, so a screen
+           that passed none cut the first card's ring off at its left
+           edge - the founder, of a Flare opened from a chat: "the shanks
+           card outline is kinda clipping on the left hand side". */
+        paddingHorizontal: inset ?? Math.max(bleed, RING_ROOM),
+        paddingVertical: RING_ROOM,
+      }}
+    >
+      {children}
     </ScrollView>
   );
 }

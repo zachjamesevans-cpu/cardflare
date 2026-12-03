@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/controls";
 import { Stepper } from "@/components/ui/stepper";
+import { QuantityBadge } from "@/components/ui/quantity-badge";
+import { OfferCardViewer } from "@/components/flares/offer-card-viewer";
+import { OFFER_EMPTY_LINE } from "@/lib/local/offer-message";
 import { selectionSummary } from "@/lib/feed/offer-copy";
 import { MAX_OFFER_MESSAGE } from "@/lib/matching/schema";
 
@@ -25,8 +28,10 @@ import { MAX_OFFER_MESSAGE } from "@/lib/matching/schema";
  * always send 1 copy... The review shows '1 copy' as plain text, with
  * no stepper." So every line carries a stepper, capped at what the
  * line allows, and a Remove; the viewer's picks come in as one copy
- * each and this is where they become three. Removing the last line
- * closes the review: there is nothing left to review.
+ * each and this is where they become three. Since build 122 both live
+ * in the full card view a click on a card opens, and taking the last
+ * card out leaves the review up with Send disabled and a line saying
+ * why.
  *
  * The same sheet reviews an offer on a trade binder's cards. That one
  * sends a message rather than raising a hand, so its words come in as
@@ -142,17 +147,16 @@ export function OfferReview({
       .map((key) => lines.find((line) => line.key === key)?.name)
       .filter((name): name is string => Boolean(name));
 
+  /* The card open in the full view, by its place in the row. */
+  const [viewing, setViewing] = useState<number | null>(null);
+  const closeViewer = () => setViewing(null);
+
   const close = () => {
     setError(null);
     setSent(null);
     setMessage("");
+    setViewing(null);
     onClose();
-  };
-
-  /* Removing the last line closes the review: nothing left to review. */
-  const remove = (key: string) => {
-    if (lines.length === 1) close();
-    onRemove(key);
   };
 
   const send = () => {
@@ -191,9 +195,11 @@ export function OfferReview({
           </Button>
         ) : (
           <div className="flex flex-col gap-2">
-            <p className="text-xs text-text-muted tabular-nums">
-              {selectionSummary(lines.length, copies)}
-            </p>
+            {lines.length > 0 && (
+              <p className="text-xs text-text-muted tabular-nums">
+                {selectionSummary(lines.length, copies)}
+              </p>
+            )}
             <Button
               type="button"
               onClick={send}
@@ -226,61 +232,72 @@ export function OfferReview({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <ul className="flex flex-col gap-2">
-            {lines.map((line) => (
-              <li
-                key={line.key}
-                className="flex items-stretch gap-3 rounded-[var(--radius-control)] border border-border bg-elevated/60 p-3"
-              >
-                {/* The same row as the full list: art down the left,
-                    one aligned column beside it. */}
-                <span className="block h-[7.75rem] w-[5.5rem] shrink-0 overflow-hidden rounded-[8px] border border-border bg-elevated">
-                  {line.imageUrl && (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={line.imageUrl}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="size-full object-cover"
-                    />
-                  )}
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <span className="truncate text-sm font-semibold text-text-primary">
-                    {line.name}
+          {/*
+           * THE CARDS, AS ONE ROW (founder, build 122). This was a
+           * column of wide rows, so two cards scrolled the sheet. Now
+           * the row is one height whatever the count, with nothing under
+           * the cards; a click opens the full view, where the count is
+           * raised and a card is taken out. The app draws the same row.
+           */}
+          {lines.length > 0 ? (
+            <div className="-mx-4 flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 [&::-webkit-scrollbar]:hidden">
+              {lines.map((line, index) => (
+                <button
+                  key={line.key}
+                  type="button"
+                  onClick={() => setViewing(index)}
+                  aria-label={`View ${line.name}`}
+                  className="relative w-24 shrink-0 cursor-pointer snap-start overflow-hidden rounded-[6px] border border-border bg-elevated transition-transform hover:ring-2 hover:ring-accent/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-95"
+                >
+                  <span className="block aspect-[63/88] w-full">
+                    {line.imageUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={line.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="size-full object-contain"
+                      />
+                    )}
                   </span>
-                  <span className="truncate text-xs text-text-muted">
-                    {line.printingLabel ?? "Any printing"}
-                  </span>
-                  {/* How many, capped at what the line allows: the card's
-                      remaining, or its quantity before anything is found.
-                      Remove sits under the stepper, on the same left
-                      edge: beside it, it ran off a phone's width. */}
-                  <div className="mt-auto flex flex-col items-start gap-1">
-                    <Stepper
-                      value={line.quantity}
-                      min={1}
-                      max={line.max}
-                      label={`copies of ${line.name}`}
-                      onChange={(value) => onQuantity(line.key, value)}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Remove ${line.name}`}
-                      onClick={() => remove(line.key)}
-                      className="-ml-3 shrink-0"
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <QuantityBadge
+                    quantity={line.quantity}
+                    size="md"
+                    className="absolute top-1 left-1"
+                  />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-text-secondary">{OFFER_EMPTY_LINE}</p>
+          )}
+          {viewing !== null && (
+            <OfferCardViewer
+              cards={lines.map((line) => ({
+                key: line.key,
+                imageUrl: line.imageUrl,
+                name: line.name,
+                caption: line.printingLabel ?? "Any printing",
+              }))}
+              index={viewing}
+              onClose={closeViewer}
+              onRemove={onRemove}
+              below={(key) => {
+                const line = lines.find((entry) => entry.key === key);
+                if (!line || line.max <= 1) return null;
+                return (
+                  <Stepper
+                    value={line.quantity}
+                    min={1}
+                    max={line.max}
+                    label={`copies of ${line.name}`}
+                    onChange={(value) => onQuantity(line.key, value)}
+                  />
+                );
+              }}
+            />
+          )}
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-text-secondary">
               Message <span className="font-normal text-text-muted">Optional</span>

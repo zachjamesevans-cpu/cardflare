@@ -4,7 +4,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   View,
 } from "react-native";
@@ -20,10 +19,22 @@ import {
 } from "./api";
 import { cardsLabel, printingLabel } from "./flare-copy";
 import { offerFailureMessage, selectionSummary } from "./offer-copy";
-import { RemoteImage } from "./remote-image";
+import { CardRail, STRIP_TILE } from "./flare-deck-pager";
+import { OFFER_EMPTY_LINE, REMOVE_FROM_OFFER } from "./offer-message";
+import { QuantityBadge } from "./quantity-badge";
 import { Stepper } from "./stepper";
 import { colors, radius, spacing } from "./theme";
-import { AsyncButton, Button, ErrorLine, Input, Muted, SheetClose, Tap, Title } from "./ui";
+import {
+  AsyncButton,
+  Button,
+  CardImage,
+  ErrorLine,
+  Input,
+  Muted,
+  OfferCardViewer,
+  SheetClose,
+  Title,
+} from "./ui";
 
 /** One line of the offer being reviewed: a card on the post, and how many. */
 export interface OfferReviewLine {
@@ -57,9 +68,10 @@ export interface OfferReviewLine {
  * '1 copy' as plain text, with no stepper." So every line has the
  * app's one Stepper, capped at what the line allows, and a Remove,
  * and the summary under them reads "2 cards · 3 copies". The caller
- * owns the picks and hears every change through `onChange`; taking
- * the last line out closes the review, since there is nothing left to
- * send.
+ * owns the picks and hears every change through `onChange`. Since
+ * build 122 both live in the full card view a tap on a card opens, and
+ * taking the last card out leaves the review up with Send disabled and
+ * one line saying why, so a slip is one tap from undone in the list.
  */
 export function OfferReviewSheet({
   postId,
@@ -108,17 +120,12 @@ export function OfferReviewSheet({
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
+  /* The card open in the full view, by its place in the row. */
+  const [viewing, setViewing] = useState<number | null>(null);
 
   const nameOf = (flareId: string) =>
     lines.find((line) => line.flareId === flareId)?.name ?? "one card";
   const copies = lines.reduce((sum, line) => sum + line.quantity, 0);
-
-  /* Removing the last line leaves nothing to send: back to the list
-     where there is one, out of the review otherwise. */
-  const remove = (flareId: string) => {
-    onChange(flareId, 0);
-    if (lines.length === 1) (onBack ?? onClose)();
-  };
 
   const submit = async () => {
     setError(null);
@@ -192,109 +199,80 @@ export function OfferReviewSheet({
               </>
             ) : (
               <>
-                <ScrollView
-                  style={{ flexGrow: 0 }}
-                  keyboardDismissMode="on-drag"
-                  contentContainerStyle={{ gap: spacing(2) }}
-                >
-                  {lines.map((line) => (
-                    /* The same row as the full list: art down the left,
-                       one aligned column beside it, the stepper and
-                       Remove on one row at its foot. */
-                    <View
-                      key={line.flareId}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "stretch",
-                        gap: spacing(3),
-                        borderRadius: radius.control,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: colors.elevated,
-                        padding: spacing(3),
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 88,
-                          height: 123,
-                          flexShrink: 0,
-                          borderRadius: 8,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          overflow: "hidden",
-                          backgroundColor: colors.surface,
-                        }}
-                      >
-                        <RemoteImage
-                          uri={line.imageUrl}
-                          style={{ width: "100%", height: "100%" }}
+                {/*
+                 * THE CARDS, AS THE FEED'S ROW (founder, build 122).
+                 *
+                 * This was a column of wide rows, one per card, so two
+                 * cards scrolled the sheet, and the scroll took the
+                 * keyboard down mid-note. Now it is the Flare strip's
+                 * rail: one row of compact cards whatever the count, the
+                 * sheet's height fixed, and a sideways swipe that leaves
+                 * the keyboard up. No words under the cards; a tap opens
+                 * the full view, where the count is raised and a card is
+                 * taken out.
+                 */}
+                {lines.length > 0 ? (
+                  <CardRail bleed={spacing(4)}>
+                    {lines.map((line, index) => (
+                      <View key={line.flareId} style={{ width: STRIP_TILE }}>
+                        <CardImage
+                          imageUrl={line.imageUrl ?? null}
+                          width={STRIP_TILE}
+                          name={line.name}
+                          cardNumber=""
+                          caption={line.printingLabel ?? null}
+                          onTap={() => setViewing(index)}
+                          onLongPress={() => setViewing(index)}
+                        />
+                        <QuantityBadge
+                          quantity={line.quantity}
+                          size="md"
+                          style={{ position: "absolute", top: 4, left: 4 }}
                         />
                       </View>
-                      <View style={{ flex: 1, minWidth: 0, gap: spacing(1.5) }}>
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            color: colors.textPrimary,
-                            fontSize: 14,
-                            fontWeight: "600",
-                          }}
-                        >
-                          {line.name}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          style={{ color: colors.textMuted, fontSize: 12 }}
-                        >
-                          {printingLabel(line.printingLabel)}
-                        </Text>
-                        <View
-                          style={{
-                            marginTop: "auto",
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: spacing(2),
-                          }}
-                        >
-                          <Stepper
-                            value={line.quantity}
-                            min={1}
-                            max={Math.max(1, line.max)}
-                            onChange={(value) => onChange(line.flareId, value)}
-                            label={`copies of ${line.name} you have`}
-                          />
-                          <Tap
-                            onPress={() => remove(line.flareId)}
-                            hitSlop={8}
-                            accessibilityLabel={`Remove ${line.name}`}
-                            style={{
-                              paddingVertical: spacing(1),
-                              paddingLeft: spacing(1),
-                            }}
-                          >
-                            <Text
-                              style={{
-                                color: colors.textSecondary,
-                                fontSize: 13,
-                                fontWeight: "600",
-                              }}
-                            >
-                              Remove
-                            </Text>
-                          </Tap>
-                        </View>
-                      </View>
-                    </View>
-                  ))}
-                </ScrollView>
+                    ))}
+                  </CardRail>
+                ) : (
+                  <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+                    {OFFER_EMPTY_LINE}
+                  </Text>
+                )}
+                {viewing !== null ? (
+                  <OfferCardViewer
+                    cards={lines.map((line) => ({
+                      key: line.flareId,
+                      imageUrl: line.imageUrl ?? null,
+                      name: line.name,
+                      caption: printingLabel(line.printingLabel),
+                    }))}
+                    index={viewing}
+                    onClose={() => setViewing(null)}
+                    onRemove={(flareId) => onChange(flareId, 0)}
+                    removeLabel={REMOVE_FROM_OFFER}
+                    below={(flareId) => {
+                      const line = lines.find((entry) => entry.flareId === flareId);
+                      if (!line || line.max <= 1) return null;
+                      return (
+                        <Stepper
+                          value={line.quantity}
+                          min={1}
+                          max={Math.max(1, line.max)}
+                          onChange={(value) => onChange(line.flareId, value)}
+                          label={`copies of ${line.name} you have`}
+                        />
+                      );
+                    }}
+                  />
+                ) : null}
                 {/* "2 cards · 3 copies": no "selected", so it fits a
                     phone's width on one line. */}
-                <Text
-                  style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}
-                >
-                  {selectionSummary(lines.length, copies)}
-                </Text>
+                {lines.length > 0 ? (
+                  <Text
+                    style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}
+                  >
+                    {selectionSummary(lines.length, copies)}
+                  </Text>
+                ) : null}
                 <Input
                   value={message}
                   onChangeText={setMessage}
@@ -304,7 +282,9 @@ export function OfferReviewSheet({
                   style={{ minHeight: 64, textAlignVertical: "top" }}
                 />
                 <View style={{ flexDirection: "row", gap: spacing(2) }}>
-                  <View style={{ flex: 1 }}>
+                  {/* Dimmed while empty: the app's primary button does
+                      not look disabled on its own. */}
+                  <View style={{ flex: 1, opacity: lines.length === 0 ? 0.4 : 1 }}>
                     <AsyncButton
                       label={sendLabel}
                       pendingLabel="Sending…"
