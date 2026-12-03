@@ -33,7 +33,7 @@ describe("the share link", () => {
   it("is claimed by the app on iOS, with the trade handshake, and nothing else", () => {
     const aasa = flat(read("src/app/.well-known/apple-app-site-association/route.ts"));
     expect(aasa).toContain('const APP_ID = "J2N92N3SMA.gg.cardflare.app";');
-    expect(aasa).toContain('paths: ["/b/*", "/t/*"]');
+    expect(aasa).toContain('paths: ["/b/*", "/t/*", "NOT /i/*/join", "/i/*"]');
     const app = JSON.parse(read("mobile/app.json")) as {
       expo: { ios: { associatedDomains?: string[]; bundleIdentifier: string } };
     };

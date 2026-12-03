@@ -11,6 +11,11 @@ import { describedBy, Field, fieldIds } from "@/components/ui/field";
 import { checkSignupHandleAction, signUpWithPassword } from "@/lib/auth/actions";
 import { PASSWORD_SIGN_IN_IDLE } from "@/lib/auth/state";
 import {
+  SIGNUP_INVITE_HINT,
+  SIGNUP_INVITE_LABEL,
+  SIGNUP_INVITE_PLACEHOLDER,
+} from "@/lib/players/referral-rules";
+import {
   emailTypoPrompt,
   emailTypoSuggestion,
   PASSWORD_MIN,
@@ -89,8 +94,17 @@ function useHandleAvailability(handle: string): HandleStatus {
  * empty, is shaped as it is typed, and reports live whether the name is
  * free instead of waiting for the submit button to break the news.
  */
-export function SignupForm({ next }: { next?: string }) {
+export function SignupForm({
+  next,
+  inviter: invitedBy = "",
+}: {
+  next?: string;
+  /** The inviter's handle, filled in from an invite link (referral-rules.ts). */
+  inviter?: string;
+}) {
   const [state, formAction] = useActionState(signUpWithPassword, PASSWORD_SIGN_IN_IDLE);
+  /* Held here so a refused submit keeps what was typed. */
+  const [inviter, setInviter] = useState(invitedBy);
 
   const [handle, setHandle] = useState("");
   const availability = useHandleAvailability(handle);
@@ -224,6 +238,33 @@ export function SignupForm({ next }: { next?: string }) {
         >
           {availabilityLine?.text ?? ""}
         </p>
+      </Field>
+
+      {/* Optional, and checked on the server: a handle nobody has is
+          refused before the account is made (referral-rules.ts). The
+          app's form asks the same, in the same words. */}
+      <Field name="inviter" label={SIGNUP_INVITE_LABEL} hint={SIGNUP_INVITE_HINT}>
+        <div className="relative">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted"
+          >
+            @
+          </span>
+          <TextInput
+            {...fieldIds("inviter")}
+            name="inviter"
+            className="w-full pl-7"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={HANDLE_MAX + 1}
+            placeholder={SIGNUP_INVITE_PLACEHOLDER}
+            value={inviter}
+            onChange={(event) => setInviter(handleWhileTyping(event.target.value))}
+            aria-describedby={describedBy("inviter", false, true)}
+          />
+        </div>
       </Field>
 
       {/* Agreement is said where the account is made, with both

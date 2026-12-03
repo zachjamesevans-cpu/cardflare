@@ -153,7 +153,7 @@ describe("the spotlight on the Flare button", () => {
       `document.querySelector<HTMLElement>('[data-spotlight="post-flare"]')`,
     );
     /* After the founder's note when one is owed (welcome-notes.test.ts). */
-    expect(feed).toContain("tour && <PostSpotlight />");
+    expect(feed).toContain(") : tour ? (\n              <PostSpotlight />");
     expect(read("src/components/onboarding/intro-cards.tsx")).toContain(
       'const LOOK_HREF = "/feed?tour=post";',
     );

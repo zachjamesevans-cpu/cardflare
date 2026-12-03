@@ -6,6 +6,7 @@ import type { StackParams } from "../../App";
 import { demoOn, setDemoMode } from "../demo/demo-mode";
 import { DEMO_CARDS } from "../demo/demo-cards";
 import { PEOPLE } from "../demo/demo-people";
+import { demoReferralPopupAgain } from "../demo/demo-referrals";
 import { answerDraft } from "../nearby-shared";
 import { huntId, postId } from "../demo/demo-world";
 import { HUNTS_ENABLED } from "../hunts-enabled";
@@ -182,6 +183,24 @@ export const SHOTS: Shot[] = [
     title: "24. Kaito's post",
     tip: "Base set grails, opened: the Umbreon you have, ringed in green.",
     go: (nav) => nav.navigate("FlarePost", { postId: postId("kaito-vintage") }),
+  },
+  {
+    title: "25. Referrals",
+    tip: "Settings -> Referrals: your link and Share, five friends at every stage, and Were you invited? Type @maya to add her.",
+    go: (nav) => nav.navigate("Settings", { section: "referrals" }),
+  },
+  {
+    title: "26. An invite link",
+    tip: "Maya's link opened in the app: Maya invited you, and Add Maya as my inviter.",
+    go: (nav) => nav.navigate("Invite", { handle: PEOPLE.maya.handle }),
+  },
+  {
+    title: "27. The invite card",
+    tip: "Know other collectors? on the Feed, after the founder's note if it is still due. Invite friends opens Referrals.",
+    go: (nav) => {
+      demoReferralPopupAgain();
+      nav.navigate("Tabs", { screen: "Feed", params: { tab: "following" } });
+    },
   },
 ];
 

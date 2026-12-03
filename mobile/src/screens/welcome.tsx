@@ -15,7 +15,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   checkHandle,
   friendlyError,
+  getInvite,
   type HandleAvailability,
+  type ReferralPerson,
   setGames,
   signUp,
 } from "../api";
@@ -30,6 +32,15 @@ import { Intro } from "../intro";
 import { WHERE_BODY, WHERE_SKIP, WHERE_TITLE, introGame } from "../intro-copy";
 import { NearbyLocationAsk } from "../nearby-location-ask";
 import { SignInScreen } from "./sign-in";
+import { clearPendingInvite, usePendingInvite } from "../invite-link";
+import { PlayerAvatar } from "../player-avatar";
+import {
+  REWARD_LINE,
+  SIGNUP_INVITE_HINT,
+  SIGNUP_INVITE_LABEL,
+  SIGNUP_INVITE_PLACEHOLDER,
+  inviteCardTitle,
+} from "../referral-rules";
 import { WelcomeWall } from "../welcome-wall";
 import {
   AsyncButton,
@@ -249,6 +260,8 @@ export function WelcomeScreen({
  */
 function Splash({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => void }) {
   const insets = useSafeAreaInsets();
+  /* An invite link opened the app (invite-link.ts): who invited you. */
+  const invitedBy = useInviter(usePendingInvite());
 
   return (
     <View
@@ -319,6 +332,7 @@ function Splash({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => 
 
       {/* The actions, low, where a thumb already is. */}
       <View style={{ gap: spacing(3) }}>
+        {invitedBy ? <InvitedCard inviter={invitedBy} /> : null}
         <Button label="Create account" onPress={onCreate} />
         <Text
           style={{ color: colors.textSecondary, fontSize: 15, textAlign: "center" }}
@@ -333,6 +347,57 @@ function Splash({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => 
             Sign in
           </Text>
         </Text>
+      </View>
+    </View>
+  );
+}
+
+/** The inviter behind a handle from an invite link, once the server says who. */
+function useInviter(handle: string | null): ReferralPerson | null {
+  const [found, setFound] = useState<{ handle: string; person: ReferralPerson | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!handle) return;
+    let live = true;
+    getInvite(handle)
+      .then((answer) => {
+        if (live) setFound({ handle, person: answer.inviter });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [handle]);
+  return handle && found?.handle === handle ? found.person : null;
+}
+
+/** "<Name> invited you", over the splash's buttons, when a link opened the app. */
+function InvitedCard({ inviter }: { inviter: ReferralPerson }) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing(3),
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        padding: spacing(3),
+      }}
+    >
+      <PlayerAvatar
+        displayName={inviter.displayName}
+        seed={inviter.playerId}
+        avatarUrl={inviter.avatarUrl}
+        size={44}
+      />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
+          {inviteCardTitle(inviter.displayName)}
+        </Text>
+        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{REWARD_LINE}</Text>
       </View>
     </View>
   );
@@ -506,6 +571,14 @@ function AccountStep({
   const [handle, setHandle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const availability = useHandleAvailability(handle);
+  /* "Invited by a friend?", optional: filled in from an invite link
+     (invite-link.ts) and checked by the server before the account is
+     made. The website's form asks the same, in the same words. */
+  const pending = usePendingInvite();
+  const [inviter, setInviter] = useState(pending ?? "");
+  useEffect(() => {
+    if (pending) setInviter(pending);
+  }, [pending]);
 
   return (
     <Card>
@@ -573,6 +646,21 @@ function AccountStep({
         Your name is what people see next to your posts. Your handle is how they look
         you up, and it is yours alone.
       </Muted>
+      <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "600" }}>
+        {SIGNUP_INVITE_LABEL}
+      </Text>
+      {/* Typed for iOS like every field here, so autofill never takes it
+          for a second password (app-signup-autofill.test.ts). */}
+      <HandleInput
+        textContentType="none"
+        autoComplete="off"
+        value={inviter}
+        onChangeText={(next) => setInviter(handleWhileTyping(next))}
+        placeholder={SIGNUP_INVITE_PLACEHOLDER}
+        maxLength={HANDLE_MAX + 1}
+        accessibilityLabel={SIGNUP_INVITE_LABEL}
+      />
+      <Muted>{SIGNUP_INVITE_HINT}</Muted>
       {/* Agreement said where the account is made, both documents a tap
           away: App Review wants the terms, and their zero tolerance for
           abuse, accepted at sign-up. The website's form says the same. */}
@@ -625,11 +713,19 @@ function AccountStep({
             return;
           }
 
-          const result = await signUp(email, password, name.trim(), handle.trim());
+          const result = await signUp(
+            email,
+            password,
+            name.trim(),
+            handle.trim(),
+            inviter.trim() || undefined,
+          );
           if (!result.ok) {
             setError(result.message);
             return;
           }
+          /* Used: it must not name the inviter of another account. */
+          clearPendingInvite();
           onDone(handle.trim());
         }}
       />

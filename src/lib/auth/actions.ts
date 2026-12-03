@@ -1,7 +1,14 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+
+import {
+  INVITE_COOKIE,
+  inviteHandle,
+  inviterRefusalLine,
+} from "@/lib/players/referral-rules";
 
 import { text } from "@/lib/form-value";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -260,10 +267,18 @@ export async function signUpWithPassword(
 
   if (!isSupabaseConfigured()) return failure(GENERIC_ERROR);
 
-  const outcome = await openSignup(parsed.data.email, parsed.data.password, {
-    displayName: parsed.data.displayName,
-    handle: parsed.data.handle,
-  });
+  /* "Invited by a friend?", optional (referral-rules.ts). Checked by
+     openSignup before the account is made. */
+  const inviter = text(formData, "inviter").trim();
+  const outcome = await openSignup(
+    parsed.data.email,
+    parsed.data.password,
+    {
+      displayName: parsed.data.displayName,
+      handle: parsed.data.handle,
+    },
+    inviter || null,
+  );
 
   if (!outcome.ok) {
     return failure(
@@ -271,9 +286,15 @@ export async function signUpWithPassword(
         ? "That address already has an account. Sign in instead."
         : outcome.reason === "handle-taken"
           ? "That handle is taken. Try another one."
-          : GENERIC_ERROR,
+          : outcome.reason === "inviter-not-found"
+            ? inviterRefusalLine("not-found", inviteHandle(inviter) ?? undefined)
+            : GENERIC_ERROR,
     );
   }
+
+  /* The invite has done its job: it must not name an inviter for the
+     next account made in this browser. */
+  (await cookies()).delete(INVITE_COOKIE);
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
