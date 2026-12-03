@@ -171,7 +171,7 @@ export function FounderNoteOnFeed({ after }: { after?: ReactNode }) {
   );
 }
 
-/** Settings -> Help, "A note from Zach": the same note, any time. */
+/** Settings -> Help, "A note from Zach & Savannah": the same note, any time. */
 export function FounderNoteAgain({ label }: { label: string }) {
   const [open, setOpen] = useState(false);
   return (

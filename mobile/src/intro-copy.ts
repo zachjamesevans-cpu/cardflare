@@ -94,7 +94,7 @@ export const REPLAY_LABEL = "Replay the intro";
 /*
  * THE FOUNDER'S NOTE (2026-12-05). Once, on the Feed, the first time a
  * new player opens it after the intro (never on top of the intro), and
- * again from Settings -> Help, "A note from Zach". His words, exactly;
+ * again from Settings -> Help, "A note from Zach & Savannah". Their words, exactly;
  * no em dashes, which he says "make things clearly look AI".
  */
 export const FOUNDER_NOTE_TITLE = "Thanks for being here";
@@ -104,12 +104,12 @@ export const FOUNDER_NOTE_TITLE = "Thanks for being here";
    sentence", then "delete the 'thank you for downloading cardflare'
    part". */
 export const FOUNDER_NOTE_BODY =
-  "People I met across a table became some of my closest friends. CardFlare exists to connect people the same way, and I hope it helps these communities grow even further";
-export const FOUNDER_NOTE_SIGN = "Love, Zach";
-export const FOUNDER_NOTE_ROLE = "CardFlare Founder & CEO";
+  "People we met across a table became some of our closest friends. CardFlare exists to connect people the same way, and we hope it helps these communities grow even further";
+export const FOUNDER_NOTE_SIGN = "Love, Zach & Savannah";
+export const FOUNDER_NOTE_ROLE = "CardFlare Cofounders";
 export const FOUNDER_NOTE_GO = "Let's go";
 /** In Settings, under Help. */
-export const FOUNDER_NOTE_LABEL = "A note from Zach";
+export const FOUNDER_NOTE_LABEL = "A note from Zach & Savannah";
 
 /*
  * THE TOURS. The founder: "i think we need another similar vibe, but

@@ -1210,7 +1210,7 @@ function ProCard() {
 /** HELP: getting in touch, and the two pages App Review reads for. */
 function HelpCard() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
-  /* "A note from Zach": the founder's note again (welcome-notes.tsx). */
+  /* "A note from Zach & Savannah": the founders's note again (welcome-notes.tsx). */
   const [note, setNote] = useState(false);
   return (
     <Card>
