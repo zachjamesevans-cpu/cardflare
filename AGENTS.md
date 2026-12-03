@@ -145,6 +145,37 @@ are not applied, the texture layers on borders are named but not
 drawn, and the matrix-rain pattern's text glyphs have no path.
 `hasPatternArt` and its siblings are what a screen asks before drawing.
 
+## Cosmetic rarity: the ladder (founder, 2026-12-06)
+
+The founder's rarity ladder, lowest to highest, with its colour:
+
+| Rarity | Colour |
+|---|---|
+| Common | white |
+| Rare | green |
+| Super Rare | blue |
+| Epic | purple |
+| Legendary | orange |
+| Mythic (future, not yet used) | blood red |
+
+**The art must earn its rarity and its price.** The founder: "the style
+and level of detail in the cosmetic should match price and rarity." A
+Common is a clean, simple, mostly static treatment; each step up adds
+detail, depth and motion; a Legendary is a fully animated, layered piece
+on the level of Ice and Lava Cracks (art bleeding over the card edge,
+particles, light); a Mythic must clearly outdo every Legendary. When a
+new cosmetic is made, pick its rarity first and build the art to that
+bar; when pricing one, price follows rarity.
+
+Not yet migrated: the code still uses `common | uncommon | rare | epic |
+legendary` (src/lib/shop/shop-rules.ts, twinned in mobile/src) with
+Uncommon green, Rare blue, Epic pink (`colors.rose`) and Legendary gold.
+Moving to this ladder means renaming the values (uncommon -> Rare,
+rare -> Super Rare), adding `mythic`, recolouring Epic to purple and
+Legendary to orange, and a migration for the `rarity` check constraint.
+Do that as its own change when the founder asks; do not mix it into
+unrelated work.
+
 ## Pushing and merging
 
 `.claude/settings.json` is checked in, so a session in this repo does not
