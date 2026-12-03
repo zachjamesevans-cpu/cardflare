@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { SignupForm } from "@/components/auth/signup-form";
 import { WelcomeWall } from "@/components/onboarding/welcome-wall";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { signOutToSignup } from "@/lib/auth/actions";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getViewer, type Viewer } from "@/lib/auth/session";
@@ -144,11 +145,11 @@ function AlreadySignedIn({
         <ButtonLink href={homeHref} size="lg" className="w-full">
           {homeLabel}
         </ButtonLink>
-        <form action={signOutToSignup}>
+        <SignOutForm action={signOutToSignup}>
           <Button type="submit" size="lg" variant="secondary" className="w-full">
             Sign out and create a new account
           </Button>
-        </form>
+        </SignOutForm>
       </div>
     </main>
   );

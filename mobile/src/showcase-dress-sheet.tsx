@@ -197,7 +197,12 @@ export function DressSheet({
        Buy button for the same thing) until next launch settles it. */
     setPaying(outcome.kind === "unconfirmed" ? "unlocking" : null);
     if (outcome.kind === "bought") landed(row, option);
-    else setBuyMessage(moneyLine(outcome));
+    else {
+      /* An earlier purchase came through instead: if it was this one,
+         it is owned now all the same. */
+      if (outcome.kind === "earlier" && outcome.slugs.includes(option.slug)) landed(row, option);
+      setBuyMessage(moneyLine(outcome));
+    }
   };
 
   return (

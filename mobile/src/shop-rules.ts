@@ -222,23 +222,35 @@ export function snapToPricePoint(cents: number): PricePoint {
 }
 
 /**
- * What a bundle costs in money for you: its own price when you own none
- * of it; otherwise what is left at the bundle's rate, snapped down to a
- * price point (Apple only sells the points). Null when you own it all.
+ * What a bundle costs in money for you: its own price while you own
+ * none of it, and nothing otherwise. Apple sells only the price points,
+ * so a part-owned set cannot be discounted in money the way it is in
+ * Embers; the founder (2026-12-02): it offers "Get the rest" instead,
+ * each missing piece at its own money price (restOfSet). Null when you
+ * own any piece, so a stale screen cannot sell a whole set twice over.
  */
 export function bundleMoneyFor(
   bundle: { priceCents: number | null; items: string[] },
-  itemCents: (slug: string) => number,
   owns: (slug: string) => boolean,
 ): PricePoint | null {
   if (!bundle.priceCents) return null;
-  const unowned = bundle.items.filter((slug) => !owns(slug));
-  if (unowned.length === 0) return null;
-  if (unowned.length === bundle.items.length) return pricePoint(bundle.priceCents);
-  const full = bundle.items.reduce((sum, slug) => sum + itemCents(slug), 0);
-  const left = unowned.reduce((sum, slug) => sum + itemCents(slug), 0);
-  const rate = full > 0 ? bundle.priceCents / full : 1;
-  return snapToPricePoint(Math.round(left * rate));
+  if (bundle.items.some((slug) => owns(slug))) return null;
+  return pricePoint(bundle.priceCents);
+}
+
+/**
+ * "Get the rest" (2026-12-02): a set you own some, but not all, of.
+ * `missing` are the pieces still to get, each bought outright on its
+ * own; `have` are the ones you already own. Null when you own none of
+ * it (buy the set) or all of it (owned).
+ */
+export function restOfSet<T extends { owned: boolean }>(
+  pieces: T[],
+): { missing: T[]; have: T[] } | null {
+  const have = pieces.filter((piece) => piece.owned);
+  const missing = pieces.filter((piece) => !piece.owned);
+  if (have.length === 0 || missing.length === 0) return null;
+  return { missing, have };
 }
 
 /* ---------------------------------------------------------------- */
@@ -283,6 +295,30 @@ export function embersLabel(price: number): string {
 }
 
 export const OR = "or";
+
+/** A part-owned set's money half: each missing piece on its own. */
+export const GET_THE_REST = "Get the rest";
+
+/** One missing piece's money button: "Inferno · $4.99". */
+export function restPieceLabel(name: string, label: string): string {
+  return `${name} · ${label}`;
+}
+
+/** "You already have Lava Cracks." / "...have Inferno and Lava Cracks." */
+export function alreadyHaveLine(names: string[]): string {
+  const list =
+    names.length <= 1
+      ? (names[0] ?? "")
+      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `You already have ${list}.`;
+}
+
+/**
+ * The money buy ended on an older purchase instead: StoreKit handed
+ * back one paid earlier and never confirmed, and it has just been
+ * handed over. Nothing new was charged.
+ */
+export const EARLIER_CAME_THROUGH = "Your earlier purchase just came through.";
 
 /** Back from Stripe before the webhook has handed it over. */
 export function onItsWayLine(name: string): string {

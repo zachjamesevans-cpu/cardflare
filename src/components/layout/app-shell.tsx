@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { AreaSwitcher } from "@/components/layout/area-switcher";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { signOut } from "@/lib/auth/actions";
 import type { Area } from "@/lib/auth/areas";
 import { cn } from "@/lib/cn";
@@ -101,11 +102,11 @@ export function AppShell({
                 >
                   {email}
                 </Link>
-                <form action={signOut}>
+                <SignOutForm action={signOut}>
                   <Button type="submit" variant="secondary" size="sm">
                     Sign out
                   </Button>
-                </form>
+                </SignOutForm>
               </>
             )}
           </div>

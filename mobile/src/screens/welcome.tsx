@@ -362,10 +362,22 @@ function StepShell({
       behavior={Platform.OS === "android" ? "height" : undefined}
     >
       <ScrollView
+        /*
+         * Centred on the screen, the way the website's /welcome steps
+         * sit (min-h-dvh, justify-center). The founder on build 121:
+         * "zip code entry/location on sign up should be centered, not
+         * sitting at the top of the screen." flexGrow lets the container
+         * fill the screen so the block below can centre in it; a step
+         * taller than the screen still starts at the top and scrolls.
+         * The bottom padding matches the top, so "centred" is centred
+         * on the whole screen rather than on what is under the status
+         * bar.
+         */
         contentContainerStyle={{
+          flexGrow: 1,
           padding: spacing(4),
           paddingTop: spacing(14),
-          gap: spacing(3),
+          paddingBottom: spacing(14),
         }}
         keyboardShouldPersistTaps="handled"
         /*
@@ -389,10 +401,14 @@ function StepShell({
             />
           </View>
         ) : null}
-        <Text style={{ color: colors.textPrimary, fontSize: 26, fontWeight: "800" }}>
-          {title}
-        </Text>
-        {children}
+        {/* The step itself, centred in what is left under the Back
+            chevron (which stays at the top, where every Back is). */}
+        <View style={{ flex: 1, justifyContent: "center", gap: spacing(3) }}>
+          <Text style={{ color: colors.textPrimary, fontSize: 26, fontWeight: "800" }}>
+            {title}
+          </Text>
+          {children}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

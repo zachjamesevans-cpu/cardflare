@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getMe, type Me } from "./api";
+import { getMe, onSignedOut, type Me } from "./api";
 
 /**
  * The cards on your open Flares, held once for the whole app, so a
@@ -25,6 +25,20 @@ let asked: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 const tell = () => listeners.forEach((listener) => listener());
+
+/*
+ * Signing out forgets the list, so the next account to sign in on this
+ * phone asks the server for its own. It used to be read "once per
+ * session" and kept for the life of the app, so a second account made
+ * on the same phone wore the first account's flames on every card the
+ * first had flared, until the app was killed (build 121).
+ */
+export function forgetMyFlares(): void {
+  wants = null;
+  asked = null;
+  tell();
+}
+onSignedOut(forgetMyFlares);
 
 /** The list as it now is: still looking for, and only wants. */
 export function setMyFlares(next: Want[] | null | undefined): void {

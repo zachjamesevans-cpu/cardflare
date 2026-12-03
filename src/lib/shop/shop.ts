@@ -74,7 +74,10 @@ export interface ShopBundle {
   /** What the items you still need would cost one by one. */
   fullPrice: number;
   owned: boolean;
-  /** What it costs you in money, less what you own, or null. */
+  /**
+   * Its money price while you own none of it, else null: a part-owned
+   * set is finished piece by piece ("Get the rest", restOfSet).
+   */
   money: PricePoint | null;
 }
 
@@ -253,7 +256,6 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
                   null,
                 items: row.items,
               },
-              (slug) => bySlug.get(slug)?.money?.cents ?? 0,
               (slug) => bySlug.get(slug)?.owned ?? false,
             ),
           },
