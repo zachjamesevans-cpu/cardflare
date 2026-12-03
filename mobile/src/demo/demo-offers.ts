@@ -9,13 +9,35 @@ import { offerLine, sidedOfferLine } from "../trade-offer-copy";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { demoGoingBinder, demoIsPickupBinder, demoPickupBinder } from "./demo-events";
 import { PEOPLE } from "./demo-people";
-import { demoOpenThread, demoReceive, demoSend } from "./demo-world";
+import {
+  demoEnsureThread,
+  demoPerson,
+  demoReceive,
+  demoSend,
+  demoThreadPerson,
+  type DemoContact,
+} from "./demo-world";
 
 /**
- * Demo mode's two-way trade offers (2026-12-02): you send one from a
- * made-up player's binder, and a few seconds later they pick back two
- * cards from your binders, so the chat shows "Your move" with Accept,
- * Change and Decline. In memory; gone on the next launch.
+ * Demo mode's offers, alive and offline (2026-12-02, and 2026-12-03 for
+ * the founder: "please make it so i can see test offers in demo mode.
+ * when i send one in here, it doesn't actually send a message ... this
+ * will be good to show at vendor conventions").
+ *
+ * Every place an offer starts (a Flare in the Feed or a room, a hunt,
+ * somebody's binder, the conversation's "+", Review offer, a change on
+ * the trade screen) lands here: the conversation with that player is
+ * opened (made, when there is none), the offer goes in as the message
+ * card the server would write, and the offer is live in the chat.
+ *
+ * Then the other side answers like a person. After DEMO_REPLY_MS they
+ * write a line and move, in a fixed order so a demo can be planned:
+ * the 1st offer is accepted, the 2nd countered (one card swapped), the
+ * 3rd accepted, the 4th declined, and round again (DEMO_REACTIONS).
+ * Accepted, "We swapped" runs the normal confirmation: the binder lines
+ * with Undo and "Add X to", "✓ Traded", and a row in the Trades tab.
+ *
+ * In memory; a fresh launch starts again.
  */
 
 const YOUR_BINDERS: { id: string; name: string; cover: string; keys: DemoCardKey[] }[] = [
@@ -111,6 +133,12 @@ const theirBinderId = (playerId: string) => `demo-their-trade-${playerId}`;
 export function demoTheirBinder(playerId: string): Binder | null {
   const person = Object.values(PEOPLE).find((entry) => entry.playerId === playerId);
   if (!person) return null;
+  return tradeBinderFor(person);
+}
+
+/** The same binder for anybody: what a counter in demo mode picks from. */
+function tradeBinderFor(person: { playerId: string; displayName: string }): Binder {
+  const playerId = person.playerId;
   return {
     id: theirBinderId(playerId),
     name: "Trades",
@@ -204,13 +232,11 @@ export function demoCreateThreadOffer(input: {
   get: DemoPicked[];
   note: string | null;
 }): { ok: true; offerId: string; threadId: string; otherName: string } {
-  const playerId = input.threadId.replace(/^demo-t-/, "demo-");
-  const person =
-    Object.values(PEOPLE).find((entry) => entry.playerId === playerId) ?? PEOPLE.maya;
-  const id = `demo-offer-${Date.now()}`;
+  const person = demoThreadPerson(input.threadId) ?? contactOf(PEOPLE.maya);
+  const id = nextOfferId();
   const youGive = input.give.map((card) => asCard(card, "yours"));
   const youGet = input.get.map((card) => asCard(card, "theirs"));
-  const theirs = demoTheirBinder(person.playerId);
+  const theirs = tradeBinderFor(person);
   offers.set(id, {
     view: {
       id,
@@ -227,7 +253,7 @@ export function demoCreateThreadOffer(input: {
       },
       youGet,
       youGive,
-      theirBinders: theirs ? [asOfferBinder(theirs)] : [],
+      theirBinders: [asOfferBinder(theirs)],
       yourBinders: yourBinders(),
     },
   });
@@ -243,6 +269,7 @@ export function demoCreateThreadOffer(input: {
     messageCards([...youGive, ...youGet]),
     youGive.length,
   );
+  scheduleReaction(id);
   return { ok: true, offerId: id, threadId: input.threadId, otherName: person.displayName };
 }
 
@@ -277,6 +304,8 @@ export function demoCreateThreadOffer(input: {
 /** The binder a demo offer was made on, and whose it is. */
 function binderOf(binderId: string): { binder: Binder; playerId: string } | null {
   for (const person of Object.values(PEOPLE)) {
+    const trade = demoTheirBinder(person.playerId);
+    if (trade?.id === binderId) return { binder: trade, playerId: person.playerId };
     const going = demoGoingBinder(person.playerId, binderId);
     if (going) return { binder: going, playerId: person.playerId };
     if (demoIsPickupBinder(person.playerId, binderId)) {
@@ -296,10 +325,10 @@ export function demoCreateOffer(input: {
   note: string | null;
 }): { ok: true; offerId: string; threadId: string; ownerName: string } {
   const found = binderOf(input.binderId);
-  const person = Object.values(PEOPLE).find((entry) => entry.playerId === found?.playerId) ?? PEOPLE.maya;
+  const person = (found && demoPerson(found.playerId)) || contactOf(PEOPLE.maya);
   const theirs = found ? [asOfferBinder(found.binder)] : [];
-  const threadId = demoOpenThread(person.playerId);
-  const id = `demo-offer-${Date.now()}`;
+  const threadId = demoEnsureThread(person);
+  const id = nextOfferId();
   const youGet = pick(input.items, theirs);
   const view: TradeOfferView = {
     id,
@@ -309,40 +338,221 @@ export function demoCreateOffer(input: {
     round: 1,
     note: input.note,
     updatedAt: new Date().toISOString(),
-    them: { playerId: person.playerId, displayName: person.displayName, avatarUrl: person.avatarUrl },
+    them: person,
     youGet,
     youGive: [],
     theirBinders: theirs,
     yourBinders: yourBinders(),
   };
   offers.set(id, { view });
+  /* As the server writes it: the cards are theirs, you give nothing yet. */
   demoSend(
     threadId,
     offerLine("sent", "You", youGet.map((card) => card.name), input.note),
     messageCards(youGet),
+    0,
   );
+  scheduleReaction(id);
+  return { ok: true, offerId: id, threadId, ownerName: person.displayName };
+}
 
-  /* They pick back two of yours a moment later: your move. */
-  setTimeout(() => {
-    const live = offers.get(id);
-    if (!live || live.view.status !== "open") return;
-    const give = live.view.yourBinders[0]?.cards.slice(0, 2) ?? [];
-    live.view = {
-      ...live.view,
-      status: "countered",
-      yourTurn: true,
-      round: 2,
+/* ------------------------------------------------------------------ */
+/* Offers on a Flare, a hunt, a room's board (2026-12-03)              */
+/* ------------------------------------------------------------------ */
+
+/** A card somebody is hunting, as an offer on it carries it. */
+export interface DemoWantedCard {
+  cardId: string;
+  name: string;
+  number: string;
+  imageUrl: string | null;
+  quantity: number;
+}
+
+/**
+ * "I have these": cards somebody is hunting, offered from a Flare in the
+ * Feed, a post, a hunt or a room's board. The server writes it as "Offer
+ * on your Flare: ..." in your conversation with them; demo mode does the
+ * same, and keeps it as an offer (you give the cards) so the answer,
+ * the swap and the Trades tab all follow.
+ */
+export function demoOfferCards(input: {
+  to: DemoContact;
+  cards: DemoWantedCard[];
+  note: string | null;
+}): { threadId: string; offerId: string } {
+  const threadId = demoEnsureThread(input.to);
+  const id = nextOfferId();
+  const youGive: TradeOfferCard[] = input.cards.map((card) => ({
+    entryId: `catalogue:${card.cardId}:any`,
+    binderId: "",
+    printingId: null,
+    catalogue: true,
+    cardId: card.cardId,
+    name: card.name,
+    number: card.number,
+    imageUrl: card.imageUrl,
+    available: card.quantity,
+    quantity: card.quantity,
+  }));
+  offers.set(id, {
+    view: {
+      id,
+      threadId,
+      status: "open",
+      yourTurn: false,
+      round: 1,
+      note: input.note,
       updatedAt: new Date().toISOString(),
-      youGive: give.map((card) => ({ ...card, quantity: 1 })),
-    };
+      them: input.to,
+      youGet: [],
+      youGive,
+      theirBinders: [asOfferBinder(tradeBinderFor(input.to))],
+      yourBinders: yourBinders(),
+    },
+  });
+  demoSend(threadId, flareOfferBody(input.cards, input.note), messageCards(youGive));
+  scheduleReaction(id);
+  return { threadId, offerId: id };
+}
+
+/** "Offer on your Flare: Luffy ×2, Ace.", the server's words (binder offer-copy). */
+export function flareOfferBody(
+  cards: { name: string; quantity: number }[],
+  note: string | null,
+): string {
+  const list = cards
+    .map((card) => (card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name))
+    .join(", ");
+  const said = note?.trim() ? `\n\n${note.trim()}` : "";
+  return `Offer on your Flare: ${list}.${said}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* The other side answers (2026-12-03)                                 */
+/* ------------------------------------------------------------------ */
+
+/** How long the other side takes to answer: long enough to be read. */
+export const DEMO_REPLY_MS = 3000;
+
+/**
+ * The order the other side answers in, so a demo can be planned: the
+ * first offer is accepted, the second countered, the third accepted, the
+ * fourth declined, and round again.
+ */
+export const DEMO_REACTIONS = ["accept", "counter", "accept", "decline"] as const;
+export type DemoReaction = (typeof DEMO_REACTIONS)[number];
+
+let reactions = 0;
+
+/** The next answer in the order. */
+export function demoNextReaction(): DemoReaction {
+  const next = DEMO_REACTIONS[reactions % DEMO_REACTIONS.length];
+  reactions += 1;
+  return next;
+}
+
+let offerSeq = 0;
+function nextOfferId(): string {
+  offerSeq += 1;
+  return `demo-offer-${Date.now()}-${offerSeq}`;
+}
+
+const contactOf = (person: { playerId: string; displayName: string; avatarUrl: string | null }) => ({
+  playerId: person.playerId,
+  displayName: person.displayName,
+  avatarUrl: person.avatarUrl,
+});
+
+function scheduleReaction(offerId: string): void {
+  setTimeout(() => demoReactTo(offerId), DEMO_REPLY_MS);
+}
+
+/**
+ * The other side's move on an offer waiting on them: a friendly line and
+ * an accept, a counter (one card of theirs swapped for another) or a
+ * decline, as DEMO_REACTIONS says. Exported for the tests, which do not
+ * wait for the timer.
+ */
+export function demoReactTo(offerId: string, reaction?: DemoReaction): void {
+  const entry = offers.get(offerId);
+  if (!entry) return;
+  const view = entry.view;
+  if (view.yourTurn || (view.status !== "open" && view.status !== "countered")) return;
+  const move = reaction ?? demoNextReaction();
+  const name = view.them.displayName;
+  const now = new Date().toISOString();
+
+  if (move === "accept") {
+    entry.view = { ...view, status: "agreed", yourTurn: false, updatedAt: now };
+    const count = view.youGet.length + view.youGive.length;
+    demoReceive(
+      view.threadId,
+      count === 1 ? "Deal! I can bring it Friday 🤝" : "Deal! I can bring them Friday 🤝",
+    );
+    demoReceive(view.threadId, offerLine("agreed", name, [], null));
+    return;
+  }
+  if (move === "decline") {
+    entry.view = { ...view, status: "declined", yourTurn: false, updatedAt: now };
+    demoReceive(view.threadId, "I'm going to hang on to mine for now. Thanks for the offer though!");
+    demoReceive(view.threadId, offerLine("declined", name, [], null));
+    return;
+  }
+
+  /* A counter: one card of theirs swapped for another from their binder,
+     or, when nothing of theirs is on it yet, one of theirs put in. */
+  const pool = view.theirBinders.flatMap((binder) => binder.cards);
+  const fresh = pool.find((card) => !view.youGet.some((got) => got.cardId === card.cardId));
+  if (!fresh) {
+    demoReactTo(offerId, "accept");
+    return;
+  }
+  const swapped = view.youGet.at(-1) ?? null;
+  const youGet = [
+    ...view.youGet.slice(0, swapped ? -1 : view.youGet.length),
+    { ...fresh, quantity: 1 },
+  ];
+  entry.view = {
+    ...view,
+    status: "countered",
+    yourTurn: true,
+    round: view.round + 1,
+    updatedAt: now,
+    youGet,
+  };
+  /* Their step, from their chair: they give what you get. */
+  demoReceive(
+    view.threadId,
+    sidedOfferLine(
+      "changed",
+      name,
+      youGet.map((card) => card.name),
+      view.youGive.map((card) => card.name),
+      null,
+    ),
+    messageCards([...youGet, ...view.youGive]),
+    youGet.length,
+  );
+  demoReceive(
+    view.threadId,
+    swapped
+      ? `Close! Could you do my ${fresh.name} instead of the ${swapped.name}?`
+      : `Love it. I can throw in my ${fresh.name} for it, if you're in?`,
+  );
+}
+
+/** Cards sent to talk about: they answer with a line of their own. */
+export function demoReactToShare(threadId: string, names: string[]): void {
+  setTimeout(() => {
+    const first = names[0] ?? "that one";
     demoReceive(
       threadId,
-      offerLine("changed", person.displayName, give.map((card) => card.name), null),
-      messageCards(give),
+      names.length > 1
+        ? `Ooh, nice pulls! The ${first} especially. Up for trade?`
+        : `Ooh, nice ${first}! Is it up for trade?`,
     );
-  }, 4000);
-
-  return { ok: true, offerId: id, threadId, ownerName: person.displayName };
+  }, DEMO_REPLY_MS);
 }
 
 export function demoOffer(id: string): TradeOfferView | null {
@@ -398,6 +608,8 @@ export function demoAnswerOffer(
       messageCards([...youGive, ...youGet]),
       youGive.length,
     );
+    /* Sent back: their move again, and they make it. */
+    scheduleReaction(id);
   }
   return entry.view;
 }

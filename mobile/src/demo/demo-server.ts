@@ -21,6 +21,7 @@ import {
   demoPickupPost,
   demoRoom,
   demoTakeDown,
+  demoRoomFlare,
 } from "./demo-events";
 import {
   demoInbox,
@@ -40,6 +41,9 @@ import {
   demoOffersFor,
   demoTheirBinder,
   demoTheirBinderSummaries,
+  demoOfferCards,
+  demoReactToShare,
+  type DemoWantedCard,
   DEMO_PRIVATE_BINDER_ID,
   demoPrivateBinder,
   demoPrivateBinderSummary,
@@ -84,6 +88,9 @@ import {
   demoHunt,
   demoLike,
   demoMarkRead,
+  demoRememberPlayer,
+  demoTradeHistory,
+  type DemoContact,
   demoNotifications,
   demoOpenThread,
   demoPeople,
@@ -250,6 +257,36 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   const route = path.split("?")[0];
   if (method !== "GET" || !value || typeof value !== "object") return value;
   const body = value as Record<string, unknown>;
+
+  /* Real players met while browsing, so an offer to one of them opens a
+     conversation with their name and face (demo-world.ts). */
+  rememberWhoISaw(route, body);
+
+  /* Trades confirmed in demo mode lead the Trades tab (demo-world.ts). */
+  if (route === "/api/v1/trades/history" && body.history && typeof body.history === "object") {
+    const history = body.history as {
+      locked: boolean;
+      totals: { trades: number; got: number; gave: number; embers: number };
+      trades: unknown[];
+    };
+    const extra = demoTradeHistory();
+    if (extra.length > 0) {
+      return {
+        ...body,
+        history: {
+          ...history,
+          locked: false,
+          totals: {
+            trades: history.totals.trades + extra.length,
+            got: history.totals.got + extra.filter((row) => row.got).length,
+            gave: history.totals.gave + extra.filter((row) => !row.got).length,
+            embers: history.totals.embers + extra.reduce((sum, row) => sum + row.embers, 0),
+          },
+          trades: [...extra, ...history.trades],
+        },
+      };
+    }
+  }
 
   /* A private binder of yours, so the "+" and an offer's "You give" have
      your private collection to pick from (demo-offers.ts). */
@@ -995,11 +1032,62 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
   if (parts[2] === "rooms" && parts[3] && demoIsRoom(parts[3])) {
     if (parts.length === 4) return ok({ joined: true, resumed: true });
+    /* An offer on somebody's Flare on the board: to their conversation. */
+    if (parts[4] === "offers" && method === "POST" && typeof input.flareId === "string") {
+      const found = demoRoomFlare(input.flareId);
+      if (found) {
+        const person = PEOPLE[found.who as keyof typeof PEOPLE];
+        demoOfferCards({
+          to: {
+            playerId: person.playerId,
+            displayName: person.displayName,
+            avatarUrl: person.avatarUrl,
+          },
+          cards: [
+            {
+              cardId: found.flare.cardId,
+              name: found.flare.cardName,
+              number: found.flare.cardNumber,
+              imageUrl: found.flare.imageUrl,
+              quantity: Math.max(1, Number(input.quantity ?? 1) || 1),
+            },
+          ],
+          note: typeof input.message === "string" && input.message.trim() ? input.message : null,
+        });
+      }
+      return ok();
+    }
     if (parts[4] === "flares" && method === "DELETE" && typeof input.flareId === "string") {
       demoTakeDown(parts[3], input.flareId);
       return ok({ flareIds: [input.flareId] });
     }
     return ok();
+  }
+  /* "I have these" on a Flare, anybody's: the offer goes to the poster's
+     conversation as the server writes it, and they answer (demo-offers.ts). */
+  if (parts[2] === "posts" && parts[3] && input.action === "offer-items") {
+    const items = Array.isArray(input.items)
+      ? (input.items as { flareId: string; quantity: number }[])
+      : [];
+    const post = postOf(parts[3]);
+    const cards: DemoWantedCard[] = items.flatMap((item) => {
+      const card = post?.cards.find((entry) => entry.flareId === item.flareId);
+      return card
+        ? [
+            {
+              cardId: card.cardId,
+              name: card.cardName,
+              number: card.cardNumber,
+              imageUrl: card.imageUrl,
+              quantity: Math.max(1, item.quantity || 1),
+            },
+          ]
+        : [];
+    });
+    if (post?.author && cards.length > 0) {
+      demoOfferCards({ to: post.author, cards, note: String(input.message ?? "") || null });
+    }
+    return ok({ offered: items.length, refused: [] });
   }
   if (parts[2] === "posts" && parts[3] && demoIsPickup(parts[3])) {
     if (input.action === "like" || input.action === "unlike") {
@@ -1058,8 +1146,22 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
          binders move as the server moves them (trade-binders.ts). */
       const swap = typeof input.offerId === "string" ? demoOffer(input.offerId) : null;
       if (swap) {
-        const named = (cards: { name: string; quantity: number }[]) =>
-          cards.map((card) => ({ name: card.name, quantity: card.quantity }));
+        const named = (
+          cards: {
+            name: string;
+            quantity: number;
+            cardId: string;
+            number: string;
+            imageUrl: string | null;
+          }[],
+        ) =>
+          cards.map((card) => ({
+            name: card.name,
+            quantity: card.quantity,
+            cardId: card.cardId,
+            number: card.number,
+            imageUrl: card.imageUrl,
+          }));
         setTimeout(() => demoConfirmSwap(id, named(swap.youGive), named(swap.youGet)), 4000);
       } else {
         /* The other side says yes a moment later, so the binder line shows. */
@@ -1086,6 +1188,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
           number: card.number,
           imageUrl: card.imageUrl,
         })),
+      );
+      demoReactToShare(
+        id,
+        tray.map((card) => card.name),
       );
       return ok({ threadId: id });
     }
@@ -1146,11 +1252,149 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     });
   }
 
+  /* An offer on somebody's hunt: to their conversation, as one message. */
   if (parts[2] === "hunts" && parts[3] && input.action === "offer") {
-    const lines = Array.isArray(input.lines) ? input.lines : [];
-    return ok({ offered: lines.length, messaged: 1, threadId: "demo-t-maya", refused: [] });
+    const lines = Array.isArray(input.lines)
+      ? (input.lines as { requestId: string; quantity: number }[])
+      : [];
+    const hunt = huntOf(parts[3]);
+    const cards: DemoWantedCard[] = lines.flatMap((line) => {
+      const card = hunt?.cards.find((entry) => entry.requestId === line.requestId);
+      return card
+        ? [
+            {
+              cardId: card.cardId,
+              name: card.cardName,
+              number: card.cardNumber,
+              imageUrl: card.imageUrl,
+              quantity: Math.max(1, line.quantity || 1),
+            },
+          ]
+        : [];
+    });
+    if (hunt && cards.length > 0) {
+      const sent = demoOfferCards({
+        to: { playerId: hunt.playerId, displayName: hunt.ownerName, avatarUrl: hunt.avatarUrl },
+        cards,
+        note: String(input.message ?? "") || null,
+      });
+      return ok({ offered: 0, messaged: cards.length, threadId: sent.threadId, refused: [] });
+    }
+    return ok({ offered: 0, messaged: 0, threadId: null, refused: [] });
   }
 
   /* Any other write: done, as far as the screen can tell. */
   return ok();
+}
+
+/* ------------------------------------------------------------------ */
+/* Who was seen: real players, posts and hunts met in demo mode         */
+/* ------------------------------------------------------------------ */
+
+interface SeenPost {
+  author: DemoContact | null;
+  cards: { flareId: string; cardId: string; cardName: string; cardNumber: string; imageUrl: string | null }[];
+}
+
+interface SeenHunt {
+  playerId: string;
+  ownerName: string;
+  avatarUrl: string | null;
+  cards: { requestId: string; cardId: string; cardName: string; cardNumber: string; imageUrl: string | null }[];
+}
+
+const seenPosts = new Map<string, SeenPost>();
+const seenHunts = new Map<string, SeenHunt>();
+
+/** Notes the players, posts and hunts a real read showed. */
+function rememberWhoISaw(route: string, body: Record<string, unknown>): void {
+  const page = /^\/api\/v1\/cards\/[^/]+\/page$/.test(route)
+    ? (body.page as {
+        holders?: { player: DemoContact }[];
+        hunters?: { player: DemoContact }[];
+      } | undefined)
+    : undefined;
+  for (const row of [...(page?.holders ?? []), ...(page?.hunters ?? [])]) {
+    demoRememberPlayer(row.player);
+  }
+  const postMatch = /^\/api\/v1\/posts\/([^/]+)$/.exec(route);
+  if (postMatch && body.post && typeof body.post === "object") {
+    const post = body.post as {
+      author?: { playerId: string | null; displayName: string; avatarUrl: string | null };
+      cards?: SeenPost["cards"];
+    };
+    const author = post.author?.playerId
+      ? {
+          playerId: post.author.playerId,
+          displayName: post.author.displayName,
+          avatarUrl: post.author.avatarUrl,
+        }
+      : null;
+    demoRememberPlayer(author);
+    seenPosts.set(postMatch[1], { author, cards: post.cards ?? [] });
+  }
+  const huntMatch = /^\/api\/v1\/hunts\/([^/]+)$/.exec(route);
+  if (huntMatch && body.hunt && typeof body.hunt === "object") {
+    const hunt = body.hunt as {
+      playerId: string;
+      ownerName: string;
+      owner?: { avatarUrl: string | null };
+      cards?: SeenHunt["cards"];
+    };
+    seenHunts.set(huntMatch[1], {
+      playerId: hunt.playerId,
+      ownerName: hunt.ownerName,
+      avatarUrl: hunt.owner?.avatarUrl ?? null,
+      cards: hunt.cards ?? [],
+    });
+    demoRememberPlayer({
+      playerId: hunt.playerId,
+      displayName: hunt.ownerName,
+      avatarUrl: hunt.owner?.avatarUrl ?? null,
+    });
+  }
+}
+
+/** A post's author and cards: a demo post, the pickup, or one seen. */
+function postOf(postId: string): SeenPost | null {
+  const detail = demoIsPickup(postId) ? demoPickupPost() : demoPost(postId);
+  if (detail) {
+    return {
+      author: detail.author.playerId
+        ? {
+            playerId: detail.author.playerId,
+            displayName: detail.author.displayName,
+            avatarUrl: detail.author.avatarUrl,
+          }
+        : null,
+      cards: detail.cards.map((card) => ({
+        flareId: card.flareId,
+        cardId: card.cardId,
+        cardName: card.cardName,
+        cardNumber: card.cardNumber,
+        imageUrl: card.imageUrl,
+      })),
+    };
+  }
+  return seenPosts.get(postId) ?? null;
+}
+
+/** A hunt's owner and cards: a demo hunt or one seen. */
+function huntOf(huntId: string): SeenHunt | null {
+  const demo = demoHunt(huntId);
+  if (demo) {
+    return {
+      playerId: demo.playerId,
+      ownerName: demo.ownerName,
+      avatarUrl: demo.owner?.avatarUrl ?? null,
+      cards: (demo.cards ?? []).map((card) => ({
+        requestId: card.requestId ?? "",
+        cardId: card.cardId,
+        cardName: card.cardName,
+        cardNumber: card.cardNumber,
+        imageUrl: card.imageUrl,
+      })),
+    };
+  }
+  return seenHunts.get(huntId) ?? null;
 }

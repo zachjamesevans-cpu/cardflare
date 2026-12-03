@@ -12,6 +12,7 @@ import type {
   PostDetail,
   ThreadTrade,
   TradeBinderState,
+  TradeHistoryEntry,
   WantedGroup,
   WantedPage,
   WantedSummary,
@@ -1059,6 +1060,28 @@ export function demoReceive(
     cards,
     giveCount,
   };
+  /* As a real reply would: the conversation's unread count and a
+     notice in the bell, both cleared the moment it is read. */
+  t.thread.unread += 1;
+  notices.unshift({
+    id: `demo-n-reply-${Date.now()}-${notices.length}`,
+    kind: "message-received",
+    title: `${t.thread.withName ?? "Someone"} sent you a message`,
+    body,
+    url: null,
+    createdAt: got.sentAt,
+    readAt: null,
+    actor: {
+      playerId: t.thread.withPlayerId,
+      displayName: t.thread.withName ?? "Someone",
+      avatarUrl: t.thread.withAvatarUrl,
+      frame: null,
+      ring: null,
+      aura: null,
+      ringArt: null,
+      auraArt: null,
+    },
+  });
   t.messages.push(got);
   t.thread.lastMessageAt = got.sentAt;
   t.thread.lastMessagePreview = body;
@@ -1098,18 +1121,74 @@ export function demoAnswerTrade(id: string, answer: "yes" | "no") {
         ? demoBinderState(t.trade.got ? [] : [card], t.trade.got ? [card] : [])
         : null,
   };
+  if (answer === "yes") {
+    const traded = { ...card, cardId: t.trade.cardId, number: t.trade.cardNumber };
+    noteDemoTrade(t, t.trade.got ? [] : [traded], t.trade.got ? [traded] : []);
+  }
 }
 
 /** The other side confirms a swap "We swapped" said, a few seconds on. */
 export function demoConfirmSwap(
   id: string,
-  out: { name: string; quantity: number }[],
-  got: { name: string; quantity: number }[],
+  out: DemoTradedCard[],
+  got: DemoTradedCard[],
 ) {
   const t = threads.get(id);
   if (!t?.trade || t.trade.status !== "pending") return;
-  t.trade = { ...t.trade, status: "confirmed", binder: demoBinderState(out, got) };
+  t.trade = {
+    ...t.trade,
+    status: "confirmed",
+    binder: demoBinderState(
+      out.map(({ name, quantity }) => ({ name, quantity })),
+      got.map(({ name, quantity }) => ({ name, quantity })),
+    ),
+  };
+  noteDemoTrade(t, out, got);
   demoReceive(id, `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`);
+}
+
+/** A card a demo trade moved, as the history and the binder lines name it. */
+export interface DemoTradedCard {
+  name: string;
+  quantity: number;
+  cardId?: string;
+  number?: string;
+  imageUrl?: string | null;
+}
+
+/* Every trade confirmed in demo mode, newest first: the profile's Trades
+   tab lists these over the account's own (demo-server.ts demoSaw). */
+const demoTrades: TradeHistoryEntry[] = [];
+
+function noteDemoTrade(t: ThreadState, out: DemoTradedCard[], got: DemoTradedCard[]) {
+  const at = new Date().toISOString();
+  const row = (card: DemoTradedCard, came: boolean, index: number): TradeHistoryEntry => ({
+    id: `demo-history-${Date.now()}-${came ? "in" : "out"}-${index}`,
+    source: "conversation",
+    cardId: card.cardId ?? "",
+    cardName: card.name,
+    cardNumber: card.number ?? "",
+    imageUrl: card.imageUrl ?? null,
+    quantity: card.quantity,
+    got: came,
+    partnerName: t.thread.withName,
+    partnerPlayerId: t.thread.withPlayerId,
+    storeName: null,
+    eventName: null,
+    confirmedAt: at,
+    status: "confirmed",
+    embers: 10,
+    note: null,
+  });
+  demoTrades.unshift(
+    ...got.map((card, index) => row(card, true, index)),
+    ...out.map((card, index) => row(card, false, index)),
+  );
+}
+
+/** The trades confirmed in demo mode, newest first. */
+export function demoTradeHistory(): TradeHistoryEntry[] {
+  return demoTrades;
 }
 
 /** Undo, keep, add or skip: the line goes, as the server's does. */
@@ -1146,7 +1225,86 @@ export function demoProposeTrade(id: string, quantity: number, got: boolean): Th
 /** A conversation with somebody, opening the one there is. */
 export function demoOpenThread(playerId: string | undefined): string {
   const existing = [...threads.values()].find((t) => t.thread.withPlayerId === playerId);
-  return existing?.thread.threadId ?? "demo-t-maya";
+  if (existing) return existing.thread.threadId;
+  const person = playerId ? demoPerson(playerId) : null;
+  return person ? demoEnsureThread(person) : "demo-t-maya";
+}
+
+/** Somebody the demo can talk to: a made-up player, or a real one seen. */
+export interface DemoContact {
+  playerId: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+/* Real players met while browsing in demo mode (a card page's holders
+   and hunters, a post's author, a hunt's owner), so an offer to one of
+   them opens a conversation with a name and a face (demo-server.ts). */
+const seen = new Map<string, DemoContact>();
+
+export function demoRememberPlayer(player: DemoContact | null | undefined): void {
+  if (!player?.playerId || seen.has(player.playerId)) return;
+  seen.set(player.playerId, {
+    playerId: player.playerId,
+    displayName: player.displayName,
+    avatarUrl: player.avatarUrl ?? null,
+  });
+}
+
+/** A made-up player or one seen, by id; null for nobody known. */
+export function demoPerson(playerId: string): DemoContact | null {
+  const made = Object.values(PEOPLE).find((p) => p.playerId === playerId);
+  if (made) {
+    return { playerId, displayName: made.displayName, avatarUrl: made.avatarUrl };
+  }
+  return seen.get(playerId) ?? null;
+}
+
+/**
+ * The conversation with somebody, opened in the demo store when there is
+ * none yet, so an offer to anyone lands in a real-looking thread.
+ */
+export function demoEnsureThread(person: DemoContact): string {
+  const existing = [...threads.values()].find(
+    (t) => t.thread.withPlayerId === person.playerId,
+  );
+  if (existing) return existing.thread.threadId;
+  const threadId = `demo-t-${person.playerId.replace(/^demo-/, "")}`;
+  const now = new Date().toISOString();
+  threads.set(threadId, {
+    thread: {
+      threadId,
+      kind: "direct",
+      flareId: null,
+      cardName: null,
+      cardNumber: null,
+      imageUrl: null,
+      withName: person.displayName,
+      withPlayerId: person.playerId,
+      withAvatarUrl: person.avatarUrl,
+      role: "author",
+      lastMessageAt: now,
+      lastMessagePreview: null,
+      lastFromYou: true,
+      unread: 0,
+      closed: false,
+    },
+    messages: [],
+    trade: null,
+    meet: null,
+  });
+  return threadId;
+}
+
+/** Who a demo conversation is with. */
+export function demoThreadPerson(threadId: string): DemoContact | null {
+  const t = threads.get(threadId);
+  if (!t) return null;
+  return {
+    playerId: t.thread.withPlayerId,
+    displayName: t.thread.withName ?? "Someone",
+    avatarUrl: t.thread.withAvatarUrl,
+  };
 }
 
 /* ------------------------------------------------------------------ */
