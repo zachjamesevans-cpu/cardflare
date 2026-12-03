@@ -3,6 +3,7 @@ import {
   type CardPrinting,
   type CardResult,
 } from "@/lib/cards/schema";
+import { FLARE_DRAFT_KEY } from "@/lib/account-locals";
 import { MAX_COPIES } from "@/lib/flares/draft-rules";
 
 /**
@@ -16,7 +17,7 @@ import { MAX_COPIES } from "@/lib/flares/draft-rules";
 
 /** Mirrors CAPTION_MAX in lib/flares/publish.ts, which is server-only. */
 export const CAPTION_MAX = 280;
-export const DRAFT_KEY = "flare-draft";
+export const DRAFT_KEY = FLARE_DRAFT_KEY;
 
 export interface DraftCard {
   card: CardResult;

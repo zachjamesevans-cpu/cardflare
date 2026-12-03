@@ -52,6 +52,7 @@ import {
   type SettingsSection,
 } from "@/lib/players/settings-sections";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
+import { SignOutForm } from "@/components/auth/sign-out-form";
 import { signOut } from "@/lib/auth/actions";
 import { areasForUser } from "@/lib/auth/areas";
 import { getViewer } from "@/lib/auth/session";
@@ -577,11 +578,11 @@ export async function SettingsContent({
               </nav>
 
               <div className="flex flex-wrap items-center gap-4">
-                <form action={signOut}>
+                <SignOutForm action={signOut}>
                   <Button type="submit" variant="secondary">
                     Sign out
                   </Button>
-                </form>
+                </SignOutForm>
 
                 {home && (
                   <Link

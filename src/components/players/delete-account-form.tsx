@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextInput } from "@/components/ui/controls";
+import { forgetAccountLocals } from "@/lib/account-locals";
 import { deleteAccountAction } from "@/lib/players/profile-actions";
 import { PROFILE_IDLE, type ProfileState } from "@/lib/players/profile-state";
 
@@ -50,7 +51,13 @@ export function DeleteAccountForm({
 
   return (
     <Card className="flex flex-col gap-3">
-      <form action={action} className="flex flex-col gap-3">
+      <form
+        action={action}
+        /* The account is going: so is what this browser kept for it
+           (lib/account-locals.ts). */
+        onSubmit={() => forgetAccountLocals()}
+        className="flex flex-col gap-3"
+      >
         <div className="flex flex-col gap-1">
           <p className="font-semibold text-text-primary">Delete your account</p>
           <p className="text-sm text-text-secondary">

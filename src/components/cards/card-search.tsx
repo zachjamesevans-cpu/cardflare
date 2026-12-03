@@ -33,6 +33,7 @@ import {
   type CardPrinting,
   type CardResult,
 } from "@/lib/cards/schema";
+import { SEARCH_GAME_KEY } from "@/lib/account-locals";
 import { cn } from "@/lib/cn";
 
 /**
@@ -44,7 +45,7 @@ const DEBOUNCE_MS = 250;
 type Status = "idle" | "loading" | "ready" | "empty" | "pool-empty" | "error";
 
 /** Where this device keeps the chip the reader last tapped. */
-const REMEMBERED_GAME_KEY = "cf-search-game";
+const REMEMBERED_GAME_KEY = SEARCH_GAME_KEY;
 
 function rememberedGame(): string | null {
   try {

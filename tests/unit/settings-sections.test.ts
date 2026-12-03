@@ -96,6 +96,6 @@ describe("each card in its category, on both platforms", () => {
     expect(menu).toContain('label="Sign out"');
     expect(menu).not.toContain("<DeleteAccount");
     const web = read("src/app/profile/settings/settings-content.tsx");
-    expect(web).toContain("<form action={signOut}>");
+    expect(web).toContain("<SignOutForm action={signOut}>");
   });
 });

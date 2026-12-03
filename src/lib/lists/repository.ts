@@ -320,8 +320,9 @@ async function overCap(
  * Posts a Flare.
  *
  * Adding the same card twice is a quantity change, not a second Flare — the
- * unique index says so and this upserts against it. A cancelled Flare that is
- * re-posted comes back open, because that is plainly what re-posting means.
+ * unique index says so, and this updates the row already there. A cancelled
+ * Flare that is re-posted comes back open, because that is plainly what
+ * re-posting means.
  */
 export async function addFlare(
   eventId: string,
@@ -344,32 +345,59 @@ export async function addFlare(
   if (capped === "unknown") return { ok: false, reason: "unavailable" };
   if (capped) return { ok: false, reason: "at-cap" };
 
-  const { error } = await getSupabaseAdmin()
+  const admin = getSupabaseAdmin();
+  const fields = {
+    quantity: input.quantity,
+    note: input.note,
+    deck_label: input.deckLabel,
+    /* A lone post is a batch of one: the column is NOT NULL, and a
+       null here is exactly what a single-card post used to send. */
+    posted_batch: postedBatch ?? randomUUID(),
+    accepts_trade: accepts.acceptsTrade,
+    accepts_cash: accepts.acceptsCash,
+    status: "open" as const,
+    updated_at: new Date().toISOString(),
+  };
+
+  /*
+   * Read, then update or insert: what the upsert used to do, by hand.
+   * The board's unique index is partial now (board rows only, see
+   * 20261207090000_board_unique_index_skips_area_flares.sql), and a
+   * partial index cannot be named by an upsert's ON CONFLICT from
+   * supabase-js. Keyed exactly as the index is, intent included:
+   * showcasing a card you are also hunting is two rows, not a conflict.
+   */
+  const lookup = admin
     .from("flares")
-    .upsert(
-      {
+    .select("id")
+    .eq("event_id", eventId)
+    .eq("player_session_id", playerSessionId)
+    .eq("card_id", input.cardId)
+    .eq("intent", intent);
+  const { data: existing, error: readError } = await (
+    input.printingId === null
+      ? lookup.is("printing_id", null)
+      : lookup.eq("printing_id", input.printingId)
+  ).maybeSingle();
+
+  if (readError) {
+    console.error("Could not read a Flare before posting it", readError);
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const { error } = existing
+    ? await admin.from("flares").update(fields).eq("id", existing.id)
+    : await admin.from("flares").insert({
         event_id: eventId,
         player_session_id: playerSessionId,
         card_id: input.cardId,
         printing_id: input.printingId,
-        quantity: input.quantity,
-        note: input.note,
-        deck_label: input.deckLabel,
-        /* A lone post is a batch of one: the column is NOT NULL, and a
-           null here is exactly what a single-card post used to send. */
-        posted_batch: postedBatch ?? randomUUID(),
         intent,
-        accepts_trade: accepts.acceptsTrade,
-        accepts_cash: accepts.acceptsCash,
-        status: "open" as const,
-        updated_at: new Date().toISOString(),
-      },
-      /* Matches the unique index, intent included: showcasing a card
-         you are also hunting is two rows, not a conflict. */
-      { onConflict: "event_id,player_session_id,card_id,printing_id,intent" },
-    );
+        ...fields,
+      });
 
   if (error) {
+    /* Two taps raced and the other one wrote the row first: it is up. */
     if (error.code === UNIQUE_VIOLATION) return { ok: true };
     console.error("Could not post a Flare", error);
     return { ok: false, reason: "unavailable" };

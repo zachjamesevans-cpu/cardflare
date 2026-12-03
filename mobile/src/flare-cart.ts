@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { storedAccessToken } from "./api";
+import { onSignedOut, storedAccessToken } from "./api";
 import { cachedPlayerId, readCache, writeCache } from "./cache";
 import type { PickedLine } from "./card-select";
 
@@ -47,6 +47,18 @@ let lines: Held[] = [];
 let loaded: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((listener) => listener());
+
+/*
+ * Signing out empties the cart in memory. The draft it mirrors is
+ * already gone (clearCache sweeps it with the rest of the account's
+ * cache); this is the copy the + and its count were still holding, so
+ * a new account on the same phone started with the last one's cards.
+ */
+onSignedOut(() => {
+  lines = [];
+  loaded = null;
+  tell();
+});
 
 /** The composer's draft key: the account, or "guest" with no session. */
 async function draftKey(): Promise<string> {
