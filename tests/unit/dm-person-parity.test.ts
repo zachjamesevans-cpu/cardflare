@@ -127,7 +127,7 @@ describe("a message that carries a card draws the card above its words", () => {
     /* Every card a message carries now (an offer on a binder carries
        several), with the one card standing in for older messages. */
     expect(web).toContain("<MessageCards message={message} />");
-    expect(fn(web, "MessageCards")).toContain("? [message.card]");
+    expect(fn(web, "cardsOf")).toContain("? [message.card]");
     expect(fn(web, "MessageCards")).toContain("<CardBubble key=");
     const bubble = fn(web, "CardBubble");
     expect(bubble).toContain("href={`/cards/${card.cardId}`}");

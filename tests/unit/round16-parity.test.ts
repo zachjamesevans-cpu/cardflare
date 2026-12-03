@@ -294,12 +294,15 @@ describe("the review has a stepper and a Remove on every line", () => {
     );
   });
 
-  it("removes a line by name and closes on the last one, on both", () => {
-    expect(WEB.review).toContain("aria-label={`Remove ${line.name}`}");
-    expect(WEB.review).toMatch(/>\s*Remove\s*<\/Button>/);
-    expect(WEB.review).toContain("if (lines.length === 1) close();");
-    expect(APP.review).toContain("Remove ${line.name}");
-    expect(APP.review).toMatch(/>\s*Remove\s*<\/Text>/);
+  /* Build 122: "Remove from offer" in the full card view, on both, and
+     an emptied review stays up with Send off and a line saying why. */
+  it("removes a card from its full view and stays up when empty, on both", () => {
+    expect(WEB.review).toContain("<OfferCardViewer");
+    expect(WEB.review).toContain("onRemove={onRemove}");
+    expect(WEB.review).toContain("{OFFER_EMPTY_LINE}");
+    expect(WEB.review).not.toContain("if (lines.length === 1) close();");
+    expect(APP.review).toContain("<OfferCardViewer");
+    expect(APP.review).toContain("{OFFER_EMPTY_LINE}");
   });
 
   it("sums up as N cards · M copies, on both", () => {

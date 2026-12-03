@@ -80,8 +80,9 @@ export function TradeOfferCard({
   return (
     <section
       className={cn(
-        "flex flex-col gap-3 rounded-[var(--radius-card)] border bg-elevated p-3",
-        live && offer.yourTurn ? "border-accent" : "border-border",
+        /* The accent edge every offer in the chat wears (build 122). */
+        "flex flex-col gap-3 rounded-[var(--radius-card)] border border-l-[3px] bg-surface p-3",
+        live && offer.yourTurn ? "border-accent" : "border-border border-l-accent",
       )}
     >
       <div className="flex items-center justify-between gap-2">

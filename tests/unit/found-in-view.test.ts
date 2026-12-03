@@ -77,7 +77,9 @@ describe("found in the full view", () => {
     const app = read("mobile/src/ui.tsx");
     expect(app).toContain("<StateBand state={state} large />");
     expect(app).toMatch(/state === "found" \? \(\s*<FoundArt/);
-    expect(app.match(/<ZoomArt/g)?.length).toBe(2);
+    /* The zoom's two, and the offer review's full view (build 122),
+       which shows cards still in an offer, never a found one. */
+    expect(app.match(/<ZoomArt/g)?.length).toBe(3);
     const web = read("src/components/cards/card-image-zoom.tsx");
     expect(web).toContain('"opacity-60 grayscale"');
     expect(web).toContain(

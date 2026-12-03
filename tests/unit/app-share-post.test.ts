@@ -46,7 +46,9 @@ describe("sharing a post from the Feed", () => {
   });
 
   it("draws the post in the chat, and a tap opens it", () => {
-    expect(thread).toContain("const shared = splitPostLink(item.body);");
+    /* An offer card carries its own words (build 122); every other
+       message reads its post line off as before. */
+    expect(thread).toContain(": splitPostLink(item.body);");
     expect(thread).toContain("<SharedPostBubble");
     expect(thread).toContain('navigation.navigate("FlarePost", { postId })');
     expect(bubble).toContain("getPost(postId)");

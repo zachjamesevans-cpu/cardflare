@@ -24,7 +24,9 @@ import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
 import type { TradeBinderAction } from "@/lib/trades/trade-binders";
 import { TradeOfferCard } from "@/components/trades/trade-offer-card";
 import type { OfferView } from "@/lib/trades/trade-offers";
-import { cardList } from "@/lib/trades/trade-offer-copy";
+import { cardList, offerStatusLine } from "@/lib/trades/trade-offer-copy";
+import { OfferMessageCard } from "@/components/local/offer-message-card";
+import { offerMessageView } from "@/lib/local/offer-message";
 import { threadTimeLabel } from "@/components/local/thread-time";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { ReportSheet } from "@/components/players/report-sheet";
@@ -825,6 +827,11 @@ function ThreadView({
 
   const name = withName ?? "Conversation";
   const runs = messages ? messageRuns(messages) : [];
+  /* The trade's state rides on the newest trade offer's card. */
+  const statusAt = (messages ?? []).reduce((last, message, at) => {
+    const kind = offerMessageView(message.body, cardsOf(message).length)?.kind;
+    return kind === "trade-offer" || kind === "changed" ? at : last;
+  }, -1);
 
   return (
     <div className="flex flex-col gap-4">
@@ -897,6 +904,9 @@ function ThreadView({
         ) : (
           messages.map((message, index) => {
             const run = runs[index];
+            const messageCards = cardsOf(message);
+            /* A message carrying an offer is one card, words inside. */
+            const offerView = offerMessageView(message.body, messageCards.length);
             return (
               <Fragment key={message.id}>
                 {/* A time line only where the talk paused. */}
@@ -938,17 +948,43 @@ function ThreadView({
                         the sender's side just above the words. An offer
                         on a binder carries several, so every one is
                         drawn, wrapping when they do not fit. */}
-                    <MessageCards message={message} />
-                    <div
-                      className={cn(
-                        "rounded-[18px] px-3 py-2 text-sm",
-                        message.yours
-                          ? "bg-accent text-accent-contrast"
-                          : "bg-elevated text-text-primary",
-                      )}
-                    >
-                      <MessageWords body={message.body} />
-                    </div>
+                    {offerView ? (
+                      <OfferMessageCard
+                        view={offerView}
+                        cards={messageCards}
+                        yours={message.yours}
+                        theirName={withName}
+                        status={
+                          index === statusAt && offer
+                            ? {
+                                text: offerStatusLine(
+                                  offer.status,
+                                  offer.yourTurn,
+                                  offer.them.displayName,
+                                ),
+                                live:
+                                  (offer.status === "open" ||
+                                    offer.status === "countered") &&
+                                  offer.yourTurn,
+                              }
+                            : null
+                        }
+                      />
+                    ) : (
+                      <>
+                        <MessageCards message={message} />
+                        <div
+                          className={cn(
+                            "rounded-[18px] px-3 py-2 text-sm",
+                            message.yours
+                              ? "bg-accent text-accent-contrast"
+                              : "bg-elevated text-text-primary",
+                          )}
+                        >
+                          <MessageWords body={message.body} />
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </Fragment>
@@ -1195,13 +1231,17 @@ function FlareGroup({
  * a message from before many-card messages has only `card`, so that
  * one stands in when the list is empty.
  */
+/** Every card a message carries; an older one has only `card`. */
+function cardsOf(message: ThreadMessage): NonNullable<ThreadMessage["card"]>[] {
+  return message.cards && message.cards.length > 0
+    ? message.cards
+    : message.card
+      ? [message.card]
+      : [];
+}
+
 function MessageCards({ message }: { message: ThreadMessage }) {
-  const cards =
-    message.cards && message.cards.length > 0
-      ? message.cards
-      : message.card
-        ? [message.card]
-        : [];
+  const cards = cardsOf(message);
   if (cards.length === 0) return null;
   return (
     <div

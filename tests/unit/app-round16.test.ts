@@ -196,10 +196,16 @@ describe("the review has a stepper and a Remove on every line", () => {
     expect(src.zoom).toContain("remaining?: number;");
   });
 
-  it("removes a line by name and closes on the last one", () => {
-    expect(src.review).toContain("accessibilityLabel={`Remove ${line.name}`}");
-    expect(src.review).toMatch(/>\s*Remove\s*<\/Text>/);
-    expect(src.review).toContain("if (lines.length === 1) (onBack ?? onClose)();");
+  /* Build 122: a card is taken out from the full view a tap on it
+     opens, at once, and the emptied review stays up with Send off and
+     one line saying why (offer-message.test.ts holds the words). */
+  it("removes a card from its full view and stays up when empty", () => {
+    expect(src.review).toContain("<OfferCardViewer");
+    expect(src.review).toContain("onRemove={(flareId) => onChange(flareId, 0)}");
+    expect(src.review).toContain("removeLabel={REMOVE_FROM_OFFER}");
+    expect(src.review).toContain("{OFFER_EMPTY_LINE}");
+    expect(src.review).toContain("disabled={lines.length === 0}");
+    expect(src.review).not.toContain("if (lines.length === 1) (onBack ?? onClose)();");
   });
 
   it("sums up as N cards · M copies", () => {
@@ -379,7 +385,8 @@ describe("take down leaves the list at once", () => {
  */
 describe("the offer rows are one shape: art left, one column right", () => {
   const sheetRow = between(src.sheet, "{cards.map((card) => {", "</ScrollView>");
-  const reviewLine = between(src.review, "{lines.map((line) => (", "</ScrollView>");
+  /* Build 122: the review is a row of the Feed's cards, not rows. */
+  const reviewLine = between(src.review, "<CardRail", "</CardRail>");
   /* The owner's row is the pocket sheet now, "Update progress" for the
      one card under the tap: the same art-left shape. */
   const huntRow = src.huntPage.slice(src.huntPage.indexOf("function HuntPocketSheet("));
@@ -395,10 +402,7 @@ describe("the offer rows are one shape: art left, one column right", () => {
     positions.every((at, index) => index === 0 || at > positions[index - 1]);
 
   it("draws the art 88 x 123 on the left of every row", () => {
-    for (const [name, source] of [
-      ["sheet", sheetRow],
-      ["review", reviewLine],
-    ] as const) {
+    for (const [name, source] of [["sheet", sheetRow]] as const) {
       expect(source, name).toContain("width: 88,");
       expect(source, name).toContain("height: 123,");
       expect(source, name).toContain("<RemoteImage");
@@ -442,26 +446,17 @@ describe("the offer rows are one shape: art left, one column right", () => {
     expect(sheetRow).toContain("gap: spacing(1.5)");
   });
 
-  it("the review's line is the same row, stepper and Remove together", () => {
+  it("the review is the Feed's row of cards, nothing under them", () => {
     expect(src.review).toContain("imageUrl?: string | null;");
     expect(src.review).toContain("printingLabel?: string | null;");
     expect(src.sheet).toContain("imageUrl: card.imageUrl,");
     expect(src.sheet).toContain("printingLabel: card.printingLabel,");
-    expect(
-      ascending(
-        order(reviewLine, [
-          "width: 88,",
-          "{line.name}",
-          "printingLabel(line.printingLabel)",
-          'marginTop: "auto"',
-          'justifyContent: "space-between"',
-          "<Stepper",
-          "Remove ${line.name}",
-        ]),
-      ),
-    ).toBe(true);
-    expect(reviewLine).toContain('alignItems: "stretch"');
-    expect(reviewLine).toContain("gap: spacing(1.5)");
+    expect(reviewLine).toContain("<CardImage");
+    expect(reviewLine).toContain("width={STRIP_TILE}");
+    expect(reviewLine).toContain("<QuantityBadge");
+    expect(reviewLine).not.toContain("<Text");
+    /* The count is raised in the full view, under the card. */
+    expect(src.review).toContain("<Stepper");
   });
 
   it("the hunt page's pocket sheet is the same shape", () => {

@@ -792,17 +792,20 @@ const msg = (
   minutes: number,
   yours: boolean,
   body: string,
-  card?: DemoCardKey,
+  card?: DemoCardKey | DemoCardKey[],
 ): LocalThreadMessage => {
-  const c = card ? DEMO_CARDS[card] : null;
+  const keys = card === undefined ? [] : Array.isArray(card) ? card : [card];
+  const cards = keys.map((key) => {
+    const c = DEMO_CARDS[key];
+    return { cardId: c.cardId, name: c.cardName, number: c.cardNumber, imageUrl: c.imageUrl };
+  });
   return {
     id,
     body,
     sentAt: ago(minutes),
     yours,
-    card: c
-      ? { cardId: c.cardId, name: c.cardName, number: c.cardNumber, imageUrl: c.imageUrl }
-      : null,
+    card: cards[0] ?? null,
+    cards,
   };
 };
 
@@ -913,6 +916,15 @@ const threads = new Map<string, ThreadState>(
       [
         msg("j1", 130, false, `cardflare://post/${postId("jordan-shanks")}`),
         msg("j2", 128, false, "You were after a Shanks right? These are all up"),
+        /* An offer on your binder, so the chat's offer card has
+           something to draw (build 122). */
+        msg(
+          "j3",
+          125,
+          false,
+          "Offer on your Trade: Shanks, Yamato.\n\nCan bring both Friday if you're in",
+          ["shanksSec", "yamatoSec"],
+        ),
       ],
       1,
     ),
@@ -982,7 +994,10 @@ export function demoThread(id: string) {
   };
 }
 
-export function demoSend(id: string, body: string) {
+/** A card a demo message carries, as the thread draws it. */
+export type DemoMessageCard = NonNullable<LocalThreadMessage["card"]>;
+
+export function demoSend(id: string, body: string, cards: DemoMessageCard[] = []) {
   const t = threads.get(id);
   if (!t) return;
   const sent: LocalThreadMessage = {
@@ -990,7 +1005,8 @@ export function demoSend(id: string, body: string) {
     body,
     sentAt: new Date().toISOString(),
     yours: true,
-    card: null,
+    card: cards[0] ?? null,
+    cards,
   };
   t.messages.push(sent);
   t.thread.lastMessageAt = sent.sentAt;
@@ -999,7 +1015,7 @@ export function demoSend(id: string, body: string) {
 }
 
 /** A message from them, for demo mode's offers (demo-offers.ts). */
-export function demoReceive(id: string, body: string) {
+export function demoReceive(id: string, body: string, cards: DemoMessageCard[] = []) {
   const t = threads.get(id);
   if (!t) return;
   const got: LocalThreadMessage = {
@@ -1007,7 +1023,8 @@ export function demoReceive(id: string, body: string) {
     body,
     sentAt: new Date().toISOString(),
     yours: false,
-    card: null,
+    card: cards[0] ?? null,
+    cards,
   };
   t.messages.push(got);
   t.thread.lastMessageAt = got.sentAt;

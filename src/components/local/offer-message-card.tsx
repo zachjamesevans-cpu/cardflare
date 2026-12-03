@@ -1,0 +1,122 @@
+import Link from "next/link";
+import { ArrowLeftRight, CheckCircle2, GalleryHorizontal, XCircle } from "lucide-react";
+
+import { cn } from "@/lib/cn";
+import {
+  offerCardCount,
+  offerSender,
+  type OfferMessageView,
+} from "@/lib/local/offer-message";
+
+/**
+ * AN OFFER IN THE CHAT, AS ONE CARD (founder, build 122).
+ *
+ * It was every card its own bubble, stacked, then the words in a third.
+ * Now it is one object that reads as official: a header with the accent
+ * edge, what it is ("Offer", "Trade offer", "Traded") and who sent it,
+ * the cards as one row of compact thumbnails, the server's line naming
+ * them, and what the sender wrote. A card still opens its page. The
+ * app's mobile/src/offer-message-card.tsx is the same card.
+ */
+export function OfferMessageCard({
+  view,
+  cards,
+  yours,
+  theirName,
+  status = null,
+}: {
+  view: OfferMessageView;
+  cards: { cardId: string; name: string; number: string; imageUrl: string | null }[];
+  yours: boolean;
+  theirName: string | null;
+  /** The trade's state, on the newest trade offer: "Your move." */
+  status?: { text: string; live: boolean } | null;
+}) {
+  const quiet = view.kind === "declined";
+  const Icon =
+    view.kind === "traded" || view.kind === "accepted"
+      ? CheckCircle2
+      : view.kind === "declined"
+        ? XCircle
+        : view.kind === "cards"
+          ? GalleryHorizontal
+          : ArrowLeftRight;
+
+  return (
+    <section
+      aria-label={`${view.title}, ${offerSender(yours, theirName)}, ${offerCardCount(cards.length)}`}
+      className={cn(
+        "flex w-[min(19rem,74vw)] max-w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-l-[3px] border-border bg-surface",
+        quiet ? "border-l-border-strong" : "border-l-accent",
+      )}
+    >
+      <div className="flex items-center gap-2 px-3 pt-2.5 pb-1">
+        <span
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-full",
+            quiet ? "bg-elevated text-text-muted" : "bg-accent/10 text-accent",
+          )}
+        >
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[15px] leading-tight font-extrabold text-text-primary">
+            {view.title}
+          </span>
+          <span className="truncate text-xs text-text-muted">
+            {offerSender(yours, theirName)}
+          </span>
+        </span>
+        <span className="shrink-0 text-xs font-bold text-text-secondary">
+          {offerCardCount(cards.length)}
+        </span>
+      </div>
+
+      <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-3 py-2 [&::-webkit-scrollbar]:hidden">
+        {cards.map((card, index) => (
+          <Link
+            key={`${card.cardId}-${index}`}
+            href={`/cards/${card.cardId}`}
+            aria-label={`Open ${card.name}`}
+            className="block w-[3.75rem] shrink-0 overflow-hidden rounded-[4px] border border-border bg-elevated hover:ring-2 hover:ring-accent/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            <span className="block aspect-[63/88] w-full">
+              {card.imageUrl && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={card.imageUrl}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-contain"
+                />
+              )}
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-1.5 px-3 pb-3">
+        {view.summary && (
+          <p className="text-[13px] leading-snug text-text-secondary">{view.summary}</p>
+        )}
+        {view.note && (
+          <p className="border-t border-border pt-2 text-sm break-words whitespace-pre-wrap text-text-primary">
+            {view.note}
+          </p>
+        )}
+        {status && (
+          <span
+            className={cn(
+              "self-start rounded-full border px-2.5 py-0.5 text-xs font-bold",
+              status.live
+                ? "border-accent text-accent"
+                : "border-border text-text-secondary",
+            )}
+          >
+            {status.text}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}

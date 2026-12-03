@@ -59,7 +59,9 @@ import { Stepper } from "../stepper";
 import { HandshakeCodeModal } from "../handshake";
 import { WE_TRADED } from "../thread-trade-copy";
 import { TradeOfferCard } from "../trade-offer-card";
-import { cardList } from "../trade-offer-copy";
+import { cardList, offerStatusLine } from "../trade-offer-copy";
+import { offerMessageView } from "../offer-message";
+import { OfferMessageCard } from "../offer-message-card";
 import { BinderStrip, TradeStrip } from "../trade-strip";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, gutter, radius, spacing } from "../theme";
@@ -610,6 +612,12 @@ export function ThreadScreen() {
 
   const shown = messages === null ? null : joinPages(older, messages);
   const runs = messageRuns(shown ?? []);
+  /* The trade's state rides on the newest trade offer's card. */
+  const statusAt = (shown ?? []).reduce((last, message, at) => {
+    const count = message.cards?.length ?? (message.card ? 1 : 0);
+    const kind = offerMessageView(message.body, count)?.kind;
+    return kind === "trade-offer" || kind === "changed" ? at : last;
+  }, -1);
   /* Line height of the composer's text, and the box's cap: five lines,
      then it scrolls inside rather than climbing up the screen. */
   const composerLine = 20;
@@ -705,7 +713,11 @@ export function ThreadScreen() {
               : item.card
                 ? [item.card]
                 : [];
-          const shared = splitPostLink(item.body);
+          const offerView = offerMessageView(item.body, itemCards.length);
+          /* An offer card says it all: the words are inside it. */
+          const shared = offerView
+            ? { postId: null, text: null }
+            : splitPostLink(item.body);
           return (
             <View style={{ marginBottom: flags.joinsNext ? 2 : spacing(3) }}>
               {/* A time line where the talk started or picked up again
@@ -759,13 +771,38 @@ export function ThreadScreen() {
                       about that card. An offer on a binder carries several:
                       each its own bubble, stacked. An older server sends
                       only `card`. */}
-                  {itemCards.map((card, cardIndex) => (
-                    <CardBubble
-                      key={`${card.cardId}-${cardIndex}`}
-                      card={card}
-                      onOpen={(cardId) => navigation.navigate("Card", { cardId })}
+                  {offerView ? (
+                    <OfferMessageCard
+                      view={offerView}
+                      cards={itemCards}
+                      yours={item.yours}
+                      theirName={withName}
+                      status={
+                        index === statusAt && offer
+                          ? {
+                              text: offerStatusLine(
+                                offer.status,
+                                offer.yourTurn,
+                                offer.them.displayName,
+                              ),
+                              live:
+                                (offer.status === "open" ||
+                                  offer.status === "countered") &&
+                                offer.yourTurn,
+                            }
+                          : null
+                      }
+                      onOpenCard={(cardId) => navigation.navigate("Card", { cardId })}
                     />
-                  ))}
+                  ) : (
+                    itemCards.map((card, cardIndex) => (
+                      <CardBubble
+                        key={`${card.cardId}-${cardIndex}`}
+                        card={card}
+                        onOpen={(cardId) => navigation.navigate("Card", { cardId })}
+                      />
+                    ))
+                  )}
                   {/* A post sent from the Feed's share sheet: the post
                       itself, a tap into it, above whatever was written. */}
                   {shared.postId ? (
