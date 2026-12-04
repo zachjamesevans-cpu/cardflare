@@ -211,15 +211,32 @@ describe("the chat's words", () => {
         note: "Friday?",
       });
       expect(view?.summary).toBeNull();
+      /* Them on top, you below, whoever sent it (2026-12-03). */
       const sides = lib.offerSides(["s", "y", "z"], 2, false, "Jordan");
       expect(sides).toEqual([
-        { label: "Jordan gives", cards: ["s", "y"] },
-        { label: "You give", cards: ["z"] },
+        { label: "Jordan gives", cards: ["s", "y"], start: 0 },
+        { label: "You give", cards: ["z"], start: 2 },
       ]);
-      expect(lib.offerSides(["z"], 0, true, "Jordan")[0]).toEqual({
-        label: "You give",
-        cards: [],
-      });
+      expect(lib.offerSides(["z"], 0, true, "Jordan")).toEqual([
+        { label: "Jordan gives", cards: ["z"], start: 0 },
+        { label: "You give", cards: [], start: 0 },
+      ]);
+      expect(lib.offerSides(["a", "b"], 1, true, "Jordan")).toEqual([
+        { label: "Jordan gives", cards: ["b"], start: 1 },
+        { label: "You give", cards: ["a"], start: 0 },
+      ]);
+      /* A finished trade's receipt: both sides, in the past. */
+      const receipt = lib.offerMessageView("✓ Traded Robin, Shanks and Ace", 3, 2);
+      expect(receipt).toMatchObject({ kind: "traded", giveCount: 2, summary: null });
+      expect(lib.offerSides(["r", "s", "a"], 2, false, "Maya", true)).toEqual([
+        { label: "Maya gave", cards: ["r", "s"], start: 0 },
+        { label: "You gave", cards: ["a"], start: 2 },
+      ]);
+      expect(lib.tradedWith("Maya")).toBe("With Maya");
+      /* An older receipt, without the split, stays the line. */
+      expect(lib.offerMessageView("✓ Traded Robin and Ace", 2)?.summary).toBe(
+        "✓ Traded Robin and Ace",
+      );
       /* An old one-sided offer still reads as it did. */
       expect(
         lib.offerMessageView("Maya sent a trade offer for Ace.", 1)?.giveCount,

@@ -61,7 +61,7 @@ describe("the words", () => {
       expect(lib.agreedLine([], ["Law"])).toBe("Agreed · You give Law");
       expect(lib.agreedLine(["Ace"], [])).toBe("Agreed · You get Ace");
       expect(lib.agreedLine(["Ace", "Sabo", "Zoro"], ["Law"])).toBe(
-        "Agreed · You give Law ⇄ You get Ace + 2 more",
+        "Agreed · You get Ace + 2 more ⇄ You give Law",
       );
     });
   }

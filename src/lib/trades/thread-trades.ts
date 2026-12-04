@@ -491,7 +491,7 @@ async function acknowledge(
          left: "✓ Traded Robin, Shanks and Charizard". */
       const { data: swapped } = await admin
         .from("trade_binder_moves")
-        .select("card_id")
+        .select("player_id, card_id, printing_id, quantity")
         .eq("trade_id", trade.id)
         .eq("kind", "in");
       const swapIds = [...new Set((swapped ?? []).map((row) => row.card_id))];
@@ -500,18 +500,41 @@ async function acknowledge(
           ? await admin.from("cards").select("id, exact_name").in("id", swapIds)
           : { data: null };
       const { sendCardsMessage } = await import("@/lib/local/threads");
-      await sendCardsMessage(
-        viewerId,
-        trade.proposed_by,
-        swapCards && swapCards.length > 1
-          ? tradeDoneLine(cardList(swapCards.map((row) => row.exact_name)), 1)
-          : tradeDoneLine(card?.exact_name ?? "the card", done?.quantity ?? 1),
-        swapCards && swapCards.length > 1
-          ? swapCards.map((row) => row.id)
-          : done?.card_id
-            ? [done.card_id]
-            : [],
-      );
+      if (swapped && swapCards && swapCards.length > 1) {
+        /*
+         * THE RECEIPT, BOTH SIDES (2026-12-03). The founder, on "✓ Traded
+         * Nico Robin, Yamato, Monkey.D.Luffy, …": "it should be a
+         * scrollable list of the trade". The message carries each side's
+         * cards, the sender's (this confirmer's) first, with give_count
+         * saying where they end, so the chat draws "Maya gave" over "You
+         * gave" as rows. A card's 'in' row belongs to the side that got
+         * it, so the sender gave what the other side got. A copy count
+         * draws as that many cards, capped, as an offer's does.
+         */
+        const lines = (receiver: string) =>
+          swapped
+            .filter((row) => row.player_id === receiver)
+            .flatMap((row) =>
+              Array.from({ length: Math.min(row.quantity ?? 1, 10) }, () => row),
+            );
+        const gave = lines(trade.proposed_by);
+        const got = lines(viewerId);
+        await sendCardsMessage(
+          viewerId,
+          trade.proposed_by,
+          tradeDoneLine(cardList(swapCards.map((row) => row.exact_name)), 1),
+          [...gave, ...got].map((row) => row.card_id),
+          [...gave, ...got].map((row) => row.printing_id),
+          gave.length,
+        );
+      } else {
+        await sendCardsMessage(
+          viewerId,
+          trade.proposed_by,
+          tradeDoneLine(card?.exact_name ?? "the card", done?.quantity ?? 1),
+          done?.card_id ? [done.card_id] : [],
+        );
+      }
     } catch (error) {
       console.error("Could not note the confirmed trade in the chat", error);
     }

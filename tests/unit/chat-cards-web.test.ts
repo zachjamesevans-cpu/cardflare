@@ -58,9 +58,10 @@ describe("the + in the message box", () => {
 });
 
 describe("the review, both sides", () => {
-  it("draws You give then You get, each with its Add", () => {
-    expect(chat.indexOf("title={YOU_GIVE}")).toBeLessThan(
-      chat.indexOf("title={YOU_GET}"),
+  /* Them on top, you below (founder, 2026-12-03). */
+  it("draws You get then You give, each with its Add", () => {
+    expect(chat.indexOf("title={YOU_GET}")).toBeLessThan(
+      chat.indexOf("title={YOU_GIVE}"),
     );
     expect(chat).toContain("{ADD_TO_SIDE}");
     expect(chat).toContain("SIDE_EMPTY_GIVE");
@@ -80,7 +81,9 @@ describe("the review, both sides", () => {
 describe("the offer in the chat", () => {
   it("shows two rows with the divider when the message says where the line falls", () => {
     const card = read("src/components/local/offer-message-card.tsx");
-    expect(card).toContain("offerSides(cards, view.giveCount, yours, theirName)");
+    expect(card).toMatch(
+      /offerSides\(\s*cards,\s*view\.giveCount,\s*yours,\s*theirName,\s*view\.kind === "traded",\s*\)/,
+    );
     expect(card).toContain("{OFFER_SIDES_DIVIDER}");
     expect(card).toContain("{OFFER_SIDE_EMPTY}");
     expect(screen).toContain("message.giveCount ?? null");

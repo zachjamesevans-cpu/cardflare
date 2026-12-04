@@ -1144,7 +1144,26 @@ export function demoConfirmSwap(
     ),
   };
   noteDemoTrade(t, out, got);
-  demoReceive(id, `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`);
+  /* The receipt, as the server writes it (thread-trades.ts): the
+     sender's cards first (theirs: what you got), give_count where they
+     end, a copy count as that many cards. The chat draws "Maya gave"
+     over "You gave". */
+  const cardsOf = (side: DemoTradedCard[]): DemoMessageCard[] =>
+    side.flatMap((card) =>
+      Array.from({ length: Math.min(card.quantity, 10) }, () => ({
+        cardId: card.cardId ?? "",
+        name: card.name,
+        number: card.number ?? "",
+        imageUrl: card.imageUrl ?? null,
+      })),
+    );
+  const theirs = cardsOf(got);
+  demoReceive(
+    id,
+    `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`,
+    [...theirs, ...cardsOf(out)],
+    theirs.length,
+  );
 }
 
 /** A card a demo trade moved, as the history and the binder lines name it. */

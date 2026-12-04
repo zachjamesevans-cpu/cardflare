@@ -537,6 +537,14 @@ export function demoReactTo(offerId: string, reaction?: DemoReaction): void {
     updatedAt: now,
     youGet,
   };
+  /* What they say first, then the changed offer: the card, with its
+     status, is the last thing in the chat, as a real counter reads. */
+  demoReceive(
+    view.threadId,
+    swapped
+      ? `Close! Could you do my ${fresh.name} instead of the ${swapped.name}?`
+      : `Love it. I can throw in my ${fresh.name} for it, if you're in?`,
+  );
   /* Their step, from their chair: they give what you get. */
   demoReceive(
     view.threadId,
@@ -549,12 +557,6 @@ export function demoReactTo(offerId: string, reaction?: DemoReaction): void {
     ),
     messageCards([...youGet, ...view.youGive]),
     youGet.length,
-  );
-  demoReceive(
-    view.threadId,
-    swapped
-      ? `Close! Could you do my ${fresh.name} instead of the ${swapped.name}?`
-      : `Love it. I can throw in my ${fresh.name} for it, if you're in?`,
   );
 }
 

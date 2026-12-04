@@ -186,9 +186,11 @@ describe("demo mode's offers", async () => {
     const after = thread(id);
     const offer = after.offers![0];
     expect(offer).toMatchObject({ status: "countered", yourTurn: true });
-    expect(after.messages.at(-1)?.body).toMatch(
+    /* The line first, then the changed offer as the last card. */
+    expect(after.messages.at(-2)?.body).toMatch(
       /^Close! Could you do my .+ instead of the /,
     );
+    expect(after.messages.at(-1)?.body).toMatch(/ changed the offer/);
     /* Your answer goes back, and they move again: accept, the third. */
     demoAnswer("POST", `/api/v1/offers/${offer.id}`, { action: "accept" });
     expect(thread(id).offers![0].status).toBe("agreed");
