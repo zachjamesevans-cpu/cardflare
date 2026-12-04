@@ -122,7 +122,7 @@ export function offerMessageView(
   }
   if (/ changed the offer/.test(text))
     return sided("changed", null) ?? view("changed", text, null);
-  if (/ accepted the trade\.$/.test(text)) return view("accepted", text, null);
+  if (/ accepted the trade\./.test(text)) return view("accepted", text, null);
   if (/ declined the trade\.$/.test(text)) return view("declined", text, null);
   /* A swap's receipt (2026-12-03): both sides as rows when the server
      wrote them; an older one is the line naming the cards. */
@@ -295,16 +295,4 @@ export function haveItSubtitle(
 export function haveItAlso(yours: boolean, extras: string[]): string | null {
   if (extras.length === 0) return null;
   return `${yours ? "Also" : "Also has"}: ${shortList(extras)}`;
-}
-
-/**
- * The agreed swap's strip (2026-12-03): "Agreed · You give Luffy",
- * "Agreed · You get Ace", or both sides with the arrows, theirs first.
- */
-export function agreedLine(youGet: string[], youGive: string[]): string {
-  if (youGet.length === 0 && youGive.length === 0) return "Agreed";
-  if (youGet.length === 0) return `Agreed · You give ${shortList(youGive)}`;
-  if (youGive.length === 0) return `Agreed · You get ${shortList(youGet)}`;
-  /* Theirs first, yours second, as every trade block reads. */
-  return `Agreed · You get ${shortList(youGet)} ⇄ You give ${shortList(youGive)}`;
 }

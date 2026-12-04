@@ -147,10 +147,12 @@ describe("demo mode looks activated", () => {
     expect(posts.some((p) => p.cards?.some((c) => c.match === "exact"))).toBe(true);
   });
 
-  it("has a trade waiting in Messages and unread notices", () => {
+  /* No claim waits on anybody since one tap confirms a trade
+     (2026-12-03); Jordan's offer is the trade waiting in Messages. */
+  it("has a trade offer waiting in Messages and unread notices", () => {
     const thread = demoAnswer("GET", "/api/v1/local/threads/demo-t-maya", undefined)
-      ?.value as { trade: { status: string; awaitingYou: boolean } };
-    expect(thread.trade).toMatchObject({ status: "pending", awaitingYou: true });
+      ?.value as { trade: unknown };
+    expect(thread.trade ?? null).toBeNull();
     const unread = demoAnswer("GET", "/api/v1/notifications/unread", undefined)
       ?.value as {
       unread: number;

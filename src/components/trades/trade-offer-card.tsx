@@ -1,13 +1,11 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { answerTradeOfferAction } from "@/lib/trades/trade-offer-actions";
-import { agreedLine } from "@/lib/local/offer-message";
 import {
   ACCEPT,
   CHANGE,
@@ -17,7 +15,6 @@ import {
   PICK_BACK,
   YOU_GET,
   YOU_GIVE,
-  WE_SWAPPED,
 } from "@/lib/trades/trade-offer-copy";
 import type { OfferCard, OfferView } from "@/lib/trades/trade-offers";
 
@@ -27,14 +24,11 @@ import type { OfferCard, OfferView } from "@/lib/trades/trade-offers";
  */
 export function TradeOfferCard({
   offer: initial,
-  swapStarted = false,
-  onSwapped,
+  onChanged,
 }: {
   offer: OfferView;
-  /** "We swapped" has been said since it was agreed (2026-12-02). */
-  swapStarted?: boolean;
-  /** "We swapped" on an agreed offer: the one claim for the swap. */
-  onSwapped?: () => void;
+  /** An answer landed: the chat reloads, so its trade card shows it. */
+  onChanged?: () => void;
 }) {
   const [offer, setOffer] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -42,41 +36,18 @@ export function TradeOfferCard({
   const live = offer.status === "open" || offer.status === "countered";
   const firstPick = offer.youGet.length === 0 && offer.yourTurn;
 
-  /* Declined, or agreed and the swap already said: the chat's lines and
-     the line under it say the rest. */
-  if (offer.status === "declined" || (offer.status === "agreed" && swapStarted))
-    return null;
-
-  /* Agreed: one row, the whole swap, and We swapped. */
-  if (offer.status === "agreed") {
-    return (
-      <div className="flex min-h-12 items-center gap-2 rounded-full border border-accent bg-elevated py-1 pr-1.5 pl-4">
-        <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
-        <span className="min-w-0 flex-1 text-sm font-bold text-text-primary">
-          {agreedLine(
-            offer.youGet.map((card) => card.name),
-            offer.youGive.map((card) => card.name),
-          )}
-        </span>
-        {onSwapped && (
-          <button
-            type="button"
-            onClick={onSwapped}
-            className="shrink-0 cursor-pointer rounded-full bg-accent px-3 py-2 text-sm font-extrabold text-accent-contrast hover:bg-accent-hover"
-          >
-            {WE_SWAPPED}
-          </button>
-        )}
-      </div>
-    );
-  }
+  /* Declined, or agreed: the trade card in the chat carries it from
+     there, Confirm trade and all (founder, 2026-12-03). */
+  if (offer.status === "declined" || offer.status === "agreed") return null;
 
   const answer = (action: "accept" | "decline") =>
     start(async () => {
       setError(null);
       const result = await answerTradeOfferAction(offer.id, { action });
-      if (result.ok) setOffer(result.offer);
-      else setError(result.message);
+      if (result.ok) {
+        setOffer(result.offer);
+        onChanged?.();
+      } else setError(result.message);
     });
 
   return (

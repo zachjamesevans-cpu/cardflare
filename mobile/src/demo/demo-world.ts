@@ -870,24 +870,12 @@ const threads = new Map<string, ThreadState>(
         msg("m2", 39, true, "Yep, it's mint. What do you have from my hunts?"),
         msg("m3", 33, false, "Could do this Yamato for it?", "yamatoEb"),
         msg("m4", 30, true, "Deal 🤝 Friday at Card Cavern?"),
-        msg("m5", 6, false, "Perfect. I'll be there at 7, just confirm the trade 🙌"),
+        msg("m5", 6, false, "Perfect. I'll be there at 7 🙌"),
       ],
       2,
-      {
-        trade: {
-          id: "demo-trade-maya",
-          cardId: luffy.cardId,
-          cardName: luffy.cardName,
-          cardNumber: luffy.cardNumber,
-          quantity: 1,
-          got: false,
-          saidByYou: false,
-          status: "pending",
-          awaitingYou: true,
-          proposedAt: ago(6),
-        },
-        meet: CAVERN,
-      },
+      /* No claim waiting on you: one tap confirms a trade (2026-12-03),
+         so the ⋯'s "We traded" is the way to log this one. */
+      { meet: CAVERN },
     ),
     thread(
       "kaito",

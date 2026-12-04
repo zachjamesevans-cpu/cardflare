@@ -123,7 +123,7 @@ describe("demo mode's offers", async () => {
       .filter((message) => !message.yours)
       .map((m) => m.body);
     expect(replies.some((line) => line.startsWith("Deal! I can bring"))).toBe(true);
-    expect(replies.at(-1)).toMatch(/ accepted the trade\.$/);
+    expect(replies.at(-1)).toMatch(/ accepted the trade\./);
   });
 
   it("then We swapped confirms, moves the binders and lands in the Trades tab", () => {

@@ -219,9 +219,8 @@ describe("notifyTradeConfirmed", () => {
     expect(calls.notifications.insert?.[0]?.[0]).toMatchObject({
       player_id: "player-2",
       kind: "trade-confirmed",
-      /* The second hand: the partner is asked, and their Yes in the
-         room is what pays both sides. */
-      title: "CHUNC says you traded Perona. Did you?",
+      /* Told, not asked: one tap confirms a trade (2026-12-03). */
+      title: "You traded Perona with CHUNC",
       dedupe_key: "trade:f1:partner-sess",
     });
     expect(sendEmail).toHaveBeenCalledWith(

@@ -772,10 +772,9 @@ export async function notifyTradeConfirmed(
     ]);
     if (!recipient) return;
 
-    /* The second hand: the partner is asked, not told. Their tap in the
-       room is what pays both sides. */
-    const title = `${confirmerName} says you traded ${context.cardName}. Did you?`;
-    const body = "Tap Yes in the room to confirm it.";
+    /* Told, not asked (2026-12-03): one tap confirms a trade now. */
+    const title = `You traded ${context.cardName} with ${confirmerName}`;
+    const body = `${confirmerName} marked it done.`;
     const path = `/e/${context.code}`;
 
     const id = await record({

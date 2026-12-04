@@ -237,7 +237,7 @@ describe("demo mode", async () => {
     vi.advanceTimersByTime(4000);
     const replies = thread().messages.slice(messagesBefore + 1);
     expect(replies.every((message) => !message.yours)).toBe(true);
-    expect(replies.filter((message) => / the trade\.$/.test(message.body)).length).toBe(
+    expect(replies.filter((message) => / the trade\./.test(message.body)).length).toBe(
       1,
     );
   });

@@ -86,7 +86,7 @@ import { NightPlayerScreen } from "./src/screens/night-player";
 import { NightsCodeButton, NightsScreen } from "./src/screens/nights";
 import { RoomTab } from "./src/screens/room";
 import { ThreadScreen } from "./src/screens/thread";
-import { HandshakeLinkScreen, ScanScreen } from "./src/screens/scan";
+import { ScanScreen } from "./src/screens/scan";
 import { SettingsScreen } from "./src/screens/settings";
 import { DeckPasteScreen } from "./src/screens/deck-paste";
 import { ShopScreen } from "./src/screens/shop";
@@ -238,11 +238,8 @@ export type StackParams = {
   Intro: undefined;
   /** Demo mode's walk through sign-up, nothing created. Development only. */
   SignUpPreview: undefined;
-  /** The QR scanner: a store's counter code, or (`trade`) the other
-      side's trade handshake code, which it reads either way. */
-  Scan: { trade?: boolean } | undefined;
-  /** A trade handshake link opened by a phone's own camera: /t/TOKEN. */
-  Handshake: { token: string };
+  /** The QR scanner: a store's counter code. */
+  Scan: undefined;
   /** An invite link, cardflare.gg/i/<handle> (referral-rules.ts). */
   Invite: { handle: string };
   /** No section is the menu; a section opens that category (settings-sections.ts). */
@@ -905,8 +902,6 @@ const linking: LinkingOptions<StackParams> = {
     initialRouteName: "Tabs",
     screens: {
       Binder: "b/:binderId",
-      /* A trade's handshake code read by the phone's own camera. */
-      Handshake: "t/:token",
       /* An invite link: "<Name> invited you" (screens/invite.tsx). */
       Invite: "i/:handle",
       /* A support notice's path (src/lib/notifications/notify.ts). */
@@ -1363,18 +1358,8 @@ function AppGates() {
             </Stack.Screen>
           ) : null}
           <Stack.Screen name="Scan" options={{ title: "Scan" }}>
-            {({ navigation, route }) => (
-              <ScanScreen
-                onCode={() => openRoom(navigation)}
-                forTrade={route.params?.trade === true}
-              />
-            )}
+            {({ navigation }) => <ScanScreen onCode={() => openRoom(navigation)} />}
           </Stack.Screen>
-          <Stack.Screen
-            name="Handshake"
-            component={HandshakeLinkScreen}
-            options={{ title: "Confirm trade" }}
-          />
           {/* An invite link, opened in the app (screens/invite.tsx). */}
           <Stack.Screen name="Invite" options={{ title: "Invite" }}>
             {({ route }) => <InviteScreen handle={route.params.handle} />}

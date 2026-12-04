@@ -56,7 +56,6 @@ import { RemoteImage } from "../remote-image";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { SharedPostBubble } from "../shared-post-bubble";
 import { Stepper } from "../stepper";
-import { HandshakeCodeModal } from "../handshake";
 import { WE_TRADED } from "../thread-trade-copy";
 import { TradeOfferCard } from "../trade-offer-card";
 import { cardList, offerStatusLine } from "../trade-offer-copy";
@@ -66,10 +65,9 @@ import { PlusMenu } from "../plus-menu";
 import { beginChatPick, useChatPick } from "../chat-pick";
 import { BinderStrip, TradeStrip } from "../trade-strip";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { colors, gutter, radius, spacing } from "../theme";
 import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
-
-/* The handshake's words, the website's (thread-trade-block.tsx). */
 
 /**
  * One conversation: about a Flare, a saved want, or, since a profile
@@ -500,9 +498,6 @@ export function ThreadScreen() {
     setTradeError(null);
   };
 
-  /* The handshake code, opened by saying "We traded" (src/handshake.tsx). */
-  const [showingCode, setShowingCode] = useState(false);
-
   /* "Mark as traded": one side's word, waiting for the other's. */
   const markTraded = async () => {
     setTradeError(null);
@@ -527,12 +522,35 @@ export function ThreadScreen() {
       return;
     }
     closeTradeForm();
-    /* Said while standing together, usually: the code comes straight up. */
-    setShowingCode(true);
     await load();
   };
 
-  /* The other side's answer. Yes is the second hand on the trade. */
+  /*
+   * Confirm trade, on the agreed trade's card in the chat (founder,
+   * 2026-12-03). One tap by either side and it is done: the server
+   * moves both binders, posts the receipt and tells the other side.
+   */
+  const confirmAgreed = async () => {
+    if (!offer) return;
+    const first = offer.youGet[0] ?? offer.youGive[0];
+    if (!first) return;
+    setTradeError(null);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    try {
+      await proposeThreadTrade(threadId, {
+        cardId: first.cardId,
+        quantity: offer.youGet.length + offer.youGive.length,
+        got: offer.youGet.length > 0,
+        offerId: offer.id,
+      });
+    } catch (caught) {
+      setTradeError(threadTradeFailureMessage(caught));
+      return;
+    }
+    await load();
+  };
+
+  /* The other side's answer, on a trade said before one tap was enough. */
   const answerTrade = async (yes: boolean) => {
     if (!trade) return;
     setTradeError(null);
@@ -794,8 +812,15 @@ export function ThreadScreen() {
                       cards={itemCards}
                       yours={item.yours}
                       theirName={withName}
+                      trade={
+                        index === statusAt && offer?.status === "agreed"
+                          ? swapStarted
+                            ? { done: true }
+                            : { confirm: confirmAgreed }
+                          : null
+                      }
                       status={
-                        index === statusAt && offer
+                        index === statusAt && offer && offer.status !== "agreed"
                           ? {
                               text: offerStatusLine(
                                 offer.status,
@@ -873,28 +898,7 @@ export function ThreadScreen() {
           <>
             {/* A two-way trade offer: both sides, whose move, the move. */}
             {offer ? (
-              <TradeOfferCard
-                offer={offer}
-                onChanged={setOffer}
-                swapStarted={swapStarted}
-                onSwapped={async () => {
-                  const first = offer.youGet[0] ?? offer.youGive[0];
-                  if (!first) return;
-                  setTradeError(null);
-                  try {
-                    await proposeThreadTrade(threadId, {
-                      cardId: first.cardId,
-                      quantity: offer.youGet.length + offer.youGive.length,
-                      got: offer.youGet.length > 0,
-                      offerId: offer.id,
-                    });
-                  } catch (caught) {
-                    setTradeError(threadTradeFailureMessage(caught));
-                    return;
-                  }
-                  await load();
-                }}
-              />
+              <TradeOfferCard offer={offer} onChanged={setOffer} />
             ) : null}
             {offer?.status === "agreed" && !swapStarted ? (
               <ErrorLine message={tradeError} />
@@ -913,21 +917,7 @@ export function ThreadScreen() {
                   awaitingYou={!trade.saidByYou}
                   onYes={() => answerTrade(true)}
                   onNo={() => answerTrade(false)}
-                  onScan={() => navigation.navigate("Scan", { trade: true })}
-                  onShowCode={() => setShowingCode(true)}
                 />
-                {trade.saidByYou ? (
-                  <HandshakeCodeModal
-                    tradeId={trade.id}
-                    withName={withName}
-                    visible={showingCode}
-                    onClose={() => setShowingCode(false)}
-                    onConfirmed={() => {
-                      setShowingCode(false);
-                      void load();
-                    }}
-                  />
-                ) : null}
                 <ErrorLine message={tradeError} />
               </>
             ) : null}

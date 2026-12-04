@@ -498,7 +498,7 @@ describe("the migration", () => {
 describe("the invite link opens the app", () => {
   it("is claimed in apple-app-site-association, its web sign-up door is not", () => {
     const aasa = flat(read("src/app/.well-known/apple-app-site-association/route.ts"));
-    expect(aasa).toContain('paths: ["/b/*", "/t/*", "NOT /i/*/join", "/i/*"]');
+    expect(aasa).toContain('paths: ["/b/*", "NOT /i/*/join", "/i/*"]');
     const exclude = aasa.indexOf('{ "/": "/i/*/join", exclude: true');
     const claim = aasa.indexOf('{ "/": "/i/*", comment');
     expect(exclude).toBeGreaterThan(-1);

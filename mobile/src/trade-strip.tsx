@@ -13,24 +13,21 @@ import { Tap } from "./ui";
  * "that bottom panel needs a full redesign where it says scan their code,
  * so much dead space ... simple and contextual", then "delete that hint".
  *
- * Only while there is something to do. Waiting on you: who said it and
- * what, then ✓, ✕, and the QR to scan their code. Waiting on them: who,
- * and the QR to show yours. Settled: gone, and the chat says so.
+ * Only while there is something to do, which since one tap confirms a
+ * trade (2026-12-03) is only a trade said the old way, before then:
+ * waiting on you, ✓ and ✕; waiting on them, the line alone. No QR code
+ * any more. Settled: gone, and the chat says so.
  */
 export function TradeStrip({
   text,
   awaitingYou,
   onYes,
   onNo,
-  onScan,
-  onShowCode,
 }: {
   text: string;
   awaitingYou: boolean;
   onYes: () => Promise<void>;
   onNo: () => Promise<void>;
-  onScan: () => void;
-  onShowCode: () => void;
 }) {
   const [busy, setBusy] = useState<"yes" | "no" | null>(null);
   const run = async (which: "yes" | "no") => {
@@ -95,11 +92,8 @@ export function TradeStrip({
             busy={busy === "no"}
             icon="close"
           />
-          <Round label="Scan their code" onPress={onScan} icon="scan-outline" />
         </>
-      ) : (
-        <Round label="Show your code" onPress={onShowCode} icon="qr-code-outline" />
-      )}
+      ) : null}
     </View>
   );
 }
