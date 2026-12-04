@@ -127,9 +127,6 @@ describe("the welcome gift", () => {
     expect(
       read("supabase/migrations/20260829090000_admin_grants_and_setup.sql"),
     ).toContain("values (target_player, 'grant', 0, amount, grant_ref, grant_note)");
-    const embers = read("src/lib/players/embers.ts");
-    const week = embers.slice(embers.indexOf("async function weekEarned"));
-    expect(week.slice(0, 600)).toContain('.eq("reason", "trade")');
   });
 
   it("is paid where an account is made, and only a new one", () => {

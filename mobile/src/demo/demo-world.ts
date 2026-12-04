@@ -1132,6 +1132,8 @@ export function demoConfirmSwap(
   id: string,
   out: DemoTradedCard[],
   got: DemoTradedCard[],
+  /** Your one tap (2026-12-03): the receipt is yours, sent at once. */
+  byYou = false,
 ) {
   const t = threads.get(id);
   if (!t?.trade || t.trade.status !== "pending") return;
@@ -1157,13 +1159,14 @@ export function demoConfirmSwap(
         imageUrl: card.imageUrl ?? null,
       })),
     );
-  const theirs = cardsOf(got);
-  demoReceive(
-    id,
-    `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`,
-    [...theirs, ...cardsOf(out)],
-    theirs.length,
-  );
+  const line = `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`;
+  if (byYou) {
+    const yours = cardsOf(out);
+    demoSend(id, line, [...yours, ...cardsOf(got)], yours.length);
+  } else {
+    const theirs = cardsOf(got);
+    demoReceive(id, line, [...theirs, ...cardsOf(out)], theirs.length);
+  }
 }
 
 /** A card a demo trade moved, as the history and the binder lines name it. */

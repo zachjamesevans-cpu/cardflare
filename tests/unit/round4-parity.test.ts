@@ -145,7 +145,7 @@ describe("logging a trade", () => {
     "Threw in a sleeve, cash on top, whatever you want to remember.",
     "Keep my Have list in step",
     "A card you gave comes off your Have list. A card you got goes on it.",
-    "Logged trades earn no Embers. Nobody else confirmed them.",
+    "Logged trades count toward your history.",
     "Log it",
   ];
 

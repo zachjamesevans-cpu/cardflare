@@ -201,7 +201,7 @@ export function LogTradeSheet({
       footer={
         <div className="flex flex-col gap-2">
           <p className="text-xs text-text-muted">
-            Logged trades earn no Embers. Nobody else confirmed them.
+            Logged trades count toward your history.
           </p>
           {error && (
             <p role="alert" className="text-sm text-danger">

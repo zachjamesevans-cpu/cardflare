@@ -346,12 +346,13 @@ export function welcomeBody(amount: number): string {
 export const WELCOME_START = "Start shopping";
 
 /**
- * Gifting's door (2026-12-05): two weeks old and a paid trade, so new
- * accounts cannot pool their welcome gifts (ember-rules.ts, mayGift).
+ * Gifting's door (2026-12-05): two weeks old and a store check-in
+ * (since 2026-12-03, when trades stopped paying), so new accounts
+ * cannot pool their welcome gifts (ember-rules.ts, mayGift).
  * Under the Gift button while it is off, and the "too-new" answer.
  */
 export const GIFT_LOCKED =
-  "Gifting opens once your account is 2 weeks old and you've logged a trade.";
+  "Gifting opens once your account is 2 weeks old and you've checked in at a card store.";
 
 /* Words the shop's screens share, added with the website's /shop. */
 
@@ -401,7 +402,7 @@ export const THEY_OWN_IT = "They already have that one.";
 export const CANNOT_GIFT = "You cannot send that to them.";
 
 export function lockedLine(earned: number): string {
-  return `Unlocks at ${earned.toLocaleString("en-US")} earned Embers. Earn them trading.`;
+  return `Unlocks at ${earned.toLocaleString("en-US")} earned Embers. Earn them checking in at card stores.`;
 }
 
 /* Words for paying with money (StoreKit in the app, Stripe on the web). */

@@ -106,9 +106,6 @@ describe("who shows it, who scans it", () => {
 
   it("marks a scanned trade in person, which is what pays the full amount", () => {
     expect(lib).toContain("inPerson ? { acknowledged_at: at, in_person_at: at }");
-    expect(read("src/lib/players/embers.ts")).toContain(
-      "inPerson: trade.thread_id ? Boolean(trade.in_person_at) : true,",
-    );
     expect(read("supabase/migrations/20261129120000_trade_in_person.sql")).toContain(
       "add column if not exists in_person_at timestamptz",
     );

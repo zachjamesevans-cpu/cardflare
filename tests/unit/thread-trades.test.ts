@@ -44,9 +44,6 @@ describe("a trade confirmed in a conversation", () => {
 
   it("closes the Flare only once its own author has a hand on it", () => {
     expect(lib).toContain(
-      "if (flareId && authorSaid) await closeFlareAsTraded(flareId, inserted.id);",
-    );
-    expect(lib).toContain(
       "if (trade.flare_id && trade.requester_player_id === viewerId) {",
     );
     /* One trade per Flare, whichever place it was confirmed in. */
@@ -54,12 +51,16 @@ describe("a trade confirmed in a conversation", () => {
     expect(lib).toContain('return { ok: false, reason: "already-traded" };');
   });
 
-  it("pays by the room's rules, with the pair counted by account too", () => {
-    const embers = read("src/lib/players/embers.ts");
+  /* One tap and it is done (founder, 2026-12-03): no waiting on the
+     other side, and no Embers to corroborate. */
+  it("is confirmed by the one tap that says it", () => {
+    const propose = lib.slice(
+      lib.indexOf("export async function proposeThreadTrade"),
+      lib.indexOf("export async function answerThreadTrade"),
+    );
+    expect(propose).toContain("const done = await acknowledge(");
+    expect(propose).not.toContain('"proposed"');
     expect(lib).toContain('await awardTradeEmbers(trade.id, "acknowledged");');
-    expect(embers).toContain('.eq("requester_player_id", from)');
-    expect(embers).toContain("const claimant = trade.proposed_by ?? requester;");
-    expect(embers).toContain("if (!eventId || sessions.length === 0) return 0;");
   });
 
   it("shows in the trade history as its own kind, and is reversed with the account", () => {
