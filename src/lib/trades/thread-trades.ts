@@ -1,14 +1,12 @@
 import "server-only";
 
 import { notifyThreadTrade } from "@/lib/notifications/notify";
-import { tradeAwardRef } from "@/lib/players/ember-rules";
 import { awardTradeEmbers } from "@/lib/players/embers";
 import { recordTradeFound } from "@/lib/players/hunts";
 import { blockedBetween } from "@/lib/players/safety";
 import { conversationIdFor } from "@/lib/local/pairs";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { disputeTrade } from "./repository";
-import { mintHandshake, readHandshakeToken, type MintedCode } from "./handshake";
 import { THREAD_TRADE_QUANTITY_MAX, tradeDoneLine } from "./thread-trade-copy";
 import { cardList } from "./trade-offer-copy";
 import {
@@ -207,8 +205,12 @@ export interface ProposeInput {
 }
 
 /**
- * "We traded": one side's word, written as a trade that waits for the
- * other side's. Either chair can say it.
+ * "We traded": ONE TAP, and it is done (founder, 2026-12-03: the
+ * confirmation "is not intuitive at all", and trades no longer pay
+ * Embers, so there is nothing to corroborate). The trade is written and
+ * confirmed in the same call: the binders move on both sides (each with
+ * its own Undo), the receipt lands in the chat, and the other side is
+ * told. Nobody waits on anybody. Either chair can say it.
  */
 export async function proposeThreadTrade(
   threadId: string,
@@ -265,7 +267,6 @@ export async function proposeThreadTrade(
   let requesterId: string;
   let holderId: string;
   let flareId: string | null = null;
-  let authorSaid = false;
 
   /* The conversation screen always offers the card picker now; a card
      picked there wins over an old anchor's own. */
@@ -281,7 +282,6 @@ export async function proposeThreadTrade(
     flareId = flare.id;
     requesterId = thread.author_player_id;
     holderId = thread.responder_player_id;
-    authorSaid = viewerId === thread.author_player_id;
   } else if (thread.want_id && !input.cardId) {
     const { data: want } = await admin
       .from("player_wants")
@@ -347,8 +347,6 @@ export async function proposeThreadTrade(
     return { ok: false, reason: "unavailable" };
   }
 
-  if (flareId && authorSaid) await closeFlareAsTraded(flareId, inserted.id);
-
   /* "We swapped": the offer names every card, so confirming moves them all. */
   if (input.offerId) {
     const { error: linkError } = await admin
@@ -362,7 +360,21 @@ export async function proposeThreadTrade(
       console.error("Could not tie the swap to its offer", linkError);
   }
 
-  await notifyThreadTrade(conversationId, inserted.id, viewerId, otherId, "proposed");
+  /* Done at once: acknowledge closes the Flare when its author said
+     it, moves the binders, posts the receipt and tells the other side. */
+  const done = await acknowledge(
+    {
+      id: inserted.id,
+      thread_id: conversationId,
+      flare_id: flareId,
+      requester_player_id: requesterId,
+      holder_player_id: holderId,
+      proposed_by: viewerId,
+    },
+    viewerId,
+    false,
+  );
+  if (!done) return { ok: false, reason: "unavailable" };
 
   const trade = await latestThreadTrade(conversationId, viewerId);
   return trade ? { ok: true, trade } : { ok: false, reason: "unavailable" };
@@ -437,12 +449,21 @@ async function acknowledge(
     thread_id: string;
     flare_id: string | null;
     requester_player_id: string | null;
+    holder_player_id: string | null;
     proposed_by: string | null;
   },
   viewerId: string,
   inPerson: boolean,
 ): Promise<boolean> {
   const admin = getSupabaseAdmin();
+  /* The other person: whoever said it first, or, when the one tap is
+     yours (2026-12-03), the other chair. */
+  const otherSide =
+    trade.proposed_by && trade.proposed_by !== viewerId
+      ? trade.proposed_by
+      : trade.requester_player_id === viewerId
+        ? trade.holder_player_id
+        : trade.requester_player_id;
   const at = new Date().toISOString();
   const write = (fields: { acknowledged_at: string; in_person_at?: string }) =>
     admin
@@ -473,7 +494,7 @@ async function acknowledge(
   /* The box goes once it is settled; the chat keeps the record
      (2026-12-02): "✓ Traded Luffy". Loaded here, not at the top: the
      threads module already reads this one. */
-  if (trade.proposed_by) {
+  if (otherSide) {
     try {
       const { data: done } = await admin
         .from("trades")
@@ -517,11 +538,11 @@ async function acknowledge(
             .flatMap((row) =>
               Array.from({ length: Math.min(row.quantity ?? 1, 10) }, () => row),
             );
-        const gave = lines(trade.proposed_by);
+        const gave = lines(otherSide);
         const got = lines(viewerId);
         await sendCardsMessage(
           viewerId,
-          trade.proposed_by,
+          otherSide,
           tradeDoneLine(cardList(swapCards.map((row) => row.exact_name)), 1),
           [...gave, ...got].map((row) => row.card_id),
           [...gave, ...got].map((row) => row.printing_id),
@@ -530,7 +551,7 @@ async function acknowledge(
       } else {
         await sendCardsMessage(
           viewerId,
-          trade.proposed_by,
+          otherSide,
           tradeDoneLine(card?.exact_name ?? "the card", done?.quantity ?? 1),
           done?.card_id ? [done.card_id] : [],
         );
@@ -545,186 +566,14 @@ async function acknowledge(
     await closeFlareAsTraded(trade.flare_id, trade.id);
   }
 
-  if (trade.proposed_by) {
+  if (otherSide) {
     await notifyThreadTrade(
       trade.thread_id,
       trade.id,
       viewerId,
-      trade.proposed_by,
+      otherSide,
       "confirmed",
     );
   }
   return true;
-}
-
-/** What one side earned from a trade, read back from the ledger. */
-async function earnedFrom(tradeId: string, playerId: string): Promise<number> {
-  const { data } = await getSupabaseAdmin()
-    .from("ember_ledger")
-    .select("earned_delta")
-    .eq("ref", tradeAwardRef(tradeId, playerId))
-    .maybeSingle();
-  return data?.earned_delta ?? 0;
-}
-
-async function cardNameOf(cardId: string): Promise<string> {
-  const { data } = await getSupabaseAdmin()
-    .from("cards")
-    .select("exact_name")
-    .eq("id", cardId)
-    .maybeSingle();
-  return data?.exact_name ?? "the card";
-}
-
-async function nameOf(playerId: string | null): Promise<string | null> {
-  if (!playerId) return null;
-  const { data } = await getSupabaseAdmin()
-    .from("players")
-    .select("display_name")
-    .eq("id", playerId)
-    .maybeSingle();
-  return data?.display_name ?? null;
-}
-
-/** A confirmed trade, as the celebration says it. */
-export interface TradeConfirmed {
-  tradeId: string;
-  cardName: string;
-  quantity: number;
-  /** What this viewer earned from it. */
-  earned: number;
-  /** The other side's name. */
-  withName: string | null;
-  inPerson: boolean;
-}
-
-export type HandshakeState =
-  ({ status: "showing" } & MintedCode) | ({ status: "confirmed" } & TradeConfirmed);
-
-/**
- * The code for the side who said "We traded", while the trade waits;
- * once the other side has scanned it (or tapped yes), what it came to,
- * so the screen showing the code turns into the celebration. Polled
- * every couple of seconds while the code is up.
- */
-export async function handshakeFor(
-  tradeId: string,
-  viewerId: string,
-): Promise<
-  { ok: true; state: HandshakeState } | { ok: false; reason: ThreadTradeFailure }
-> {
-  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
-  const { data: trade } = await getSupabaseAdmin()
-    .from("trades")
-    .select(
-      "id, thread_id, card_id, quantity, requester_player_id, holder_player_id, proposed_by, acknowledged_at, paid_at, disputed_at",
-    )
-    .eq("id", tradeId)
-    .maybeSingle();
-
-  if (!trade || !trade.thread_id || trade.proposed_by !== viewerId) {
-    return { ok: false, reason: "not-found" };
-  }
-  if (trade.disputed_at) return { ok: false, reason: "answered" };
-
-  if (trade.acknowledged_at) {
-    const other =
-      trade.requester_player_id === viewerId
-        ? trade.holder_player_id
-        : trade.requester_player_id;
-    const [earned, cardName, withName, inPerson] = await Promise.all([
-      earnedFrom(trade.id, viewerId),
-      cardNameOf(trade.card_id),
-      nameOf(other),
-      inPersonOf(trade.id),
-    ]);
-    return {
-      ok: true,
-      state: {
-        status: "confirmed",
-        tradeId: trade.id,
-        cardName,
-        quantity: trade.quantity,
-        earned,
-        withName,
-        inPerson,
-      },
-    };
-  }
-  if (trade.paid_at) return { ok: false, reason: "answered" };
-
-  return { ok: true, state: { status: "showing", ...(await mintHandshake(trade.id)) } };
-}
-
-async function inPersonOf(tradeId: string): Promise<boolean> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("trades")
-    .select("in_person_at")
-    .eq("id", tradeId)
-    .maybeSingle();
-  return !error && Boolean(data?.in_person_at);
-}
-
-/**
- * The other side scanned the code: the trade is confirmed, face to
- * face, and pays both at the full rate. Only the person the trade is
- * waiting on can redeem it; the one showing it gets "own-code".
- */
-export async function redeemHandshake(
-  token: string,
-  viewerId: string,
-): Promise<
-  { ok: true; trade: TradeConfirmed } | { ok: false; reason: ThreadTradeFailure }
-> {
-  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
-  const tradeId = readHandshakeToken(token);
-  if (!tradeId) return { ok: false, reason: "expired" };
-
-  const { data: trade } = await getSupabaseAdmin()
-    .from("trades")
-    .select(
-      "id, thread_id, flare_id, card_id, quantity, requester_player_id, holder_player_id, proposed_by, acknowledged_at, paid_at, disputed_at",
-    )
-    .eq("id", tradeId)
-    .maybeSingle();
-
-  if (
-    !trade ||
-    !trade.thread_id ||
-    (trade.requester_player_id !== viewerId && trade.holder_player_id !== viewerId)
-  ) {
-    return { ok: false, reason: "expired" };
-  }
-  if (trade.proposed_by === viewerId) return { ok: false, reason: "own-code" };
-  if (trade.acknowledged_at || trade.paid_at || trade.disputed_at) {
-    return { ok: false, reason: "answered" };
-  }
-  if (await blockedBetween(viewerId, trade.proposed_by ?? "")) {
-    return { ok: false, reason: "closed" };
-  }
-
-  const done = await acknowledge(
-    { ...trade, thread_id: trade.thread_id },
-    viewerId,
-    true,
-  );
-  if (!done) return { ok: false, reason: "unavailable" };
-
-  const [earned, cardName, withName, inPerson] = await Promise.all([
-    earnedFrom(trade.id, viewerId),
-    cardNameOf(trade.card_id),
-    nameOf(trade.proposed_by),
-    inPersonOf(trade.id),
-  ]);
-  return {
-    ok: true,
-    trade: {
-      tradeId: trade.id,
-      cardName,
-      quantity: trade.quantity,
-      earned,
-      withName,
-      inPerson,
-    },
-  };
 }

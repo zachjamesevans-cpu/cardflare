@@ -4,16 +4,11 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import type { EmberReason } from "@/lib/supabase/types";
 import {
   EMBERS_ROOM_STARTED,
-  SEASON_DAYS,
-  WEEKLY_CEILING,
   ageInDays,
   checkInRef,
   mayGift,
   embersForCheckIn,
-  embersForLateTrade,
-  embersForTrade,
   roomStartedRef,
-  tradeAwardRef,
   tradeReversalRef,
 } from "./ember-rules";
 
@@ -125,37 +120,6 @@ export async function spendEmbers(
   return data === true;
 }
 
-/** The player behind a room session, or null for a guest. */
-async function playerBehindSession(sessionId: string): Promise<string | null> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("player_sessions")
-    .select("player_id")
-    .eq("id", sessionId)
-    .maybeSingle();
-
-  if (error) {
-    console.error("Could not resolve the account behind a session", error);
-    return null;
-  }
-
-  return data?.player_id ?? null;
-}
-
-/** Every session id an account has ever used. */
-async function sessionsForPlayer(playerId: string): Promise<string[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("player_sessions")
-    .select("id")
-    .eq("player_id", playerId);
-
-  if (error) {
-    console.error("Could not list an account's sessions", error);
-    return [];
-  }
-
-  return (data ?? []).map((row) => row.id);
-}
-
 /** Takes Embers back, once per ref. See reverse_embers in the migration. */
 export async function reverseEmbers(
   playerId: string,
@@ -180,142 +144,17 @@ export async function reverseEmbers(
   return data === true;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Paid trades between two accounts this season, before the one being
- * paid now.
- *
- * Asked through sessions rather than accounts because `trades` records
- * who was in the room, and a room identity is per-device and per-event.
- * One account can hold many over a season, so "how often have we met"
- * is a question about the union of both sets.
- */
-async function pairTradesThisSeason(
-  a: { id: string; sessions: string[] },
-  b: { id: string; sessions: string[] },
-  exceptTradeId: string,
-): Promise<number> {
-  const admin = getSupabaseAdmin();
-  const since = new Date(Date.now() - SEASON_DAYS * DAY_MS).toISOString();
-
-  const bySessions = (from: string[], to: string[]) =>
-    from.length === 0 || to.length === 0
-      ? Promise.resolve({ count: 0, error: null })
-      : admin
-          .from("trades")
-          .select("id", { count: "exact", head: true })
-          .in("requester_session_id", from)
-          .in("holder_session_id", to)
-          .not("paid_at", "is", null)
-          .is("disputed_at", null)
-          .gt("confirmed_at", since)
-          .neq("id", exceptTradeId);
-
-  /* Conversation trades name accounts, not sessions, and count the
-     same: the ladder is about how often two PEOPLE have met. */
-  const byAccounts = (from: string, to: string) =>
-    admin
-      .from("trades")
-      .select("id", { count: "exact", head: true })
-      .eq("requester_player_id", from)
-      .eq("holder_player_id", to)
-      .not("paid_at", "is", null)
-      .is("disputed_at", null)
-      .gt("confirmed_at", since)
-      .neq("id", exceptTradeId);
-
-  const results = await Promise.all([
-    bySessions(a.sessions, b.sessions),
-    bySessions(b.sessions, a.sessions),
-    byAccounts(a.id, b.id),
-    byAccounts(b.id, a.id),
-  ]);
-
-  const failed = results.find((result) => result.error);
-  if (failed) {
-    /*
-     * Fail toward the smaller award. Paying the new-partner rate on a
-     * failed lookup would make "make the history query fail" the way to
-     * farm the badge; paying as if the ladder were spent costs an honest
-     * player one night's Embers on a database blip, the cheaper mistake.
-     */
-    console.error("Could not count a pair's trades", failed.error);
-    return 99;
-  }
-
-  return results.reduce((sum, result) => sum + (result.count ?? 0), 0);
-}
-
-/** This player's paid trades in one room, before the one being paid now. */
-async function roomPaidTrades(
-  sessions: string[],
-  eventId: string | null,
-  exceptTradeId: string,
-): Promise<number> {
-  /* A conversation is not a room: no room ceiling applies. */
-  if (!eventId || sessions.length === 0) return 0;
-  const list = sessions.join(",");
-
-  const { count, error } = await getSupabaseAdmin()
-    .from("trades")
-    .select("id", { count: "exact", head: true })
-    .eq("event_id", eventId)
-    .or(`requester_session_id.in.(${list}),holder_session_id.in.(${list})`)
-    .not("paid_at", "is", null)
-    .is("disputed_at", null)
-    .neq("id", exceptTradeId);
-
-  if (error) {
-    console.error("Could not count a room's trades", error);
-    return 99;
-  }
-  return count ?? 0;
-}
-
-/** Embers this player earned from trades in the last seven days. */
-async function weekEarned(playerId: string): Promise<number> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("ember_ledger")
-    .select("earned_delta")
-    .eq("player_id", playerId)
-    .eq("reason", "trade")
-    .gt("created_at", new Date(Date.now() - 7 * DAY_MS).toISOString());
-
-  if (error) {
-    /*
-     * Fail toward the smaller award, like the pair and room counts
-     * above. Zero here would read as "nothing earned this week" and pay
-     * the full rate, so a failing ledger read would lift the weekly
-     * ceiling exactly when we cannot see it. Reporting the week as
-     * full pays nothing extra; an honest player loses one trade's
-     * Embers to a blip.
-     */
-    console.error("Could not sum the week's Embers", error);
-    return WEEKLY_CEILING;
-  }
-  return (data ?? []).reduce((sum, row) => sum + row.earned_delta, 0);
-}
-
-async function accountAge(playerId: string): Promise<number> {
-  const { data } = await getSupabaseAdmin()
-    .from("players")
-    .select("created_at")
-    .eq("id", playerId)
-    .maybeSingle();
-  return data ? ageInDays(data.created_at) : 0;
-}
-
 /**
  * May this player send a gift (ember-rules.ts, mayGift): two weeks old
- * and a trade award that still stands. Any failed read is "no": a
+ * and a store check-in, or a trade award from before 2026-12-03 that
+ * still stands. Any failed read is "no": a
  * gift waits a moment, a farm does not get through on a blip.
  */
 export async function mayGiftNow(playerId: string): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
   try {
     const admin = getSupabaseAdmin();
-    const [player, awards, reversals] = await Promise.all([
+    const [player, awards, reversals, checkIns] = await Promise.all([
       admin.from("players").select("created_at").eq("id", playerId).maybeSingle(),
       admin
         .from("ember_ledger")
@@ -331,12 +170,25 @@ export async function mayGiftNow(playerId: string): Promise<boolean> {
         .eq("reason", "reversal")
         .like("ref", "reversal:trade:%")
         .limit(200),
+      admin
+        .from("ember_ledger")
+        .select("id", { count: "exact", head: true })
+        .eq("player_id", playerId)
+        .like("ref", "checkin:%"),
     ]);
-    if (player.error || awards.error || reversals.error || !player.data) return false;
+    if (
+      player.error ||
+      awards.error ||
+      reversals.error ||
+      checkIns.error ||
+      !player.data
+    )
+      return false;
     return mayGift({
       accountAgeDays: ageInDays(player.data.created_at),
       tradeAwardRefs: (awards.data ?? []).map((row) => row.ref),
       reversalRefs: (reversals.data ?? []).map((row) => row.ref),
+      checkIns: checkIns.count ?? 0,
     });
   } catch (caught) {
     console.error("Could not check whether this player may gift", caught);
@@ -345,127 +197,31 @@ export async function mayGiftNow(playerId: string): Promise<boolean> {
 }
 
 /**
- * Pays out a trade, to both sides, once both hands are on it.
+ * Trades pay nothing (founder, 2026-12-03): "taking out embers from
+ * trades altogether... ppl will find some way to abuse it, vs the other
+ * way which is pulling up to card stores". Any reward for "we traded"
+ * can be farmed by two accounts logging swaps that never happened, and
+ * every guard against that is what made confirming a trade confusing.
+ * Embers come from showing up at stores instead.
  *
- * Called after the partner acknowledged, never before: a trade is
- * confirmed when the author says so and CORROBORATED when the partner
- * does, and only the second earns. Failure here is logged and
- * swallowed - a trade that happened and did not pay is a support
- * question, a confirm that rolled back because the reward system was
- * down is a player at a counter unable to finish. The trade is the
- * product; the Embers are the garnish.
- *
- * Guests earn nothing, because there is no account to hold it.
- *
- * `late` is the other door: the partner never answered inside the
- * window, so the author gets the unconfirmed rate and the partner
- * nothing. One tap from the partner before the window closes turns it
- * into the full amount instead.
+ * Kept as the one door every confirmation path still calls, so a trade
+ * is marked settled (paid_at, with nothing paid) and the late sweep
+ * never revisits it. Embers already earned from trades stay earned.
  */
 export async function awardTradeEmbers(
   tradeId: string,
   mode: "acknowledged" | "late",
 ): Promise<void> {
+  void mode;
   if (!isSupabaseConfigured()) return;
-
   try {
-    const admin = getSupabaseAdmin();
-    const trade = await tradeForAward(tradeId);
-    if (!trade || trade.paid_at || trade.disputed_at) return;
-
-    /* A conversation trade names its accounts outright; a room trade
-       names sessions, and the account behind each is looked up. */
-    const [requester, holder] = await Promise.all([
-      trade.requester_player_id
-        ? Promise.resolve(trade.requester_player_id)
-        : trade.requester_session_id
-          ? playerBehindSession(trade.requester_session_id)
-          : Promise.resolve(null),
-      trade.holder_player_id
-        ? Promise.resolve(trade.holder_player_id)
-        : trade.holder_session_id
-          ? playerBehindSession(trade.holder_session_id)
-          : Promise.resolve(null),
-    ]);
-
-    const now = new Date().toISOString();
-    const partnerKnown = Boolean(requester && holder && requester !== holder);
-
-    if (mode === "late") {
-      /* The one whose word went unanswered: the author in a room, and
-         whichever side said "We traded" in a conversation. */
-      const claimant = trade.proposed_by ?? requester;
-      const amount = embersForLateTrade();
-      if (claimant && partnerKnown && amount > 0) {
-        await awardEmbers(
-          claimant,
-          amount,
-          "trade",
-          tradeAwardRef(tradeId, claimant),
-          "Trade, partner did not confirm",
-        );
-      }
-      await admin.from("trades").update({ paid_at: now }).eq("id", tradeId);
-      return;
-    }
-
-    if (!partnerKnown || !requester || !holder) {
-      /* Nobody named, or the same account on both ends: on the tally,
-         off the badge. Marked paid so the sweep never revisits it. */
-      await admin.from("trades").update({ paid_at: now }).eq("id", tradeId);
-      return;
-    }
-
-    const [rSessions, hSessions, rAge, hAge] = await Promise.all([
-      sessionsForPlayer(requester),
-      sessionsForPlayer(holder),
-      accountAge(requester),
-      accountAge(holder),
-    ]);
-    const pair = await pairTradesThisSeason(
-      { id: requester, sessions: rSessions },
-      { id: holder, sessions: hSessions },
-      tradeId,
-    );
-
-    const sides = [
-      { id: requester, sessions: rSessions, age: rAge, partnerAge: hAge },
-      { id: holder, sessions: hSessions, age: hAge, partnerAge: rAge },
-    ];
-
-    await Promise.all(
-      sides.map(async (side) => {
-        const [room, week] = await Promise.all([
-          roomPaidTrades(side.sessions, trade.event_id, tradeId),
-          weekEarned(side.id),
-        ]);
-        const amount = embersForTrade({
-          partnerKnown: true,
-          pairTradesThisSeason: pair,
-          roomPaidTrades: room,
-          weekEarned: week,
-          accountAgeDays: side.age,
-          partnerAgeDays: side.partnerAge,
-          /* A conversation trade is face to face only when its code was
-             scanned; a room trade's two sides were both let in by the
-             store's counter code. */
-          inPerson: trade.thread_id ? Boolean(trade.in_person_at) : true,
-        });
-        if (amount > 0) {
-          await awardEmbers(
-            side.id,
-            amount,
-            "trade",
-            tradeAwardRef(tradeId, side.id),
-            trade.in_person_at ? "Trade, confirmed in person" : "Confirmed trade",
-          );
-        }
-      }),
-    );
-
-    await admin.from("trades").update({ paid_at: now }).eq("id", tradeId);
-  } catch (error) {
-    console.error("Could not award Embers for a trade", error);
+    await getSupabaseAdmin()
+      .from("trades")
+      .update({ paid_at: new Date().toISOString() })
+      .eq("id", tradeId)
+      .is("paid_at", null);
+  } catch (caught) {
+    console.error("Could not settle the trade", caught);
   }
 }
 
@@ -607,30 +363,6 @@ export async function awardRoomCheckIn(
   } catch (error) {
     console.error("Could not check in from a room", error);
   }
-}
-
-/**
- * A trade as the payout reads it. `in_person_at` came with the QR
- * handshake (20261129120000_trade_in_person.sql); until that migration
- * has run the column is missing, and the read falls back to the old
- * shape rather than paying nobody.
- */
-async function tradeForAward(tradeId: string) {
-  const admin = getSupabaseAdmin();
-  const base =
-    "id, event_id, thread_id, requester_session_id, holder_session_id, requester_player_id, holder_player_id, proposed_by, paid_at, disputed_at";
-  const withColumn = await admin
-    .from("trades")
-    .select(`${base}, in_person_at`)
-    .eq("id", tradeId)
-    .maybeSingle();
-  if (!withColumn.error) return withColumn.data;
-  const without = await admin
-    .from("trades")
-    .select(base)
-    .eq("id", tradeId)
-    .maybeSingle();
-  return without.data ? { ...without.data, in_person_at: null as string | null } : null;
 }
 
 /**

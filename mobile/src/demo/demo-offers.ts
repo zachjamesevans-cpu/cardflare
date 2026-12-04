@@ -395,8 +395,36 @@ export function demoOfferCards(input: {
   note: string | null;
   /** Cards of yours from the review's "+": on the same, one offer. */
   give?: DemoPicked[];
-}): { threadId: string; offerId: string } {
+}): { threadId: string; offerId: string | null } {
   const threadId = demoEnsureThread(input.to);
+  /*
+   * "I have it" alone is a message, as the server sends it
+   * (src/lib/feed/posts.ts): no trade offer opens, so nothing pins
+   * itself above the message box (founder, 2026-12-03: "it should just
+   * send"). They answer in words. Only an older build's extra cards
+   * from the "+" make it an offer, as the server still does.
+   */
+  if ((input.give ?? []).length === 0) {
+    const label = (card: { name: string; quantity: number }) =>
+      card.quantity > 1 ? `${card.name} ×${card.quantity}` : card.name;
+    demoSend(
+      threadId,
+      haveItBody(input.cards.map(label), [], input.note),
+      input.cards.map((card) => ({
+        cardId: card.cardId,
+        name: card.name,
+        number: card.number,
+        imageUrl: card.imageUrl,
+      })),
+      input.cards.length,
+    );
+    const first = input.cards[0]?.name ?? "it";
+    setTimeout(
+      () => demoReceive(threadId, `Oh amazing, you have the ${first}! What would you want for it?`),
+      DEMO_REPLY_MS,
+    );
+    return { threadId, offerId: null };
+  }
   const id = nextOfferId();
   const youGive: TradeOfferCard[] = input.cards.map((card) => ({
     entryId: `catalogue:${card.cardId}:any`,

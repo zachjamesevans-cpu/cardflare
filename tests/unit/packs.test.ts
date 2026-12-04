@@ -93,15 +93,19 @@ describe("buying and opening, where the money moves", () => {
   });
 });
 
-describe("the weekly ceiling when the ledger cannot be read", () => {
-  it("counts the week as full rather than empty", () => {
+/* Trades stopped paying (2026-12-03), and the weekly trade ceiling,
+   with the ledger read behind it, went with them. */
+describe("trades pay nothing", () => {
+  it("only marks a trade settled", () => {
     const source = readFileSync(
       join(process.cwd(), "src/lib/players/embers.ts"),
       "utf8",
     );
-    const week = source.slice(source.indexOf("async function weekEarned"));
-    const body = week.slice(0, week.indexOf("\n}\n"));
-    expect(body).toContain("return WEEKLY_CEILING;");
-    expect(body).not.toMatch(/return 0;/);
+    const award = source.slice(
+      source.indexOf("export async function awardTradeEmbers"),
+    );
+    const body = award.slice(0, award.indexOf("\n}\n"));
+    expect(body).toContain(".update({ paid_at: new Date().toISOString() })");
+    expect(body).not.toContain("awardEmbers(");
   });
 });

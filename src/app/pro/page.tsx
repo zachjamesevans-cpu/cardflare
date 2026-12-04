@@ -138,7 +138,7 @@ export default async function ProPage({
             id="pro-benefits-title"
             eyebrow="What Pro does"
             title="Wear what you unlock"
-            description="Everyone earns Embers by trading. Pro is what spends them - in the shop and on packs - and puts what you unlock on."
+            description="Everyone earns Embers by showing up at card stores. Pro is what spends them - in the shop and on packs - and puts what you unlock on."
           />
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {BENEFITS.map((benefit) => (

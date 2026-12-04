@@ -2948,6 +2948,13 @@ export const placeBinderCard = (binderId: string, entryId: string, pocket: numbe
     pocket,
   });
 
+/** A pocket's copies, 1 to 99, from the card's large view (2026-12-04). */
+export const setBinderCardQuantity = (binderId: string, entryId: string, quantity: number) =>
+  call<{ binder: Binder }>("PATCH", `${binderPath(binderId)}/cards`, {
+    entryId,
+    quantity,
+  });
+
 export const removeBinderCard = (entryId: string, binderId: string) =>
   call<{ binder: Binder }>("DELETE", `${binderPath(binderId)}/cards`, { entryId });
 
@@ -5445,44 +5452,6 @@ export const answerThreadTrade = (
     `/api/v1/local/threads/${encodeURIComponent(threadId)}/trade`,
     { tradeId, answer },
   );
-
-/**
- * A confirmed trade, as the burst says it: the card, who with, and
- * what the viewer earned. Mirrors src/lib/trades/thread-trades.ts.
- */
-export interface TradeConfirmed {
-  tradeId: string;
-  cardName: string;
-  quantity: number;
-  earned: number;
-  withName: string | null;
-  inPerson: boolean;
-}
-
-/** The handshake for the side who said "We traded" (src/handshake.tsx). */
-export type HandshakeState =
-  | {
-      status: "showing";
-      token: string;
-      url: string;
-      expiresInMs: number;
-      /** The QR code's modules, a string of 0 and 1 per row. */
-      rows: string[];
-    }
-  | ({ status: "confirmed" } & TradeConfirmed);
-
-/** The code to show while the trade waits, or what it came to. Polled. */
-export const getHandshake = (tradeId: string) =>
-  call<{ ok: true; state: HandshakeState }>(
-    "GET",
-    `/api/v1/trades/${encodeURIComponent(tradeId)}/handshake`,
-  );
-
-/** Scanning the other side's code: confirmed in person, full Embers. */
-export const redeemHandshake = (token: string) =>
-  call<{ ok: true; trade: TradeConfirmed }>("POST", "/api/v1/trades/handshake", {
-    token,
-  });
 
 /** One check-in at the store the phone is standing in. */
 export type CheckIn =

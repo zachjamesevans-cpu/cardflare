@@ -24,7 +24,9 @@ describe("the words", () => {
     expect(offerLine("changed", "Maya", ["Charizard"], null)).toBe(
       "Maya changed the offer: wants Charizard.",
     );
-    expect(offerLine("agreed", "Maya", [], null)).toBe("Maya accepted the trade.");
+    expect(offerLine("agreed", "Maya", [], null)).toBe(
+      "Maya accepted the trade. Confirm it once you've swapped.",
+    );
     expect(cardList(["a", "b", "c", "d", "e"])).toBe("a, b and 3 more");
     expect(offerStatusLine("countered", true, "Maya")).toBe("Your move.");
     expect(offerStatusLine("open", false, "Maya")).toBe("Waiting on Maya.");
@@ -92,12 +94,12 @@ describe("both platforms", () => {
 });
 
 describe("We traded, one line (2026-12-02)", () => {
-  it("is a single strip with ✓, ✕ and the QR, and no hint", () => {
+  it("is a single strip with ✓ and ✕, and no QR code", () => {
     const strip = read("mobile/src/trade-strip.tsx");
     expect(strip).toContain('icon="checkmark"');
     expect(strip).toContain('icon="close"');
-    expect(strip).toContain('icon="scan-outline"');
-    expect(strip).toContain('icon="qr-code-outline"');
+    expect(strip).not.toContain('icon="scan-outline"');
+    expect(strip).not.toContain('icon="qr-code-outline"');
     expect(read("mobile/src/screens/thread.tsx")).toContain("<TradeStrip");
     expect(read("src/components/local/thread-trade-block.tsx")).toContain(
       "<TradeLine waiting",
@@ -111,15 +113,23 @@ describe("We traded, one line (2026-12-02)", () => {
     expect(read("src/lib/trades/thread-trades.ts")).toContain("tradeDoneLine(");
   });
 
-  it("turns an agreed offer into the swap: one row, We swapped, one claim", () => {
+  /* Founder, 2026-12-03: "a confirm trade button on the trade block". */
+  it("puts Confirm trade on the agreed trade's card in the chat", () => {
     for (const path of [
-      "mobile/src/trade-offer-card.tsx",
-      "src/components/trades/trade-offer-card.tsx",
+      "mobile/src/offer-message-card.tsx",
+      "src/components/local/offer-message-card.tsx",
     ]) {
-      expect(read(path)).toMatch(/WE_SWAPPED\}/);
+      expect(read(path), path).toContain("CONFIRM_TRADE");
+      expect(read(path), path).toContain("TRADE_CONFIRMED");
     }
-    expect(read("mobile/src/screens/thread.tsx")).toContain(
-      "quantity: offer.youGet.length + offer.youGive.length,",
-    );
+    for (const path of [
+      "mobile/src/screens/thread.tsx",
+      "src/components/local/local-screen.tsx",
+    ]) {
+      expect(read(path), path).toContain('offer?.status === "agreed"');
+      expect(read(path), path).toContain(
+        "quantity: offer.youGet.length + offer.youGive.length,",
+      );
+    }
   });
 });

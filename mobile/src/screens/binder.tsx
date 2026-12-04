@@ -60,6 +60,7 @@ import {
   type PageQueue,
   placeBinderCard,
   removeBinderCard,
+  setBinderCardQuantity,
   saveBinder,
   serverMessage,
 } from "../api";
@@ -812,8 +813,28 @@ export function BinderScreen({
         note: card.note,
         direction: "showcase",
         have: haveOf(card),
+        /* Your own pocket's copies, raised or lowered in the large view
+           (2026-12-04). The count paints at once; the server follows. */
+        copies: yours
+          ? {
+              quantity: card.quantity,
+              save: async (quantity: number) => {
+                setBinder((current) =>
+                  current
+                    ? {
+                        ...current,
+                        cards: current.cards.map((entry) =>
+                          entry.entryId === card.entryId ? { ...entry, quantity } : entry,
+                        ),
+                      }
+                    : current,
+                );
+                await setBinderCardQuantity(writeId, card.entryId, quantity);
+              },
+            }
+          : null,
       })),
-    [cards, haveOf],
+    [cards, haveOf, yours, writeId],
   );
   const shelfAt = useMemo(
     () => new Map(cards.map((card, index) => [card.entryId, index])),

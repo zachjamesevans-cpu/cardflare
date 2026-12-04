@@ -1,19 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowLeftRight,
-  BookOpen,
-  Check,
-  Handshake,
-  QrCode,
-  ScanLine,
-  Undo2,
-  X,
-} from "lucide-react";
+import { ArrowLeftRight, BookOpen, Check, Handshake, Undo2, X } from "lucide-react";
 
 import { CardSearch } from "@/components/cards/card-search";
-import { HandshakeCodeSheet, HandshakeScanSheet } from "@/components/trades/handshake";
 import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import {
@@ -58,10 +48,6 @@ import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
 
 const LABEL = "text-sm font-medium text-text-secondary";
 
-/* The handshake's words, the app's too (mobile/src/screens/thread.tsx). */
-const SHOW_CODE = "Show code";
-const SCAN_CODE = "Scan their code";
-
 type Direction = "got" | "gave";
 
 export function ThreadTradeBlock({
@@ -77,9 +63,6 @@ export function ThreadTradeBlock({
   error,
   composing,
   onComposingChange,
-  showCode = false,
-  onShowCodeChange,
-  onSettled,
   swapLabel = null,
   onBinders,
 }: {
@@ -101,26 +84,11 @@ export function ThreadTradeBlock({
    */
   composing?: boolean;
   onComposingChange?: (open: boolean) => void;
-  /**
-   * The handshake code is up. The thread opens it the moment "We
-   * traded" is said, since the two are usually standing together.
-   */
-  showCode?: boolean;
-  onShowCodeChange?: (open: boolean) => void;
-  /** A scan confirmed the trade: the thread reloads. */
-  onSettled?: () => void;
   /** A swap from an agreed offer: the whole swap, named (2026-12-02). */
   swapLabel?: string | null;
   /** After a confirmed trade: Undo, keep, add to a binder, or skip. */
   onBinders?: (tradeId: string, answer: TradeBinderAction) => void;
 }) {
-  const [ownShowCode, setOwnShowCode] = useState(false);
-  const [scanning, setScanning] = useState(false);
-  const codeOpen = showCode || ownShowCode;
-  const setCodeOpen = (next: boolean) => {
-    setOwnShowCode(next);
-    onShowCodeChange?.(next);
-  };
   const [ownComposing, setOwnComposing] = useState(false);
   const controlled = onComposingChange !== undefined;
   const open = controlled ? (composing ?? false) : ownComposing;
@@ -135,7 +103,8 @@ export function ThreadTradeBlock({
      (2026-12-02): "so much dead space in that block ... simple and
      contextual", and no hint under it. The app's trade-strip.tsx. */
 
-  /* b) The viewer's own word, waiting on the other side's. */
+  /* b) A trade said the old way, before one tap was enough
+     (2026-12-03), still waiting on the other side. No QR code now. */
   if (trade && trade.status === "pending" && trade.saidByYou) {
     return (
       <>
@@ -143,21 +112,8 @@ export function ThreadTradeBlock({
           <span className="min-w-0 flex-1 text-sm text-text-secondary">
             Waiting on {they} to confirm {swapLabel ?? tradeName(trade)}
           </span>
-          <RoundButton label={SHOW_CODE} onClick={() => setCodeOpen(true)}>
-            <QrCode className="size-4" aria-hidden="true" />
-          </RoundButton>
         </TradeLine>
         {error && <ErrorLine>{error}</ErrorLine>}
-        <HandshakeCodeSheet
-          tradeId={trade.id}
-          withName={withName}
-          open={codeOpen}
-          onClose={() => setCodeOpen(false)}
-          onConfirmed={() => {
-            setCodeOpen(false);
-            onSettled?.();
-          }}
-        />
       </>
     );
   }
@@ -186,23 +142,8 @@ export function ThreadTradeBlock({
           >
             <X className="size-4" aria-hidden="true" />
           </RoundButton>
-          <RoundButton
-            label={SCAN_CODE}
-            disabled={pending}
-            onClick={() => setScanning(true)}
-          >
-            <ScanLine className="size-4" aria-hidden="true" />
-          </RoundButton>
         </TradeLine>
         {error && <ErrorLine>{error}</ErrorLine>}
-        <HandshakeScanSheet
-          open={scanning}
-          onClose={() => setScanning(false)}
-          onConfirmed={() => {
-            setScanning(false);
-            onSettled?.();
-          }}
-        />
       </>
     );
   }

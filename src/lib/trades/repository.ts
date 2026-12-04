@@ -93,6 +93,10 @@ export async function confirmTrade(
       card_id: flare.card_id,
       printing_id: flare.printing_id,
       quantity: flare.quantity,
+      /* One tap and it is done (founder, 2026-12-03), in a room as in a
+         chat: trades pay nothing, so the partner has nothing to
+         corroborate and is told rather than asked. */
+      acknowledged_at: new Date().toISOString(),
     })
     .select("id")
     .maybeSingle();
@@ -192,9 +196,9 @@ export async function confirmTrade(
    * revisits it. Keyed and survivable either way: the trade is the
    * product and the Embers are the garnish.
    */
-  if (tradeId && !partnerSessionId && !acknowledgedNow) {
-    await awardTradeEmbers(tradeId, "acknowledged");
-  }
+  /* Settled at once: nothing is paid (2026-12-03), and marking it so
+     keeps the late sweep from ever revisiting it. */
+  if (tradeId && !acknowledgedNow) await awardTradeEmbers(tradeId, "acknowledged");
 
   return { ok: true, tradeId: tradeId ?? undefined };
 }

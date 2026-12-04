@@ -14,7 +14,13 @@ import {
   type OfferMessageView,
 } from "./offer-message";
 import { colors, radius, spacing } from "./theme";
-import { CardImage, type ZoomCard } from "./ui";
+import {
+  CONFIRM_TRADE,
+  CONFIRM_TRADE_HINT,
+  TRADE_AGREED,
+  TRADE_CONFIRMED,
+} from "./trade-offer-copy";
+import { AsyncButton, CardImage, type ZoomCard } from "./ui";
 
 /** A card the message carries, as the thread reads it. */
 export interface OfferMessageCardItem {
@@ -46,6 +52,7 @@ export function OfferMessageCard({
   yours,
   theirName,
   status,
+  trade,
   onOpenCard,
 }: {
   view: OfferMessageView;
@@ -54,6 +61,13 @@ export function OfferMessageCard({
   theirName: string | null;
   /** The trade's state, on the newest trade offer: "Your move." */
   status?: { text: string; live: boolean } | null;
+  /**
+   * The agreed trade's one step (founder, 2026-12-03: "a confirm trade
+   * button on the trade block. that way, if u exit out of this screen,
+   * itll still be there"): Confirm trade until either side taps it,
+   * then Traded. Drawn in place of the status pill.
+   */
+  trade?: { confirm: () => Promise<void> } | { done: true } | null;
   onOpenCard: (cardId: string) => void;
 }) {
   const window = useWindowDimensions();
@@ -84,8 +98,10 @@ export function OfferMessageCard({
     name: card.name,
     cardNumber: card.number,
   }));
+  /* An agreed trade's card says so in its title (2026-12-03). */
+  const title = trade ? TRADE_AGREED : view.title;
   const icon =
-    view.kind === "traded" || view.kind === "accepted"
+    trade || view.kind === "traded" || view.kind === "accepted"
       ? "checkmark-circle"
       : view.kind === "declined"
         ? "close-circle"
@@ -95,7 +111,7 @@ export function OfferMessageCard({
 
   return (
     <View
-      accessibilityLabel={`${view.title}, ${subtitle}, ${offerCardCount(cards.length)}`}
+      accessibilityLabel={`${title}, ${subtitle}, ${offerCardCount(cards.length)}`}
       style={{
         width,
         borderRadius: radius.card,
@@ -134,7 +150,7 @@ export function OfferMessageCard({
             numberOfLines={1}
             style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "800" }}
           >
-            {view.title}
+            {title}
           </Text>
           <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 12 }}>
             {subtitle}
@@ -264,7 +280,46 @@ export function OfferMessageCard({
             </Text>
           </View>
         ) : null}
-        {status ? (
+        {trade && "confirm" in trade ? (
+          /* The agreed trade's button, the card's last word: a line
+             saying what it does, then the one accent button. */
+          <View
+            style={{
+              gap: spacing(2),
+              marginTop: spacing(0.5),
+              paddingTop: spacing(2.5),
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}>
+              <Ionicons name="people-outline" size={16} color={colors.accent} />
+              <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
+                {CONFIRM_TRADE_HINT}
+              </Text>
+            </View>
+            <AsyncButton label={CONFIRM_TRADE} pendingLabel="Confirming…" onPress={trade.confirm} />
+          </View>
+        ) : trade && "done" in trade ? (
+          <View
+            accessibilityLabel={TRADE_CONFIRMED}
+            style={{
+              alignSelf: "flex-start",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing(1),
+              borderRadius: 999,
+              backgroundColor: colors.accentTint,
+              paddingHorizontal: spacing(2.5),
+              paddingVertical: 4,
+            }}
+          >
+            <Ionicons name="checkmark-circle" size={14} color={colors.accent} />
+            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "800" }}>
+              {TRADE_CONFIRMED}
+            </Text>
+          </View>
+        ) : status ? (
           <View
             style={{
               alignSelf: "flex-start",

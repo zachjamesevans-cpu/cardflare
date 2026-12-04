@@ -257,23 +257,6 @@ export function useCountUp(target: number): number {
   return value;
 }
 
-/** What a confirmed trade says in the burst. The website's words. */
-export function tradeBurst(trade: {
-  earned: number;
-  cardName: string;
-  quantity: number;
-  withName: string | null;
-  inPerson: boolean;
-}): Burst {
-  const card = trade.quantity > 1 ? `${trade.quantity}× ${trade.cardName}` : trade.cardName;
-  return {
-    earned: trade.earned,
-    title: "Trade confirmed",
-    detail: trade.withName ? `${card} with ${trade.withName}` : card,
-    chip: trade.inPerson ? "In person" : null,
-  };
-}
-
 /** What a check-in says in the burst. The website's words. */
 export function checkInBurst(checkIn: {
   storeName: string;

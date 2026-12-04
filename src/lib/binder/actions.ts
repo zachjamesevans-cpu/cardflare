@@ -16,11 +16,17 @@ import {
   deleteBinder,
   placeBinderCard,
   removeBinderCard,
+  setBinderCardQuantity,
   saveBinderOrder,
   saveBinderSettings,
 } from "./binder";
 import { pagesPlacedLine } from "@/lib/cards/scan-rules";
-import { binderAddedLine, binderAddSchema, binderPlaceSchema } from "./add-copy";
+import {
+  binderAddedLine,
+  binderAddSchema,
+  binderPlaceSchema,
+  binderQuantitySchema,
+} from "./add-copy";
 import { binderPagesSchema } from "./pages-schema";
 import { isBinderCover, type BinderCoverId } from "./covers";
 import {
@@ -150,6 +156,30 @@ export async function removeBinderCardAction(
   if (!result.ok) return { ok: false, message: "That card is not in this binder." };
   repaint(player.id, which);
   return { ok: true };
+}
+
+/** A pocket's copies, from the card's large view (2026-12-04). */
+export async function setBinderCardQuantityAction(
+  entryId: string,
+  binderId: string,
+  quantity: number,
+): Promise<{ ok: true; quantity: number } | { ok: false; message: string }> {
+  const player = await currentPlayer(await getViewer());
+  if (!player) return { ok: false, message: "Sign in to keep a binder." };
+  const which = binderIdOf(binderId);
+  if (!which) return { ok: false, message: NO_SUCH };
+  const parsed = binderQuantitySchema.safeParse({ entryId, quantity });
+  if (!parsed.success) return { ok: false, message: "Pick between 1 and 99 copies." };
+  const result = await setBinderCardQuantity(
+    player.id,
+    player.name,
+    parsed.data.entryId,
+    which,
+    parsed.data.quantity,
+  );
+  if (!result.ok) return { ok: false, message: "That card is not in this binder." };
+  repaint(player.id, which);
+  return { ok: true, quantity: result.quantity };
 }
 
 /**
