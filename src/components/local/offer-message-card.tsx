@@ -10,6 +10,7 @@ import {
   offerCardCount,
   offerSender,
   offerSides,
+  tradedWith,
   type OfferMessageView,
 } from "@/lib/local/offer-message";
 
@@ -53,7 +54,9 @@ export function OfferMessageCard({
           theirName,
           cards.slice(0, haveCount).map((card) => card.name),
         )
-      : offerSender(yours, theirName);
+      : view.kind === "traded"
+        ? tradedWith(theirName)
+        : offerSender(yours, theirName);
   const also =
     view.kind === "have"
       ? haveItAlso(
@@ -100,10 +103,17 @@ export function OfferMessageCard({
       </div>
 
       {/* A two-sided offer (2026-12-03): "Maya gives" over "You give",
-          the ⇄ between them. Everything else is one row, as it was. */}
+          the ⇄ between them. Them on top, you below, whoever sent it; a
+          receipt says "gave". Everything else is one row, as it was. */}
       {view.giveCount !== undefined ? (
         <div className="flex flex-col px-3 py-1">
-          {offerSides(cards, view.giveCount, yours, theirName).map((side, index) => (
+          {offerSides(
+            cards,
+            view.giveCount,
+            yours,
+            theirName,
+            view.kind === "traded",
+          ).map((side, index) => (
             <div key={side.label} className="flex flex-col">
               {index === 1 && (
                 <span

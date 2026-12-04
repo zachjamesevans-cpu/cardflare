@@ -673,19 +673,21 @@ export function OfferBuilderSheet({
       }
     >
       <div className="flex flex-col gap-4">
-        <SideRow
-          title={YOU_GIVE}
-          empty={SIDE_EMPTY_GIVE}
-          cards={give}
-          onChange={(next) => onChange("give", next)}
-          onAdd={() => onAdd("give")}
-        />
+        {/* Them on top, you below (founder, 2026-12-03), as every
+            trade block in the chat reads. */}
         <SideRow
           title={YOU_GET}
           empty={SIDE_EMPTY_GET}
           cards={get}
           onChange={(next) => onChange("get", next)}
           onAdd={() => onAdd("get")}
+        />
+        <SideRow
+          title={YOU_GIVE}
+          empty={SIDE_EMPTY_GIVE}
+          cards={give}
+          onChange={(next) => onChange("give", next)}
+          onAdd={() => onAdd("give")}
         />
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-text-secondary">

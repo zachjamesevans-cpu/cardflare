@@ -198,11 +198,13 @@ export function OfferDraftScreen({
         }}
       >
         {otherName ? <Muted>{`Trade with ${otherName}`}</Muted> : null}
-        {side("give")}
+        {/* Them on top, you below (founder, 2026-12-03), as every
+            trade block in the chat reads. */}
+        {side("get")}
         <View style={{ alignItems: "center" }}>
           <Ionicons name="swap-vertical" size={20} color={colors.textMuted} />
         </View>
-        {side("get")}
+        {side("give")}
         <Input
           value={note}
           onChangeText={setNote}

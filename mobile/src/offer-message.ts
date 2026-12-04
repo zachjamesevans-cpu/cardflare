@@ -124,7 +124,10 @@ export function offerMessageView(
     return sided("changed", null) ?? view("changed", text, null);
   if (/ accepted the trade\.$/.test(text)) return view("accepted", text, null);
   if (/ declined the trade\.$/.test(text)) return view("declined", text, null);
-  if (/^✓ Traded /.test(text)) return view("traded", text, null);
+  /* A swap's receipt (2026-12-03): both sides as rows when the server
+     wrote them; an older one is the line naming the cards. */
+  if (/^✓ Traded /.test(text))
+    return sided("traded", null) ?? view("traded", text, null);
   if (cardCount >= 2) return view("cards", null, text.length > 0 ? text : null);
   return null;
 }
@@ -139,9 +142,22 @@ export const REMOVE_FROM_OFFER = "Remove from offer";
 /* Two sides, and cards sent to talk about (2026-12-03)                */
 /* ------------------------------------------------------------------ */
 
-/** "You give" on your side; "Maya gives" on theirs. */
-export function offerSideLabel(isYou: boolean, name: string | null): string {
-  return isYou ? "You give" : `${name ?? "They"} gives`;
+/**
+ * "You give" on your side; "Maya gives" on theirs. A finished trade's
+ * receipt says it in the past: "You gave", "Maya gave".
+ */
+export function offerSideLabel(
+  isYou: boolean,
+  name: string | null,
+  past = false,
+): string {
+  if (isYou) return past ? "You gave" : "You give";
+  return `${name ?? "They"} ${past ? "gave" : "gives"}`;
+}
+
+/** Under a receipt's title: "With Maya". */
+export function tradedWith(theirName: string | null): string {
+  return `With ${theirName ?? "them"}`;
 }
 
 /** A side of a two-sided offer with nothing on it. */
@@ -151,18 +167,29 @@ export const OFFER_SIDE_EMPTY = "Nothing";
 export const OFFER_SIDES_DIVIDER = "⇄";
 
 /**
- * The two rows of a two-sided offer's card, from the viewer's chair:
- * what the sender gives first, then what the other side gives.
+ * The two rows of a two-sided offer's card, from the viewer's chair.
+ *
+ * THEM ON TOP, YOU ON THE BOTTOM, whoever sent it (founder, 2026-12-03:
+ * "a little more intuitive to have the trade blocks with 'me' on the
+ * bottom and the person im trading with on the top"), like sitting
+ * across a table. The message keeps the sender's cards first (its
+ * give_count); `start` is where a row's cards begin in that order, so a
+ * hold still swipes the offer's cards as stored.
  */
 export function offerSides<Card>(
   cards: Card[],
   giveCount: number,
   yours: boolean,
   theirName: string | null,
-): { label: string; cards: Card[] }[] {
+  /** A finished trade: "gave", not "gives". */
+  past = false,
+): { label: string; cards: Card[]; start: number }[] {
+  const sender = { cards: cards.slice(0, giveCount), start: 0 };
+  const other = { cards: cards.slice(giveCount), start: giveCount };
+  const [theirs, mine] = yours ? [other, sender] : [sender, other];
   return [
-    { label: offerSideLabel(yours, theirName), cards: cards.slice(0, giveCount) },
-    { label: offerSideLabel(!yours, theirName), cards: cards.slice(giveCount) },
+    { label: offerSideLabel(false, theirName, past), ...theirs },
+    { label: offerSideLabel(true, theirName, past), ...mine },
   ];
 }
 
@@ -272,11 +299,12 @@ export function haveItAlso(yours: boolean, extras: string[]): string | null {
 
 /**
  * The agreed swap's strip (2026-12-03): "Agreed · You give Luffy",
- * "Agreed · You get Ace", or both sides with the arrows.
+ * "Agreed · You get Ace", or both sides with the arrows, theirs first.
  */
 export function agreedLine(youGet: string[], youGive: string[]): string {
   if (youGet.length === 0 && youGive.length === 0) return "Agreed";
   if (youGet.length === 0) return `Agreed · You give ${shortList(youGive)}`;
   if (youGive.length === 0) return `Agreed · You get ${shortList(youGet)}`;
-  return `Agreed · You give ${shortList(youGive)} ⇄ You get ${shortList(youGet)}`;
+  /* Theirs first, yours second, as every trade block reads. */
+  return `Agreed · You get ${shortList(youGet)} ⇄ You give ${shortList(youGive)}`;
 }

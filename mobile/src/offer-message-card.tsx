@@ -10,6 +10,7 @@ import {
   offerCardCount,
   offerSender,
   offerSides,
+  tradedWith,
   type OfferMessageView,
 } from "./offer-message";
 import { colors, radius, spacing } from "./theme";
@@ -66,7 +67,9 @@ export function OfferMessageCard({
           theirName,
           cards.slice(0, haveCount).map((card) => card.name),
         )
-      : offerSender(yours, theirName);
+      : view.kind === "traded"
+        ? tradedWith(theirName)
+        : offerSender(yours, theirName);
   const also =
     view.kind === "have"
       ? haveItAlso(
@@ -144,9 +147,16 @@ export function OfferMessageCard({
 
       {view.giveCount !== undefined ? (
         /* TWO SIDES (2026-12-03): "Jordan gives" over "You give", each
-           its own row of thumbnails, the ⇄ between them. */
+           its own row of thumbnails, the ⇄ between them. Them on top,
+           you below, whoever sent it; a receipt says "gave". */
         <View style={{ gap: spacing(1) }}>
-          {offerSides(cards, view.giveCount, yours, theirName).map((side, sideIndex) => (
+          {offerSides(
+            cards,
+            view.giveCount,
+            yours,
+            theirName,
+            view.kind === "traded",
+          ).map((side, sideIndex) => (
             <View key={side.label} style={{ gap: spacing(1) }}>
               {sideIndex === 1 ? (
                 <View
@@ -177,7 +187,7 @@ export function OfferMessageCard({
               {side.cards.length > 0 ? (
                 <CardRail inset={spacing(3)} gap={spacing(1.5)}>
                   {side.cards.map((card, index) => {
-                    const position = sideIndex === 0 ? index : view.giveCount! + index;
+                    const position = side.start + index;
                     return (
                       <CardImage
                         key={`${card.cardId}-${position}`}
