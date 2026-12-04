@@ -1,6 +1,6 @@
 "use client";
 
-import { HAVE_IT_COPY } from "@/lib/local/offer-message";
+import { flareTermsNote, HAVE_IT_COPY } from "@/lib/local/offer-message";
 import { useContext, useMemo, useState, useTransition, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -86,6 +86,8 @@ export interface PostShape {
   playerId: string | null;
   /** The author's name, for "Block Alex?". */
   playerName: string;
+  /** What the poster will take (2026-12-03): said in the review. */
+  accepts?: { trade: boolean; cash: boolean };
 }
 
 /** The status line after a block lands, the same words as the app's. */
@@ -151,6 +153,11 @@ export function PostOffer({
           onSubmit={build.submit}
           onSent={build.clear}
           toName={post.playerName}
+          termsNote={
+            post.accepts
+              ? flareTermsNote(post.playerName, post.accepts.trade, post.accepts.cash)
+              : null
+          }
         />
       )}
     </OfferPicksContext.Provider>

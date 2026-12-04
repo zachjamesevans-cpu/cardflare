@@ -66,6 +66,7 @@ describe("demo mode's offers", async () => {
   const offers = (await import(/* @vite-ignore */ DEMO_OFFERS)) as {
     DEMO_REPLY_MS: number;
     DEMO_REACTIONS: readonly string[];
+    demoNextReaction: () => string;
   };
 
   const thread = (id: string) =>

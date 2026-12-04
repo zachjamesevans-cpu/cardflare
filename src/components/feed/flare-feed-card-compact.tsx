@@ -10,6 +10,7 @@ import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { agoFrom } from "@/components/feed/flare-feed-card";
 import type { ZoomCard } from "@/components/cards/card-image-zoom";
 import type { FeedCard, HuntItem } from "@/lib/feed/repository";
+import { flareTerms } from "@/lib/local/offer-message";
 
 /**
  * The COMPACT view: a post as a strip of card art.
@@ -36,6 +37,7 @@ export function FlareFeedCardCompact({ item }: { item: HuntItem }) {
     yours: item.yours,
     posterId: item.playerId || null,
     posterName: item.displayName,
+    accepts: { trade: item.acceptsTrade !== false, cash: item.acceptsCash === true },
   };
   const offering = item.direction === "showcase";
 
@@ -59,11 +61,7 @@ export function FlareFeedCardCompact({ item }: { item: HuntItem }) {
 
   /* Cash is the only term that is not the default, so it is the only
      one worth a word. "Want · Trade" on every post said nothing. */
-  const terms = item.acceptsCash
-    ? item.acceptsTrade
-      ? "Trade or cash"
-      : "Cash"
-    : null;
+  const terms = flareTerms(item.acceptsTrade !== false, item.acceptsCash === true);
 
   /* Taken down or blocked, the post leaves on the same paint as the
      status line, in this view as in the classic one. */

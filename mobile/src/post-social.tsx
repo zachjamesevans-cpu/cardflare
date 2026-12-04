@@ -25,6 +25,8 @@ export interface PostRef {
   yours: boolean;
   /** Who posted it, for the review's "<name> can see your name." */
   posterName?: string;
+  /** What the poster will take (2026-12-03): cash named before you send. */
+  accepts?: { trade: boolean; cash: boolean };
   /**
    * ONE offer, for one card or several: a line per card. Resolves with
    * what the server took, and throws an ApiError whose code is the
@@ -73,6 +75,7 @@ export function haveFor(
   return {
     postId: post.postId,
     posterName: post.posterName ?? "They",
+    accepts: post.accepts,
     flareId,
     name: card.cardName,
     state: card.state ?? "open",

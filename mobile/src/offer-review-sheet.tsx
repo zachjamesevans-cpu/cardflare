@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import type { TradeOfferLine } from "./api";
 import {
@@ -97,6 +98,7 @@ export function OfferReviewSheet({
   notePlaceholder = "A note, like where you will be (optional)",
   failure = offerErrorMessage,
   addFromBinders = false,
+  termsNote = null,
 }: {
   postId: string;
   posterName: string;
@@ -139,6 +141,8 @@ export function OfferReviewSheet({
    * without it.
    */
   addFromBinders?: boolean;
+  /** "Maya wants cash for these." (offer-message.ts flareTermsNote). */
+  termsNote?: string | null;
 }) {
   const insets = useSafeAreaInsets();
   const [message, setMessage] = useState("");
@@ -239,6 +243,16 @@ export function OfferReviewSheet({
               </Title>
               <SheetClose onPress={onClose} />
             </View>
+            {/* What the poster will take, said before you send
+                (2026-12-03). Only when cash is in it. */}
+            {termsNote && !outcome ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}>
+                <Ionicons name="cash-outline" size={15} color={colors.textSecondary} />
+                <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 14 }}>
+                  {termsNote}
+                </Text>
+              </View>
+            ) : null}
 
             {outcome ? (
               <>

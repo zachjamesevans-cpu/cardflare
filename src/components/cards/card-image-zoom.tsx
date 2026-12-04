@@ -42,7 +42,12 @@ import { cn } from "@/lib/cn";
 import { openCommentsOf } from "@/lib/feed/open-comments";
 import { openDirectThreadAction } from "@/lib/local/actions";
 import { listOf, offerFailureMessage, reviewLabel } from "@/lib/feed/offer-copy";
-import { HAVE_IT_COPY, haveItSent } from "@/lib/local/offer-message";
+import {
+  flareTerms,
+  flareTermsNote,
+  HAVE_IT_COPY,
+  haveItSent,
+} from "@/lib/local/offer-message";
 import { offerItemsAction } from "@/lib/feed/post-actions";
 import { setBinderCardQuantityAction } from "@/lib/binder/actions";
 import { Stepper } from "@/components/ui/stepper";
@@ -178,6 +183,8 @@ export interface ZoomHave {
   posterId?: string | null;
   /** Their name: "Sent to Maya" once you said you have it (2026-12-03). */
   posterName?: string | null;
+  /** What the poster will take (2026-12-03): cash named in the status line. */
+  accepts?: { trade: boolean; cash: boolean };
   flareId: string;
   state: CardState;
   /** The viewer already raised a hand on it. */
@@ -1429,7 +1436,11 @@ export function CardImageZoom({
                * the shelf if any card has one, and what only some cards
                * carry (pledges, terms, a note) sits under the picture.
                */}
-              {(lookingFor != null || youHave || statusOnShelf) && (
+              {(lookingFor != null ||
+                youHave ||
+                statusOnShelf ||
+                (have?.accepts &&
+                  flareTerms(have.accepts.trade, have.accepts.cash))) && (
                 <p className="mt-1 flex min-h-5 min-w-0 items-center gap-1.5 text-sm font-medium text-accent">
                   {lookingFor != null && (
                     <span className="truncate">
@@ -1467,6 +1478,15 @@ export function CardImageZoom({
                       </span>
                     </span>
                   )}
+                  {/* Cash named where you decide (2026-12-03). */}
+                  {have?.accepts &&
+                    direction !== "showcase" &&
+                    flareTerms(have.accepts.trade, have.accepts.cash) && (
+                      <span>
+                        {lookingFor != null || youHave ? "· " : ""}
+                        {flareTerms(have.accepts.trade, have.accepts.cash)}
+                      </span>
+                    )}
                 </p>
               )}
             </div>
@@ -1708,6 +1728,12 @@ export function CardImageZoom({
           onSubmit={local.submit}
           onSent={local.clear}
           toName={cards.find((card) => card.have)?.have?.posterName ?? null}
+          termsNote={(() => {
+            const door = cards.find((card) => card.have)?.have;
+            return door?.accepts && door.posterName
+              ? flareTermsNote(door.posterName, door.accepts.trade, door.accepts.cash)
+              : null;
+          })()}
         />
       )}
     </>

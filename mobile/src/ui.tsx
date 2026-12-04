@@ -40,7 +40,7 @@ import { listOf, reviewLabel } from "./offer-copy";
    and the viewer opens it. Both only touch the other inside a render,
    never while the modules load, which is what makes a cycle safe. */
 import { OfferReviewSheet } from "./offer-review-sheet";
-import { HAVE_IT_COPY, haveItSent } from "./offer-message";
+import { flareTerms, flareTermsNote, HAVE_IT_COPY, haveItSent } from "./offer-message";
 /* Stepper reads Tap from here; both are only touched at render, so the
    loop between the two modules is safe. */
 import { Stepper } from "./stepper";
@@ -311,6 +311,8 @@ export interface ZoomHave {
   /** The post the card is on, and who posted it: what the review needs. */
   postId: string;
   posterName: string;
+  /** What the poster will take (2026-12-03): "Cash only" in the status line. */
+  accepts?: { trade: boolean; cash: boolean };
   /** The Flare behind the card: what a pick is keyed by. */
   flareId: string;
   /** The card's name, so a refusal can say "Not taken: Ace." */
@@ -1114,6 +1116,8 @@ export function CardImage({
      to offer (found, already yours) can still open the review for the
      cards added elsewhere on the shelf. */
   const door = have ?? shelf?.find((card) => card.have)?.have ?? null;
+  /* "Cash only" or "Trade or cash" on the poster's Flare (offer-message.ts). */
+  const viewerTerms = door?.accepts ? flareTerms(door.accepts.trade, door.accepts.cash) : null;
   /* A pick's card, by Flare: this one, or one along the shelf. */
   const haveOf = (flareId: string): ZoomHave | null =>
     have?.flareId === flareId
@@ -1418,7 +1422,7 @@ export function CardImage({
                    * the tile draws it, for anyone who cannot read the
                    * ring. Same three phrases as the web.
                    */}
-                  {lookingFor != null || youHave || statusOnShelf ? (
+                  {lookingFor != null || youHave || statusOnShelf || viewerTerms ? (
                     <View style={styles.zoomStatus}>
                       {lookingFor != null ? (
                         <Text style={styles.zoomLooking} numberOfLines={1}>
@@ -1453,6 +1457,12 @@ export function CardImage({
                             {youHaveLabel(youHave.kind, youHave.count)}
                           </Text>
                         </>
+                      ) : null}
+                      {/* Cash named where you decide (2026-12-03). */}
+                      {direction !== "showcase" && viewerTerms ? (
+                        <Text style={styles.zoomLooking}>
+                          {lookingFor != null || youHave ? `· ${viewerTerms}` : viewerTerms}
+                        </Text>
                       ) : null}
                     </View>
                   ) : null}
@@ -1772,6 +1782,11 @@ export function CardImage({
               door.verb === "want" ? BINDER_OFFER_COPY.notePlaceholder : undefined
             }
             failure={door.failure}
+            termsNote={
+              door.accepts
+                ? flareTermsNote(door.posterName, door.accepts.trade, door.accepts.cash)
+                : null
+            }
             onSent={(outcome) => {
               /* A door that says it itself: the picks go, the viewer
                  closes, and the screen speaks once it has. */

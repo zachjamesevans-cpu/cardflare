@@ -11,6 +11,7 @@ import { HUNTS_ENABLED } from "./hunts-enabled";
 import { FlareStrip, remainingOf } from "./flare-deck-pager";
 import { GuestChip } from "./feed-person";
 import { inYourOfferLine } from "./offer-copy";
+import { flareTerms, flareTermsNote } from "./offer-message";
 import { OfferReviewSheet } from "./offer-review-sheet";
 import { PlayerAvatar } from "./player-avatar";
 import { PostSocialRow, type PostRef } from "./post-social";
@@ -128,6 +129,7 @@ export function FlareStatus({
   done = false,
   hunt: huntProp,
   onOpenHunt,
+  terms = null,
 }: {
   label?: string;
   /** "3 cards", in the quiet colour after the status. */
@@ -142,6 +144,8 @@ export function FlareStatus({
    */
   hunt?: { id: string; name: string } | null;
   onOpenHunt?: (huntId: string) => void;
+  /** "Cash only" or "Trade or cash" (offer-message.ts flareTerms). */
+  terms?: string | null;
 }) {
   /*
    * THE HUNT AS A NAME, NOT A BUTTON.
@@ -234,6 +238,36 @@ export function FlareStatus({
           {`· ${detail}`}
         </Text>
       ) : null}
+      {terms ? <TermsPill terms={terms} /> : null}
+    </View>
+  );
+}
+
+/**
+ * Trade or cash, on the Flare (founder, 2026-12-03): a small pill after
+ * the status line, read in the same glance as "is looking for". Only
+ * when cash is in it; trade only is the default and goes unsaid.
+ */
+export function TermsPill({ terms }: { terms: string }) {
+  return (
+    <View
+      accessibilityLabel={terms}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.elevated,
+        paddingHorizontal: spacing(2),
+        paddingVertical: 2,
+      }}
+    >
+      <Ionicons name="cash-outline" size={12} color={colors.textSecondary} />
+      <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "700" }}>
+        {terms}
+      </Text>
     </View>
   );
 }
@@ -553,6 +587,7 @@ export function FlareFeedCard({
                 detail={item.total > 1 && !(HUNTS_ENABLED && item.hunt) ? cardsLabel(item.total) : null}
                 hunt={item.hunt}
                 onOpenHunt={onOpenHunt}
+                terms={flareTerms(item.acceptsTrade !== false, item.acceptsCash === true)}
               />
             </View>
           </Tap>
@@ -611,6 +646,15 @@ export function FlareFeedCard({
       {reviewing ? (
         <OfferReviewSheet
           postId={post.postId}
+          termsNote={
+            post.accepts
+              ? flareTermsNote(
+                  post.posterName ?? item.displayName,
+                  post.accepts.trade,
+                  post.accepts.cash,
+                )
+              : null
+          }
           posterName={post.posterName ?? item.displayName}
           lines={Object.entries(picks).map(([flareId, quantity]) => {
             const card = cards.find((entry) => entry.flareId === flareId);

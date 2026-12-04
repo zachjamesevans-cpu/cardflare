@@ -51,6 +51,7 @@ export function haveFor(
         yours: boolean;
         posterId?: string | null;
         posterName?: string | null;
+        accepts?: { trade: boolean; cash: boolean };
       }
     | undefined,
 ): ZoomHave | null {
@@ -59,6 +60,7 @@ export function haveFor(
     postId: post.postId,
     posterId: post.posterId ?? null,
     posterName: post.posterName ?? null,
+    accepts: post.accepts,
     flareId: card.flareId,
     state: card.state ?? "open",
     youOffered: card.youOffered ?? false,
