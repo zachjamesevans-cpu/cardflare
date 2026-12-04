@@ -32,7 +32,6 @@ const webTagged = [
   "src/components/shows/vendor-inventory-list.tsx",
   "src/components/admin/store-detail.tsx",
   "src/components/shows/show-search.tsx",
-  "src/components/players/deck-list-form.tsx",
 ];
 
 const appTagged: [string, string][] = [

@@ -37,11 +37,9 @@ export const SETTINGS_SECTIONS: {
     blurb: "Your ZIP code, nearby matching and blocked players",
   },
   { key: "display", title: "Feed & display", blurb: "How the Feed looks" },
-  {
-    key: "collection",
-    title: "Collection & Flares",
-    blurb: "Your collection, deck lists and rooms",
-  },
+  /* Rooms only since the collection import and the deck paste left
+     settings (2026-12-03). The key stays, so old links still land. */
+  { key: "collection", title: "Rooms", blurb: "Your Flares when you join a room" },
   { key: "stores", title: "Your stores", blurb: "The stores you run" },
   /* Referrals (2026-12-08): your invite link and the friends it brought. */
   { key: "referrals", title: "Referrals", blurb: "Invite friends, both get 50 Embers" },

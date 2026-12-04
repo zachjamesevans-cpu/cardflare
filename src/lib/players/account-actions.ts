@@ -8,16 +8,12 @@ import { getViewer, type Viewer } from "@/lib/auth/session";
 import { sendEmail } from "@/lib/email/client";
 import { playerInviteEmail } from "@/lib/email/store-invite";
 import { joinEvent } from "@/lib/events/participants";
-import { postAreaFlare, postAreaFlares } from "@/lib/local/area";
+import { postAreaFlare } from "@/lib/local/area";
 import { enterRoomByCode } from "@/lib/events/rooms";
 import { boardWritable, roomPhase } from "@/lib/events/schema";
 import { text } from "@/lib/form-value";
 import { addFlareBatch, addToBinder } from "@/lib/lists/repository";
 import { binderSessionFor } from "@/lib/lists/haves";
-import { deckLabelSchema } from "@/lib/lists/schema";
-import { findCardsByNumbers } from "@/lib/cards/search";
-import { compactCardNumber, parseDeckList, type DeckImportState } from "./deck-list";
-import { previewDeckList, type DeckPreviewEntry } from "./deck-list-preview";
 import { addEntrySchema, type ListState } from "@/lib/lists/schema";
 
 import { accountRoomIdentity } from "@/lib/players/room-identity";
@@ -426,129 +422,5 @@ export async function saveWantAction(
     status: "added",
     kind: "flare",
     cardName: text(formData, "cardName").slice(0, 200),
-  };
-}
-
-/** What the paste-a-deck confirmation screen renders. */
-export interface DeckPreviewResult {
-  entries: DeckPreviewEntry[];
-  unreadable: string[];
-}
-
-/**
- * The pasted list, looked up with names and art BEFORE anything saves.
- *
- * The founder's ask after a bad paste went through silently: "have a
- * loading screen that loads all cards, with images, for confirmation
- * that they are the cards someone wants." This is that screen's data.
- * Read-only — the save is still `importDeckListAction`, which re-parses
- * the text itself rather than trusting anything echoed back.
- */
-export async function previewDeckListAction(list: string): Promise<DeckPreviewResult> {
-  const playerId = await playerIdFor(await getViewer());
-  if (!playerId || typeof list !== "string") return { entries: [], unreadable: [] };
-
-  const { lines, unreadable } = parseDeckList(list.slice(0, 20_000));
-  return { entries: await previewDeckList(lines), unreadable };
-}
-
-/**
- * Saves a pasted deck list to the want list, under one name.
- *
- * The bulk half of "post multiple flares at once". This puts the cards
- * on the account; the room's existing "still hunting these?" panel posts
- * them as ONE batch, which is what makes a thirty-card deck a single
- * notification and a single Feed item.
- *
- * Deliberately not a posting action itself. A deck is written at home
- * and posted at a counter, often days apart, and a want list is the
- * thing that already survives that gap — see `saveWantAction`.
- */
-export async function importDeckListAction(
-  _previous: DeckImportState,
-  formData: FormData,
-): Promise<DeckImportState> {
-  const playerId = await playerIdFor(await getViewer());
-  if (!playerId) {
-    return { status: "error", message: "Sign in to keep a list between events." };
-  }
-
-  const { lines, unreadable } = parseDeckList(text(formData, "list"));
-
-  if (lines.length === 0) {
-    return {
-      status: "error",
-      message: "No card numbers in that. Lines look like “OP17-001” or “4x OP17-001”.",
-    };
-  }
-
-  const label = deckLabelSchema.safeParse(text(formData, "deckLabel") || null);
-  const deckLabel = label.success ? (label.data ?? null) : null;
-
-  /*
-   * Resolved by NUMBER, in one query. Names are ignored on purpose: they
-   * differ by printing, language and punctuation, and a list that
-   * half-matches on names is worse than one that says plainly what it
-   * could not find.
-   */
-  const found = await findCardsByNumbers(lines.map((line) => line.cardNumber));
-
-  const unknown: string[] = [];
-  const cards = [];
-
-  for (const line of lines) {
-    const cardId = found.get(compactCardNumber(line.cardNumber));
-
-    if (!cardId) {
-      unknown.push(line.cardNumber);
-      continue;
-    }
-
-    cards.push({
-      cardId,
-      /* Any printing. A deck list says which card, never which art. */
-      printingId: null,
-      quantity: line.quantity,
-      note: null,
-    });
-  }
-
-  /*
-   * A pasted deck goes UP, as one post.
-   *
-   * This used to fill a private want list, which is the last thing in
-   * the product that created one. It posts now, under a single batch id
-   * and the deck's own name, so thirty cards read as one thing on
-   * everybody's Local rather than as thirty rows — the same grouping a
-   * room's board has had since decks could be pasted.
-   */
-  const outcome =
-    cards.length > 0
-      ? await postAreaFlares(playerId, cards, null, deckLabel)
-      : ({ ok: false, reason: "unavailable" } as const);
-
-  if (!outcome.ok) {
-    return {
-      status: "error",
-      message:
-        outcome.reason === "not-migrated"
-          ? "Posting isn't switched on yet."
-          : "Nothing in that list could be posted. Check the numbers?",
-    };
-  }
-
-  revalidatePath("/profile");
-  revalidatePath("/flare");
-  revalidatePath("/local");
-
-  return {
-    status: "saved",
-    saved: outcome.posted,
-    total: cards.length,
-    alreadyUp: outcome.alreadyUp,
-    failed: outcome.failed,
-    unknown,
-    unreadable,
-    atCap: false,
   };
 }

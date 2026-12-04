@@ -28,7 +28,7 @@ describe("the categories", () => {
       "Notifications",
       "Privacy & safety",
       "Feed & display",
-      "Collection & Flares",
+      "Rooms",
       "Your stores",
       "Referrals",
       "Help",
@@ -65,7 +65,7 @@ describe("each card in its category, on both platforms", () => {
     );
     expect(web).toContain("privacy: [locationCard, nearbyCard, blockedCard],");
     expect(web).toContain("display: [feedViewCard, lookCard],");
-    expect(web).toContain("collection: [collectionCard, deckListCard, roomsCard],");
+    expect(web).toContain("collection: [roomsCard],");
     expect(read("src/app/profile/settings/[section]/page.tsx")).toContain(
       "<SettingsContent section={section} />",
     );
@@ -84,9 +84,11 @@ describe("each card in its category, on both platforms", () => {
     expect(between('case "display":', 'case "collection":')).toMatch(
       /\{feedViewBlock\}[\s\S]*<LookCard \/>/,
     );
-    expect(between('case "collection":', 'case "stores":')).toMatch(
-      /\{collectionBlock\}[\s\S]*Paste a deck list[\s\S]*\{roomsBlock\}/,
+    expect(between('case "collection":', 'case "stores":')).toContain(
+      "return page(roomsBlock);",
     );
+    expect(app).not.toContain("Paste a deck list");
+    expect(app).not.toContain("Your collection");
     /* The menu opens each category as its own screen. */
     expect(app).toContain('navigation.push("Settings", { section: entry.key })');
   });

@@ -60,7 +60,6 @@ describe("saying what a post did", () => {
       "mobile/src/screens/flare-composer.tsx",
       "mobile/src/screens/deck-paste.tsx",
       "src/components/flares/flare-composer.tsx",
-      "src/components/players/deck-list-form.tsx",
     ]) {
       expect(await readFile(file, "utf8")).toContain("postSummary(");
     }

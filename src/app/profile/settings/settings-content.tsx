@@ -7,7 +7,6 @@ import {
   Gift,
   ChevronRight,
   CircleUser,
-  ClipboardList,
   KeyRound,
   Library,
   LifeBuoy,
@@ -28,7 +27,6 @@ import {
   REPLAY_LABEL,
   REPLAY_TIPS_LABEL,
 } from "@/lib/onboarding/intro";
-import { SyncCollectionForm } from "@/components/players/sync-collection-form";
 import { BackLink } from "@/components/ui/back-link";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -58,11 +56,9 @@ import { signOut } from "@/lib/auth/actions";
 import { areasForUser } from "@/lib/auth/areas";
 import { getViewer } from "@/lib/auth/session";
 import { playerForUser } from "@/lib/players/accounts";
-import { collectionSyncFor } from "@/lib/players/collection";
 import { postalCodeForPlayer } from "@/lib/players/location";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { BlockedList } from "@/components/players/blocked-list";
-import { DeckListForm } from "@/components/players/deck-list-form";
 import { DeleteAccountForm } from "@/components/players/delete-account-form";
 import { ProMark } from "@/components/stores/ultra-mark";
 import { formatHandle } from "@/lib/players/handle";
@@ -118,17 +114,6 @@ export async function SettingsContent({
   const displayName = profile?.displayName ?? "";
   const handle = profile?.handle ?? "";
   const postalCode = playerId ? await postalCodeForPlayer(playerId) : null;
-
-  const sync = playerId ? await collectionSyncFor(playerId) : null;
-  const lastSync = sync
-    ? {
-        when: new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(
-          new Date(sync.synced_at),
-        ),
-        cardsMatched: sync.cards_matched,
-        linesUnmatched: sync.lines_unmatched,
-      }
-    : null;
 
   /*
    * The same switcher the admin and store headers carry, so an account
@@ -281,58 +266,6 @@ export async function SettingsContent({
       </p>
     </Card>
   );
-
-  /*
-   * The paste box, as its own card. The wants it produces are not
-   * listed here: "the 'saved wants' section in the settings is kinda
-   * redundant, since it's just the flare section, just elsewhere", so
-   * the Flare tab's "Flares" is the one list and this card
-   * only feeds it. The app carries a card under exactly this title.
-   */
-  const deckListCard = !playerId ? null : (
-    <Card key="deck-list" className="flex flex-col gap-4">
-      <div className="flex items-start gap-3">
-        <ClipboardList
-          className="mt-0.5 size-5 shrink-0 text-accent"
-          aria-hidden="true"
-        />
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold text-text-primary">Paste a deck list</p>
-          <p className="text-sm text-text-secondary">
-            Every card in it goes up as one Flare post, so people nearby and your
-            friends see what you are after.
-          </p>
-        </div>
-      </div>
-
-      <DeckListForm />
-
-      <Link
-        href="/flare"
-        className="w-fit text-sm font-semibold text-accent underline-offset-4 hover:underline"
-      >
-        Your Flares live on the Flare tab
-      </Link>
-    </Card>
-  );
-
-  const collectionCard = playerId ? (
-    <Card key="collection" className="flex flex-col gap-4">
-      <div className="flex items-start gap-3">
-        <Library className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold text-text-primary">Your collection</p>
-          <p className="text-sm text-text-secondary">
-            Import your Collectr export and rooms will quietly flag the Flares you could
-            answer. Nobody else ever sees it, and your name appears only when you choose
-            to offer.
-          </p>
-        </div>
-      </div>
-
-      <SyncCollectionForm lastSync={lastSync} />
-    </Card>
-  ) : null;
 
   const passwordCard = (
     <Card key="password" className="flex flex-col gap-4">
@@ -491,7 +424,7 @@ export async function SettingsContent({
     notifications: [notificationsCard],
     privacy: [locationCard, nearbyCard, blockedCard],
     display: [feedViewCard, lookCard],
-    collection: [collectionCard, deckListCard, roomsCard],
+    collection: [roomsCard],
     stores: [storesCard],
     referrals: [referralsBlock],
     help: [helpCard],
@@ -510,9 +443,7 @@ export async function SettingsContent({
     }),
     /* Pure black is this browser's, so the server cannot say it. */
     display: view ? FEED_VIEW_TITLES[view] : null,
-    collection: lastSync
-      ? `${lastSync.cardsMatched.toLocaleString()} cards imported`
-      : null,
+    collection: null,
     stores:
       storeAreas.length > 0 ? storeAreas.map((area) => area.label).join(", ") : null,
     referrals: null,
