@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Crosshair,
+  Banknote,
   Heart,
   MessageCircle,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { cardCountLabel, postSubject } from "@/lib/feed/card-copy";
 import type { ZoomCard } from "@/components/cards/card-image-zoom";
 import type { HuntItem } from "@/lib/feed/repository";
 import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+import { flareTerms } from "@/lib/local/offer-message";
 
 /**
  * One Flare on the Feed, drawn as a post.
@@ -183,6 +185,21 @@ export function FlareStatus({
   );
 }
 
+/**
+ * Trade or cash, on the Flare (founder, 2026-12-03): a small pill after
+ * the status line. Only when cash is in it; trade only is the default
+ * and goes unsaid. The app's TermsPill is the same.
+ */
+export function TermsPill({ terms }: { terms: string | null }) {
+  if (!terms) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-elevated px-2 py-0.5 text-[11px] font-bold text-text-secondary">
+      <Banknote className="size-3" aria-hidden="true" />
+      {terms}
+    </span>
+  );
+}
+
 export function FlareFeedCard({
   item,
   preview = false,
@@ -205,6 +222,7 @@ export function FlareFeedCard({
     yours: item.yours || preview,
     posterId: item.playerId || null,
     posterName: item.displayName,
+    accepts: { trade: item.acceptsTrade !== false, cash: item.acceptsCash === true },
   };
   /* What the menu, the offer button and the offer itself read. */
   const shape = {
@@ -217,6 +235,7 @@ export function FlareFeedCard({
     /* A guest's post carries an empty id: nobody to block. */
     playerId: item.playerId || null,
     playerName: item.displayName,
+    accepts: { trade: item.acceptsTrade !== false, cash: item.acceptsCash === true },
   };
 
   /* The zoom pages along the whole deck from any card. */
@@ -351,6 +370,12 @@ export function FlareFeedCard({
                   {item.total} cards
                 </span>
               )}
+              <TermsPill
+                terms={flareTerms(
+                  item.acceptsTrade !== false,
+                  item.acceptsCash === true,
+                )}
+              />
             </span>
           </span>
         </div>

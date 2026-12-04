@@ -1209,10 +1209,13 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       yours: boolean;
       displayName: string;
       playerId?: string | null;
+      acceptsTrade?: boolean;
+      acceptsCash?: boolean;
     }): PostRef => ({
       postId: item.postId,
       yours: item.yours,
       posterName: item.displayName,
+      accepts: { trade: item.acceptsTrade !== false, cash: item.acceptsCash === true },
       /* An offer is a message in your conversation with the poster now
          (posts.ts offerItems); a guest's post keeps it in its thread. */
       viewOffer: () =>

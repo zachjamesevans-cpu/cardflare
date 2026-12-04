@@ -10,6 +10,7 @@ import { NeedBadge, shelfFor } from "./flare-deck-pager";
 import { SlabTag } from "./slab-tag";
 import { HeldRing } from "./held-ring";
 import { PlayerAvatar } from "./player-avatar";
+import { flareTerms } from "./offer-message";
 import { PostSocialRow, type PostRef } from "./post-social";
 import { colors, radius, spacing } from "./theme";
 import { CardImage, Tap } from "./ui";
@@ -98,11 +99,7 @@ export function FlareFeedCardCompact({
 
   /* Cash is the only term that is not the default, so it is the only
      one worth a word. "Want · Trade" on every post said nothing. */
-  const terms = item.acceptsCash
-    ? item.acceptsTrade
-      ? "Trade or cash"
-      : "Cash"
-    : null;
+  const terms = flareTerms(item.acceptsTrade !== false, item.acceptsCash === true);
   /* No "All found" line: a finished post's glyph in the header is the
      check, and every finished tile below already wears its own. */
 

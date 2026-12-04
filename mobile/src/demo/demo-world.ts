@@ -70,6 +70,8 @@ interface PostSpec {
   minutes: number;
   tab: "following" | "nearby";
   completed?: boolean;
+  /** Takes cash as well as trades (the composer's "Either"). */
+  cash?: boolean;
 }
 
 const POSTS: PostSpec[] = [
@@ -78,6 +80,7 @@ const POSTS: PostSpec[] = [
     by: "kaito",
     direction: "want",
     note: "Base set grails. Can trade or add cash.",
+    cash: true,
     cards: [
       { card: "charizardBase", note: "Childhood grail" },
       { card: "umbreonCol", held: "exact", note: "For my PC" },
@@ -364,7 +367,7 @@ function feedItem(id: string, state: PostState): FeedEntry {
     milesAway: p.miles,
     storeId: null,
     acceptsTrade: true,
-    acceptsCash: spec.direction === "showcase",
+    acceptsCash: spec.cash === true || spec.direction === "showcase",
     note: spec.note ?? null,
     offers: spec.offers ?? 0,
     hunt: spec.hunt

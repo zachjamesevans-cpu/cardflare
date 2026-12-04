@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Plus } from "lucide-react";
+import { Banknote, Check, Plus } from "lucide-react";
 
 import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -130,6 +130,7 @@ export function OfferReview({
   closeOnSent = false,
   addFromBinders = false,
   toName = null,
+  termsNote = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -149,6 +150,8 @@ export function OfferReview({
    * its own `sendLabel` and stays an offer.
    */
   toName?: string | null;
+  /** "Maya wants cash for these." (offer-message.ts flareTermsNote). */
+  termsNote?: string | null;
   /** What the empty message field suggests. */
   notePlaceholder?: string;
   /** The message's limit. */
@@ -305,6 +308,13 @@ export function OfferReview({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          {/* What the poster will take, said before you send (2026-12-03). */}
+          {termsNote && (
+            <p className="flex items-center gap-1.5 text-sm text-text-secondary">
+              <Banknote className="size-4 shrink-0" aria-hidden="true" />
+              {termsNote}
+            </p>
+          )}
           {/*
            * THE CARDS, AS ONE ROW (founder, build 122). This was a
            * column of wide rows, so two cards scrolled the sheet. Now

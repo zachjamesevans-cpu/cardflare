@@ -308,3 +308,31 @@ export function agreedLine(youGet: string[], youGive: string[]): string {
   /* Theirs first, yours second, as every trade block reads. */
   return `Agreed · You get ${shortList(youGet)} ⇄ You give ${shortList(youGive)}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Trade or cash, on a Flare (2026-12-03)                              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The founder: "when posting a flare, u have trade cash or either. but
+ * that isn't visible anywhere on the flare." Trade only is the
+ * composer's default, so it goes unsaid ("Want · Trade" on every post
+ * said nothing); cash is what changes whether you answer, so it is
+ * named, on the card, in the viewer and in the "Let Maya know" sheet.
+ */
+
+/** The pill on a Flare: "Cash only" or "Trade or cash"; null for trade only. */
+export function flareTerms(trade: boolean, cash: boolean): string | null {
+  if (!cash) return null;
+  return trade ? "Trade or cash" : "Cash only";
+}
+
+/** The line in the "Let Maya know" sheet, before you send. */
+export function flareTermsNote(
+  name: string,
+  trade: boolean,
+  cash: boolean,
+): string | null {
+  if (!cash) return null;
+  return trade ? `${name} is open to trade or cash.` : `${name} wants cash for these.`;
+}
