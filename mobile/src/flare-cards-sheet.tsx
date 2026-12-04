@@ -158,7 +158,6 @@ export function FlareCardsSheet({
     return (
       <OfferReviewSheet
         postId={open.postId}
-        addFromBinders
         posterName={open.posterName}
         lines={chosen.map((card) => ({
           flareId: card.flareId ?? "",

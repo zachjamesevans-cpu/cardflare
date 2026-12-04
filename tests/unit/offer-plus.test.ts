@@ -42,21 +42,13 @@ describe("the sheets", () => {
     const plus = read("mobile/src/offer-plus.tsx");
     expect(plus).toContain('borderStyle: "dashed"');
     expect(plus).toContain("<BinderShelves theirs={false}");
-    for (const path of ["mobile/src/hunts-panel.tsx", "mobile/src/send-offer.tsx"]) {
-      expect(read(path)).toContain("<PlusTile");
-      expect(read(path)).toContain("<OwnBinderPicker");
-    }
+    expect(read("mobile/src/send-offer.tsx")).toContain("<PlusTile");
+    expect(read("mobile/src/send-offer.tsx")).toContain("<OwnBinderPicker");
   });
 
   it("send the + cards on the SAME offer, never a second one", () => {
     const sheet = read("mobile/src/offer-review-sheet.tsx");
     expect(sheet).toContain("await send(items, message.trim(), give)");
-    expect(sheet).toContain(
-      "await offerItemsOnPost(postId, items, message.trim(), give)",
-    );
-    expect(read("mobile/src/hunts-panel.tsx")).toContain(
-      "outcome = await offerOnHunt(hunt.id, lines, message.trim(), more.extras.map(lineOf));",
-    );
     expect(read("mobile/src/send-offer.tsx")).toContain(
       "give: more.extras.map(lineOf),",
     );
@@ -72,18 +64,31 @@ describe("the sheets", () => {
     }
   });
 
-  it("show the + wherever an offer is reviewed", () => {
+  it("show the + on a binder offer only", () => {
+    expect(read("src/components/binder/binder-page.tsx")).toContain("addFromBinders");
+    expect(read("mobile/src/ui.tsx")).toContain(
+      'addFromBinders={door.verb === "want"}',
+    );
+  });
+
+  /*
+   * Never on a Flare or a hunt (founder, 2026-12-03): "it looks like ur
+   * adding another card that u can answer... i think we shoudl remove
+   * the plus altogether". "I have it" names only the cards asked for.
+   */
+  it("never show the + on a Flare's or a hunt's I have it", () => {
     for (const path of [
       "mobile/src/flare-feed-card.tsx",
       "mobile/src/flare-cards-sheet.tsx",
-      "mobile/src/ui.tsx",
+      "mobile/src/hunts-panel.tsx",
       "src/components/feed/post-actions.tsx",
       "src/components/feed/flare-cards-sheet.tsx",
       "src/components/players/hunt-binder.tsx",
-      "src/components/binder/binder-page.tsx",
       "src/components/cards/card-image-zoom.tsx",
     ]) {
-      expect(read(path), path).toContain("addFromBinders");
+      const source = read(path);
+      expect(source, path).not.toContain("addFromBinders");
+      expect(source, path).not.toContain("<PlusTile");
     }
   });
 

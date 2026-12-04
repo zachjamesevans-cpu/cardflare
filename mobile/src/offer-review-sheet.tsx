@@ -134,7 +134,9 @@ export function OfferReviewSheet({
   failure?: (caught: unknown) => string;
   /**
    * The row's "+" (2026-12-03): cards from your binders, carried by this
-   * same offer (offer-plus.tsx). No "+" without it.
+   * same offer (offer-plus.tsx). A binder offer only: a Flare's "I have
+   * it" names just the cards it asks for (founder, 2026-12-03). No "+"
+   * without it.
    */
   addFromBinders?: boolean;
 }) {
@@ -174,7 +176,7 @@ export function OfferReviewSheet({
       noteFaces(extras);
       const result = send
         ? await send(items, message.trim(), give)
-        : await offerItemsOnPost(postId, items, message.trim(), give);
+        : await offerItemsOnPost(postId, items, message.trim());
       const refused = result.refused ?? [];
       let offered = result.offered ?? items.length - refused.length;
       if (offered === 0) {
