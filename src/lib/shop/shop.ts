@@ -436,7 +436,7 @@ export type GiftOutcome =
 /**
  * A cosmetic bought for somebody else: "thanks for the trade". Paid by
  * the giver, owned by the receiver, and never across a block. Only from
- * an account two weeks old with a paid trade ("too-new" otherwise,
+ * an account two weeks old with a store check-in ("too-new" otherwise,
  * mayGiftNow), so new accounts cannot pour welcome gifts into one.
  */
 export async function giftShopItem(

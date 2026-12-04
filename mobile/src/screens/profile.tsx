@@ -589,8 +589,8 @@ export function ProfileScreen() {
               to spend come from. The ledger's sources, every one of
               them (src/lib/players/ember-rules.ts, packs/repository.ts). */}
           <Muted>
-            Embers to spend come from trades, turning up at your stores, duplicate pack
-            pulls and gifts.
+            Embers to spend come from turning up at your stores, duplicate pack pulls
+            and gifts.
           </Muted>
         </View>
         <View

@@ -347,7 +347,7 @@ export function LogTradeScreen() {
         </Card>
 
         {/* 9. The word, and the button. */}
-        <Muted>Logged trades earn no Embers. Nobody else confirmed them.</Muted>
+        <Muted>Logged trades count toward your history.</Muted>
         <AsyncButton label="Log it" pendingLabel="Logging…" onPress={submit} />
         <ErrorLine message={error} />
       </ScrollView>

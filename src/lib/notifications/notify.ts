@@ -772,10 +772,9 @@ export async function notifyTradeConfirmed(
     ]);
     if (!recipient) return;
 
-    /* The second hand: the partner is asked, not told. Their tap in the
-       room is what pays both sides. */
-    const title = `${confirmerName} says you traded ${context.cardName}. Did you?`;
-    const body = "Tap Yes in the room and you both earn Embers.";
+    /* Told, not asked (2026-12-03): one tap confirms a trade now. */
+    const title = `You traded ${context.cardName} with ${confirmerName}`;
+    const body = `${confirmerName} marked it done.`;
     const path = `/e/${context.code}`;
 
     const id = await record({
@@ -1250,7 +1249,7 @@ export async function notifyTradeAcknowledged(
     if (!recipient) return;
 
     const title = `Trade confirmed: ${context.cardName}`;
-    const body = `${partnerName} confirmed it. You both earned Embers.`;
+    const body = `${partnerName} confirmed it.`;
     const path = `/e/${context.code}`;
 
     const id = await record({
@@ -1318,9 +1317,9 @@ export async function notifyThreadTrade(
           : `${name} said that trade did not happen`;
     const body =
       moment === "proposed"
-        ? "Tap Yes in the conversation and you both earn Embers."
+        ? "Tap Yes in the conversation to confirm it."
         : moment === "confirmed"
-          ? `${name} confirmed it. You both earned Embers.`
+          ? `${name} marked it done. Your binders are updated.`
           : "It will not count. Talk it over in the conversation.";
     const path = "/local";
 

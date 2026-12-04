@@ -2,13 +2,11 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
 import { ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../App";
 import { answerTradeOffer, type TradeOfferCard as Card, type TradeOfferView } from "./api";
 import { RemoteImage } from "./remote-image";
-import { agreedLine } from "./offer-message";
 import { colors, radius, spacing } from "./theme";
 import {
   ACCEPT,
@@ -19,7 +17,6 @@ import {
   PICK_BACK,
   YOU_GET,
   YOU_GIVE,
-  WE_SWAPPED,
 } from "./trade-offer-copy";
 import { Tap } from "./ui";
 
@@ -31,81 +28,19 @@ import { Tap } from "./ui";
 export function TradeOfferCard({
   offer,
   onChanged,
-  swapStarted = false,
-  onSwapped,
 }: {
   offer: TradeOfferView;
   onChanged: (next: TradeOfferView) => void;
-  /** "We swapped" has been said since it was agreed: the line below
-      the card carries it from there (trade-strip.tsx). */
-  swapStarted?: boolean;
-  /** "We swapped" on an agreed offer: the one claim for the swap. */
-  onSwapped?: () => Promise<void>;
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const [busy, setBusy] = useState(false);
   const live = offer.status === "open" || offer.status === "countered";
   const firstPick = offer.youGet.length === 0 && offer.yourTurn;
 
-  const [swapping, setSwapping] = useState(false);
-
-  /* Declined, or agreed and the swap already said: the chat's lines and
-     the line under it say the rest (2026-12-02). */
-  if (offer.status === "declined" || (offer.status === "agreed" && swapStarted)) return null;
-
-  /* Agreed: one row, the whole swap, and We swapped. */
-  if (offer.status === "agreed") {
-    return (
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing(2),
-          minHeight: 48,
-          borderRadius: 999,
-          borderWidth: 1,
-          borderColor: colors.accent,
-          backgroundColor: colors.elevated,
-          paddingLeft: spacing(3.5),
-          paddingRight: spacing(1.5),
-          paddingVertical: spacing(1),
-        }}
-      >
-        <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-        <Text numberOfLines={2} style={{ flex: 1, color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}>
-          {agreedLine(
-            offer.youGet.map((card) => card.name),
-            offer.youGive.map((card) => card.name),
-          )}
-        </Text>
-        {onSwapped ? (
-          <Tap
-            disabled={swapping}
-            onPress={async () => {
-              setSwapping(true);
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-              try {
-                await onSwapped();
-              } finally {
-                setSwapping(false);
-              }
-            }}
-            accessibilityRole="button"
-            style={{
-              borderRadius: 999,
-              backgroundColor: colors.accent,
-              paddingHorizontal: spacing(3),
-              paddingVertical: spacing(2),
-            }}
-          >
-            <Text style={{ color: colors.accentContrast, fontSize: 13, fontWeight: "800" }}>
-              {swapping ? "…" : WE_SWAPPED}
-            </Text>
-          </Tap>
-        ) : null}
-      </View>
-    );
-  }
+  /* Declined, or agreed: the trade card in the chat carries it from
+     there, Confirm trade and all (founder, 2026-12-03), so it stays put
+     when you leave and come back. */
+  if (offer.status === "declined" || offer.status === "agreed") return null;
 
   const answer = async (action: "accept" | "decline") => {
     if (busy) return;

@@ -132,6 +132,14 @@ describe("who may gift", () => {
     ).toBe(false);
   });
 
+  /* Trades stopped paying (2026-12-03): a store check-in is the bar. */
+  it("lets two weeks AND a store check-in gift", () => {
+    const old = { accountAgeDays: 14, tradeAwardRefs: [], reversalRefs: [] };
+    expect(mayGift({ ...old, checkIns: 1 })).toBe(true);
+    expect(mayGift({ ...old, checkIns: 0 })).toBe(false);
+    expect(mayGift({ ...old, accountAgeDays: 13, checkIns: 5 })).toBe(false);
+  });
+
   it("does not count a trade a dispute took back", () => {
     expect(
       mayGift({
@@ -175,7 +183,7 @@ describe("who may gift", () => {
 
   it("says why, the same words on both platforms", () => {
     expect(GIFT_LOCKED).toBe(
-      "Gifting opens once your account is 2 weeks old and you've logged a trade.",
+      "Gifting opens once your account is 2 weeks old and you've checked in at a card store.",
     );
     const sheet = read("src/components/shop/item-sheet.tsx");
     expect(sheet).toContain('outcome === "too-new"');

@@ -870,24 +870,12 @@ const threads = new Map<string, ThreadState>(
         msg("m2", 39, true, "Yep, it's mint. What do you have from my hunts?"),
         msg("m3", 33, false, "Could do this Yamato for it?", "yamatoEb"),
         msg("m4", 30, true, "Deal 🤝 Friday at Card Cavern?"),
-        msg("m5", 6, false, "Perfect. I'll be there at 7, just confirm the trade 🙌"),
+        msg("m5", 6, false, "Perfect. I'll be there at 7 🙌"),
       ],
       2,
-      {
-        trade: {
-          id: "demo-trade-maya",
-          cardId: luffy.cardId,
-          cardName: luffy.cardName,
-          cardNumber: luffy.cardNumber,
-          quantity: 1,
-          got: false,
-          saidByYou: false,
-          status: "pending",
-          awaitingYou: true,
-          proposedAt: ago(6),
-        },
-        meet: CAVERN,
-      },
+      /* No claim waiting on you: one tap confirms a trade (2026-12-03),
+         so the ⋯'s "We traded" is the way to log this one. */
+      { meet: CAVERN },
     ),
     thread(
       "kaito",
@@ -1132,6 +1120,8 @@ export function demoConfirmSwap(
   id: string,
   out: DemoTradedCard[],
   got: DemoTradedCard[],
+  /** Your one tap (2026-12-03): the receipt is yours, sent at once. */
+  byYou = false,
 ) {
   const t = threads.get(id);
   if (!t?.trade || t.trade.status !== "pending") return;
@@ -1157,13 +1147,14 @@ export function demoConfirmSwap(
         imageUrl: card.imageUrl ?? null,
       })),
     );
-  const theirs = cardsOf(got);
-  demoReceive(
-    id,
-    `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`,
-    [...theirs, ...cardsOf(out)],
-    theirs.length,
-  );
+  const line = `✓ Traded ${[...got, ...out].map((card) => card.name).join(", ")}`;
+  if (byYou) {
+    const yours = cardsOf(out);
+    demoSend(id, line, [...yours, ...cardsOf(got)], yours.length);
+  } else {
+    const theirs = cardsOf(got);
+    demoReceive(id, line, [...theirs, ...cardsOf(out)], theirs.length);
+  }
 }
 
 /** A card a demo trade moved, as the history and the binder lines name it. */

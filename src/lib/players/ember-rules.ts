@@ -205,9 +205,10 @@ export function welcomeGiftRef(playerId: string): string {
  * Who may send a gift (2026-12-05). The welcome gift made a fresh
  * account worth 150 Embers, and a gift is the one way to hand Embers'
  * worth to somebody else, so a farm of new accounts could pour their
- * welcome gifts into one. A giver must be this old AND have at least
- * one trade that paid them Embers (a trade award still standing, not
- * reversed by a dispute): the same bar the trade awards set.
+ * welcome gifts into one. A giver must be this old AND have shown up
+ * somewhere real: a store check-in (2026-12-03, when trades stopped
+ * paying, so a check-in is the bar that cannot be faked from home), or
+ * a trade award from before then that still stands.
  */
 export const GIFT_MIN_ACCOUNT_DAYS = 14;
 
@@ -215,14 +216,18 @@ export function mayGift({
   accountAgeDays,
   tradeAwardRefs,
   reversalRefs,
+  checkIns = 0,
 }: {
   accountAgeDays: number;
+  /** How many store check-ins have paid this player. */
+  checkIns?: number;
   /** This player's `trade` ledger refs that paid (tradeAwardRef). */
   tradeAwardRefs: readonly string[];
   /** This player's `reversal` ledger refs (tradeReversalRef). */
   reversalRefs: readonly string[];
 }): boolean {
   if (accountAgeDays < GIFT_MIN_ACCOUNT_DAYS) return false;
+  if (checkIns > 0) return true;
   const reversed = new Set(reversalRefs);
   return tradeAwardRefs.some((ref) => !reversed.has(`reversal:${ref}`));
 }

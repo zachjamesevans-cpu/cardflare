@@ -12,7 +12,7 @@ const STEPS = [
       ? "Nearby, your LGS, the show."
       : "The room, your followers, your LGS, the show.",
   },
-  { icon: Handshake, title: "Make the trade", text: "In person. Earn Embers." },
+  { icon: Handshake, title: "Make the trade", text: "In person, at your store." },
 ] as const;
 
 /** Three steps in one row. The heading is the nav's landing spot. */

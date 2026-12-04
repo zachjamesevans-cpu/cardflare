@@ -19,8 +19,17 @@ export const DECLINE = "Decline";
 export const SEND_BACK = "Send back";
 export const SEND_OFFER = "Send offer";
 export const OFFERED_TAG = "Offered";
-/* An agreed offer's swap, said once you have met (2026-12-02). */
-export const WE_SWAPPED = "We swapped";
+/*
+ * An agreed trade, confirmed once you have met (founder, 2026-12-03:
+ * "should just be a confirm trade button on the trade block"). One tap
+ * by either side: both binders update and the receipt posts.
+ */
+export const CONFIRM_TRADE = "Confirm trade";
+export const CONFIRM_TRADE_HINT =
+  "Swapped in person? Confirm it and both binders update.";
+export const TRADE_CONFIRMED = "Traded";
+/** The agreed trade card's title, in place of "Trade offer". */
+export const TRADE_AGREED = "Trade agreed";
 
 /** The status line on the offer card, from the viewer's side. */
 export function offerStatusLine(
@@ -61,7 +70,9 @@ export function offerLine(
       ? `${who} changed the offer: wants ${cardList(cards)}.`
       : `${who} changed the offer.`;
   }
-  if (step === "agreed") return `${who} accepted the trade.`;
+  /* Also the inbox's line while the trade waits on its swap. */
+  if (step === "agreed")
+    return `${who} accepted the trade. Confirm it once you've swapped.`;
   return `${who} declined the trade.`;
 }
 

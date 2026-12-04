@@ -93,7 +93,9 @@ describe("demo mode's offers", async () => {
     expect(offers.DEMO_REPLY_MS).toBeLessThanOrEqual(4000);
   });
 
-  it("sends an offer on a Flare to the poster's conversation, and they accept", () => {
+  /* "I have it" is a message, not an offer, as the server sends it
+     (founder, 2026-12-03: "it should just send"). */
+  it("sends I have it to the poster's conversation, and they answer in words", () => {
     const post = (
       demoAnswer("GET", `/api/v1/posts/${theirPost.postId}`, null)?.value as {
         post: {
@@ -114,32 +116,25 @@ describe("demo mode's offers", async () => {
     expect(sent.yours).toBe(true);
     expect(sent.body).toBe(`I have it: ${card.cardName}.\n\nMint, can bring it`);
     expect(sent.cards?.[0]?.name).toBe(card.cardName);
-    expect(thread(id).offers?.[0]).toMatchObject({ status: "open", yourTurn: false });
+    expect(thread(id).offers ?? []).toHaveLength(0);
 
     vi.advanceTimersByTime(offers.DEMO_REPLY_MS);
-    const after = thread(id);
-    expect(after.offers?.[0]?.status).toBe("agreed");
-    const replies = after.messages
-      .filter((message) => !message.yours)
-      .map((m) => m.body);
-    expect(replies.some((line) => line.startsWith("Deal! I can bring"))).toBe(true);
-    expect(replies.at(-1)).toMatch(/ accepted the trade\.$/);
+    const reply = thread(id).messages.at(-1)!;
+    expect(reply.yours).toBe(false);
+    expect(reply.body).toContain(`you have the ${card.cardName}`);
   });
 
-  it("then We swapped confirms, moves the binders and lands in the Trades tab", () => {
+  it("then We traded confirms at once, moves the binders and lands in the Trades tab", () => {
     const post = (
       demoAnswer("GET", `/api/v1/posts/${theirPost.postId}`, null)?.value as {
         post: { author: { playerId: string } };
       }
     ).post;
     const id = threadWith(post.author.playerId)!;
-    const offer = thread(id).offers![0];
     demoAnswer("POST", `/api/v1/local/threads/${id}/trade`, {
       quantity: 1,
       got: false,
-      offerId: offer.id,
     });
-    vi.advanceTimersByTime(5000);
     const done = thread(id);
     expect(done.trade?.status).toBe("confirmed");
     expect(done.trade?.binder).toBeTruthy();
@@ -164,6 +159,8 @@ describe("demo mode's offers", async () => {
   });
 
   it("counters the second offer by swapping one card of theirs", () => {
+    /* The first answer in the order is an accept: spent here. */
+    offers.demoNextReaction();
     const binder = (
       demoAnswer("GET", "/api/players/demo-kaito/binders", null)?.value as {
         binders: { id: string }[];

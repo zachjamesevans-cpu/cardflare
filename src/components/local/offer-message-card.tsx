@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { ArrowLeftRight, CheckCircle2, GalleryHorizontal, XCircle } from "lucide-react";
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  GalleryHorizontal,
+  Loader2,
+  Users,
+  XCircle,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { cn } from "@/lib/cn";
 import {
@@ -13,6 +22,12 @@ import {
   tradedWith,
   type OfferMessageView,
 } from "@/lib/local/offer-message";
+import {
+  CONFIRM_TRADE,
+  CONFIRM_TRADE_HINT,
+  TRADE_AGREED,
+  TRADE_CONFIRMED,
+} from "@/lib/trades/trade-offer-copy";
 
 type MessageCard = {
   cardId: string;
@@ -37,6 +52,7 @@ export function OfferMessageCard({
   yours,
   theirName,
   status = null,
+  trade = null,
 }: {
   view: OfferMessageView;
   cards: MessageCard[];
@@ -44,6 +60,11 @@ export function OfferMessageCard({
   theirName: string | null;
   /** The trade's state, on the newest trade offer: "Your move." */
   status?: { text: string; live: boolean } | null;
+  /**
+   * The agreed trade's one step (founder, 2026-12-03): Confirm trade
+   * until either side clicks it, then Traded. In place of the pill.
+   */
+  trade?: { confirm: () => void; pending: boolean } | { done: true } | null;
 }) {
   /* "I have it" (2026-12-03): who has what, and the extras from the "+". */
   const haveCount = view.haveCount ?? cards.length;
@@ -65,8 +86,10 @@ export function OfferMessageCard({
         )
       : null;
   const quiet = view.kind === "declined";
+  /* An agreed trade's card says so in its title (2026-12-03). */
+  const title = trade ? TRADE_AGREED : view.title;
   const Icon =
-    view.kind === "traded" || view.kind === "accepted"
+    trade || view.kind === "traded" || view.kind === "accepted"
       ? CheckCircle2
       : view.kind === "declined"
         ? XCircle
@@ -76,7 +99,7 @@ export function OfferMessageCard({
 
   return (
     <section
-      aria-label={`${view.title}, ${subtitle}, ${offerCardCount(cards.length)}`}
+      aria-label={`${title}, ${subtitle}, ${offerCardCount(cards.length)}`}
       className={cn(
         "flex w-[min(19rem,74vw)] max-w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-l-[3px] border-border bg-surface",
         quiet ? "border-l-border-strong" : "border-l-accent",
@@ -93,7 +116,7 @@ export function OfferMessageCard({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] leading-tight font-extrabold text-text-primary">
-            {view.title}
+            {title}
           </span>
           <span className="line-clamp-2 text-xs text-text-muted">{subtitle}</span>
         </span>
@@ -148,6 +171,35 @@ export function OfferMessageCard({
             {view.note}
           </p>
         )}
+        {trade && "confirm" in trade ? (
+          <div className="mt-0.5 flex flex-col gap-2 border-t border-border pt-2.5">
+            <p className="flex items-center gap-1.5 text-[13px] leading-snug text-text-secondary">
+              <Users className="size-4 shrink-0 text-accent" aria-hidden="true" />
+              {CONFIRM_TRADE_HINT}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              disabled={trade.pending}
+              onClick={trade.confirm}
+              className="w-full"
+            >
+              {trade.pending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  Confirming…
+                </>
+              ) : (
+                CONFIRM_TRADE
+              )}
+            </Button>
+          </div>
+        ) : trade && "done" in trade ? (
+          <span className="inline-flex items-center gap-1 self-start rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-extrabold text-accent">
+            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            {TRADE_CONFIRMED}
+          </span>
+        ) : null}
         {status && (
           <span
             className={cn(

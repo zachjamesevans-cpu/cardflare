@@ -24,7 +24,7 @@ export function GET(): Response {
         {
           appID: APP_ID,
           appIDs: [APP_ID],
-          paths: ["/b/*", "/t/*", "NOT /i/*/join", "/i/*"],
+          paths: ["/b/*", "NOT /i/*/join", "/i/*"],
           components: [
             { "/": "/b/*", comment: "A shared binder" },
             /* An invite link, cardflare.gg/i/<handle>: the app shows who
@@ -33,10 +33,6 @@ export function GET(): Response {
                on the website, so it is excluded first. */
             { "/": "/i/*/join", exclude: true, comment: "Web sign-up from an invite" },
             { "/": "/i/*", comment: "An invite link" },
-            /* A trade's handshake code read by a phone's own camera: the
-               app confirms it where it is installed, the website where
-               it is not (src/app/t/[token]/page.tsx). */
-            { "/": "/t/*", comment: "A trade handshake code" },
           ],
         },
       ],

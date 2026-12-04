@@ -381,8 +381,8 @@ export default async function ProfilePage({
                           Frames, holo patterns and effects. Spend what you have earned.
                         </span>
                         <span className="text-xs text-text-muted">
-                          Embers to spend come from trades, turning up at your stores,
-                          duplicate pack pulls and gifts.
+                          Embers to spend come from turning up at your stores, duplicate
+                          pack pulls and gifts.
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">

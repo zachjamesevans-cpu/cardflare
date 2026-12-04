@@ -1149,8 +1149,8 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         Number(input.quantity ?? 1) || 1,
         Boolean(input.got),
       );
-      /* "We swapped": the other side confirms it a moment later, and the
-         binders move as the server moves them (trade-binders.ts). */
+      /* One tap and it is done (2026-12-03), as the server does it: the
+         binders move (trade-binders.ts) and your receipt posts at once. */
       const swap = typeof input.offerId === "string" ? demoOffer(input.offerId) : null;
       if (swap) {
         const named = (
@@ -1169,16 +1169,12 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
             number: card.number,
             imageUrl: card.imageUrl,
           }));
-        setTimeout(() => demoConfirmSwap(id, named(swap.youGive), named(swap.youGet)), 4000);
+        demoConfirmSwap(id, named(swap.youGive), named(swap.youGet), true);
       } else {
-        /* The other side says yes a moment later, so the binder line shows. */
         const card = [{ name: trade.cardName, quantity: trade.quantity }];
-        setTimeout(
-          () => demoConfirmSwap(id, trade.got ? [] : card, trade.got ? card : []),
-          4000,
-        );
+        demoConfirmSwap(id, trade.got ? [] : card, trade.got ? card : [], true);
       }
-      return ok({ trade });
+      return ok({ trade: { ...trade, status: "confirmed", awaitingYou: false } });
     }
     /* "Send to chat" from the "+" (chat-pick.ts holds the faces). */
     if (parts[5] === "cards") {

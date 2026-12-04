@@ -697,9 +697,6 @@ function ThreadView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
 
-  /* The handshake code, opened by saying "We traded". */
-  const [showingCode, setShowingCode] = useState(false);
-
   /*
    * The "+" (2026-12-03): the tray of picked cards, the picker and which
    * side it is filling, and the two-sided offer being built. The tray
@@ -811,6 +808,23 @@ function ThreadView({
       ? `${cardList(offer.youGet.map((card) => card.name))} ⇄ ${cardList(offer.youGive.map((card) => card.name))}`
       : null;
 
+  /*
+   * Confirm trade, on the agreed trade's card in the chat (founder,
+   * 2026-12-03). One click by either side and it is done: the server
+   * moves both binders, posts the receipt and tells the other side.
+   */
+  function confirmAgreed() {
+    if (!offer) return;
+    const first = offer.youGet[0] ?? offer.youGive[0];
+    if (!first) return;
+    propose({
+      cardId: first.cardId,
+      quantity: offer.youGet.length + offer.youGive.length,
+      got: offer.youGet.length > 0,
+      offerId: offer.id,
+    });
+  }
+
   function propose(input: ProposeInput) {
     setTradeError(null);
     startTrade(async () => {
@@ -820,8 +834,6 @@ function ThreadView({
         return;
       }
       setComposingTrade(false);
-      /* Said while standing together, usually: the code comes straight up. */
-      setShowingCode(true);
       load();
     });
   }
@@ -1077,8 +1089,15 @@ function ThreadView({
                         cards={messageCards}
                         yours={message.yours}
                         theirName={withName}
+                        trade={
+                          index === statusAt && offer?.status === "agreed"
+                            ? swapStarted
+                              ? { done: true }
+                              : { confirm: confirmAgreed, pending: tradePending }
+                            : null
+                        }
                         status={
-                          index === statusAt && offer
+                          index === statusAt && offer && offer.status !== "agreed"
                             ? {
                                 text: offerStatusLine(
                                   offer.status,
@@ -1163,17 +1182,7 @@ function ThreadView({
             <TradeOfferCard
               key={`${offer.id}:${offer.updatedAt}`}
               offer={offer}
-              swapStarted={swapStarted}
-              onSwapped={() => {
-                const first = offer.youGet[0] ?? offer.youGive[0];
-                if (!first) return;
-                propose({
-                  cardId: first.cardId,
-                  quantity: offer.youGet.length + offer.youGive.length,
-                  got: offer.youGet.length > 0,
-                  offerId: offer.id,
-                });
-              }}
+              onChanged={load}
             />
           )}
           {/* The trade, between the messages and the composer: what was
@@ -1198,9 +1207,6 @@ function ThreadView({
                 setTradeError(null);
                 setComposingTrade(open);
               }}
-              showCode={showingCode}
-              onShowCodeChange={setShowingCode}
-              onSettled={load}
             />
           )}
           <MessageComposer

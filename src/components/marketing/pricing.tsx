@@ -32,8 +32,8 @@ const TIERS: Tier[] = [
     price: "Free",
     cadence: null,
     line: LOCAL_ENABLED
-      ? "Flares, Local, your binder and wants, Embers on every trade."
-      : "Flares, the room, your binder and wants, Embers on every trade.",
+      ? "Flares, Local, your binder and wants, Embers for every store visit."
+      : "Flares, the room, your binder and wants, Embers for every store visit.",
     cta: { label: "Create account", href: "/signup" },
     featured: true,
   },

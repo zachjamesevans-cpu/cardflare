@@ -48,11 +48,11 @@ describe("We traded, in a conversation", () => {
       expect(source).toContain("Marking…");
       expect(source).toContain(CONFIRM_LINE);
     }
-    /* One line now (2026-12-02): ✓, ✕ and the QR, no hint under it. */
+    /* One line (2026-12-02): ✓ and ✕, and no QR code since 2026-12-03. */
     for (const source of [web.tradeBlock, read("mobile/src/trade-strip.tsx")]) {
       expect(source).toContain("Yes, we traded");
       expect(source).toContain("No, we didn't");
-      expect(source).toContain("Scan their code");
+      expect(source).not.toContain("Scan their code");
       expect(source).not.toContain("A tap pays 2.");
     }
   });

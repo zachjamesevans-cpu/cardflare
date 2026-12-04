@@ -17,6 +17,6 @@ export const ROOM_HELP_TITLE = "How the trade room works";
 export const ROOM_HELP_LINES: readonly string[] = [
   "Open cardflare in the store and you're in, with your Flares on the board.",
   "Tap a card on the board to offer a trade.",
-  "Confirm a trade with the QR code in your chat. You both earn Embers.",
+  "Swapped? Tap We swapped in your chat and both binders update.",
   "1 Ember a day for showing up, 5 at Ultra stores, and 2 more if you start the room.",
 ];

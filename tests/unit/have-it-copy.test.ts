@@ -56,14 +56,6 @@ describe("the words", () => {
       /* A binder's offer is still an Offer. */
       expect(lib.offerMessageView("Offer on your Trade: Law.", 1)?.title).toBe("Offer");
     });
-
-    it(`say the agreed strip from your side, on the ${name}`, () => {
-      expect(lib.agreedLine([], ["Law"])).toBe("Agreed · You give Law");
-      expect(lib.agreedLine(["Ace"], [])).toBe("Agreed · You get Ace");
-      expect(lib.agreedLine(["Ace", "Sabo", "Zoro"], ["Law"])).toBe(
-        "Agreed · You get Ace + 2 more ⇄ You give Law",
-      );
-    });
   }
 });
 
@@ -98,13 +90,15 @@ describe("everywhere a Flare or a hunt is answered", () => {
     );
   });
 
-  it("draws the agreed strip from your side on both platforms", () => {
+  /* Agreed, the trade card in the chat carries it (2026-12-03). */
+  it("hands an agreed offer to the chat's trade card on both platforms", () => {
     for (const path of [
       "mobile/src/trade-offer-card.tsx",
       "src/components/trades/trade-offer-card.tsx",
     ]) {
-      expect(read(path), path).toContain("agreedLine(");
-      expect(read(path), path).not.toContain('"nothing"');
+      expect(read(path), path).toContain(
+        'if (offer.status === "declined" || offer.status === "agreed") return null;',
+      );
     }
   });
 });
