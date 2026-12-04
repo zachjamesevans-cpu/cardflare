@@ -2948,6 +2948,13 @@ export const placeBinderCard = (binderId: string, entryId: string, pocket: numbe
     pocket,
   });
 
+/** A pocket's copies, 1 to 99, from the card's large view (2026-12-04). */
+export const setBinderCardQuantity = (binderId: string, entryId: string, quantity: number) =>
+  call<{ binder: Binder }>("PATCH", `${binderPath(binderId)}/cards`, {
+    entryId,
+    quantity,
+  });
+
 export const removeBinderCard = (entryId: string, binderId: string) =>
   call<{ binder: Binder }>("DELETE", `${binderPath(binderId)}/cards`, { entryId });
 

@@ -44,6 +44,8 @@ import { openDirectThreadAction } from "@/lib/local/actions";
 import { listOf, offerFailureMessage, reviewLabel } from "@/lib/feed/offer-copy";
 import { HAVE_IT_COPY, haveItSent } from "@/lib/local/offer-message";
 import { offerItemsAction } from "@/lib/feed/post-actions";
+import { setBinderCardQuantityAction } from "@/lib/binder/actions";
+import { Stepper } from "@/components/ui/stepper";
 import type { CardState } from "@/lib/feed/post-schema";
 import { offerTradeAction, withdrawOfferAction } from "@/lib/matching/actions";
 import { MAX_OFFER_MESSAGE, youHaveLabel, type MatchKind } from "@/lib/matching/schema";
@@ -130,6 +132,11 @@ export interface ZoomCard {
    * clear it back to raw. Null on a want and on anybody else's card.
    */
   slabEdit?: { flareId: string } | null;
+  /**
+   * Your own binder's card (2026-12-04): the copies in its pocket,
+   * raised or lowered here. The app's ZoomCard.copies is the same.
+   */
+  copies?: { binderId: string; entryId: string; quantity: number } | null;
   /**
    * Your own Flare on a room's board: Found it and Take down behind a ⋯
    * beside the close (2026-11-29), never under the tile.
@@ -952,6 +959,7 @@ export function CardImageZoom({
   const noteEdit = shown ? (shown.noteEdit ?? null) : null;
   const slab = shown ? (shown.slab ?? null) : null;
   const slabEdit = shown ? (shown.slabEdit ?? null) : null;
+  const copies = shown ? (shown.copies ?? null) : null;
   const manage = shown ? (shown.manage ?? null) : null;
   const cardState = shown ? (shown.state ?? "open") : "open";
   /* Found: black and white, the thumbnail's own rule. Offered, opened:
@@ -1630,6 +1638,16 @@ export function CardImageZoom({
             </ul>
           )}
           {terms && <p className="text-sm font-medium text-accent">{terms}</p>}
+          {/* Your binder's copies in this pocket (2026-12-04). */}
+          {copies && (
+            <ZoomCopiesEditor
+              key={`copies-${at}`}
+              binderId={copies.binderId}
+              entryId={copies.entryId}
+              quantity={copies.quantity}
+              name={shown?.exactName ?? "this card"}
+            />
+          )}
           {/* The grade, on a slab: a fact about the card, beside its note. */}
           {slabEdit ? (
             <ZoomSlabEditor key={`slab-${at}`} flareId={slabEdit.flareId} slab={slab} />
@@ -1914,4 +1932,53 @@ async function viewOffer(have: ZoomHave): Promise<void> {
     }
   }
   openCommentsOf(have.postId);
+}
+
+/**
+ * The copies in one pocket of your own binder (founder, 2026-12-04):
+ * "should have a way to lessen quantity inside binders". 1 to 99, saved
+ * as it moves, and the binder underneath refreshed so the tag follows.
+ * Taking the card out is still Remove. The app's ZoomCopiesEditor.
+ */
+function ZoomCopiesEditor({
+  binderId,
+  entryId,
+  quantity,
+  name,
+}: {
+  binderId: string;
+  entryId: string;
+  quantity: number;
+  name: string;
+}) {
+  const router = useRouter();
+  const [value, setValue] = useState(quantity);
+  const [error, setError] = useState<string | null>(null);
+  const change = async (next: number) => {
+    const before = value;
+    setValue(next);
+    setError(null);
+    const result = await setBinderCardQuantityAction(entryId, binderId, next);
+    if (!result.ok) {
+      setValue(before);
+      setError(result.message);
+      return;
+    }
+    router.refresh();
+  };
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <p className="text-sm font-semibold text-text-secondary">
+        {value === 1 ? "1 copy in this pocket" : `${value} copies in this pocket`}
+      </p>
+      <Stepper
+        value={value}
+        min={1}
+        max={99}
+        label={`copies of ${name}`}
+        onChange={(next) => void change(next)}
+      />
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </div>
+  );
 }
