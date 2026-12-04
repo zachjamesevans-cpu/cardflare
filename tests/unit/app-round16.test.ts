@@ -173,7 +173,7 @@ describe("the picks live on the post, not in the viewer", () => {
     expect(src.card).toContain("onPress={() => setReviewing(true)}");
     /* The door opens the one review sheet, through the post's own send. */
     expect(src.card).toContain("<OfferReviewSheet");
-    expect(src.card).toContain("await post.offer(items, note, give)");
+    expect(src.card).toContain("await post.offer(items, note)");
     /* Sending clears the line. */
     expect(src.card).toContain("onSent={() => onPicks({})}");
   });

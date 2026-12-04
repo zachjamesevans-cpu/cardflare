@@ -384,7 +384,6 @@ export function HuntBinder({
           onRemove={offer.selection.remove}
           onSubmit={picks.submit}
           onSent={offer.onSent}
-          addFromBinders
           toName={hunt.ownerName}
         />
       )}

@@ -1726,9 +1726,10 @@ export function CardImage({
         {reviewing && door ? (
           <OfferReviewSheet
             postId={door.postId}
-            /* The "+" adds cards from your binders to this same offer
-               (offer-plus.tsx). */
-            addFromBinders
+            /* The "+" adds cards from your binders to a binder offer
+               (offer-plus.tsx). Never on a Flare (founder, 2026-12-03):
+               "I have it" names only what the Flare asks for. */
+            addFromBinders={door.verb === "want"}
             posterName={door.posterName}
             lines={Object.entries(picks).map(([flareId, quantity]) => ({
               flareId,

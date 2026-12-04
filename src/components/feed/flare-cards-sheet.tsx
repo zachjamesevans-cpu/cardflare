@@ -289,7 +289,6 @@ export function FlareCardsSheet({
       {/* The sheet's own review, only when no post draws one. */}
       {offerable && !shared && (
         <OfferReview
-          addFromBinders
           toName={posterName}
           open={review}
           onClose={() => setReview(false)}

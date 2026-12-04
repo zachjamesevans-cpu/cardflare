@@ -177,7 +177,7 @@ describe("the app patches its state before the Feed reloads", () => {
     ] as const) {
       const offerPath = between(
         screen,
-        "offer: async (items, message, give) => {",
+        "offer: async (items, message) => {",
         "return result",
       );
       expect(offerPath.length, `${name}: the post ref's offer`).toBeGreaterThan(0);

@@ -3901,16 +3901,12 @@ export const offerItemsOnPost = (
   postId: string,
   items: OfferItem[],
   message: string,
-  /** Cards of yours from the sheet's "+" (2026-12-03): one offer with these. */
-  give: TradeOfferLine[] = [],
 ) =>
-  call<{ ok: true } & OfferOutcome>(
-    "POST",
-    `/api/v1/posts/${encodeURIComponent(postId)}`,
-    give.length > 0
-      ? { action: "offer-items", items, message, give }
-      : { action: "offer-items", items, message },
-  );
+  call<{ ok: true } & OfferOutcome>("POST", `/api/v1/posts/${encodeURIComponent(postId)}`, {
+    action: "offer-items",
+    items,
+    message,
+  });
 
 /** The reasons the website has a sentence for. */
 const OFFER_REASONS = new Set([
@@ -3970,14 +3966,11 @@ export function offerOnHunt(
   huntId: string,
   lines: { requestId: string; quantity: number }[],
   message: string,
-  /** Cards of yours from the sheet's "+" (2026-12-03): one offer with these. */
-  give: TradeOfferLine[] = [],
 ): Promise<HuntOfferOutcome> {
   return call<HuntOfferOutcome>("POST", `/api/v1/hunts/${encodeURIComponent(huntId)}`, {
     action: "offer",
     lines,
     message,
-    ...(give.length > 0 ? { give } : {}),
   });
 }
 

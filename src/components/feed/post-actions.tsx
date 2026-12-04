@@ -150,7 +150,6 @@ export function PostOffer({
           onRemove={build.remove}
           onSubmit={build.submit}
           onSent={build.clear}
-          addFromBinders
           toName={post.playerName}
         />
       )}

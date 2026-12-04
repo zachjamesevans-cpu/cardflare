@@ -1689,7 +1689,6 @@ export function CardImageZoom({
           onRemove={local.remove}
           onSubmit={local.submit}
           onSent={local.clear}
-          addFromBinders
           toName={cards.find((card) => card.have)?.have?.posterName ?? null}
         />
       )}

@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import type { TradeOfferLine } from "./api";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
@@ -32,11 +31,7 @@ export interface PostRef {
    * server's reason when it refused. A preview's post (the composer,
    * the lab) never sends and resolves with nothing.
    */
-  offer: (
-    items: OfferItem[],
-    message: string,
-    give?: TradeOfferLine[],
-  ) => Promise<OfferOutcome | void>;
+  offer: (items: OfferItem[], message: string) => Promise<OfferOutcome | void>;
   /**
    * The conversation with the poster, where an offer lands as a
    * message: "View offer" on a card you offered on (the founder, 2026-11-27, "should
@@ -83,8 +78,8 @@ export function haveFor(
     state: card.state ?? "open",
     youOffered: card.youOffered ?? false,
     onViewOffer: post.viewOffer,
-    onOffer: async (items, note, give) =>
-      (await post.offer(items, note, give)) ?? { offered: items.length, refused: [] },
+    onOffer: async (items, note) =>
+      (await post.offer(items, note)) ?? { offered: items.length, refused: [] },
   };
 }
 
