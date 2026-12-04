@@ -34,6 +34,12 @@ export const binderPlaceSchema = z.object({
   pocket: z.number().int().min(0).max(899),
 });
 
+/** A pocket's copies, set from the card's large view (2026-12-04). */
+export const binderQuantitySchema = z.object({
+  entryId: z.guid(),
+  quantity: z.number().int().min(1).max(99),
+});
+
 /** "Added 3 cards.", "Added 2 cards. 1 was already here, so its count went up." */
 export function binderAddedLine(result: {
   added: number;

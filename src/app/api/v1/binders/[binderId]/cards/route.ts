@@ -5,6 +5,7 @@ import {
   binderAddedLine,
   binderAddSchema,
   binderPlaceSchema,
+  binderQuantitySchema,
 } from "@/lib/binder/add-copy";
 import { binderPagesSchema } from "@/lib/binder/pages-schema";
 import { pagesPlacedLine } from "@/lib/cards/scan-rules";
@@ -15,6 +16,7 @@ import {
   placeBinderPages,
   readBinder,
   removeBinderCard,
+  setBinderCardQuantity,
 } from "@/lib/binder/binder";
 import { z } from "zod";
 import { addCardSchema, binderIdSchema, forOldBuild } from "../../_shared";
@@ -130,8 +132,27 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
   if (!player) return unauthorized();
   const id = binderIdSchema.safeParse((await params).binderId);
   if (!id.success) return Response.json({ error: "not-found" }, { status: 404 });
-  const parsed = binderPlaceSchema.safeParse(await readJsonPayload(request));
-  if (!parsed.success) return badRequest("entryId and pocket are required");
+  const body = await readJsonPayload(request);
+  /* A pocket's copies (2026-12-04): `{ entryId, quantity }`. */
+  const copies = binderQuantitySchema.safeParse(body);
+  if (copies.success) {
+    const result = await setBinderCardQuantity(
+      player.playerId,
+      player.displayName,
+      copies.data.entryId,
+      id.data,
+      copies.data.quantity,
+    );
+    if (!result.ok)
+      return Response.json(
+        { error: result.reason },
+        { status: result.reason === "not-yours" ? 404 : 503 },
+      );
+    const binder = await readBinder(player.playerId, player.playerId, id.data);
+    return Response.json(absoluteImageUrls({ binder: binder && forOldBuild(binder) }));
+  }
+  const parsed = binderPlaceSchema.safeParse(body);
+  if (!parsed.success) return badRequest("entryId and pocket, or entryId and quantity");
   const result = await placeBinderCard(
     player.playerId,
     id.data,

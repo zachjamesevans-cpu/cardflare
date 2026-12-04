@@ -1306,6 +1306,43 @@ export async function removeBinderCard(
 }
 
 /**
+ * How many copies sit in one pocket (founder, 2026-12-04: "should have a
+ * way to lessen quantity inside binders too"). The owner sets it from
+ * the card's large view, 1 to 99; taking a card out is still Remove. A
+ * trade takes only the copies traded (binder_card_adjust), so a pocket
+ * of three Luffys reads two after one goes. Answers the count stored.
+ */
+export async function setBinderCardQuantity(
+  playerId: string,
+  displayName: string,
+  entryId: string,
+  binderId: string,
+  quantity: number,
+): Promise<
+  { ok: true; quantity: number } | { ok: false; reason: "not-yours" | "unavailable" }
+> {
+  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
+  const row = await binderRow(playerId, binderId);
+  if (!row) return { ok: false, reason: "not-yours" };
+  const copies = Math.min(99, Math.max(1, Math.round(quantity)));
+  const { data, error } = await getSupabaseAdmin()
+    .from("binder_cards")
+    .update({ quantity: copies })
+    .eq("id", entryId)
+    .eq("binder_id", binderId)
+    .select("card_id, printing_id")
+    .maybeSingle();
+  if (error) {
+    console.error("Could not change the pocket's copies", error);
+    return { ok: false, reason: "unavailable" };
+  }
+  if (!data) return { ok: false, reason: "not-yours" };
+  if (row.for_trade)
+    await syncTradeCard(playerId, displayName, data.card_id, data.printing_id);
+  return { ok: true, quantity: copies };
+}
+
+/**
  * The owner's new order, pocket by pocket: position 0 for the first id
  * and so on. Ids that are not the binder's are ignored, and a card the
  * list left out keeps a place after the listed ones, so a reorder sent

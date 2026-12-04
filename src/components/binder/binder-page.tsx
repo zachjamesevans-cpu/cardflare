@@ -473,6 +473,10 @@ export function BinderView({
     note: card.note,
     direction: "showcase",
     ask: askFor(card),
+    /* Your own pocket's copies, in the large view (2026-12-04). */
+    copies: binder.yours
+      ? { binderId: binder.id, entryId: card.entryId, quantity: card.quantity }
+      : null,
   }));
 
   const act = (work: () => Promise<{ ok: true } | { ok: false; message: string }>) => {

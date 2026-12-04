@@ -41,6 +41,9 @@ import { listOf, reviewLabel } from "./offer-copy";
    never while the modules load, which is what makes a cycle safe. */
 import { OfferReviewSheet } from "./offer-review-sheet";
 import { HAVE_IT_COPY, haveItSent } from "./offer-message";
+/* Stepper reads Tap from here; both are only touched at render, so the
+   loop between the two modules is safe. */
+import { Stepper } from "./stepper";
 import { RemoteImage } from "./remote-image";
 
 import { youHaveLabel } from "./held-label";
@@ -282,6 +285,12 @@ export interface ZoomCard {
    * a want and on anybody else's card.
    */
   slabEdit?: { save: (slab: Slab | null) => Promise<Slab | null> } | null;
+  /**
+   * Your own binder's card (2026-12-04): how many copies sit in its
+   * pocket, raised or lowered from here. A trade takes only the copies
+   * traded, so this is the count it comes down from.
+   */
+  copies?: { quantity: number; save: (quantity: number) => Promise<void> } | null;
   /**
    * Your own Flare on a room's board: Found it and Take down, behind the
    * ⋯ in the open card's corner. The founder (2026-11-29): "having a
@@ -1083,6 +1092,7 @@ export function CardImage({
       note ||
       slab ||
       shown?.slabEdit ||
+      shown?.copies ||
       terms ||
       pledges.length,
   );
@@ -1094,6 +1104,7 @@ export function CardImage({
         card.note ||
         card.slab ||
         card.slabEdit ||
+        card.copies ||
         card.terms ||
         card.pledges?.length,
     ),
@@ -1647,6 +1658,15 @@ export function CardImage({
                       <Text style={[styles.zoomLooking, { textAlign: "center" }]}>
                         {terms}
                       </Text>
+                    ) : null}
+                    {/* Your binder's copies in this pocket (2026-12-04). */}
+                    {shown?.copies ? (
+                      <ZoomCopiesEditor
+                        key={`copies-${at}`}
+                        quantity={shown.copies.quantity}
+                        name={shown.name}
+                        save={shown.copies.save}
+                      />
                     ) : null}
                     {/* The grade, on a slab: a fact about the card, beside
                       its note. */}
@@ -2712,5 +2732,48 @@ function ZoomManage({
         </View>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The copies in one pocket of your own binder (founder, 2026-12-04):
+ * "should say quantity in the binder too ... should have a way to
+ * lessen quantity inside binders". The app's one Stepper, 1 to 99,
+ * saved as it moves; the count shows at once and the server follows.
+ * Taking the card out is still holding it and dropping it on Remove.
+ */
+function ZoomCopiesEditor({
+  quantity,
+  name,
+  save,
+}: {
+  quantity: number;
+  name: string;
+  save: (quantity: number) => Promise<void>;
+}) {
+  const [value, setValue] = useState(quantity);
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={{ alignItems: "center", gap: spacing(1.5) }}>
+      <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "600" }}>
+        {value === 1 ? "1 copy in this pocket" : `${value} copies in this pocket`}
+      </Text>
+      <Stepper
+        value={value}
+        min={1}
+        max={99}
+        label={`copies of ${name}`}
+        onChange={(next) => {
+          const before = value;
+          setValue(next);
+          setFailed(false);
+          save(next).catch(() => {
+            setValue(before);
+            setFailed(true);
+          });
+        }}
+      />
+      {failed ? <ErrorLine message="Could not save that. Try again." /> : null}
+    </View>
   );
 }
