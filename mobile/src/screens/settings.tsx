@@ -278,27 +278,6 @@ export function SettingsScreen() {
       <Muted>You do not run a store on cardflare.</Muted>
     );
 
-  const collectionBlock = (
-    <Card>
-      <Title>Your collection</Title>
-      <Body>
-        {me?.collection
-          ? `${me.collection.cardsMatched.toLocaleString()} cards imported. Rooms quietly flag the Flares you could answer; nobody else ever sees it.`
-          : "Import your Collectr export and rooms quietly flag the Flares you could answer. Nobody else ever sees it."}
-      </Body>
-      {/* The Collectr import is a file upload, which the website does
-          well and a phone does badly. */}
-      <Tap
-        accessibilityLabel="Update your collection on cardflare.gg"
-        onPress={() => void Linking.openURL(`${API_BASE}/profile/settings/collection`)}
-      >
-        <Text style={{ color: colors.accent, fontWeight: "600" }}>
-          {me?.collection ? "Update it on cardflare.gg →" : "Import it on cardflare.gg →"}
-        </Text>
-      </Tap>
-    </Card>
-  );
-
   /*
    * HOW THE FEED IS DRAWN. The founder: "lets develop a few 'views'
    * for the feed, that can be changed under settings in the
@@ -513,24 +492,7 @@ export function SettingsScreen() {
           </>,
         );
       case "collection":
-        return page(
-          <>
-            {collectionBlock}
-            <Card>
-              <Title>Paste a deck list</Title>
-              <Body>
-                Every card in it goes up as one Flare post, so people nearby and your
-                friends see what you are after.
-              </Body>
-              <Button
-                label="Paste a deck list"
-                variant="secondary"
-                onPress={() => navigation.navigate("DeckPaste")}
-              />
-            </Card>
-            {roomsBlock}
-          </>,
-        );
+        return page(roomsBlock);
       case "stores":
         return page(storesBlock);
       case "referrals":
@@ -553,9 +515,7 @@ export function SettingsScreen() {
       blocked: blocked ? blocked.length : null,
     }),
     display: displaySummary(FEED_VIEW_TITLES[view], backdrop() === "black"),
-    collection: me?.collection
-      ? `${me.collection.cardsMatched.toLocaleString()} cards imported`
-      : null,
+    collection: null,
     stores: ownedGifts.length > 0 ? ownedGifts.map((row) => row.name).join(", ") : null,
     referrals: null,
     help: null,

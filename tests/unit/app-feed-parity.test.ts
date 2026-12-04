@@ -400,8 +400,10 @@ describe("the home screen's furniture", () => {
     const webSettings = read("src/app/profile/settings/settings-content.tsx");
     expect(webSettings).not.toContain("Your saved wants");
     expect(webSettings).not.toContain("Your locals");
-    /* The paste box stays, under the title the app's card carries. */
-    expect(webSettings).toContain("Paste a deck list");
+    /* The paste box and the collection import left settings (founder,
+       2026-12-03: "old code that we dont use anymore"). */
+    expect(webSettings).not.toContain("Paste a deck list");
+    expect(webSettings).not.toContain("Your collection");
     /* Both platforms say where a saved card is live, and on both the
        label is the way into that room - the founder: "make label
        tappable so it opens the rooms." A flat, dead label on either side
