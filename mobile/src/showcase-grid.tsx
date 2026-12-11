@@ -170,23 +170,7 @@ export function TheirShowcase({
 
   if (cards.length === 0) return <Muted>{SHOWCASE_WORDS.emptyTheirs}</Muted>;
 
-  /* The shelf the zoom pages along, each card in its own dressing. */
-  const shelf: ZoomedCard[] = cards.map((entry) => {
-    const worn = wornOnCard(entry.dress);
-    return {
-      id: entry.id,
-      name: entry.name,
-      number: entry.number,
-      imageUrl: entry.imageUrl,
-      frame: null,
-      holo: null,
-      effect: null,
-      border: worn.border,
-      pattern: worn.pattern,
-      animation: worn.animation,
-      note: entry.note ?? null,
-    };
-  });
+  const shelf = zoomShelf(cards);
 
   return (
     <>
@@ -213,6 +197,31 @@ export function TheirShowcase({
       <ShowcaseZoom card={zoomed} cards={shelf} onClose={() => setZoomed(null)} />
     </>
   );
+}
+
+/** The shelf the zoom pages along, each card in its own dressing. */
+function zoomShelf(
+  cards: readonly (Pick<ShowcaseCard, "id" | "name" | "number" | "imageUrl"> & {
+    note?: string | null;
+    dress?: CardDress;
+  })[],
+): ZoomedCard[] {
+  return cards.map((entry) => {
+    const worn = wornOnCard(entry.dress);
+    return {
+      id: entry.id,
+      name: entry.name,
+      number: entry.number,
+      imageUrl: entry.imageUrl,
+      frame: null,
+      holo: null,
+      effect: null,
+      border: worn.border,
+      pattern: worn.pattern,
+      animation: worn.animation,
+      note: entry.note ?? null,
+    };
+  });
 }
 
 const EMPTY_OPTIONS: DressOptions = {
@@ -260,6 +269,11 @@ export function OwnShowcase({
   useEffect(() => setEquips(givenEquips ?? {}), [givenEquips]);
 
   const [openId, setOpenId] = useState<string | null>(null);
+  /* A tap opens the card as everyone sees it (ShowcaseZoom), tilting
+     and all; its Edit opens the Dress view. The founder (2026-12-11):
+     "the 'tap a card to dress it' can go. it's all quite self
+     explanatory." */
+  const [viewingId, setViewingId] = useState<string | null>(null);
   /* Add a card: the Search screen, whose card view puts the art on show
      up (add-to-showcase.tsx) and comes straight back with it drawn. */
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
@@ -325,6 +339,8 @@ export function OwnShowcase({
   useEffect(() => loadOptions(), [loadOptions]);
 
   const open = live.find((card) => card.id === openId) ?? null;
+  const viewShelf = zoomShelf(live);
+  const viewing = viewShelf.find((card) => card.id === viewingId) ?? null;
   const index = open ? live.indexOf(open) : -1;
 
   /* Writes still out. The profile is read again once they are all in,
@@ -484,7 +500,7 @@ export function OwnShowcase({
         </View>
       ) : shown.length > 0 ? (
         <>
-          {/* The profile tour's last stop: "Tap a showcase card to dress it." */}
+          {/* The profile tour's last stop: "Tap a showcase card, then Edit to dress it." */}
           <View ref={tourShowcase} collapsable={false}>
             <ShowcasePanel background={equips.background ?? null}>
               <Grid>
@@ -504,9 +520,9 @@ export function OwnShowcase({
                         setFailed(null);
                         clearShowcaseFailed();
                         loadOptions();
-                        setOpenId(card.id);
+                        setViewingId(card.id);
                       }}
-                      accessibilityLabel={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
+                      accessibilityLabel={`View ${card.name}`}
                       accessibilityState={{ busy: savingKeys.has(card.id) }}
                     >
                       <ShowcaseFace
@@ -546,9 +562,11 @@ export function OwnShowcase({
               </Grid>
             </ShowcasePanel>
           </View>
-          <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-            {room ? SHOWCASE_WORDS.hint : SHOWCASE_WORDS.full}
-          </Text>
+          {room ? null : (
+            <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+              {SHOWCASE_WORDS.full}
+            </Text>
+          )}
         </>
       ) : null}
 
@@ -558,6 +576,19 @@ export function OwnShowcase({
         </Text>
       ) : null}
 
+
+      <ShowcaseZoom
+        card={viewing}
+        cards={viewShelf}
+        onClose={() => setViewingId(null)}
+        onEdit={(card) => {
+          setViewingId(null);
+          /* After the viewer has gone: iOS will not present one modal
+             while another is still dismissing. */
+          const id = card.id;
+          if (id) setTimeout(() => setOpenId(id), 320);
+        }}
+      />
 
       <DressSheet
         card={open}

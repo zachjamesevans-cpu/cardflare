@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
 import { CosmeticCard } from "@/components/players/cosmetic-card";
 import type { CosmeticArtFileRef } from "@/components/players/cosmetic-art";
+import { TheirShowcaseGrid } from "@/components/players/showcase-viewer";
 import {
   backgroundClass,
   WornBackdrop,
@@ -11,11 +11,7 @@ import {
 } from "@/components/players/worn";
 import { cn } from "@/lib/cn";
 import type { ShowcaseCard } from "@/lib/players/profile";
-import {
-  SHOWCASE_WORDS,
-  wornOnCard,
-  type CardDressKind,
-} from "@/lib/players/showcase-dress";
+import { SHOWCASE_WORDS, type CardDressKind } from "@/lib/players/showcase-dress";
 
 /**
  * The Showcase tab: the cards a player is proudest of, in a grid, each
@@ -28,7 +24,8 @@ import {
  *
  * This file is the part both profiles share and the server can draw:
  * the dressed card face, the panel with the worn background, and
- * somebody else's showcase, where a tap opens the card full size. Your
+ * somebody else's showcase, where a tap opens the card full size,
+ * dressed and tilting (showcase-viewer.tsx). Your
  * own showcase is the same grid with the Dress view behind each card
  * (showcase-dress.tsx). The app draws the same grid
  * (mobile/src/showcase-grid.tsx).
@@ -148,47 +145,16 @@ export function TheirShowcase({
     return <p className="text-sm text-text-muted">{SHOWCASE_WORDS.emptyTheirs}</p>;
   }
 
-  /* The shelf the zoom pages along, the note riding with its card. */
-  const shelf: ZoomCard[] = cards.map((entry) => ({
-    imageUrl: entry.imageUrl,
-    exactName: entry.name,
-    cardNumber: entry.number,
-    note: entry.note,
-    direction: "showcase",
-  }));
-
+  /* A tap opens the card dressed, the way its owner sees it in their
+     own viewer, and it tilts (showcase-viewer.tsx). */
   return (
-    <ShowcasePanel
+    <TheirShowcaseGrid
+      cards={cards}
       background={equips.background ?? null}
       backgroundArt={equips.background ? (art[equips.background] ?? null) : null}
-    >
-      <ul className={SHOWCASE_GRID} aria-label={SHOWCASE_WORDS.tab}>
-        {cards.map((entry, index) => (
-          <li key={entry.id} className="flex min-w-0 flex-col gap-1">
-            <CardImageZoom
-              imageUrl={entry.imageUrl}
-              exactName={entry.name}
-              cardNumber={entry.number}
-              note={entry.note}
-              direction="showcase"
-              siblings={shelf}
-              position={index}
-              enabled={imagesEnabled}
-              thumbClassName="w-full"
-              thumb={
-                <ShowcaseFace
-                  card={entry}
-                  worn={wornOnCard(entry.dress)}
-                  art={art}
-                  legacy={legacy}
-                  imagesEnabled={imagesEnabled}
-                />
-              }
-            />
-            <span className="truncate text-xs text-text-secondary">{entry.name}</span>
-          </li>
-        ))}
-      </ul>
-    </ShowcasePanel>
+      art={art}
+      legacy={legacy}
+      imagesEnabled={imagesEnabled}
+    />
   );
 }

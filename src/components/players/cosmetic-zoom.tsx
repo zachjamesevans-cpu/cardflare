@@ -28,6 +28,8 @@ export function CosmeticZoom({
   onClose,
   label,
   children,
+  backdrop,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -35,6 +37,11 @@ export function CosmeticZoom({
   label: string;
   /** The card, drawn to fill the width it is given. */
   children: ReactNode;
+  /** What glows behind, when it is not the card itself (a tilting card
+      keeps its tilt to the one in front). */
+  backdrop?: ReactNode;
+  /** Under the card: the showcase viewer's name, note and Edit. */
+  footer?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [shown, setShown] = useState(false);
@@ -123,13 +130,13 @@ export function CosmeticZoom({
             className="pointer-events-none absolute top-1/2 left-1/2 w-[min(150vw,calc(150dvh*63/88))] -translate-x-1/2 -translate-y-1/2 opacity-60 blur-[48px] saturate-150"
             aria-hidden="true"
           >
-            {children}
+            {backdrop ?? children}
           </div>
           <div className="absolute inset-0 bg-black/25" aria-hidden="true" />
 
           <div className="absolute inset-0 grid place-items-center p-6">
             <div
-              className="w-[min(86vw,calc(82dvh*63/88),30rem)] drop-shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+              className="flex flex-col items-center gap-3"
               style={{
                 transform: `translateY(${pull}px) scale(${shown ? 1 : 0.86})`,
                 transition: !dragging
@@ -137,7 +144,17 @@ export function CosmeticZoom({
                   : "none",
               }}
             >
-              {children}
+              <div
+                className={cn(
+                  "drop-shadow-[0_24px_60px_rgba(0,0,0,0.6)]",
+                  footer
+                    ? "w-[min(80vw,calc(66dvh*63/88),26rem)]"
+                    : "w-[min(86vw,calc(82dvh*63/88),30rem)]",
+                )}
+              >
+                {children}
+              </div>
+              {footer}
             </div>
           </div>
 
