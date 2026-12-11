@@ -32,6 +32,8 @@ import {
 import { EDGE_RADIUS } from "./cosmetic-border";
 import { CosmeticFilm, type ArtFile } from "./cosmetic-film";
 import { sceneFilmHeight, shippedArt } from "./shipped-art";
+import { useTilt } from "./tilt";
+import { TILT_SHIFT_PX, tiltStrength } from "./tilt-rules";
 import {
   LINEAR,
   TILT_PERSPECTIVE,
@@ -753,6 +755,7 @@ function makeKit(S: Skia) {
     track: trackOverride = null,
     maskInsetPx = null,
     clipHeight,
+    leans = false,
   }: {
     layers: PaintLayer[];
     width: number;
@@ -766,8 +769,23 @@ function makeKit(S: Skia) {
     track?: MotionStop[] | null;
     maskInsetPx?: number | null;
     clipHeight?: number;
+    leans?: boolean;
   }) {
     const kind = motion?.kind ?? "";
+    /* On a card being tilted (tilt.tsx), a holo slides against the
+       card the way foil does under a real card's surface, and shines
+       brighter the further it leans. Flat everywhere else. */
+    const tilt = useTilt();
+    const leaning = leans ? tilt : null;
+    const lean = useDerivedValue(() => {
+      if (!leaning) return [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }];
+      return [
+        { translateX: -leaning.x.value * TILT_SHIFT_PX },
+        { translateY: -leaning.y.value * TILT_SHIFT_PX },
+        /* Grown just enough that the slide never shows an edge. */
+        { scale: 1 + (2 * TILT_SHIFT_PX + 2) / Math.max(1, Math.min(width, height)) },
+      ];
+    });
     const clock = useClock(kind === "hue" ? null : motion);
     const track = trackOverride ?? trackFor(motion);
     const tracked = fades(track);
@@ -800,6 +818,14 @@ function makeKit(S: Skia) {
         else if (t >= 0.72 && t < 0.74) level = 0.25;
       }
       return opacity * level;
+    });
+
+    const shine = useDerivedValue(() => {
+      if (!leaning) return fade.value;
+      return Math.min(
+        1,
+        fade.value * (0.85 + 0.6 * tiltStrength(leaning.x.value, leaning.y.value)),
+      );
     });
 
     /* The track's transform about the box's centre; else `cfa-jitter`,
@@ -855,7 +881,7 @@ function makeKit(S: Skia) {
     const clipTo = clipHeight ?? height;
 
     const painted = (
-      <Group opacity={fade} transform={shake} origin={vec(width / 2, height / 2)}>
+      <Group opacity={shine} transform={shake} origin={vec(width / 2, height / 2)}>
         {layers.map((layer, index) => (
           <Layer
             key={index}
@@ -868,6 +894,13 @@ function makeKit(S: Skia) {
           />
         ))}
       </Group>
+    );
+    const leaned = leans ? (
+      <Group transform={lean} origin={vec(width / 2, height / 2)}>
+        {painted}
+      </Group>
+    ) : (
+      painted
     );
 
     return (
@@ -892,7 +925,7 @@ function makeKit(S: Skia) {
                 {painted}
               </Group>
             ) : (
-              painted
+              leaned
             )}
           </Group>
           {flash ? (
@@ -1334,6 +1367,8 @@ export function PaintStack(props: {
   maskInsetPx?: number | null;
   /** Clip to this height rather than the layers' own. */
   clipHeight?: number;
+  /** A holo on a card being tilted: slides and shines with the tilt. */
+  leans?: boolean;
 }) {
   const kit = getPaintKit();
   if (!kit) return null;
@@ -1390,6 +1425,7 @@ export function WornPattern({
       blend={art.blend}
       flash={null}
       inset={null}
+      leans
     />
   );
 }

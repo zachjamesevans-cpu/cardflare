@@ -1718,3 +1718,61 @@ html[data-backdrop="black"] {
     opacity: 1;
   }
 }
+
+/*
+ * A showcase card you can tilt (2026-12-11), drawn by
+ * components/players/tilt-card.tsx: --tx and --ty run -1 to 1 (right,
+ * down), --tm is how far it leans. The card turns in perspective, a
+ * glare sits where the tilt points, and a holo card carries a band of
+ * colour that slides the other way and brightens with the lean. The
+ * numbers match src/lib/players/tilt-rules.ts (14deg at a full tilt).
+ */
+.cf-tilt {
+  --tx: 0;
+  --ty: 0;
+  --tm: 0;
+  position: relative;
+  touch-action: none;
+  transform: perspective(900px) rotateY(calc(var(--tx) * 14deg))
+    rotateX(calc(var(--ty) * -14deg));
+  transition: transform 140ms ease-out;
+  will-change: transform;
+}
+.cf-tilt-glare,
+.cf-tilt-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cf-tilt-glare {
+  background: radial-gradient(
+    circle at calc(50% + var(--tx) * 45%) calc(50% + var(--ty) * 45%),
+    rgb(255 255 255 / 0.34),
+    rgb(255 255 255 / 0.08) 45%,
+    transparent 70%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.45 + var(--tm) * 0.55);
+}
+.cf-tilt-sheen {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgb(255 94 94 / 0.5) 32%,
+    rgb(244 224 77 / 0.5) 40%,
+    rgb(110 231 168 / 0.5) 48%,
+    rgb(94 185 255 / 0.5) 56%,
+    rgb(255 122 217 / 0.5) 64%,
+    transparent 76%
+  );
+  background-size: 220% 220%;
+  background-position: calc(50% - var(--tx) * 50%) calc(50% - var(--ty) * 50%);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.12 + var(--tm) * 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-tilt {
+    transition: none;
+  }
+}

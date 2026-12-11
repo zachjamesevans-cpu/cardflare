@@ -18,6 +18,8 @@ import {
 } from "@/components/players/showcase-shelf";
 import { Rail } from "@/components/lists/rail";
 import { CosmeticZoom } from "@/components/players/cosmetic-zoom";
+import { ShowcaseViewer } from "@/components/players/showcase-viewer";
+import { askForMotion } from "@/components/players/tilt-card";
 import { BuyButtons } from "@/components/shop/buy-buttons";
 import { ZOOM_CARD } from "@/lib/shop/shop-rules";
 import { Sheet } from "@/components/ui/sheet";
@@ -167,6 +169,11 @@ export function OwnShowcase({
   const [spent, setSpent] = useState(0);
 
   const [openId, setOpenId] = useState<string | null>(null);
+  /* A tap opens the card as everyone sees it (showcase-viewer.tsx),
+     tilting and all; its Edit opens the Dress view. The founder
+     (2026-12-11): "the 'tap a card to dress it' can go. it's all quite
+     self explanatory." */
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const open = live.find((card) => card.id === openId) ?? null;
@@ -313,7 +320,7 @@ export function OwnShowcase({
         background={equips.background ?? null}
         backgroundArt={equips.background ? (allArt[equips.background] ?? null) : null}
       >
-        {/* The profile tour's last stop: "Tap a showcase card to dress it." */}
+        {/* The profile tour's last stop: "Tap a showcase card, then Edit to dress it." */}
         <ul
           className={SHOWCASE_GRID}
           aria-label={SHOWCASE_WORDS.tab}
@@ -327,9 +334,10 @@ export function OwnShowcase({
                   if (savingKeys.has(card.id)) return;
                   setFailed(null);
                   clearShowcaseFailed();
-                  setOpenId(card.id);
+                  askForMotion();
+                  setViewingId(card.id);
                 }}
-                aria-label={`${SHOWCASE_WORDS.dressTitle} ${card.name}`}
+                aria-label={`View ${card.name}`}
                 aria-busy={savingKeys.has(card.id) || undefined}
                 className={cn(
                   "w-full cursor-pointer rounded-[7px] transition-[transform,opacity] duration-[var(--duration-base)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-95",
@@ -352,14 +360,27 @@ export function OwnShowcase({
         </ul>
       </ShowcasePanel>
 
-      <p className="text-xs text-text-muted">
-        {shown.length >= SHOWCASE_MAX ? SHOWCASE_WORDS.full : SHOWCASE_WORDS.hint}
-      </p>
+      {shown.length >= SHOWCASE_MAX && (
+        <p className="text-xs text-text-muted">{SHOWCASE_WORDS.full}</p>
+      )}
       {(failed ?? pending.failed) && !open && (
         <p role="status" className="text-sm text-danger">
           {failed ?? pending.failed}
         </p>
       )}
+
+      <ShowcaseViewer
+        cards={live}
+        openId={viewingId}
+        onClose={() => setViewingId(null)}
+        onEdit={(id) => {
+          setViewingId(null);
+          setOpenId(id);
+        }}
+        art={allArt}
+        legacy={legacy}
+        imagesEnabled={imagesEnabled}
+      />
 
       <Sheet
         open={open !== null}

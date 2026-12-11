@@ -94,7 +94,8 @@ export const SHOWCASE_WORDS = {
     "Pick up to nine cards you are proud of. Everyone who visits sees them.",
   emptyOwnButton: "Add a card",
   emptyTheirs: "Nothing in the showcase yet.",
-  hint: "Tap a card to dress it.",
+  /* A card opens as everyone sees it; this small button dresses it. */
+  edit: "Edit",
   addCard: "Add a card",
   /* On a card's own view, opened from Add a card's search: the art on
      show goes up, alt arts included. */
