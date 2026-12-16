@@ -44,10 +44,8 @@ describe("the words", () => {
       const view = lib.offerMessageView(body, 4, 1);
       expect(view).toMatchObject({ kind: "have", title: "I have it", haveCount: 1 });
       expect(view?.note).toBe("Friday?");
-      expect(lib.haveItSubtitle(false, "Maya", ["Law"])).toBe("Maya has your Law");
-      expect(lib.haveItSubtitle(true, "Maya", ["Law"])).toBe(
-        "You told Maya you have Law",
-      );
+      /* "I have it" stands alone: no "Maya has your Law" under it. */
+      expect("haveItSubtitle" in lib).toBe(false);
       expect(lib.haveItAlso(false, ["Neheb", "Ace"])).toBe("Also has: Neheb and Ace");
       expect(lib.haveItAlso(true, ["Neheb"])).toBe("Also: Neheb");
       expect(lib.haveItAlso(true, [])).toBeNull();
@@ -101,4 +99,28 @@ describe("everywhere a Flare or a hunt is answered", () => {
       );
     }
   });
+});
+
+describe("the I have it card", () => {
+  /*
+   * The founder (2026-12-16): "it should just say 'I have it' then delete
+   * the text below it". Both cards draw no line under the title for a
+   * "have" message, and only draw one when there is something to say.
+   */
+  for (const path of [
+    "src/components/local/offer-message-card.tsx",
+    "mobile/src/offer-message-card.tsx",
+  ]) {
+    it(`draws nothing under the title in ${path}`, () => {
+      const card = read(path);
+      expect(card).toMatch(/view\.kind === "have"\s*\?\s*null/);
+      expect(card).toContain("{subtitle ");
+      expect(card).not.toContain("haveItSubtitle");
+      /* The extras still show: their pictures are not on the card. */
+      expect(card).toContain("haveItAlso(");
+      expect(card.replace(/\s+/g, "")).toContain(
+        '[title,subtitle,offerCardCount(cards.length)].filter(Boolean).join(",")',
+      );
+    });
+  }
 });

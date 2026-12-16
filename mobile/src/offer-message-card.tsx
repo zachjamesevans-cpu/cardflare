@@ -4,7 +4,6 @@ import { Text, useWindowDimensions, View } from "react-native";
 import { CardRail } from "./flare-deck-pager";
 import {
   haveItAlso,
-  haveItSubtitle,
   OFFER_SIDE_EMPTY,
   OFFER_SIDES_DIVIDER,
   offerCardCount,
@@ -74,13 +73,15 @@ export function OfferMessageCard({
   const width = Math.min(300, Math.round(window.width * 0.74));
   /* "I have it" (2026-12-03): who has what, and the extras from the "+". */
   const haveCount = view.haveCount ?? cards.length;
+  /*
+   * "I have it" stands alone (founder, 2026-12-16): "it should just say
+   * 'I have it' then delete the text below it". The old line, "Maya has
+   * your Zoro", read as if the card were already yours. The pictures
+   * and the count say which card.
+   */
   const subtitle =
     view.kind === "have"
-      ? haveItSubtitle(
-          yours,
-          theirName,
-          cards.slice(0, haveCount).map((card) => card.name),
-        )
+      ? null
       : view.kind === "traded"
         ? tradedWith(theirName)
         : offerSender(yours, theirName);
@@ -111,7 +112,7 @@ export function OfferMessageCard({
 
   return (
     <View
-      accessibilityLabel={`${title}, ${subtitle}, ${offerCardCount(cards.length)}`}
+      accessibilityLabel={[title, subtitle, offerCardCount(cards.length)].filter(Boolean).join(", ")}
       style={{
         width,
         borderRadius: radius.card,
@@ -152,9 +153,11 @@ export function OfferMessageCard({
           >
             {title}
           </Text>
-          <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 12 }}>
-            {subtitle}
-          </Text>
+          {subtitle ? (
+            <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 12 }}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "700" }}>
           {offerCardCount(cards.length)}

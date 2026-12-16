@@ -390,8 +390,10 @@ export async function notifyOfferReceived(
      * The wording follows the card, not the button. On a Flare the
      * responder HAS what the owner needs; on a showcase the owner has
      * it and the responder WANTS it. One sentence for each, because
-     * "Kaito has your Perona" sent to the person holding Perona reads
-     * as nonsense.
+     * "Kaito has the Perona you're looking for" sent to the person
+     * holding Perona reads as nonsense. Never "has your Perona": the
+     * founder (2026-12-16), "They don't have 'their' zoro... because
+     * it's a card they don't even have".
      */
     /*
      * Several cards, one sentence. The founder: "CHUNC has 4 of the
@@ -405,7 +407,7 @@ export async function notifyOfferReceived(
           : `${responderName} has ${batch.count} of the cards you're looking for`
         : context.intent === "showcase"
           ? `${responderName} wants your ${context.cardName}`
-          : `${responderName} has your ${context.cardName}`;
+          : `${responderName} has the ${context.cardName} you're looking for`;
     const body = message
       ? `They said: “${message}”`
       : context.intent === "showcase"
@@ -442,7 +444,8 @@ export async function notifyOfferReceived(
 }
 
 /**
- * "Zach has your Perona" — a showcase answering a Flare already up.
+ * "Zach has the Perona you're looking for" — a showcase answering a
+ * Flare already up.
  *
  * The other half of the founder's showcase loop, and the half that
  * makes it worth posting: somebody offers a card up, and the people in
@@ -465,7 +468,7 @@ export async function notifyShowcaseMatch(
     const context = await flareContext(showcaseFlareId);
     if (!context) return;
 
-    const title = `${showcaserName} has your ${context.cardName}`;
+    const title = `${showcaserName} has the ${context.cardName} you're looking for`;
     const body = "They posted it as a card they will let go. Go find them in the room.";
     const path = `/e/${context.code}`;
     const actorId = await playerIdForSession(context.ownerSessionId);
@@ -604,7 +607,7 @@ export async function notifyBoardOpen(eventId: string): Promise<void> {
  */
 export const TEST_NOTICES = {
   "offer-received": {
-    title: "Kaito has your Charizard",
+    title: "Kaito has the Charizard you're looking for",
     body: "They said: “I have the reverse holo, meet at table 4”",
   },
   "trade-confirmed": {

@@ -1356,7 +1356,7 @@ const notice = (
 };
 
 const notices: InboxItem[] = [
-  notice("1", "maya", "offer-received", "Maya Chen has your Roronoa Zoro", "They said: “Mint, can bring it Friday”", 6, false),
+  notice("1", "maya", "offer-received", "Maya Chen has the Roronoa Zoro you're looking for", "They said: “Mint, can bring it Friday”", 6, false),
   notice("2", "zoe", "nearby-match", "Zoe P is looking for your Umbreon", "3.9 mi away. It's in your binder.", 22, false),
   notice("3", "priya", "new-follower", "Priya followed you", "Follow back and you're trade partners.", 48, false),
   notice("4", "kaito", "trade-confirmed", "Trade confirmed: Umbreon", "Kaito marked your trade done. Good trade.", 70, true),
