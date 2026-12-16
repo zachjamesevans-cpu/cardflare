@@ -151,6 +151,41 @@ export function bundlePriceFor(
   };
 }
 
+/**
+ * Has its release moment come (2026-12-16)? A cosmetic or a set can be
+ * set live ahead of time with `release_at`; null means "as soon as it
+ * is live". An unreadable moment counts as not yet, so a typo in the
+ * console can never open the shop early.
+ */
+export function releasedBy(
+  releaseAt: string | null | undefined,
+  now: number | Date = Date.now(),
+): boolean {
+  if (!releaseAt) return true;
+  const at = Date.parse(releaseAt);
+  if (Number.isNaN(at)) return false;
+  return at <= (typeof now === "number" ? now : now.getTime());
+}
+
+/**
+ * On sale now: live, switched on in the shop (in_shop, absent on a set
+ * and before its migration, which reads as on) and released. Price is
+ * the caller's to ask: a free cosmetic is everybody's, not for sale.
+ * Owners keep what they own whatever this says.
+ */
+export function onSaleNow(
+  row: {
+    status: string;
+    in_shop?: boolean | null;
+    release_at?: string | null;
+  },
+  now: number | Date = Date.now(),
+): boolean {
+  return (
+    row.status === "live" && row.in_shop !== false && releasedBy(row.release_at, now)
+  );
+}
+
 /** "-15%" from what it costs and what it would cost apart. */
 export function savingLabel(price: number, fullPrice: number): string | null {
   if (fullPrice <= 0 || price >= fullPrice) return null;

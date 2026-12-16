@@ -24,6 +24,24 @@ export const cosmeticInShopSchema = z.object({
 export const deleteCosmeticSchema = z.object({ slug });
 
 /*
+ * A release moment for a cosmetic or a shop set (release_at). The
+ * browser turns the founder's local date and time into a UTC instant
+ * before it posts, so the server never guesses a timezone; blank clears
+ * it, which means "as soon as live".
+ */
+export const releaseSchema = z.object({
+  slug,
+  releaseAt: z
+    .union([z.literal(""), z.iso.datetime()])
+    .transform((value) => (value === "" ? null : new Date(value).toISOString())),
+});
+
+export const shopSetStatusSchema = z.object({
+  slug,
+  status: z.enum(["live", "draft"]),
+});
+
+/*
  * Renaming is name-only on purpose. The slug is the cosmetic's identity
  * everywhere else - who owns it, which sets hold it, which slot it is
  * worn in, which CSS rule draws it - so a rename that moved the slug
