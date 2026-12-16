@@ -12,6 +12,8 @@ import { tierAllows } from "@/lib/tiers";
 import {
   bundleMoneyFor,
   bundlePriceFor,
+  onSaleNow,
+  releasedBy,
   SHOP_KINDS,
   type PricePoint,
   type Rarity,
@@ -216,11 +218,13 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
       },
     ];
   });
-  /* For sale: priced, and switched on in the shop (in_shop, the admin
-     console's switch). Owners keep everything either way. */
+  /* For sale: priced, switched on in the shop (in_shop, the admin
+     console's switch) and past its release moment (release_at, null for
+     "as soon as live"). Owners keep everything either way: the locker
+     reads every live row, released or not. */
   const inShop = new Set(
     (catalog.data ?? [])
-      .filter((row) => (row as typeof row & { in_shop?: boolean }).in_shop !== false)
+      .filter((row) => onSaleNow(row, Date.parse(now)))
       .map((row) => row.slug),
   );
   const items = everything.filter((item) => item.price > 0 && inShop.has(item.slug));
@@ -230,7 +234,9 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
   const shaped: ShopBundle[] = missing(bundles.error)
     ? []
     : (bundles.data ?? []).flatMap((row) => {
-        /* A bundle sells only while every piece of it is on sale. */
+        /* A set opens at its own release moment (release_at), and sells
+           only while every piece of it is on sale too. */
+        if (!onSaleNow(row, Date.parse(now))) return [];
         if (!row.items.every((slug) => bySlug.has(slug))) return [];
         const priced = bundlePriceFor(
           { price: row.price_embers, items: row.items },
@@ -458,10 +464,13 @@ export async function giftShopItem(
       .maybeSingle(),
     admin.from("players").select("id").eq("id", toPlayerId).maybeSingle(),
   ]);
+  /* Only what the shop sells now: live (the query asked), switched on
+     (in_shop) and released (release_at). */
   if (
     !item ||
     !isShopKind(item.kind) ||
-    (item as typeof item & { in_shop?: boolean }).in_shop === false
+    item.in_shop === false ||
+    !releasedBy(item.release_at)
   ) {
     return "not-for-sale";
   }

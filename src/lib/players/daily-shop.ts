@@ -2,6 +2,8 @@ import "server-only";
 
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
+import { onSaleNow } from "@/lib/shop/shop-rules";
+
 import { tierMayWear } from "./cosmetics";
 import {
   DAILY_OFFERS,
@@ -27,7 +29,7 @@ import { EQUIP_KINDS, setEquip, type EquipKind } from "./equips";
 
 export type { DailyOffer, DailyShelf } from "./daily-shop-rules";
 
-async function pool() {
+async function pool(now: Date) {
   const { data, error } = await getSupabaseAdmin()
     .from("cosmetics")
     .select("*")
@@ -38,10 +40,9 @@ async function pool() {
     console.error("Could not read the daily shop's pool", error);
     return [];
   }
-  /* Only what the shop sells (in_shop, 20261203170000). */
-  return (data ?? []).filter(
-    (row) => (row as typeof row & { in_shop?: boolean }).in_shop !== false,
-  );
+  /* Only what the shop sells now: switched on (in_shop, 20261203170000)
+     and released (release_at, 20261216100000). */
+  return (data ?? []).filter((row) => onSaleNow(row, now));
 }
 
 /** Today's shelf, with what the player already owns marked. */
@@ -52,7 +53,7 @@ export async function dailyShelf(
   const empty = { offers: [], resetsAt: resetsAt(now) };
   if (!isSupabaseConfigured()) return empty;
 
-  const items = await pool();
+  const items = await pool(now);
   const today = rotate(
     items.map((item) => item.slug),
     dayKey(now),

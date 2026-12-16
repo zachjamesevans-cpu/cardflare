@@ -67,6 +67,8 @@ export interface CatalogEntry {
   art: CosmeticArtFile | null;
   /** The shop sells it (in_shop). Off keeps it for everyone who owns it. */
   inShop: boolean;
+  /** When it opens in the shop (release_at, UTC), or null for "as soon as live". */
+  releaseAt: string | null;
 }
 
 /**
@@ -117,6 +119,7 @@ export async function catalogForConsole(): Promise<CatalogEntry[]> {
     artKind: row.art_kind,
     art: artFileOf(row),
     inShop: row.in_shop !== false,
+    releaseAt: row.release_at ?? null,
   }));
 }
 
@@ -347,6 +350,27 @@ export async function setCosmeticInShop(
     return false;
   }
   return true;
+}
+
+/**
+ * Schedules a cosmetic's release (release_at), or clears it with null
+ * for "as soon as live". The shop reads it (onSaleNow, shop-rules.ts).
+ */
+export async function setCosmeticRelease(
+  slug: string,
+  releaseAt: string | null,
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  const { data, error } = await getSupabaseAdmin()
+    .from("cosmetics")
+    .update({ release_at: releaseAt })
+    .eq("slug", slug)
+    .select("slug");
+  if (error) {
+    console.error("Could not schedule the cosmetic", error);
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 export async function setCosmeticStatus(

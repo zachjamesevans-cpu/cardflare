@@ -16,6 +16,8 @@ import {
   setCosmeticInShopAction,
   setCosmeticStatusAction,
 } from "@/lib/admin/catalog-actions";
+import { setCosmeticReleaseAction } from "@/lib/admin/release-actions";
+import { ReleaseBadge, ReleaseForm } from "./release-control";
 import { CATALOG_IDLE, type CatalogState } from "@/lib/admin/catalog-schema";
 import type { CatalogEntry } from "@/lib/admin/catalog";
 
@@ -38,10 +40,13 @@ import type { CatalogEntry } from "@/lib/admin/catalog";
 export function CatalogBrowser({
   entries,
   groups,
+  now,
 }: {
   entries: CatalogEntry[];
   /** Kind to heading and blurb, in display order. */
   groups: { kind: string; title: string; blurb: string }[];
+  /** When the page was drawn: what "scheduled" is measured against. */
+  now: number;
 }) {
   const [filter, setFilter] = useState("");
   const [openKind, setOpenKind] = useState<string | null>(null);
@@ -63,8 +68,13 @@ export function CatalogBrowser({
     CATALOG_IDLE,
   );
 
+  const [releaseState, schedule] = useActionState<CatalogState, FormData>(
+    setCosmeticReleaseAction,
+    CATALOG_IDLE,
+  );
+
   const said =
-    [statusState, shopState, deleteState, renameState].find(
+    [statusState, shopState, deleteState, renameState, releaseState].find(
       (state) => state.status !== "idle",
     ) ?? CATALOG_IDLE;
 
@@ -168,6 +178,8 @@ export function CatalogBrowser({
                       onShop={toggleShop}
                       onDelete={remove}
                       onRename={rename}
+                      onSchedule={schedule}
+                      now={now}
                     />
                   ))}
                 </ul>
@@ -195,6 +207,8 @@ function CatalogTile({
   onShop,
   onDelete,
   onRename,
+  onSchedule,
+  now,
 }: {
   entry: CatalogEntry;
   onFlip: (formData: FormData) => void;
@@ -202,8 +216,14 @@ function CatalogTile({
   onShop: (formData: FormData) => void;
   onDelete: (formData: FormData) => void;
   onRename: (formData: FormData) => void;
+  /** Sets or clears when it opens in the shop. */
+  onSchedule: (formData: FormData) => void;
+  now: number;
 }) {
   const [renaming, setRenaming] = useState(false);
+  /* A release time gates a sale. A draft can be scheduled ahead of going
+     live; a live free one is owned by everybody, so there is no sale. */
+  const schedulable = entry.status === "draft" || entry.costEmbers > 0;
 
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-elevated p-3">
@@ -301,16 +321,15 @@ function CatalogTile({
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {entry.status === "draft" ? (
-          <Badge tone="neutral">hidden</Badge>
-        ) : (
-          <Badge>live</Badge>
-        )}
-        {entry.status === "live" && entry.costEmbers > 0 && (
-          <Badge tone={entry.inShop ? undefined : "neutral"}>
-            {entry.inShop ? "in shop" : "not in shop"}
-          </Badge>
-        )}
+        {/* Draft, Off shop, Scheduled for a time, or Live. A live free
+            one is everybody's rather than sold, so the shop switch and
+            the schedule do not apply to it. */}
+        <ReleaseBadge
+          status={entry.status}
+          inShop={schedulable ? entry.inShop : true}
+          releaseAt={schedulable ? entry.releaseAt : null}
+          now={now}
+        />
         {entry.art && <Badge tone="neutral">{entry.art.kind}</Badge>}
         {entry.owners > 0 && (
           <span className="text-xs text-text-muted tabular-nums">
@@ -324,7 +343,16 @@ function CatalogTile({
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-1.5">
+      {schedulable && (
+        <ReleaseForm
+          slug={entry.slug}
+          name={entry.name}
+          releaseAt={entry.releaseAt}
+          action={onSchedule}
+        />
+      )}
+
+      <div className="mt-auto flex flex-wrap items-center gap-1.5">
         {/* The shop's switch (2026-12-03): sold, or kept for owners. Only
             a live cosmetic with a price can be sold. */}
         {entry.status === "live" && entry.costEmbers > 0 && (

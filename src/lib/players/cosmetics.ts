@@ -2,6 +2,7 @@ import "server-only";
 
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import type { CosmeticKind, CosmeticRow } from "@/lib/supabase/types";
+import { releasedBy } from "@/lib/shop/shop-rules";
 import { tierAllows } from "@/lib/tiers";
 import { purchaseRef } from "./ember-rules";
 import { spendEmbers } from "./embers";
@@ -341,6 +342,10 @@ export async function buyCosmetic(
     const equipped = await equipCosmetic(playerId, target, slug);
     return equipped ? { ok: true, slug } : { ok: false, reason: "unavailable" };
   }
+
+  /* Not on sale before its release moment (release_at), however the
+     slug arrived. Owners were let through above. */
+  if (!releasedBy(item.release_at)) return { ok: false, reason: "unknown" };
 
   const { data: player, error: playerError } = await admin
     .from("players")

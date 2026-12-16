@@ -5,10 +5,13 @@ import { ArrowLeft } from "lucide-react";
 import { CatalogBrowser } from "@/components/admin/catalog-browser";
 import { ArtDrop } from "@/components/admin/art-drop";
 import { PackSetBuilder } from "@/components/admin/pack-set-builder";
+import { ShopSetsPanel } from "@/components/admin/shop-sets-panel";
 import { Card } from "@/components/ui/card";
 import { requireAdmin } from "@/lib/auth/session";
 import { CATALOG_KINDS, KIND_LABELS, catalogForConsole } from "@/lib/admin/catalog";
 import { listPackSets } from "@/lib/admin/pack-sets";
+import { listShopSets } from "@/lib/admin/shop-sets";
+import { onSaleNow } from "@/lib/shop/shop-rules";
 
 export const metadata: Metadata = {
   title: "Packs and cosmetics",
@@ -50,7 +53,33 @@ export default async function AdminPacksPage({
   // security boundary on its own.
   await requireAdmin();
 
-  const [entries, sets] = await Promise.all([catalogForConsole(), listPackSets()]);
+  const [entries, sets, shopSets] = await Promise.all([
+    catalogForConsole(),
+    listPackSets(),
+    listShopSets(),
+  ]);
+
+  /* One clock for the whole page, so every tile and set agrees on what
+     "scheduled" means right now. The page is dynamic, drawn per visit. */
+  const now = new Date().getTime();
+  const pieces = Object.fromEntries(
+    entries.map((entry) => [
+      entry.slug,
+      {
+        name: entry.name,
+        onSale:
+          entry.costEmbers > 0 &&
+          onSaleNow(
+            {
+              status: entry.status,
+              in_shop: entry.inShop,
+              release_at: entry.releaseAt,
+            },
+            now,
+          ),
+      },
+    ]),
+  );
 
   const params = await searchParams;
   const artSaid = ART_MESSAGES[params.art ?? ""] ?? null;
@@ -101,7 +130,9 @@ export default async function AdminPacksPage({
 
       <PackSetBuilder sets={sets} choices={choices} />
 
-      <CatalogBrowser entries={entries} groups={groups} />
+      <ShopSetsPanel sets={shopSets} pieces={pieces} now={now} />
+
+      <CatalogBrowser entries={entries} groups={groups} now={now} />
     </div>
   );
 }
