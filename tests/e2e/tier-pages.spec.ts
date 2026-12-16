@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { PRO_ENABLED } from "../../src/lib/billing/pro-enabled";
+
 /**
  * The store pitch: what a shop owner sees before they type anything.
  * No database is needed for any of this; the form itself posts to a
@@ -24,7 +26,20 @@ test.describe("the tier pages", () => {
     await expect(page).toHaveURL(/\/ultra$/);
   });
 
+  /* Pro is hidden for launch (2026-11-22, PRO_ENABLED): signed out, /pro
+     sends you home. These two follow the switch rather than failing while
+     it is off. */
+  test("/pro is hidden while Pro is switched off", async ({ page }) => {
+    test.skip(PRO_ENABLED, "Pro is on: the pitch below is what applies.");
+    await page.goto("/pro");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.locator("#pricing").getByRole("link", { name: /^see pro$/i }),
+    ).toHaveCount(0);
+  });
+
   test("/pro pitches Pro with the app's own three lines", async ({ page }) => {
+    test.skip(!PRO_ENABLED, "Pro is hidden for launch (PRO_ENABLED is false).");
     await page.goto("/pro");
     await expect(page).toHaveTitle(/cardflare pro/i);
     const title = page.getByRole("heading", { level: 1 });
@@ -49,15 +64,23 @@ test.describe("the tier pages", () => {
     await expect(
       page.getByRole("link", { name: /request an invite/i }).first(),
     ).toBeVisible();
+    /* The buyer's search, drawn: a picture with one sentence for a
+       screen reader, and the booth as the answer. */
+    await expect(
+      page.getByText(/^Illustration: a buyer at a card show searches/),
+    ).toBeAttached();
+    await expect(page.getByText("Vendor 81 · Booth 174")).toBeVisible();
   });
 
   test("the pricing row sends each tier to its own page", async ({ page }) => {
     await page.goto("/");
     const pricing = page.locator("#pricing");
-    await expect(pricing.getByRole("link", { name: /^see pro$/i })).toHaveAttribute(
-      "href",
-      "/pro",
-    );
+    if (PRO_ENABLED) {
+      await expect(pricing.getByRole("link", { name: /^see pro$/i })).toHaveAttribute(
+        "href",
+        "/pro",
+      );
+    }
     await expect(pricing.getByRole("link", { name: /^see ultra$/i })).toHaveAttribute(
       "href",
       "/ultra",
@@ -85,6 +108,10 @@ test.describe("the tier pages", () => {
       page.getByRole("heading", { name: /let flarecast run the room/i }),
     ).toBeVisible();
     await expect(page.getByText(/One Piece is ready for round 4/)).toBeVisible();
+    /* Every FlareCast game, read from the game profiles. */
+    await expect(
+      page.getByText(/Gundam, Cyberpunk and Sorcery, each with/),
+    ).toBeVisible();
   });
 
   test("offers the trial form with the five fields", async ({ page }) => {

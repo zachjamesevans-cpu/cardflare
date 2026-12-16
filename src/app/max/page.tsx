@@ -4,10 +4,12 @@ import { Check } from "lucide-react";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { VENDOR_BENEFITS } from "@/components/marketing/for-vendors";
+import { MaxShowSearch } from "@/components/marketing/max-show-search";
+import { FaqList, PitchHeading, PointRow } from "@/components/marketing/ultra-pitch";
 import { MaxMark } from "@/components/stores/ultra-mark";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Section, SectionHeading } from "@/components/ui/section";
+import { Section } from "@/components/ui/section";
 import { SITE } from "@/lib/site";
 import { VENDOR_PILOT_ANCHOR } from "@/lib/waitlist/preselect";
 
@@ -51,63 +53,56 @@ export default function MaxPage() {
     <>
       <SiteHeader />
       <main>
-        <Section labelledBy="max-title" className="pb-10 md:pb-16">
-          <div className="flex flex-col items-center gap-6 text-center">
-            <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
-              For card show vendors
-            </p>
-            <h1
-              id="max-title"
-              className="text-5xl font-bold tracking-tight text-balance text-text-primary sm:text-6xl"
-            >
-              {SITE.name} <MaxMark />
-            </h1>
-            <p className="max-w-2xl text-lg leading-relaxed text-pretty text-text-secondary sm:text-xl">
-              Every buyer in the hall, pointed at your booth. Upload what you are
-              bringing and the person hunting it walks straight to your table.
-            </p>
-            <p className="text-text-primary">
-              <span className="text-3xl font-bold">By invite</span>
-            </p>
-            <ButtonLink href={VENDOR_PILOT_ANCHOR} size="lg">
-              Request an invite
-            </ButtonLink>
+        <Section labelledBy="max-title" padding="pt-12 pb-16 md:pt-20 md:pb-24">
+          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-12">
+            <div className="flex flex-col items-start gap-6">
+              <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
+                For card show vendors
+              </p>
+              <h1
+                id="max-title"
+                className="text-5xl font-bold tracking-tight text-balance text-text-primary sm:text-6xl lg:text-7xl"
+              >
+                {SITE.name} <MaxMark />
+              </h1>
+              <p className="max-w-xl text-lg leading-relaxed text-pretty text-text-secondary sm:text-xl">
+                Every buyer in the hall, pointed at your booth. Upload what you are
+                bringing and the person hunting it walks straight to your table.
+              </p>
+              <p className="text-3xl font-bold text-text-primary">By invite</p>
+              <ButtonLink
+                href={VENDOR_PILOT_ANCHOR}
+                size="lg"
+                className="w-full sm:w-auto"
+              >
+                Request an invite
+              </ButtonLink>
+            </div>
+            {/* What the buyer sees: the card, the slab, and the booth. */}
+            <MaxShowSearch className="w-full max-w-xl lg:max-w-none" />
           </div>
         </Section>
 
-        <Section labelledBy="max-benefits-title" className="bg-surface">
-          <SectionHeading
+        <Section
+          labelledBy="max-benefits-title"
+          padding="py-16 md:py-24"
+          className="bg-surface"
+        >
+          <PitchHeading
             id="max-benefits-title"
             eyebrow="On the show floor"
-            title="The sale finds you"
-            description="Buyers stop working the hall table by table, and you stop hoping the right one reaches yours."
+            title="Buyers stop working the hall table by table"
           />
-          <div className="mt-12 grid gap-5 sm:grid-cols-2">
-            {VENDOR_BENEFITS.map((benefit) => (
-              <Card key={benefit.title} className="flex flex-col gap-4">
-                <span className="flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-accent/30 bg-accent/10">
-                  <benefit.icon className="size-5 text-accent" aria-hidden="true" />
-                </span>
-                <div className="flex flex-col gap-2">
-                  <h3 className="text-lg font-semibold text-text-primary">
-                    {benefit.title}
-                  </h3>
-                  <p className="leading-relaxed text-text-secondary">
-                    {benefit.description}
-                  </p>
-                </div>
-              </Card>
-            ))}
-          </div>
+          <PointRow items={VENDOR_BENEFITS} columns={2} className="mt-12" />
         </Section>
 
-        <Section labelledBy="max-included-title">
+        <Section labelledBy="max-included-title" padding="py-16 md:py-24">
           <div className="mx-auto grid w-full max-w-5xl gap-8 lg:grid-cols-[1fr_1fr]">
             <Card className="flex flex-col gap-6 border-accent">
               <div className="flex flex-col gap-1">
                 <h2
                   id="max-included-title"
-                  className="text-2xl font-bold text-text-primary"
+                  className="text-3xl font-bold tracking-tight text-text-primary"
                 >
                   {SITE.name} <MaxMark />
                 </h2>
@@ -134,8 +129,7 @@ export default function MaxPage() {
                   Tell us about your booth
                 </h3>
                 <p className="text-sm text-text-secondary">
-                  Which shows you work, what you bring, and where to reach you. We set
-                  your account up with you before your first show on cardflare.
+                  Which shows you work, what you bring, and where to reach you.
                 </p>
               </div>
               <div>
@@ -147,18 +141,13 @@ export default function MaxPage() {
           </div>
         </Section>
 
-        <Section labelledBy="max-faq-title" className="bg-surface">
-          <SectionHeading id="max-faq-title" title="Questions vendors ask" />
-          <dl className="mx-auto mt-10 grid w-full max-w-4xl gap-6 sm:grid-cols-2">
-            {FAQ.map((item) => (
-              <div key={item.q} className="flex flex-col gap-2">
-                <dt className="font-semibold text-text-primary">{item.q}</dt>
-                <dd className="text-sm leading-relaxed text-text-secondary">
-                  {item.a}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <Section
+          labelledBy="max-faq-title"
+          padding="py-16 md:py-24"
+          className="bg-surface"
+        >
+          <PitchHeading id="max-faq-title" title="Questions vendors ask" />
+          <FaqList items={FAQ} />
         </Section>
       </main>
       <SiteFooter />

@@ -221,8 +221,7 @@ export function scanReadLine(read: Pick<ScanRead, "name" | "number">): string {
 /** What a refused scan says. */
 export const SCAN_REFUSALS = {
   "no-card": "No card in that photo. Get closer, in better light, and try again.",
-  "not-found":
-    "We couldn't tell which card that is. Search for it instead.",
+  "not-found": "We couldn't tell which card that is. Search for it instead.",
   "not-carried": "That game isn't on cardflare yet.",
   "too-big": "That photo is too big. Try again.",
   "not-allowed": "Scanning is a Pro feature.",
@@ -230,7 +229,8 @@ export const SCAN_REFUSALS = {
   "daily-pages": "That's 20 pages for today. You can scan more tomorrow.",
   "daily-singles":
     "That's your 3 free scans. Pro scans 300 cards a month, whole binder pages too.",
-  "monthly-scans": "That's your 300 scans for this month. More when the month turns over.",
+  "monthly-scans":
+    "That's your 300 scans for this month. More when the month turns over.",
   "is-page": "That's a whole binder page. Scanning pages is Pro.",
   unavailable: "The scanner isn't working right now. Try again in a moment.",
 } as const;

@@ -50,9 +50,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
  * long address.
  */
 export default async function SharedBinderPage({ params }: Params) {
-  const id = await binderIdFromLink((await params).binderId);
+  const link = (await params).binderId;
+  const id = await binderIdFromLink(link);
   if (!id) notFound();
   const owner = await binderOwner(id);
   if (!owner) notFound();
-  return <PublicBinder playerId={owner} binderId={id} />;
+  /* Somebody signed out gets the JoinBar on top, and sign-up brings
+     them back to this same link. */
+  return <PublicBinder playerId={owner} binderId={id} joinPath={`/b/${link}`} />;
 }
