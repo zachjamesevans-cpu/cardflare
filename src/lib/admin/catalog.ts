@@ -353,21 +353,26 @@ export async function setCosmeticInShop(
 }
 
 /**
- * Schedules a cosmetic's release (release_at), or clears it with null
- * for "as soon as live". The shop reads it (onSaleNow, shop-rules.ts).
+ * Puts one cosmetic where the Store choice says, in a single write:
+ * status, in_shop, release_at and its Embers price (storeWriteFor).
  */
-export async function setCosmeticRelease(
+export async function setCosmeticStore(
   slug: string,
-  releaseAt: string | null,
+  write: {
+    status: "live" | "draft";
+    in_shop: boolean;
+    release_at: string | null;
+    cost_embers: number;
+  },
 ): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
   const { data, error } = await getSupabaseAdmin()
     .from("cosmetics")
-    .update({ release_at: releaseAt })
+    .update(write)
     .eq("slug", slug)
     .select("slug");
   if (error) {
-    console.error("Could not schedule the cosmetic", error);
+    console.error("Could not put the cosmetic in the store", error);
     return false;
   }
   return (data ?? []).length > 0;

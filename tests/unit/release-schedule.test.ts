@@ -3,8 +3,13 @@ import { resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { releaseSchema, shopSetStatusSchema } from "@/lib/admin/catalog-schema";
-import { releaseStateOf, RELEASE_LABEL } from "@/lib/admin/release-state";
+import { cosmeticStoreSchema, shopSetStoreSchema } from "@/lib/admin/catalog-schema";
+import {
+  releaseStateOf,
+  RELEASE_LABEL,
+  storeModeOf,
+  storeWriteFor,
+} from "@/lib/admin/release-state";
 import { onSaleNow, releasedBy } from "@/lib/shop/shop-rules";
 
 /**
@@ -261,43 +266,100 @@ describe("the console's words for where a thing stands", () => {
       "scheduled",
     );
     expect(RELEASE_LABEL).toEqual({
-      draft: "Draft",
-      "off-shop": "Off shop",
+      draft: "Hidden",
+      "off-shop": "Hidden from store",
       scheduled: "Scheduled",
-      live: "Live",
+      live: "On sale",
     });
   });
 });
 
-describe("release validation on the server", () => {
-  it("takes a UTC instant or blank, and nothing else", () => {
-    expect(releaseSchema.parse({ slug: "ring-open", releaseAt: FUTURE })).toEqual({
-      slug: "ring-open",
-      releaseAt: FUTURE,
+describe("the Store choice (2026-12-16)", () => {
+  /* The founder: "they cant see them until i make them live. ofc, if
+     someone has the cosmetic unlocked for whatever reason, it will
+     still be visible on profiles and stuff. i meant more so the store." */
+  it("hides a priced cosmetic from the store without taking it off its owners", () => {
+    expect(storeWriteFor({ mode: "hidden", priceEmbers: 150, releaseAt: "" })).toEqual({
+      status: "live",
+      in_shop: false,
+      release_at: null,
+      cost_embers: 150,
     });
-    expect(releaseSchema.parse({ slug: "ring-open", releaseAt: "" }).releaseAt).toBe(
-      null,
+  });
+
+  it("keeps an unpriced hidden one a draft, since at 0 Embers it is everybody's", () => {
+    expect(
+      storeWriteFor({ mode: "hidden", priceEmbers: 0, releaseAt: "" }).status,
+    ).toBe("draft");
+  });
+
+  it("puts it on sale now, or from a moment", () => {
+    expect(storeWriteFor({ mode: "now", priceEmbers: 150, releaseAt: FUTURE })).toEqual(
+      {
+        status: "live",
+        in_shop: true,
+        release_at: null,
+        cost_embers: 150,
+      },
     );
-    /* A bare local time would make the server guess a time zone. */
     expect(
-      releaseSchema.safeParse({ slug: "ring-open", releaseAt: "2026-12-20T18:00" })
+      storeWriteFor({ mode: "scheduled", priceEmbers: 150, releaseAt: FUTURE })
+        .release_at,
+    ).toBe(new Date(FUTURE).toISOString());
+  });
+
+  it("refuses to sell at 0 Embers, and to schedule without a moment", () => {
+    const ok = { slug: "border-ruby", priceEmbers: "150", releaseAt: "" };
+    expect(cosmeticStoreSchema.safeParse({ ...ok, mode: "now" }).success).toBe(true);
+    expect(
+      cosmeticStoreSchema.safeParse({ ...ok, mode: "now", priceEmbers: "0" }).success,
+    ).toBe(false);
+    expect(
+      cosmeticStoreSchema.safeParse({ ...ok, mode: "hidden", priceEmbers: "0" })
         .success,
+    ).toBe(true);
+    expect(cosmeticStoreSchema.safeParse({ ...ok, mode: "scheduled" }).success).toBe(
+      false,
+    );
+    expect(
+      cosmeticStoreSchema.safeParse({ ...ok, mode: "scheduled", releaseAt: FUTURE })
+        .success,
+    ).toBe(true);
+    expect(
+      cosmeticStoreSchema.safeParse({
+        ...ok,
+        mode: "now",
+        releaseAt: "2026-12-20T18:00",
+      }).success,
     ).toBe(false);
     expect(
-      releaseSchema.safeParse({ slug: "ring-open", releaseAt: "soon" }).success,
+      shopSetStoreSchema.safeParse({
+        slug: "five-mana-gems",
+        mode: "scheduled",
+        releaseAt: "",
+      }).success,
     ).toBe(false);
-    expect(releaseSchema.safeParse({ slug: "Bad Slug!", releaseAt: "" }).success).toBe(
-      false,
+  });
+
+  it("starts the form on where it stands now", () => {
+    expect(storeModeOf({ status: "draft", releaseAt: null }, NOW)).toBe("hidden");
+    expect(storeModeOf({ status: "live", inShop: false, releaseAt: null }, NOW)).toBe(
+      "hidden",
+    );
+    expect(storeModeOf({ status: "live", inShop: true, releaseAt: FUTURE }, NOW)).toBe(
+      "scheduled",
+    );
+    expect(storeModeOf({ status: "live", inShop: true, releaseAt: PAST }, NOW)).toBe(
+      "now",
     );
   });
 
-  it("flips a set only to live or draft", () => {
-    expect(
-      shopSetStatusSchema.safeParse({ slug: "inferno-set", status: "live" }).success,
-    ).toBe(true);
-    expect(
-      shopSetStatusSchema.safeParse({ slug: "inferno-set", status: "deleted" }).success,
-    ).toBe(false);
+  it("opens a set's hidden pieces with it, and refuses unpriced pieces", () => {
+    const sets = read("src/lib/admin/shop-sets.ts");
+    expect(sets).toContain(
+      '.update({ status: "live", in_shop: true, release_at: releaseAt })',
+    );
+    expect(sets).toContain("piece.cost_embers <= 0");
   });
 });
 
@@ -307,13 +369,9 @@ describe("every release action re-checks admin", () => {
     (match) => match[1],
   );
 
-  it("is a server actions file with the three actions", () => {
+  it("is a server actions file with the two Store actions", () => {
     expect(source.startsWith('"use server";')).toBe(true);
-    expect(actions.sort()).toEqual([
-      "setCosmeticReleaseAction",
-      "setShopSetReleaseAction",
-      "setShopSetStatusAction",
-    ]);
+    expect(actions.sort()).toEqual(["setCosmeticStoreAction", "setShopSetStoreAction"]);
   });
 
   it.each(actions)("%s calls requireAdmin() before it reads the form", (name) => {
@@ -349,15 +407,13 @@ describe("the console shows it", () => {
     );
     const browser = read("src/components/admin/catalog-browser.tsx");
     expect(browser).toContain("<ReleaseBadge");
-    expect(browser).toContain("<ReleaseForm");
+    expect(browser).toContain("<StoreForm");
+    /* The old Hide flipped a cosmetic to draft, taking it off owners. */
+    expect(browser).not.toContain(
+      'label={entry.status === "live" ? "Hide" : "Set live"}',
+    );
     const panel = read("src/components/admin/shop-sets-panel.tsx");
-    for (const shown of [
-      "Pieces",
-      "Embers",
-      "Money",
-      "Apple product",
-      "<ReleaseForm",
-    ]) {
+    for (const shown of ["Pieces", "Embers", "Money", "Apple product", "<StoreForm"]) {
       expect(panel).toContain(shown);
     }
   });
@@ -365,7 +421,9 @@ describe("the console shows it", () => {
   it("types and shows times in the browser's zone, and posts UTC", () => {
     const control = read("src/components/admin/release-control.tsx");
     expect(control).toContain('type="datetime-local"');
-    expect(control).toContain('name="releaseAt" value={fromLocalInput(local)}');
+    expect(control).toContain(
+      'value={mode === "scheduled" ? fromLocalInput(local) : ""}',
+    );
     expect(control).toContain("useMounted()");
   });
 });

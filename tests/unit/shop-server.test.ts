@@ -298,11 +298,14 @@ describe("launching with six (in_shop)", () => {
     expect(shop).toContain("const locker = everything.filter((item) => item.owned);");
   });
 
-  it("gives the founder a switch per cosmetic in the console", () => {
-    expect(read("src/lib/admin/catalog-actions.ts")).toContain(
-      "export async function setCosmeticInShopAction(",
+  it("gives the founder a Store choice per cosmetic in the console", () => {
+    expect(read("src/lib/admin/release-actions.ts")).toContain(
+      "export async function setCosmeticStoreAction(",
     );
     const browser = read("src/components/admin/catalog-browser.tsx");
-    expect(browser).toContain('"Take out of shop" : "Put in shop"');
+    expect(browser).toContain("<StoreForm");
+    expect(read("src/components/admin/release-control.tsx")).toContain(
+      '{ mode: "hidden", label: "Hidden" }',
+    );
   });
 });

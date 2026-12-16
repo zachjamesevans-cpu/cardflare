@@ -13,11 +13,9 @@ import { TextInput } from "@/components/ui/controls";
 import {
   deleteCosmeticAction,
   renameCosmeticAction,
-  setCosmeticInShopAction,
-  setCosmeticStatusAction,
 } from "@/lib/admin/catalog-actions";
-import { setCosmeticReleaseAction } from "@/lib/admin/release-actions";
-import { ReleaseBadge, ReleaseForm } from "./release-control";
+import { setCosmeticStoreAction } from "@/lib/admin/release-actions";
+import { ReleaseBadge, StoreForm } from "./release-control";
 import { CATALOG_IDLE, type CatalogState } from "@/lib/admin/catalog-schema";
 import type { CatalogEntry } from "@/lib/admin/catalog";
 
@@ -51,14 +49,6 @@ export function CatalogBrowser({
   const [filter, setFilter] = useState("");
   const [openKind, setOpenKind] = useState<string | null>(null);
 
-  const [statusState, flip] = useActionState<CatalogState, FormData>(
-    setCosmeticStatusAction,
-    CATALOG_IDLE,
-  );
-  const [shopState, toggleShop] = useActionState<CatalogState, FormData>(
-    setCosmeticInShopAction,
-    CATALOG_IDLE,
-  );
   const [deleteState, remove] = useActionState<CatalogState, FormData>(
     deleteCosmeticAction,
     CATALOG_IDLE,
@@ -68,15 +58,15 @@ export function CatalogBrowser({
     CATALOG_IDLE,
   );
 
-  const [releaseState, schedule] = useActionState<CatalogState, FormData>(
-    setCosmeticReleaseAction,
+  /* Hidden, on sale now, or on sale from a moment, with its price. */
+  const [storeState, store] = useActionState<CatalogState, FormData>(
+    setCosmeticStoreAction,
     CATALOG_IDLE,
   );
 
   const said =
-    [statusState, shopState, deleteState, renameState, releaseState].find(
-      (state) => state.status !== "idle",
-    ) ?? CATALOG_IDLE;
+    [storeState, deleteState, renameState].find((state) => state.status !== "idle") ??
+    CATALOG_IDLE;
 
   const term = filter.trim().toLowerCase();
 
@@ -174,11 +164,9 @@ export function CatalogBrowser({
                     <CatalogTile
                       key={entry.slug}
                       entry={entry}
-                      onFlip={flip}
-                      onShop={toggleShop}
+                      onStore={store}
                       onDelete={remove}
                       onRename={rename}
-                      onSchedule={schedule}
                       now={now}
                     />
                   ))}
@@ -203,26 +191,21 @@ const SHIPPED = new Set(["frame", "holo", "effect"]);
  */
 function CatalogTile({
   entry,
-  onFlip,
-  onShop,
+  onStore,
   onDelete,
   onRename,
-  onSchedule,
   now,
 }: {
   entry: CatalogEntry;
-  onFlip: (formData: FormData) => void;
-  /** The shop's switch: sell it, or keep it for owners only. */
-  onShop: (formData: FormData) => void;
+  /** Hidden, on sale now, or on sale from a moment, with its price. */
+  onStore: (formData: FormData) => void;
   onDelete: (formData: FormData) => void;
   onRename: (formData: FormData) => void;
-  /** Sets or clears when it opens in the shop. */
-  onSchedule: (formData: FormData) => void;
   now: number;
 }) {
   const [renaming, setRenaming] = useState(false);
-  /* A release time gates a sale. A draft can be scheduled ahead of going
-     live; a live free one is owned by everybody, so there is no sale. */
+  /* A live free one is everybody's (ownsCosmetic), so there is nothing
+     to sell or schedule; everything else gets the Store form. */
   const schedulable = entry.status === "draft" || entry.costEmbers > 0;
 
   return (
@@ -343,42 +326,22 @@ function CatalogTile({
         )}
       </div>
 
-      {schedulable && (
-        <ReleaseForm
+      {schedulable ? (
+        <StoreForm
           slug={entry.slug}
           name={entry.name}
+          status={entry.status}
+          inShop={entry.inShop}
           releaseAt={entry.releaseAt}
-          action={onSchedule}
+          priceEmbers={entry.costEmbers}
+          now={now}
+          action={onStore}
         />
+      ) : (
+        <span className="text-xs text-text-muted">Free for everyone.</span>
       )}
 
       <div className="mt-auto flex flex-wrap items-center gap-1.5">
-        {/* The shop's switch (2026-12-03): sold, or kept for owners. Only
-            a live cosmetic with a price can be sold. */}
-        {entry.status === "live" && entry.costEmbers > 0 && (
-          <form action={onShop}>
-            <input type="hidden" name="slug" value={entry.slug} />
-            <input type="hidden" name="inShop" value={entry.inShop ? "off" : "on"} />
-            <SmallSubmit
-              label={entry.inShop ? "Take out of shop" : "Put in shop"}
-              pendingLabel="Saving…"
-            />
-          </form>
-        )}
-
-        <form action={onFlip}>
-          <input type="hidden" name="slug" value={entry.slug} />
-          <input
-            type="hidden"
-            name="status"
-            value={entry.status === "live" ? "draft" : "live"}
-          />
-          <SmallSubmit
-            label={entry.status === "live" ? "Hide" : "Set live"}
-            pendingLabel="Saving…"
-          />
-        </form>
-
         {/* Re-exporting a file is the same gesture as judging it: look,
             change, look again. Nothing else about the cosmetic moves -
             not its name, not its status, not which sets it is in. */}
