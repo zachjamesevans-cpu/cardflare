@@ -90,9 +90,7 @@ describe("push receipts", () => {
 
 describe("notices after the response", () => {
   it("are kept alive with after(), not launched with void", () => {
-    for (const file of [
-      "src/app/api/players/[playerId]/route.ts",
-    ]) {
+    for (const file of ["src/app/api/players/[playerId]/route.ts"]) {
       const source = read(file);
       expect(source, file).not.toMatch(/\bvoid notify/);
       expect(source, file).toContain("afterResponse(");
