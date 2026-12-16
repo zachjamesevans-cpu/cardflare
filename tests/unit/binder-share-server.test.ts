@@ -16,10 +16,12 @@ describe("the share link", () => {
   const image = flat(read("src/app/b/[binderId]/opengraph-image.tsx"));
 
   it("finds the owner from the id and draws the same page as the long address", () => {
+    expect(page).toContain("const link = (await params).binderId;");
+    expect(page).toContain("const id = await binderIdFromLink(link);");
+    /* Plus the link itself, for the signed-out JoinBar's way back. */
     expect(page).toContain(
-      "const id = await binderIdFromLink((await params).binderId);",
+      "<PublicBinder playerId={owner} binderId={id} joinPath={`/b/${link}`} />",
     );
-    expect(page).toContain("<PublicBinder playerId={owner} binderId={id} />");
     expect(flat(read("src/app/p/[playerId]/binders/[binderId]/page.tsx"))).toContain(
       "<PublicBinder playerId={playerId} binderId={binderId} nightId={nightId.success ? nightId.data : null} fresh={freshIds} />",
     );

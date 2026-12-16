@@ -1,6 +1,5 @@
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { AudienceTrio } from "@/components/marketing/audience-trio";
 import { FinalCta } from "@/components/marketing/final-cta";
 import { Hero } from "@/components/marketing/hero";
 import { HowItWorks } from "@/components/marketing/how-it-works";
@@ -52,10 +51,18 @@ export default function HomePage() {
       <SiteHeader />
 
       <main id="main" className="flex-1">
+        {/*
+         * Players first, then stores (the founder's website pass,
+         * 2026-12-16). The hero says where the card is, How it works is
+         * the app's own five intro cards, and the store's television
+         * keeps its full size below them. The players and vendors cards
+         * went: the hero and the Max pricing tile are those doors, and
+         * the founder's rule for this page is "a third door to the
+         * same page is noise".
+         */}
         <Hero />
         <HowItWorks />
         <UltraBand />
-        <AudienceTrio />
         <Pricing />
         <FinalCta />
       </main>

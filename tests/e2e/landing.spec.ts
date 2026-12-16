@@ -27,7 +27,9 @@ test.describe("landing page", () => {
     await page.goto("/");
 
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Find it, trade it, show it off." }),
+    ).toBeVisible();
   });
 
   test("says where the card is, and never says waitlist", async ({ page }) => {
@@ -191,12 +193,12 @@ test.describe("legal pages", () => {
 
       await page
         .getByRole("navigation", { name: "Main" })
-        .getByRole("link", { name: "How It Works" })
+        .getByRole("link", { name: "How it works" })
         .click();
 
       await expect(page).toHaveURL(/\/#how-it-works$/);
       await expect(
-        page.getByRole("heading", { name: "How it works" }),
+        page.getByRole("heading", { name: "Find it, trade it, show it off." }),
       ).toBeInViewport();
     });
   }

@@ -8,6 +8,7 @@ import { FollowButton } from "@/components/players/follow-button";
 import { MessageButton } from "@/components/players/message-button";
 import { PeopleList } from "@/components/players/people-list";
 import { HuntsPanel } from "@/components/players/hunts-panel";
+import { JoinBar } from "@/components/marketing/join-bar";
 import { PROFILE_BLOCK, ProfileHeader } from "@/components/players/profile-header";
 import { ProfileFlares } from "@/components/players/profile-flares";
 import { ProfileTabs } from "@/components/players/profile-tabs";
@@ -79,7 +80,7 @@ export const dynamic = "force-dynamic";
  * Anyone with the link can open it: Share profile hands the address to
  * people who may not have an account yet. A signed-out visitor sees
  * exactly what a room already shows and a Follow button that starts
- * sign-up.
+ * sign-up, under the JoinBar that says what cardflare is.
  */
 export default async function PublicProfilePage({
   params,
@@ -159,6 +160,9 @@ export default async function PublicProfilePage({
      ProfileHeader, the same block the owner's page draws. */
   return (
     <TabPageShell title={profile.displayName}>
+      {/* What cardflare is, for somebody signed out who was sent the
+          link; nothing for an account. */}
+      <JoinBar viewer={viewer} path={`/p/${playerId}`} wordmark={false} />
       <BlockProvider initial={block}>
         <div className={PROFILE_BLOCK}>
           <ProfileCover coverUrl={profile.coverUrl} short />

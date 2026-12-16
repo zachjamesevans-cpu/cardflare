@@ -104,9 +104,9 @@ describe("the short link", () => {
   it("is made with every binder, and the id still works", () => {
     expect(lib).toContain("share_code: newShareCode(),");
     expect(lib).toContain('.eq("share_code", value)');
-    expect(flat(read("src/app/b/[binderId]/page.tsx"))).toContain(
-      "binderIdFromLink((await params).binderId)",
-    );
+    const page = flat(read("src/app/b/[binderId]/page.tsx"));
+    expect(page).toContain("const link = (await params).binderId;");
+    expect(page).toContain("binderIdFromLink(link)");
   });
 
   it("backfills a code for every binder that exists", () => {

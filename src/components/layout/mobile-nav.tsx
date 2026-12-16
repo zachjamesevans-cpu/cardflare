@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 
@@ -67,31 +68,26 @@ export function MobileNav() {
             </a>
           ))}
 
-          <a
-            href="/contact"
-            onClick={() => setOpen(false)}
-            className="rounded-[var(--radius-control)] px-3 py-3.5 text-base font-medium text-text-secondary transition-colors duration-[var(--duration-base)] hover:bg-elevated hover:text-text-primary"
-          >
-            Contact
-          </a>
+          {/* Contact lives in the footer, as on the desktop header (the
+              website pass, 2026-12-16). */}
 
           {/* Named for its audience, same as the desktop nav: a player must
               never conclude they need an account. */}
-          <a
+          <Link
             href="/login"
             onClick={() => setOpen(false)}
             className="rounded-[var(--radius-control)] px-3 py-3.5 text-base font-medium text-text-secondary transition-colors duration-[var(--duration-base)] hover:bg-elevated hover:text-text-primary"
           >
             Sign in
-          </a>
+          </Link>
 
-          <a
+          <Link
             href="/signup"
             onClick={() => setOpen(false)}
             className={`${buttonStyles("primary", "lg")} mt-3 w-full`}
           >
             Join free
-          </a>
+          </Link>
         </nav>
       </div>
     </div>

@@ -82,9 +82,11 @@ export const PLACE_ORDER: readonly Place[] = ["nearby", "lgs", "show"];
 export const SAMPLE_CARD = { name: "Monkey D. Luffy", set: "OP01-003 · Leader" };
 
 /**
- * A stylised card, ours. No third-party card art appears anywhere on
- * the marketing site, so the tile is a shape in the brand's colours
- * with the sample card's name on it.
+ * A stylised card, ours: a shape in the brand's colours with the sample
+ * card's name on it, for the hero's panel. Real card art does appear on
+ * the marketing site now, where it is the product being shown: the
+ * FlareCast television, the intro scenes in How it works, and the show
+ * search on /max, all under the footer's trademark notice.
  */
 export function CardTile({
   size = "md",

@@ -6,6 +6,7 @@ import { Clock, Globe, MapPin, Navigation, Phone } from "lucide-react";
 
 import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
 import { NightGoing } from "@/components/events/night-going";
+import { JoinBar } from "@/components/marketing/join-bar";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { StorePostCard } from "@/components/feed/store-post-card";
 import { PlayerAvatar } from "@/components/players/player-avatar";
@@ -89,7 +90,8 @@ function nightLabel(iso: string, timeZone: string): string {
  * A PLAYER sees it inside the tab-bar chrome, the same shell a
  * player's page wears, so a store is one tap from the Feed and never
  * a dead end on a phone. A visitor without an account keeps the plain
- * page: there is no tab bar to stand on yet.
+ * page: there is no tab bar to stand on yet. Signed out, the JoinBar
+ * on top says what cardflare is.
  */
 export default async function StoreProfilePage({
   params,
@@ -502,6 +504,9 @@ export default async function StoreProfilePage({
       id="main"
       className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 px-4 pt-6 pb-16"
     >
+      {/* What cardflare is, for somebody signed out; an operator with
+          no player account sees the page without it. */}
+      <JoinBar viewer={viewer} path={`/s/${store.storeId}`} />
       {content}
     </main>
   );

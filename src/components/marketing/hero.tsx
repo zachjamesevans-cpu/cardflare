@@ -1,6 +1,7 @@
 import { FoundPanel } from "@/components/marketing/found-panel";
 import { HeroCtas } from "@/components/marketing/places";
 import { LOCAL_ENABLED } from "@/lib/local/enabled";
+import { playersLine } from "@/lib/players/games-catalog";
 
 /* With Local off the page sells what is on: the room at a store event,
    the players who follow you, and the show. See `PLACES`. */
@@ -33,6 +34,10 @@ export function Hero() {
           </p>
 
           <HeroCtas analyticsEvent="primary_cta_clicked" />
+
+          {/* Which games, so "find the card" cannot read as sports cards
+              or a deck of 52: the same line the sign-up page says. */}
+          <p className="text-sm text-text-muted">{playersLine()}.</p>
         </div>
 
         <FoundPanel className="w-full" />

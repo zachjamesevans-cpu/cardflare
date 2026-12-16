@@ -9,7 +9,16 @@ import { SITE } from "@/lib/site";
  * landing page to get in. It is not repeated here: two links to the same
  * place in one viewport reads as a mistake.
  */
+/*
+ * Where somebody looks for the rest: the two business pages, the
+ * first-tournament guide, help, and the legal pages. Contact moved here
+ * from the header in the website pass (2026-12-16).
+ */
 const FOOTER_LINKS = [
+  { href: "/ultra", label: "For stores" },
+  { href: "/max", label: "For vendors" },
+  { href: "/tournaments", label: "First tournament guide" },
+  { href: "/support", label: "Support" },
   { href: "/contact", label: "Contact" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
