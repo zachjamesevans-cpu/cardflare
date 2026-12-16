@@ -23,23 +23,42 @@ export const cosmeticInShopSchema = z.object({
 
 export const deleteCosmeticSchema = z.object({ slug });
 
-/*
- * A release moment for a cosmetic or a shop set (release_at). The
- * browser turns the founder's local date and time into a UTC instant
- * before it posts, so the server never guesses a timezone; blank clears
- * it, which means "as soon as live".
+/**
+ * One cosmetic's place in the store, set in one go from its tile
+ * (2026-12-16): hidden, on sale now, or on sale from a moment, at an
+ * Embers price. The browser turns the founder's local date and time
+ * into a UTC instant before it posts, so the server never guesses a
+ * timezone. The price must be above 0 to sell: a cosmetic at 0 Embers
+ * is owned by everybody (ownsCosmetic), so selling it would hand it to
+ * every player instead.
  */
-export const releaseSchema = z.object({
-  slug,
-  releaseAt: z
-    .union([z.literal(""), z.iso.datetime()])
-    .transform((value) => (value === "" ? null : new Date(value).toISOString())),
-});
+export const cosmeticStoreSchema = z
+  .object({
+    slug,
+    mode: z.enum(["hidden", "now", "scheduled"]),
+    priceEmbers: z.coerce.number().int().min(0).max(100_000),
+    releaseAt: z.union([z.literal(""), z.iso.datetime()]),
+  })
+  .refine((value) => value.mode === "hidden" || value.priceEmbers > 0, {
+    message: "Give it an Embers price first. At 0 Embers everybody would own it.",
+    path: ["priceEmbers"],
+  })
+  .refine((value) => value.mode !== "scheduled" || value.releaseAt !== "", {
+    message: "Pick when it goes on sale.",
+    path: ["releaseAt"],
+  });
 
-export const shopSetStatusSchema = z.object({
-  slug,
-  status: z.enum(["live", "draft"]),
-});
+/** A shop set's place in the store: hidden, on sale now, or from a moment. */
+export const shopSetStoreSchema = z
+  .object({
+    slug,
+    mode: z.enum(["hidden", "now", "scheduled"]),
+    releaseAt: z.union([z.literal(""), z.iso.datetime()]),
+  })
+  .refine((value) => value.mode !== "scheduled" || value.releaseAt !== "", {
+    message: "Pick when it goes on sale.",
+    path: ["releaseAt"],
+  });
 
 /*
  * Renaming is name-only on purpose. The slug is the cosmetic's identity

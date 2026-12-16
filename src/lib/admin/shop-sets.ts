@@ -69,12 +69,69 @@ async function updateSet(
   return (data ?? []).length > 0;
 }
 
-/** Live puts it on sale (from its release moment); draft takes it off. */
-export function setShopSetStatus(slug: string, status: "live" | "draft") {
-  return updateSet(slug, { status });
-}
+/**
+ * A set's Store choice. A set has no owners of its own (its pieces are
+ * owned one by one), so hidden is simply draft. A set sells only while
+ * every piece is on sale, so putting one on sale opens any piece still
+ * hidden at the same moment (a piece already on sale keeps its own
+ * timing, unless it would open later than the set). A piece with no
+ * Embers price refuses the lot: at 0 it would be everybody's.
+ */
+export async function setShopSetStore(
+  slug: string,
+  choice: { mode: "hidden" | "now" | "scheduled"; releaseAt: string },
+): Promise<{ ok: true } | { ok: false; unpriced?: string[] }> {
+  if (!isSupabaseConfigured()) return { ok: false };
+  const releaseAt =
+    choice.mode === "scheduled" && choice.releaseAt
+      ? new Date(choice.releaseAt).toISOString()
+      : null;
+  if (choice.mode === "hidden") {
+    return (await updateSet(slug, { status: "draft", release_at: null }))
+      ? { ok: true }
+      : { ok: false };
+  }
 
-/** Schedules a set's release, or clears it with null for "as soon as live". */
-export function setShopSetRelease(slug: string, releaseAt: string | null) {
-  return updateSet(slug, { release_at: releaseAt });
+  const admin = getSupabaseAdmin();
+  const { data: set, error: setError } = await admin
+    .from("shop_bundles")
+    .select("items")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (setError || !set) return { ok: false };
+  const { data: pieces, error: piecesError } = await admin
+    .from("cosmetics")
+    .select("slug, name, status, in_shop, release_at, cost_embers")
+    .in("slug", set.items ?? []);
+  if (piecesError || !pieces) return { ok: false };
+
+  const unpriced = pieces
+    .filter((piece) => piece.cost_embers <= 0)
+    .map((piece) => piece.name);
+  if (unpriced.length > 0) return { ok: false, unpriced };
+
+  const opensAt = releaseAt ? Date.parse(releaseAt) : -Infinity;
+  const toOpen = pieces
+    .filter(
+      (piece) =>
+        piece.status !== "live" ||
+        piece.in_shop === false ||
+        (piece.release_at !== null &&
+          piece.release_at !== undefined &&
+          Date.parse(piece.release_at) > opensAt),
+    )
+    .map((piece) => piece.slug);
+  if (toOpen.length > 0) {
+    const { error } = await admin
+      .from("cosmetics")
+      .update({ status: "live", in_shop: true, release_at: releaseAt })
+      .in("slug", toOpen);
+    if (error) {
+      console.error("Could not open the set's pieces", error);
+      return { ok: false };
+    }
+  }
+  return (await updateSet(slug, { status: "live", release_at: releaseAt }))
+    ? { ok: true }
+    : { ok: false };
 }

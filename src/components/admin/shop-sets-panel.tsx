@@ -1,18 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
-import { Check, Loader2 } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import {
-  setShopSetReleaseAction,
-  setShopSetStatusAction,
-} from "@/lib/admin/release-actions";
+import { setShopSetStoreAction } from "@/lib/admin/release-actions";
 import { CATALOG_IDLE, type CatalogState } from "@/lib/admin/catalog-schema";
 import type { ShopSetEntry } from "@/lib/admin/shop-sets";
-import { ReleaseBadge, ReleaseForm } from "./release-control";
+import { ReleaseBadge, StoreForm } from "./release-control";
 
 /**
  * The shop's sets (shop_bundles), every one of them, with what each
@@ -34,17 +29,12 @@ export function ShopSetsPanel({
   pieces: Record<string, { name: string; onSale: boolean }>;
   now: number;
 }) {
-  const [statusState, flip] = useActionState<CatalogState, FormData>(
-    setShopSetStatusAction,
+  /* Hidden, on sale now, or on sale from a moment; on sale opens any
+     hidden pieces with it (setShopSetStore). */
+  const [said, store] = useActionState<CatalogState, FormData>(
+    setShopSetStoreAction,
     CATALOG_IDLE,
   );
-  const [releaseState, schedule] = useActionState<CatalogState, FormData>(
-    setShopSetReleaseAction,
-    CATALOG_IDLE,
-  );
-  const said =
-    [statusState, releaseState].find((state) => state.status !== "idle") ??
-    CATALOG_IDLE;
 
   return (
     <Card className="flex flex-col gap-4">
@@ -126,38 +116,24 @@ export function ShopSetsPanel({
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-end gap-1.5">
-                  <ReleaseForm
-                    slug={set.slug}
-                    name={set.name}
-                    releaseAt={set.releaseAt}
-                    action={schedule}
-                  />
-                  <form action={flip}>
-                    <input type="hidden" name="slug" value={set.slug} />
-                    <input
-                      type="hidden"
-                      name="status"
-                      value={set.status === "live" ? "draft" : "live"}
-                    />
-                    <StatusSubmit live={set.status === "live"} />
-                  </form>
-                </div>
+                <StoreForm
+                  slug={set.slug}
+                  name={set.name}
+                  status={set.status}
+                  releaseAt={set.releaseAt}
+                  now={now}
+                  action={store}
+                  note={
+                    waiting.length > 0
+                      ? "Saving opens its hidden pieces at the same time."
+                      : undefined
+                  }
+                />
               </li>
             );
           })}
         </ul>
       )}
     </Card>
-  );
-}
-
-function StatusSubmit({ live }: { live: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" variant="secondary" size="sm" disabled={pending}>
-      {pending && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
-      {pending ? "Saving…" : live ? "Set to draft" : "Set live"}
-    </Button>
   );
 }
