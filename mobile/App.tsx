@@ -97,6 +97,7 @@ import { preloadWelcomeWall } from "./src/welcome-wall";
 import { onSignedOut, storedAccessToken } from "./src/api";
 import { startProSync } from "./src/pro";
 import { startCosmeticSync } from "./src/cosmetic-iap";
+import { startOtaUpdates } from "./src/ota";
 import { ProMark } from "./src/pro-mark";
 import { firstBootError } from "./src/boot-errors";
 import { colors } from "./src/theme";
@@ -996,6 +997,14 @@ function AppGates() {
   const [gate, setGate] = useState<"checking" | "welcome" | "open">("checking");
   /* The gate as of now, for the link listener below. */
   const gateNow = useRef(gate);
+  /* Over-the-air updates (src/ota.ts, UPDATES.md): checked quietly on
+     launch and on every return to the front, downloaded in the
+     background, applied on the next cold start. Never a reload mid-use;
+     nothing at all in development or Expo Go. Runs before the gate is
+     decided, so a signed-out phone gets fixes too. */
+  useEffect(() => {
+    startOtaUpdates();
+  }, []);
   useEffect(() => {
     gateNow.current = gate;
   }, [gate]);
