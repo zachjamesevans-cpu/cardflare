@@ -123,7 +123,7 @@ describe("the catalogue switch", () => {
 
   const lava = read("supabase/migrations/20261206090000_lava_cracks_art.sql");
 
-  const gems = read("supabase/migrations/20261216090000_five_mana_gems.sql");
+  const gems = read("supabase/migrations/20261216110000_five_mana_gems.sql");
   const GEMS = [
     "border-white-pearl",
     "border-sapphire",
