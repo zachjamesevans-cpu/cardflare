@@ -13,7 +13,6 @@ import { PEOPLE } from "./demo-people";
 import {
   bundleMoneyFor,
   bundlePriceFor,
-  pricePoint,
   type PricePoint,
   type Rarity,
   type ShopKind,
@@ -37,9 +36,10 @@ import { shippedRingArt } from "../wrap-rings";
  * - you OWN everything except the Fire & Ice pieces, so the Buy flow
  *   can be shown. Buying works and deducts here; wearing works and is
  *   laid over your real profile by demo-server.ts (`wornHere`);
- * - every cosmetic and set also has its money price, as the money
- *   migration sets them (20261203150000_money_prices.sql), and buying
- *   outright succeeds on the spot: demo never opens StoreKit.
+ * - each set has its money price and its own App Store product, as
+ *   20261216090000_set_products.sql gives them, and buying it outright
+ *   succeeds on the spot: demo never opens StoreKit. A single piece is
+ *   Embers only, as on the real shop.
  */
 
 type Row = [slug: string, kind: ShopKind, name: string, price: number, rarity: Rarity, description: string];
@@ -137,21 +137,6 @@ const FLOOR: Row[] = [
   ["badge-500-trades", "badge", "500 Trades", 210, "legendary", "Five hundred confirmed."],
 ];
 
-/** Money prices by kind, in cents, as the money migration sets them. */
-const KIND_CENTS: Record<ShopKind, number> = {
-  ring: 499,
-  scene: 499,
-  aura: 299,
-  border: 299,
-  background: 299,
-  pattern: 199,
-  animation: 199,
-  nameplate: 199,
-  title: 99,
-  badge: 99,
-};
-const CENTS_OVERRIDE: Record<string, number> = { "border-holographic-chrome": 499 };
-const centsOf = (slug: string, kind: ShopKind) => CENTS_OVERRIDE[slug] ?? KIND_CENTS[kind];
 
 const BUNDLES = [
   {
@@ -161,6 +146,7 @@ const BUNDLES = [
     items: ["ring-inferno", "border-lava-cracks", "scene-falling-embers"],
     price: 450,
     priceCents: 999,
+    appleProductId: "gg.cardflare.app.set.inferno",
   },
   {
     slug: "frost-set",
@@ -169,6 +155,7 @@ const BUNDLES = [
     items: ["ring-frozen", "border-ice", "scene-snow"],
     price: 450,
     priceCents: 999,
+    appleProductId: "gg.cardflare.app.set.frost",
   },
 ];
 
@@ -226,7 +213,7 @@ function itemOf(row: Row, index: number, worn: Record<string, string | null>): S
     dropSlug: IN_DROP.has(slug) ? DROP : null,
     sortOrder: index,
     requiresEarned: null,
-    money: pricePoint(centsOf(slug, kind)),
+    money: null,
     /* Inferno and Frozen are drawings, as the wrap-rings migration
        makes them; the rest are catalogue art drawn by slug. */
     art: shippedRingArt(slug),
@@ -316,7 +303,7 @@ export function demoShopFront(
 export function demoShelf(slug: string): { price: number; money: PricePoint | null } | null {
   const row = ROW_BY_SLUG.get(slug);
   if (!row || !ON_SALE.has(slug)) return null;
-  return { price: row[3], money: pricePoint(centsOf(slug, row[1])) };
+  return { price: row[3], money: null };
 }
 
 /** The six on sale, for a wardrobe read that is missing any of them. */
@@ -384,15 +371,14 @@ export function demoGiftsSeen(): void {
 }
 
 /**
- * A cosmetic or set bought outright in demo: instant, no StoreKit, no
+ * A set bought outright in demo: instant, no StoreKit, no
  * Embers spent. Answers the slugs handed over, as the server does.
  */
 export function demoBuyWithMoney(target: { slug?: string; bundle?: string }): string[] | null {
   if (target.bundle) {
     const bundle = BUNDLES.find((entry) => entry.slug === target.bundle);
     if (!bundle) return null;
-    /* As the server: a set you own any of is not sold whole for money
-       ("Get the rest" sells its pieces one by one). */
+    /* As the server: a set you own any of is not sold for money. */
     if (bundle.items.some((piece) => owns(piece))) {
       return bundle.items.every((piece) => owns(piece)) ? [] : null;
     }
@@ -400,11 +386,8 @@ export function demoBuyWithMoney(target: { slug?: string; bundle?: string }): st
     for (const piece of handed) bought.add(piece);
     return handed;
   }
-  const slug = target.slug ?? "";
-  if (!ROW_BY_SLUG.has(slug)) return null;
-  if (owns(slug)) return [];
-  bought.add(slug);
-  return [slug];
+  /* A single piece is Embers only. */
+  return null;
 }
 
 /* --- Packs: sealed ones to tear open, as many as you like ---------- */

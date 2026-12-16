@@ -8,18 +8,21 @@ import { confirmAppleCosmetic } from "@/lib/shop/cosmetic-purchases";
 export const dynamic = "force-dynamic";
 
 /**
- * The app finished a StoreKit purchase of a price point for a cosmetic
- * or a bundle. A POKE: the server asks Apple what was paid before
- * handing anything over (src/lib/shop/cosmetic-purchases.ts).
+ * The app finished (or restored) a StoreKit purchase. A POKE: the
+ * server asks Apple what was bought and paid before handing anything
+ * over (src/lib/shop/cosmetic-purchases.ts). A set's own product needs
+ * no target (Restore sends none); a legacy price point names one.
  */
 const slug = z.string().min(1).max(80);
 /* StoreKit's environment ("Production", "Sandbox", "Xcode"): a hint for
    which of Apple's hosts to ask first, never a reason to believe more.
    Older builds do not send it. */
 const environment = z.string().max(32).optional();
+const transactionId = z.string().min(1).max(64);
 const schema = z.union([
-  z.object({ transactionId: z.string().min(1).max(64), slug, environment }),
-  z.object({ transactionId: z.string().min(1).max(64), bundle: slug, environment }),
+  z.object({ transactionId, slug, environment }),
+  z.object({ transactionId, bundle: slug, environment }),
+  z.object({ transactionId, environment }),
 ]);
 
 export async function POST(request: Request): Promise<Response> {
@@ -28,7 +31,12 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = schema.safeParse(await readJsonPayload(request));
   if (!parsed.success) return badRequest("Could not read the purchase");
   const { transactionId, environment: hint, ...rest } = parsed.data;
-  const target = "slug" in rest ? { slug: rest.slug } : { bundle: rest.bundle };
+  const target =
+    "slug" in rest
+      ? { slug: rest.slug }
+      : "bundle" in rest
+        ? { bundle: rest.bundle }
+        : null;
   const outcome = await confirmAppleCosmetic(
     player.playerId,
     transactionId,

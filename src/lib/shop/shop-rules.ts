@@ -151,6 +151,41 @@ export function bundlePriceFor(
   };
 }
 
+/**
+ * Has its release moment come (2026-12-16)? A cosmetic or a set can be
+ * set live ahead of time with `release_at`; null means "as soon as it
+ * is live". An unreadable moment counts as not yet, so a typo in the
+ * console can never open the shop early.
+ */
+export function releasedBy(
+  releaseAt: string | null | undefined,
+  now: number | Date = Date.now(),
+): boolean {
+  if (!releaseAt) return true;
+  const at = Date.parse(releaseAt);
+  if (Number.isNaN(at)) return false;
+  return at <= (typeof now === "number" ? now : now.getTime());
+}
+
+/**
+ * On sale now: live, switched on in the shop (in_shop, absent on a set
+ * and before its migration, which reads as on) and released. Price is
+ * the caller's to ask: a free cosmetic is everybody's, not for sale.
+ * Owners keep what they own whatever this says.
+ */
+export function onSaleNow(
+  row: {
+    status: string;
+    in_shop?: boolean | null;
+    release_at?: string | null;
+  },
+  now: number | Date = Date.now(),
+): boolean {
+  return (
+    row.status === "live" && row.in_shop !== false && releasedBy(row.release_at, now)
+  );
+}
+
 /** "-15%" from what it costs and what it would cost apart. */
 export function savingLabel(price: number, fullPrice: number): string | null {
   if (fullPrice <= 0 || price >= fullPrice) return null;
@@ -175,25 +210,43 @@ export function endsInLabel(endsAt: string | null, now = Date.now()): string | n
 /* ---------------------------------------------------------------- */
 
 /**
- * Every cosmetic and bundle can be bought with Embers OR with money.
- * Embers are never sold: they are earned trading and spent here, so
- * there is one meaning of the word. The founder: "let people buy any
- * cosmetic with embers, but if they want to buy them outright with
- * money they can... so we don't have people buying embers and getting
- * confused about earned embers".
+ * Embers buy anything; money buys SETS (2026-12-16). Embers are never
+ * sold: they are earned trading and spent here, so there is one meaning
+ * of the word. The founder (2026-12-03): "let people buy any cosmetic
+ * with embers, but if they want to buy them outright with money they
+ * can... so we don't have people buying embers and getting confused
+ * about earned embers".
  *
- * Money prices sit on a few price points. In the app each point is ONE
- * consumable product in App Store Connect, shared by every cosmetic at
- * that price: the app says which cosmetic it is buying, the server
- * checks the transaction with Apple and hands over that cosmetic. A new
- * cosmetic needs no App Store Connect change. On the website Stripe
- * charges the same price directly.
+ * Apple turned the first submission back (2026-12-16) because its
+ * reviewer could not find six shared "price point" products, and the
+ * founder: "it didn't feel super premium to click on the iap and it
+ * said something like '.99 purchase'". So each set is now its own
+ * product in App Store Connect, named for the set ("Inferno Set"), a
+ * non-consumable Apple remembers for good, which makes Restore work. A
+ * single piece is Embers only. A set is sold for money only once it has
+ * its own product (`appleProductId` on shop_bundles), on both platforms
+ * alike; Stripe charges the same price on the website.
+ *
+ * The six price-point products stay readable below for the TestFlight
+ * purchases made with them before this; nothing sells through them now.
  */
 export interface PricePoint {
   cents: number;
   label: string;
-  /** The consumable product in App Store Connect. */
+  /** The product in App Store Connect: the set's own, for a set. */
   appleProductId: string;
+}
+
+/** Every set's own product id starts with this. */
+export const SET_PRODUCT_PREFIX = "gg.cardflare.app.set.";
+
+/** Whether a product id is one set's own non-consumable. */
+export function isSetProduct(productId: string | null | undefined): boolean {
+  return (
+    typeof productId === "string" &&
+    productId.startsWith(SET_PRODUCT_PREFIX) &&
+    /^[a-z0-9.]+$/.test(productId.slice(SET_PRODUCT_PREFIX.length))
+  );
 }
 
 export const PRICE_POINTS: PricePoint[] = [
@@ -222,20 +275,24 @@ export function snapToPricePoint(cents: number): PricePoint {
 }
 
 /**
- * What a bundle costs in money for you: its own price while you own
- * none of it, and nothing otherwise. Apple sells only the price points,
- * so a part-owned set cannot be discounted in money the way it is in
- * Embers; the founder (2026-12-02): it offers "Get the rest" instead,
- * each missing piece at its own money price (restOfSet). Null when you
- * own any piece, so a stale screen cannot sell a whole set twice over.
+ * What a set costs in money for you: its own price, on its own App
+ * Store product, while you own none of it; null otherwise. Null too
+ * for a set with no product yet: money buys only what Apple can name.
+ * Owning any piece makes it Embers only (the Embers price already
+ * drops by what you own), so a stale screen cannot sell a set twice.
  */
 export function bundleMoneyFor(
-  bundle: { priceCents: number | null; items: string[] },
+  bundle: {
+    priceCents: number | null;
+    items: string[];
+    appleProductId?: string | null;
+  },
   owns: (slug: string) => boolean,
 ): PricePoint | null {
-  if (!bundle.priceCents) return null;
+  if (!bundle.priceCents || !isSetProduct(bundle.appleProductId)) return null;
   if (bundle.items.some((slug) => owns(slug))) return null;
-  return pricePoint(bundle.priceCents);
+  const point = pricePoint(bundle.priceCents);
+  return point ? { ...point, appleProductId: bundle.appleProductId as string } : null;
 }
 
 /**
@@ -295,6 +352,20 @@ export function embersLabel(price: number): string {
 }
 
 export const OR = "or";
+
+/* Every set on sale outside the drop, in its own row (2026-12-16). */
+export const SETS = "Sets";
+
+/* Restore (2026-12-16): sets bought on the App Store, handed back. */
+export const RESTORE_PURCHASES = "Restore purchases";
+export const RESTORE_NOTE =
+  "Sets you bought on the App Store come back to this account.";
+export const RESTORE_NONE = "Nothing to restore.";
+
+/** "Restored 2 sets." */
+export function restoredLine(count: number): string {
+  return count === 1 ? "Restored 1 set." : `Restored ${count} sets.`;
+}
 
 /** A part-owned set's money half: each missing piece on its own. */
 export const GET_THE_REST = "Get the rest";

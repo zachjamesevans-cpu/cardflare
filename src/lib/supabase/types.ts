@@ -1536,6 +1536,8 @@ export type CosmeticRow = {
   price_cents?: number | null;
   /** Whether the shop sells it (20261203170000). Off keeps it for owners. */
   in_shop?: boolean;
+  /** When it opens in the shop, or null for "as soon as live" (20261216100000). */
+  release_at?: string | null;
 };
 
 /**
@@ -1766,6 +1768,10 @@ export type ShopBundleRow = {
   created_at: string;
   /** Its money price in US cents, or null. */
   price_cents?: number | null;
+  /** Its own non-consumable in App Store Connect; money only with one. */
+  apple_product_id?: string | null;
+  /** When it opens in the shop, or null for "as soon as live" (20261216100000). */
+  release_at?: string | null;
 };
 
 export type PlayerWishlistRow = {
