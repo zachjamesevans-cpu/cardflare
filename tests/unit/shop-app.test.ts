@@ -190,7 +190,7 @@ describe("demo mode's shop", async () => {
       slug: string;
       owned: boolean;
       items: string[];
-      money: { cents: number } | null;
+      money: { cents: number; appleProductId: string } | null;
     }[];
     gifts: unknown[];
   };
@@ -286,50 +286,57 @@ describe("demo mode's shop", async () => {
     expect(Array.isArray(bought.packs)).toBe(true);
   });
 
-  it("prices everything in money too, as the migration does", () => {
+  it("sells sets for money on their own products, and single pieces for Embers only", () => {
     const shop = front() as Front & { emberPacks?: unknown };
     expect(shop.emberPacks).toBeUndefined();
-    const cents = (slug: string) =>
-      shop.items.find((item) => item.slug === slug)?.money?.cents;
-    expect(cents("ring-inferno")).toBe(499);
-    expect(cents("scene-snow")).toBe(499);
-    expect(cents("border-ice")).toBe(299);
-    for (const item of shop.items) expect(item.money, item.slug).not.toBeNull();
+    for (const item of shop.items) expect(item.money, item.slug).toBeNull();
+    for (const bundle of shop.bundles) {
+      if (!bundle.money) continue;
+      expect(bundle.money.cents).toBe(999);
+      expect(bundle.money.appleProductId).toMatch(/^gg\.cardflare\.app\.set\./);
+    }
   });
 
-  it("buys outright on the spot, without StoreKit or Embers", () => {
+  it("buys a set outright on the spot, without StoreKit or Embers", () => {
     const before = front().balance;
-    /* Earlier tests (and a random pack) own some of the drop by now. */
-    const pick = front().items.find((item) => !item.owned);
-    expect(pick).toBeTruthy();
-    const answer = demoAnswer("POST", "/api/v1/shop/apple", {
-      transactionId: `demo:${pick!.money!.appleProductId}`,
-      slug: pick!.slug,
-    })?.value as { ok: boolean; slugs: string[] };
-    expect(answer).toMatchObject({ ok: true, slugs: [pick!.slug] });
-    expect(front().items.find((item) => item.slug === pick!.slug)?.owned).toBe(true);
-    /* Frost is owned in part by now (Ice, bought above): its whole-set
-       money price is gone and the set is refused for money, as the
-       server refuses it ("Get the rest" sells the pieces instead). */
-    const frost = () => front().bundles.find((bundle) => bundle.slug === "frost-set")!;
-    expect(frost().owned).toBe(false);
-    expect(frost().money).toBeNull();
-    const set = demoAnswer("POST", "/api/v1/shop/apple", {
-      transactionId: "demo:gg.cardflare.app.cosmetic.999",
-      bundle: "frost-set",
-    })?.value as { ok: boolean; slugs?: string[] };
-    expect(set.ok).toBe(false);
-    /* Each missing piece, bought on its own, finishes the set. */
-    for (const slug of frost().items) {
-      const piece = front().items.find((item) => item.slug === slug)!;
-      if (piece.owned) continue;
-      const answer = demoAnswer("POST", "/api/v1/shop/apple", {
-        transactionId: `demo:${piece.money!.appleProductId}`,
-        slug,
-      })?.value as { ok: boolean; slugs: string[] };
-      expect(answer).toMatchObject({ ok: true, slugs: [slug] });
+    /* A single piece is never sold for money. */
+    const piece = front().items.find((item) => !item.owned);
+    if (piece) {
+      const refused = demoAnswer("POST", "/api/v1/shop/apple", {
+        transactionId: "demo:gg.cardflare.app.cosmetic.299",
+        slug: piece.slug,
+      })?.value as { ok: boolean };
+      expect(refused.ok).toBe(false);
     }
-    expect(frost().owned).toBe(true);
+    /* A set none of which is owned yet: bought whole. */
+    const whole = front().bundles.find((bundle) => bundle.money !== null);
+    if (whole) {
+      const answer = demoAnswer("POST", "/api/v1/shop/apple", {
+        transactionId: `demo:${whole.money!.appleProductId}`,
+        bundle: whole.slug,
+      })?.value as { ok: boolean; slugs: string[] };
+      expect(answer.ok).toBe(true);
+      expect([...answer.slugs].sort()).toEqual([...whole.items].sort());
+      expect(front().bundles.find((bundle) => bundle.slug === whole.slug)?.owned).toBe(
+        true,
+      );
+    }
+    /* A set owned in part is refused for money, as the server refuses it. */
+    const part = front().bundles.find(
+      (bundle) =>
+        !bundle.owned &&
+        bundle.items.some(
+          (slug) => front().items.find((item) => item.slug === slug)?.owned,
+        ),
+    );
+    if (part) {
+      expect(part.money).toBeNull();
+      const set = demoAnswer("POST", "/api/v1/shop/apple", {
+        transactionId: "demo:gg.cardflare.app.set.frost",
+        bundle: part.slug,
+      })?.value as { ok: boolean };
+      expect(set.ok).toBe(false);
+    }
     expect(front().balance).toBe(before);
     const iap = read("mobile/src/cosmetic-iap.ts");
     const buy = iap.slice(iap.indexOf("export async function buyWithMoney"));

@@ -24,6 +24,7 @@ import {
   KIND_LABEL,
   NOTHING_HERE,
   OWNED,
+  SETS,
   restOfSet,
   SHOP_KINDS,
   SHUFFLE,
@@ -159,6 +160,55 @@ export function ShopFloor({
     });
   };
 
+  /* One set's tile, in the drop and in Sets alike. */
+  const setTile = (bundle: ShopBundle) => (
+    <li key={bundle.slug} className="shrink-0 snap-start">
+      <button
+        type="button"
+        onClick={() => setOpen({ type: "bundle", slug: bundle.slug })}
+        className="group flex w-72 cursor-pointer flex-col overflow-hidden rounded-[var(--radius-card)] border border-gold/45 bg-surface text-left shadow-[0_0_32px_-12px_var(--color-gold)] transition-colors hover:border-gold/70 sm:w-80"
+      >
+        <LookPreview
+          owner={bare(owner)}
+          look={onlyThese(piecesOf(bundle))}
+          art={art}
+          compact
+          className="h-44 rounded-none border-0 border-b border-border"
+        />
+        <span className="flex flex-col gap-1 px-3 py-2.5">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-semibold text-text-primary">
+              {bundle.name}
+            </span>
+          </span>
+          {bundle.owned ? (
+            <span className="text-xs font-semibold text-text-secondary">{OWNED}</span>
+          ) : (
+            <span className="flex flex-wrap items-center gap-x-2">
+              <Price
+                price={bundle.price}
+                fullPrice={bundle.fullPrice}
+                money={bundle.money}
+                className="text-sm"
+              />
+              {/* Owned in part: no set price in money, the
+                  rest piece by piece (restOfSet). */}
+              {restOfSet(itemsOf(bundle)) && (
+                <span className="text-xs font-semibold text-text-secondary">
+                  {GET_THE_REST}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+  /* Every set on sale outside the drop (2026-12-16): never hidden for
+     want of a drop, and where a set released later lands. The app's
+     twin is SetsRow in mobile/src/screens/shop.tsx. */
+  const otherSets = bundles.filter((bundle) => !drop?.bundles.includes(bundle.slug));
+
   const openItem = open?.type === "item" ? (bySlug.get(open.slug) ?? null) : null;
   const openBundle =
     open?.type === "bundle"
@@ -225,51 +275,7 @@ export function ShopFloor({
           </div>
 
           <ul className="flex snap-x [scrollbar-width:thin] gap-3 overflow-x-auto pb-2">
-            {dropBundles.map((bundle) => (
-              <li key={bundle.slug} className="shrink-0 snap-start">
-                <button
-                  type="button"
-                  onClick={() => setOpen({ type: "bundle", slug: bundle.slug })}
-                  className="group flex w-72 cursor-pointer flex-col overflow-hidden rounded-[var(--radius-card)] border border-gold/45 bg-surface text-left shadow-[0_0_32px_-12px_var(--color-gold)] transition-colors hover:border-gold/70 sm:w-80"
-                >
-                  <LookPreview
-                    owner={bare(owner)}
-                    look={onlyThese(piecesOf(bundle))}
-                    art={art}
-                    compact
-                    className="h-44 rounded-none border-0 border-b border-border"
-                  />
-                  <span className="flex flex-col gap-1 px-3 py-2.5">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate font-semibold text-text-primary">
-                        {bundle.name}
-                      </span>
-                    </span>
-                    {bundle.owned ? (
-                      <span className="text-xs font-semibold text-text-secondary">
-                        {OWNED}
-                      </span>
-                    ) : (
-                      <span className="flex flex-wrap items-center gap-x-2">
-                        <Price
-                          price={bundle.price}
-                          fullPrice={bundle.fullPrice}
-                          money={bundle.money}
-                          className="text-sm"
-                        />
-                        {/* Owned in part: no set price in money, the
-                            rest piece by piece (restOfSet). */}
-                        {restOfSet(itemsOf(bundle)) && (
-                          <span className="text-xs font-semibold text-text-secondary">
-                            {GET_THE_REST}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            ))}
+            {dropBundles.map(setTile)}
             {dropItems.map((item) => (
               <li key={item.slug} className="shrink-0 snap-start">
                 <ItemTile
@@ -382,6 +388,18 @@ export function ShopFloor({
           </ul>
         )}
       </section>
+
+      {/* Sets on sale outside the drop. */}
+      {otherSets.length > 0 && (
+        <section aria-labelledby="shop-sets" className="flex flex-col gap-4">
+          <h2 id="shop-sets" className="text-xl font-bold text-text-primary">
+            {SETS}
+          </h2>
+          <ul className="flex snap-x [scrollbar-width:thin] gap-3 overflow-x-auto pb-2">
+            {otherSets.map(setTile)}
+          </ul>
+        </section>
+      )}
 
       <ItemSheet
         item={openItem}

@@ -9,19 +9,21 @@ import {
 import { createCosmeticCheckoutSession } from "@/lib/billing/stripe";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { shopFront } from "./shop";
-import { pricePointByProduct } from "./shop-rules";
+import { isSetProduct, pricePointByProduct } from "./shop-rules";
 
 /**
  * Cosmetics bought with money (2026-12-03): StoreKit in the app, Stripe
  * on the website. Embers are never sold; this is the other way to pay.
  *
- * In the app each price point is ONE consumable product shared by every
- * cosmetic at that price, so the app tells us WHAT it bought and Apple
- * tells us WHAT WAS PAID. The server believes only Apple about the
- * payment (the transaction is looked up on Apple's own server), and
- * hands over the item only if what was paid is that item's price for
- * this player right now. Each transaction grants once: provider_ref is
- * unique on cosmetic_purchases.
+ * In the app each set is its own non-consumable product (2026-12-16,
+ * shop-rules.ts), so Apple's transaction says WHAT was bought as well as
+ * that it was paid: the set is looked up by its product id, and nothing
+ * the phone says about it is needed. The six shared price-point
+ * consumables from before still settle the TestFlight purchases made
+ * with them, from the target the phone names. The server believes only
+ * Apple about the payment (the transaction is looked up on Apple's own
+ * server). Each transaction grants once: provider_ref is unique on
+ * cosmetic_purchases.
  */
 
 export type Target = { slug: string } | { bundle: string };
@@ -85,6 +87,10 @@ async function grant(entry: {
   /** Stripe charged the price shown at checkout: a later price change
       must not leave a paid buyer empty-handed. */
   paidWasQuoted?: boolean;
+  /** A set's own App Store product: Apple sold exactly this, so what it
+      holds is handed over whatever the shop shows today (Restore of a
+      set since taken off sale included). */
+  fixed?: { slugs: string[] };
 }): Promise<GrantOutcome> {
   if (!isSupabaseConfigured()) return { kind: "failed" };
   const admin = getSupabaseAdmin();
@@ -102,14 +108,12 @@ async function grant(entry: {
       : { kind: "failed" };
   }
 
-  const price = await priceFor(
-    entry.playerId,
-    entry.target,
-    entry.paidWasQuoted === true,
-  );
+  const price = entry.fixed
+    ? { slugs: await notYetOwned(entry.playerId, entry.fixed.slugs), cents: 0 }
+    : await priceFor(entry.playerId, entry.target, entry.paidWasQuoted === true);
   if (!price) return { kind: "not-for-sale" };
   if (price.slugs.length === 0) return { kind: "owned" };
-  if (!entry.paidWasQuoted && entry.paidCents < price.cents) {
+  if (!entry.fixed && !entry.paidWasQuoted && entry.paidCents < price.cents) {
     return { kind: "wrong-price" };
   }
 
@@ -141,17 +145,44 @@ async function grant(entry: {
   return { kind: "granted", slugs: price.slugs };
 }
 
+/** The slugs of `slugs` this player does not own yet. */
+async function notYetOwned(playerId: string, slugs: string[]): Promise<string[]> {
+  if (slugs.length === 0) return [];
+  const { data, error } = await getSupabaseAdmin()
+    .from("player_cosmetics")
+    .select("cosmetic_slug")
+    .eq("player_id", playerId)
+    .in("cosmetic_slug", slugs);
+  if (error) throw error;
+  const owned = new Set((data ?? []).map((row) => row.cosmetic_slug));
+  return slugs.filter((slug) => !owned.has(slug));
+}
+
+/** The set sold as this App Store product, any status, or null. */
+async function setForProduct(
+  productId: string,
+): Promise<{ slug: string; items: string[]; price_cents?: number | null } | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("shop_bundles")
+    .select("slug, items, price_cents")
+    .eq("apple_product_id", productId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
+}
+
 export type AppleCosmeticOutcome =
   GrantOutcome | { kind: "not-configured" } | { kind: "invalid" };
 
 /**
- * The app finished a StoreKit purchase of a price point for a cosmetic
- * or a bundle. Ask Apple what was paid, then hand over the item.
+ * The app finished (or restored) a StoreKit purchase. Ask Apple what
+ * was bought and paid, then hand it over. A set's own product needs no
+ * `target`; a legacy price point needs the one the phone names.
  */
 export async function confirmAppleCosmetic(
   playerId: string,
   transactionId: string,
-  target: Target,
+  target: Target | null,
   /** StoreKit's word on where the transaction lives: which host first. */
   prefer: AppleEnvironment | null = null,
 ): Promise<AppleCosmeticOutcome> {
@@ -161,8 +192,6 @@ export async function confirmAppleCosmetic(
     return { kind: lookup.outcome === "error" ? "failed" : "invalid" };
   }
   const { transaction, environment } = lookup;
-  const point = pricePointByProduct(transaction.productId);
-  if (!point) return { kind: "invalid" };
   if (transaction.bundleId && transaction.bundleId !== APPLE_BUNDLE_ID) {
     return { kind: "invalid" };
   }
@@ -174,6 +203,34 @@ export async function confirmAppleCosmetic(
   if (environment === "sandbox" && !sandboxMayEntitle(playerId)) {
     return { kind: "invalid" };
   }
+
+  if (isSetProduct(transaction.productId)) {
+    let set: Awaited<ReturnType<typeof setForProduct>>;
+    try {
+      set = await setForProduct(transaction.productId);
+    } catch (error) {
+      console.error("Could not look up the set for an App Store product", error);
+      return { kind: "failed" };
+    }
+    if (!set) return { kind: "not-for-sale" };
+    return grant({
+      playerId,
+      provider: "apple",
+      providerRef: transaction.transactionId,
+      target: { bundle: set.slug },
+      /* For the record: the set's US price, as Stripe's rows carry. */
+      paidCents: set.price_cents ?? 0,
+      currency: transaction.currency,
+      environment,
+      fixed: { slugs: set.items },
+    }).catch((error: unknown) => {
+      console.error("Could not hand over a bought set", error);
+      return { kind: "failed" } as const;
+    });
+  }
+
+  const point = pricePointByProduct(transaction.productId);
+  if (!point || !target) return { kind: "invalid" };
   return grant({
     playerId,
     provider: "apple",

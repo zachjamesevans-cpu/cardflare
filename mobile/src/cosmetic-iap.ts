@@ -3,13 +3,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ApiError, confirmAppleCosmetic, type CosmeticTarget } from "./api";
 import { cachedPlayerId } from "./cache";
 import { demoOn } from "./demo/demo-mode";
-import { PRICE_POINTS, type PricePoint } from "./shop-rules";
+import { isSetProduct, PRICE_POINTS, type PricePoint } from "./shop-rules";
 
 /**
- * Cosmetics bought with money, through StoreKit (2026-12-03). Embers
- * are never sold: every cosmetic and bundle can be bought with Embers
- * OR outright, and "outright" is one of six consumables in App Store
- * Connect (PRICE_POINTS), each shared by every cosmetic at that price.
+ * Sets bought with money, through StoreKit. Embers are never sold.
+ * Since 2026-12-16 each set is its own NON-CONSUMABLE product in App
+ * Store Connect, named for the set (shop-rules.ts isSetProduct): Apple
+ * remembers it for good, so Restore hands it back, and the transaction
+ * itself says which set it was. The six shared price-point consumables
+ * from 2026-12-03 (PRICE_POINTS) are still settled here for the
+ * TestFlight purchases made with them; nothing new sells through them.
  *
  * The same shape as pro.ts, on purpose. The phone never decides
  * anything: a purchase is a POKE that hands the server Apple's
@@ -37,6 +40,7 @@ import { PRICE_POINTS, type PricePoint } from "./shop-rules";
 type Iap = typeof import("expo-iap");
 type Purchase = Awaited<ReturnType<Iap["getAvailablePurchases"]>>[number];
 
+/** The legacy price-point consumables. */
 export const COSMETIC_PRODUCT_IDS = PRICE_POINTS.map((point) => point.appleProductId);
 
 /* ---------------------------------------------------------------- */
@@ -179,16 +183,21 @@ async function store(): Promise<Iap | null> {
  * back to each point's own label for any the store did not answer.
  * Demo mode, and a phone with no store, get the labels.
  */
-export async function priceLabels(): Promise<Record<string, string>> {
+export async function priceLabels(
+  /** The sets' own products on the shop floor right now. */
+  setProducts: readonly string[] = [],
+): Promise<Record<string, string>> {
   const labels: Record<string, string> = Object.fromEntries(
     PRICE_POINTS.map((point) => [point.appleProductId, point.label]),
   );
+  const skus = setProducts.filter(isSetProduct);
+  if (skus.length === 0) return labels;
   const iap = await store();
   if (!iap) return labels;
   try {
-    const products = await iap.fetchProducts({ skus: COSMETIC_PRODUCT_IDS, type: "in-app" });
+    const products = await iap.fetchProducts({ skus, type: "in-app" });
     for (const product of products ?? []) {
-      if (COSMETIC_PRODUCT_IDS.includes(product.id) && product.displayPrice) {
+      if (skus.includes(product.id) && product.displayPrice) {
         labels[product.id] = product.displayPrice;
       }
     }
@@ -240,7 +249,12 @@ export const EARLIER_GRACE_MS = 8 * 1000;
 let buying = false;
 
 function isCosmetic(purchase: { productId: string }): boolean {
-  return COSMETIC_PRODUCT_IDS.includes(purchase.productId);
+  return COSMETIC_PRODUCT_IDS.includes(purchase.productId) || isSetProduct(purchase.productId);
+}
+
+/* A set is a non-consumable: finished like one, so Apple keeps it. */
+function consumable(purchase: { productId: string }): boolean {
+  return !isSetProduct(purchase.productId);
 }
 
 function isPending(purchase: Purchase): boolean {
@@ -279,12 +293,12 @@ export async function confirmThenFinish(
     slugs = result.slugs ?? [];
   } catch (caught) {
     if (caught instanceof ApiError && caught.status === 400) {
-      await iap.finishTransaction({ purchase, isConsumable: true });
+      await iap.finishTransaction({ purchase, isConsumable: consumable(purchase) });
       return { kind: "refused" };
     }
     throw caught;
   }
-  await iap.finishTransaction({ purchase, isConsumable: true });
+  await iap.finishTransaction({ purchase, isConsumable: consumable(purchase) });
   return { kind: "bought", slugs };
 }
 
@@ -545,6 +559,37 @@ export async function settleOnShopOpen(): Promise<string[] | null> {
   const iap = await store();
   if (!iap) return null;
   return settleWaiting(iap, await cachedPlayerId()).catch(() => null);
+}
+
+/**
+ * Restore purchases (2026-12-16): every set this Apple ID bought, asked
+ * of the server again. Apple keeps a non-consumable for good, so a new
+ * phone, a reinstall or a lost confirm all come back here. The server
+ * checks each with Apple and hands over what this account is owed; a
+ * set bought under another account stays with it. Null: no store.
+ */
+export async function restoreSets(): Promise<{ restored: number; slugs: string[] } | null> {
+  if (demoOn()) return { restored: 0, slugs: [] };
+  const iap = await store();
+  if (!iap) return null;
+  const purchases = (await iap.getAvailablePurchases()) ?? [];
+  let restored = 0;
+  const slugs: string[] = [];
+  for (const purchase of purchases) {
+    if (!isSetProduct(purchase.productId) || isPending(purchase)) continue;
+    const id = purchase.transactionId ?? null;
+    if (!id) continue;
+    try {
+      const result = await confirmAppleCosmetic(id, null, storeEnvironment(purchase));
+      if (!result.ok) continue;
+      restored += 1;
+      slugs.push(...(result.slugs ?? []));
+      await iap.finishTransaction({ purchase, isConsumable: false }).catch(() => {});
+    } catch {
+      /* Another account's set (refused) or the network: left as it is. */
+    }
+  }
+  return { restored, slugs };
 }
 
 let listening = false;
