@@ -39,6 +39,12 @@ const appTsx = readFileSync("mobile/App.tsx", "utf8");
 const otaCode = ota.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
 describe("EAS Update config", () => {
+  it("loads expo-updates lazily, so a binary without it answers off instead of crashing", () => {
+    expect(ota).not.toMatch(/^import .* from "expo-updates";/m);
+    expect(ota).toContain('require("expo-updates")');
+    expect(ota).toContain("} catch {\n      updates = null;");
+  });
+
   it("depends on expo-updates", () => {
     expect(pkg.dependencies["expo-updates"]).toBeTruthy();
   });
@@ -67,7 +73,8 @@ describe("EAS Update config", () => {
 
 describe("mobile/src/ota.ts", () => {
   it("does nothing in development or when updates are disabled", () => {
-    expect(otaCode).toMatch(/!__DEV__\s*&&\s*Updates\.isEnabled/);
+    expect(otaCode).toMatch(/if \(__DEV__\) return false;/);
+    expect(otaCode).toMatch(/Boolean\(Updates\?\.isEnabled\)/);
     expect(otaCode).toMatch(/if \(!otaEnabled\(\)\) return;/);
     expect(otaCode).toMatch(/if \(!otaEnabled\(\) \|\| started\) return;/);
   });
