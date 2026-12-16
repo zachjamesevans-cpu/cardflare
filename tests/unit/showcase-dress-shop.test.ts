@@ -47,9 +47,7 @@ describe("a Dress row's options", () => {
 
   it("come from the customize read, which carries the shelf price and the balance", () => {
     const equips = read("src/lib/players/equips.ts");
-    expect(equips).toContain(
-      "? { price: row.cost_embers, money: pricePoint(row.price_cents) }",
-    );
+    expect(equips).toContain("{ price: row.cost_embers, money: null }");
     expect(equips).toContain(
       "return { sections, equips, customizationAllowed, balance };",
     );
@@ -155,7 +153,8 @@ describe("demo mode's Dress view", async () => {
     for (const item of border.slice(0, 2)) {
       expect(item.owned).toBe(false);
       expect(item.shop?.price).toBe(150);
-      expect(item.shop?.money?.cents).toBe(299);
+      /* A single piece is Embers only (2026-12-16). */
+      expect(item.shop?.money).toBeNull();
     }
     expect(border.find((item) => item.slug === "border-galaxy")?.shop).toBeNull();
     expect(wardrobe().balance).toBe(25_000);
@@ -174,15 +173,11 @@ describe("demo mode's Dress view", async () => {
     expect(after.balance).toBe(25_000 - 150);
   });
 
-  it("buys with money on the spot and unlocks it there", () => {
+  it("never sells a single piece for money", () => {
     const answer = demoAnswer("POST", "/api/v1/shop/apple", {
       transactionId: "demo:gg.cardflare.app.cosmetic.299",
       slug: "border-lava-cracks",
-    })?.value as { ok: boolean; slugs: string[] };
-    expect(answer).toMatchObject({ ok: true, slugs: ["border-lava-cracks"] });
-    expect(
-      wardrobe().sections[0].items.find((item) => item.slug === "border-lava-cracks")
-        ?.owned,
-    ).toBe(true);
+    })?.value as { ok: boolean };
+    expect(answer.ok).toBe(false);
   });
 });

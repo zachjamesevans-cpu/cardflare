@@ -5,7 +5,7 @@ import { ownedCosmetics, ownsCosmetic } from "@/lib/players/cosmetics";
 import { tierAllows } from "@/lib/tiers";
 import { artFilesFor, artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
 import type { CosmeticRow } from "@/lib/supabase/types";
-import { pricePoint, type PricePoint } from "@/lib/shop/shop-rules";
+import type { PricePoint } from "@/lib/shop/shop-rules";
 
 /**
  * Wearing the catalogue: one slot per category.
@@ -379,7 +379,8 @@ export async function customizeSections(playerId: string): Promise<{
         equipped: equips[kind] === row.slug,
         art: artFileOf(row),
         shop: onShelf(row)
-          ? { price: row.cost_embers, money: pricePoint(row.price_cents) }
+          ? /* A single piece is Embers only; money buys sets (shop-rules.ts). */
+            { price: row.cost_embers, money: null }
           : null,
       })),
   })).filter((section) => section.items.length > 0);

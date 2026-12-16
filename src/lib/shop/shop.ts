@@ -12,7 +12,6 @@ import { tierAllows } from "@/lib/tiers";
 import {
   bundleMoneyFor,
   bundlePriceFor,
-  pricePoint,
   SHOP_KINDS,
   type PricePoint,
   type Rarity,
@@ -52,7 +51,7 @@ export interface ShopItem {
   sortOrder: number;
   /** Lifetime-earned Embers needed before it can be bought, or null. */
   requiresEarned: number | null;
-  /** Its money price, or null when it can only be bought with Embers. */
+  /** Always null now: a single piece is Embers only, money buys sets. */
   money: PricePoint | null;
   /**
    * The drawing behind it when it is not CSS art - an SVG ring like
@@ -211,9 +210,8 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
         dropSlug: extra.drop_slug ?? null,
         sortOrder: row.sort_order,
         requiresEarned: row.requires_earned,
-        money: pricePoint(
-          (row as typeof row & { price_cents?: number | null }).price_cents,
-        ),
+        /* A single piece is Embers only; money buys sets (shop-rules.ts). */
+        money: null,
         art: artFileOf(row),
       },
     ];
@@ -251,10 +249,9 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
             owned: priced.left === 0,
             money: bundleMoneyFor(
               {
-                priceCents:
-                  (row as typeof row & { price_cents?: number | null }).price_cents ??
-                  null,
+                priceCents: row.price_cents ?? null,
                 items: row.items,
+                appleProductId: row.apple_product_id ?? null,
               },
               (slug) => bySlug.get(slug)?.owned ?? false,
             ),
