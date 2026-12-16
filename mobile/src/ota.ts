@@ -1,4 +1,3 @@
-import * as Updates from "expo-updates";
 import { AppState } from "react-native";
 
 /**
@@ -17,7 +16,26 @@ import { AppState } from "react-native";
  * time the app comes forward. Does nothing in development (Metro serves the
  * code) or in Expo Go, or when the binary was built without an update URL
  * (`Updates.isEnabled` is false there).
+ *
+ * expo-updates is loaded lazily, as cosmetic-iap.ts loads expo-iap: a
+ * binary built before the native module was added (the dev client, any
+ * older TestFlight build) answers "off" instead of crashing on a
+ * top-level import (2026-12-16, "Cannot find native module
+ * 'ExpoUpdates'" in the simulator).
  */
+type UpdatesModule = typeof import("expo-updates");
+let updates: UpdatesModule | null | undefined;
+function getUpdates(): UpdatesModule | null {
+  if (updates === undefined) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      updates = require("expo-updates") as UpdatesModule;
+    } catch {
+      updates = null;
+    }
+  }
+  return updates;
+}
 
 /** At most one check per this long, however often the app is foregrounded. */
 const MIN_INTERVAL_MS = 30 * 60 * 1000;
@@ -27,13 +45,17 @@ let running = false;
 let started = false;
 
 export function otaEnabled(): boolean {
-  return !__DEV__ && Updates.isEnabled;
+  if (__DEV__) return false;
+  const Updates = getUpdates();
+  return Boolean(Updates?.isEnabled);
 }
 
 /** Ask once; download if there is something newer. Never reloads. */
 export async function checkForOtaUpdate(now: number = Date.now()): Promise<void> {
   if (!otaEnabled()) return;
   if (running || now - lastCheck < MIN_INTERVAL_MS) return;
+  const Updates = getUpdates();
+  if (!Updates) return;
   running = true;
   lastCheck = now;
   try {
