@@ -42,6 +42,7 @@ describe("the shipped-art list", () => {
     expect(hasShippedArt("scene-falling-embers")).toBe(true);
     expect(hasShippedArt("border-ice")).toBe(true);
     expect(hasShippedArt("border-lava-cracks")).toBe(true);
+    expect(hasShippedArt("border-sapphire")).toBe(true);
     expect(hasShippedArt("scene-rain")).toBe(false);
     expect(hasShippedArt("toString")).toBe(false);
     expect(hasShippedArt(null)).toBe(false);
@@ -78,6 +79,11 @@ describe.each([
   ["scene-falling-embers", "xMidYMax slice"],
   ["border-ice", "none"],
   ["border-lava-cracks", "none"],
+  ["border-white-pearl", "none"],
+  ["border-sapphire", "none"],
+  ["border-obsidian", "none"],
+  ["border-ruby", "none"],
+  ["border-emerald", "none"],
 ])("the shipped %s drawing", (slug, fit) => {
   const source = read(`src/cosmetics/${slug}.tsx`);
   const shipped = read(`public/cosmetics/${slug}.svg`);
@@ -117,10 +123,19 @@ describe("the catalogue switch", () => {
 
   const lava = read("supabase/migrations/20261206090000_lava_cracks_art.sql");
 
+  const gems = read("supabase/migrations/20261216110000_five_mana_gems.sql");
+  const GEMS = [
+    "border-white-pearl",
+    "border-sapphire",
+    "border-obsidian",
+    "border-ruby",
+    "border-emerald",
+  ];
+
   it("makes all three drawings, carrying only their own art", () => {
     expect(sql).toContain("art_kind = 'svg'");
     for (const [slug, path] of Object.entries(SHIPPED_ART)) {
-      if (slug === "border-lava-cracks") continue;
+      if (slug === "border-lava-cracks" || GEMS.includes(slug)) continue;
       expect(sql).toContain(`when '${slug}' then '${path}'`);
     }
     expect(sql).toContain("rive_path = null");
@@ -136,6 +151,27 @@ describe("the catalogue switch", () => {
     expect(lava).toContain("rive_path = null");
     expect(lava).toContain("html_path = null");
     expect(lava).toContain("where slug = 'border-lava-cracks';");
+  });
+
+  it("makes the Five Mana Gems drawings, each in one statement, still drafts", () => {
+    for (const slug of GEMS) {
+      const statement = gems.slice(
+        gems.lastIndexOf(
+          "update public.cosmetics",
+          gems.indexOf(`where slug = '${slug}';`),
+        ),
+        gems.indexOf(`where slug = '${slug}';`),
+      );
+      expect(statement).toContain(
+        `set art_kind = 'svg', svg_path = '${SHIPPED_ART[slug]}', rive_path = null,`,
+      );
+      expect(statement).toContain("html_path = null, rarity = 'epic'");
+    }
+    /* A pilot: nothing goes live from here. */
+    expect(gems).not.toMatch(/status\s*=\s*'live'/);
+    expect(gems).toContain(`array[${GEMS.map((slug) => `'${slug}'`).join(", ")}]`);
+    expect(gems).toContain("'draft'");
+    expect(gems).toContain("on conflict (slug) do nothing;");
   });
 });
 
