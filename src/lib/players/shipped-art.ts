@@ -32,6 +32,12 @@ export const SHIPPED_ART: Record<string, string> = {
   "scene-falling-embers": "/cosmetics/scene-falling-embers.svg",
   "border-ice": "/cosmetics/border-ice.svg",
   "border-lava-cracks": "/cosmetics/border-lava-cracks.svg",
+  /* Five Mana Gems (2026-12-16): the five gem borders, redrawn at Epic. */
+  "border-white-pearl": "/cosmetics/border-white-pearl.svg",
+  "border-sapphire": "/cosmetics/border-sapphire.svg",
+  "border-obsidian": "/cosmetics/border-obsidian.svg",
+  "border-ruby": "/cosmetics/border-ruby.svg",
+  "border-emerald": "/cosmetics/border-emerald.svg",
 };
 
 /**
