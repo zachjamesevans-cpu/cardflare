@@ -21,7 +21,7 @@ appId: gg.cardflare.app
 # card tile is a picture and carries no label of its own.
 - tapOn:
     point: "50%,45%"
-- assertVisible: "Tap anywhere to close"
+- assertVisible: "Close"
 - takeScreenshot: shots/05-zoom-opened
 
 # A flick right to left. Forty points is the threshold in the app; this
@@ -29,7 +29,7 @@ appId: gg.cardflare.app
 - swipe:
     start: "85%,55%"
     end: "15%,55%"
-- assertVisible: "Tap anywhere to close"
+- assertVisible: "Close"
 - takeScreenshot: shots/06-zoom-after-swipe
 
 # And back the other way, which used to leave the flag set and make the
@@ -37,9 +37,9 @@ appId: gg.cardflare.app
 - swipe:
     start: "15%,55%"
     end: "85%,55%"
-- assertVisible: "Tap anywhere to close"
+- assertVisible: "Close"
 
 # A tap still closes it.
 - tapOn:
     point: "50%,92%"
-- assertNotVisible: "Tap anywhere to close"
+- assertNotVisible: "Close"
