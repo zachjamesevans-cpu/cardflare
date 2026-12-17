@@ -253,14 +253,13 @@ export function AddPocket({
         width,
         height,
         borderRadius: 5,
-        backgroundColor: quiet && !targeted ? "transparent" : colors.canvas,
+        /* Every empty pocket is the same faint dashed outline
+           (2026-12-16): a solid box beside a faint one read as two
+           different things. Only the words differ. */
+        backgroundColor: targeted ? colors.canvas : "transparent",
         borderWidth: targeted ? POCKET_RING + 1 : 1,
         borderStyle: targeted ? "solid" : "dashed",
-        borderColor: targeted
-          ? colors.accent
-          : quiet
-            ? "rgba(255,255,255,0.10)"
-            : colors.borderStrong,
+        borderColor: targeted ? colors.accent : colors.borderStrong,
         alignItems: "center",
         justifyContent: "center",
         gap: 2,
@@ -278,7 +277,7 @@ export function AddPocket({
         +
       </Text>
       {quiet ? null : (
-        <Text maxFontSizeMultiplier={1.3} style={{ color: colors.textSecondary, fontSize: 11, fontWeight: "600" }}>
+        <Text maxFontSizeMultiplier={1.3} style={{ color: colors.accent, fontSize: 11, fontWeight: "600" }}>
           Add
         </Text>
       )}

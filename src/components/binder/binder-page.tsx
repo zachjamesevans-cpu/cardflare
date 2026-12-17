@@ -648,10 +648,10 @@ export function BinderView({
           founder (2026-11-27), the Trades binder "is where we will explain
           that." The app's binder says the same. */}
       {binder.yours && binder.forTrade && (
-        <p className="text-center text-sm text-text-secondary">
+        <p className="text-sm text-text-secondary">
           {binder.count === 0
             ? "Cards you add here are matched with players near you who are hunting them."
-            : "Matched with players near you who are hunting these cards."}
+            : "Matched with nearby players who want these."}
         </p>
       )}
       <div
