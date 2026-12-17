@@ -160,10 +160,18 @@ export const TOURS: Record<TourId, readonly TourStop[]> = {
     { key: "yours", line: "Your Flares went up when you joined." },
     { key: "add", line: "Post another for this room here." },
   ],
+  /* The first time you open a binder of your own, empty or not
+     (2026-12-17, the founder: tips "about how they can make it a trade
+     binder (public, matchable) or other ways", in place of a line of
+     text on the page). */
   binder: [
-    { key: "pockets", line: "Tap a pocket to add a card." },
+    {
+      key: "status",
+      line: "Up for trade makes this binder public and matches its cards with players near you who are hunting them. Tap to change it.",
+    },
+    { key: "pockets", line: "Tap a pocket to add a card. Hold a card to move it." },
     { key: "share", line: "Send this binder’s link to anyone." },
-    { key: "settings", line: "Change the cover, or make it private." },
+    { key: "settings", line: "Rename it, change the cover, or make it private." },
   ],
   nearby: [
     {

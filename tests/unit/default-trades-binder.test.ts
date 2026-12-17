@@ -37,11 +37,19 @@ describe("the Trades binder every account has", () => {
     expect(binder).toContain("summary.count > 0 || !summary.forTrade");
   });
 
-  it("explains itself where the cards go in, and has no Delete, on both platforms", () => {
-    const line =
-      "Cards you add here are matched with players near you who are hunting them.";
-    expect(read("mobile/src/screens/binder.tsx")).toContain(line);
-    expect(read("src/components/binder/binder-page.tsx")).toContain(line);
+  it("explains itself in its first-open tips, and has no Delete, on both platforms", () => {
+    /* 2026-12-17: the line left the page for the tour's first stop, on
+       the status pill. */
+    const tip =
+      "Up for trade makes this binder public and matches its cards with players near you who are hunting them. Tap to change it.";
+    expect(read("src/lib/onboarding/intro.ts")).toContain(tip);
+    expect(read("mobile/src/intro-copy.ts")).toContain(tip);
+    for (const page of [
+      "mobile/src/screens/binder.tsx",
+      "src/components/binder/binder-page.tsx",
+    ]) {
+      expect(read(page)).not.toContain("Matched with nearby players who want these.");
+    }
     expect(read("mobile/src/screens/binder.tsx")).toContain(
       "{binder.isDefault ? null : (",
     );

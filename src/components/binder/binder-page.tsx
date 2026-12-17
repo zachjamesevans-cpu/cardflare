@@ -562,11 +562,13 @@ export function BinderView({
             </h2>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <StatusPill
-              label={binderStatusLabel(settings.forTrade, settings.isPublic)}
-              on={settings.forTrade}
-              onClick={binder.yours ? () => setSettingsOpen(true) : undefined}
-            />
+            <span data-tour="binder:status" className="flex">
+              <StatusPill
+                label={binderStatusLabel(settings.forTrade, settings.isPublic)}
+                on={settings.forTrade}
+                onClick={binder.yours ? () => setSettingsOpen(true) : undefined}
+              />
+            </span>
             <span className="text-sm text-text-muted tabular-nums">{countLine}</span>
           </div>
           {line && <p className="text-sm text-text-secondary">{line}</p>}
@@ -642,19 +644,9 @@ export function BinderView({
 
       {/* The page: pockets on the binder-page background, the arrows
           over its middle. */}
-      {/* Your own binder, still empty: three stops, once (onboarding/tour).
-          A binder with cards in it does not need "tap a pocket". */}
-      <Tour id="binder" when={binder.yours && binder.count === 0} />
-      {/* What a binder up for trade does, said where the cards go in: the
-          founder (2026-11-27), the Trades binder "is where we will explain
-          that." The app's binder says the same. */}
-      {binder.yours && binder.forTrade && (
-        <p className="text-sm text-text-secondary">
-          {binder.count === 0
-            ? "Cards you add here are matched with players near you who are hunting them."
-            : "Matched with nearby players who want these."}
-        </p>
-      )}
+      {/* The first time you open a binder of your own: four stops, once
+          (onboarding/tour), the status pill first: what Up for trade does. */}
+      <Tour id="binder" when={binder.yours} />
       <div
         className="cfa-bg-binder-page relative overflow-hidden rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-card)]"
         data-tour="binder:pockets"
