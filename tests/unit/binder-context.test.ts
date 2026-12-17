@@ -82,14 +82,19 @@ describe("wanted nearby", () => {
     expect(app.binder).toContain('navigation.navigate("WantedNearYou")');
   });
 
-  it("marks the wanted pockets with ON YOUR HUNT's strip", () => {
-    /* NEW, from a friend's pickup, sits between the two (2026-11-29). */
-    expect(web.pockets).toContain(
-      '{card.onYourHunt ? "ON YOUR HUNT" : fresh ? "NEW" : WANTED_STRIP}',
+  it("marks the wanted pockets with a flame and how many want it", () => {
+    /* 2026-12-16: demand is said on the card, not in a strip. The strip
+       is ON YOUR HUNT, or NEW from a friend's pickup (2026-11-29). */
+    expect(web.pockets).toContain('{card.onYourHunt ? "ON YOUR HUNT" : "NEW"}');
+    expect(web.pockets).toContain("{wantedBadgeLabel(wanted)}");
+    expect(web.pockets).toContain('<Flame className="size-2.5" aria-hidden="true" />');
+    expect(app.binder).toContain(
+      'const strip = card.onYourHunt ? "ON YOUR HUNT" : fresh ? "NEW" : null;',
     );
-    expect(app.binder).toMatch(
-      /const strip = card\.onYourHunt\s*\?\s*"ON YOUR HUNT"\s*:\s*fresh\s*\?\s*"NEW"\s*:\s*wanted\s*\?\s*WANTED_STRIP\s*:\s*null;/,
+    expect(app.binder).toContain(
+      "{wanted > 0 ? <WantedBadge count={wanted} /> : null}",
     );
+    expect(app.binder).toContain('<Ionicons name="flame" size={10}');
   });
 });
 

@@ -71,7 +71,7 @@ import { nightSharedLine } from "../night-binder-copy";
 import {
   MOVE_HINT,
   MOVE_HINT_KEY,
-  WANTED_STRIP,
+  wantedBadgeLabel,
   binderStatusLabel,
   wantedNearbyLine,
 } from "../binder-status";
@@ -1105,7 +1105,7 @@ export function BinderScreen({
                       landing={holds && drag.target !== null && !drag.overRemove}
                       onAdd={onAdd}
                       offer={offer}
-                      wanted={wantedIds}
+                      wanted={wanted}
                       fresh={freshIds}
                     />
                   );
@@ -1279,6 +1279,38 @@ export function BinderScreen({
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * Somebody nearby wants this card: a flame and how many, in the
+ * pocket's top right, the website's WantedBadge.
+ */
+function WantedBadge({ count }: { count: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 4,
+        right: 4,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 2,
+        paddingHorizontal: 5,
+        paddingVertical: 2,
+        borderRadius: 999,
+        backgroundColor: colors.accent,
+      }}
+    >
+      <Ionicons name="flame" size={10} color={colors.accentContrast} />
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={{ color: colors.accentContrast, fontSize: 10, fontWeight: "800" }}
+      >
+        {count}
+      </Text>
+    </View>
   );
 }
 
@@ -1885,7 +1917,7 @@ const BinderPage = memo(function BinderPage({
   /** The offer being built, on somebody's trade binder; null otherwise. */
   offer: BinderOffer | null;
   /** Card ids somebody nearby wants: those pockets wear the strip. */
-  wanted: ReadonlySet<string>;
+  wanted: Readonly<Record<string, number>>;
   /** Card ids that just went in, from a pickup: NEW on their pockets. */
   fresh: ReadonlySet<string>;
 }) {
@@ -1926,7 +1958,7 @@ const BinderPage = memo(function BinderPage({
               placeholder={placeholder}
               targeted={placeholder && landing}
               offer={offer}
-              wanted={wanted.has(card.cardId)}
+              wanted={wanted[card.cardId] ?? 0}
               fresh={fresh.has(card.cardId)}
             />
           </Animated.View>
@@ -1956,7 +1988,7 @@ function samePage(
     landing: boolean;
     onAdd: (pocket: number) => void;
     offer: BinderOffer | null;
-    wanted: ReadonlySet<string>;
+    wanted: Readonly<Record<string, number>>;
     fresh: ReadonlySet<string>;
   },
   after: typeof before,
@@ -2015,31 +2047,31 @@ const BinderPocket = memo(function BinderPocket({
   /** The held card will land here: the accent ring. */
   targeted: boolean;
   offer: BinderOffer | null;
-  /** Somebody nearby wants it: the owner's strip at the foot. */
-  wanted: boolean;
+  /** How many nearby want it: the owner's flame in the corner. */
+  wanted: number;
   /** Just went in, from a friend's pickup: NEW at the foot. */
   fresh: boolean;
 }) {
   const { pocketWidth: width } = geometry;
-  /* The strip at the foot: the visitor's ON YOUR HUNT, or the owner's
-     WANTED NEARBY. Never both; the owner has no hunts on their own. */
-  const strip = card.onYourHunt
-    ? "ON YOUR HUNT"
-    : fresh
-      ? "NEW"
-      : wanted
-        ? WANTED_STRIP
-        : null;
+  /* The strip at the foot: the visitor's ON YOUR HUNT, or NEW from a
+     pickup. Demand is the owner's flame in the corner instead, with how
+     many want it (2026-12-16): said on the card, not in a sentence. */
+  const strip = card.onYourHunt ? "ON YOUR HUNT" : fresh ? "NEW" : null;
 
   return (
     <Pocket
       geometry={geometry}
-      accessibilityLabel={pocketLabel(card.name, index, yours ? ", hold to move" : "")}
+      accessibilityLabel={pocketLabel(
+        card.name,
+        index,
+        `${wanted > 0 ? `, ${wantedBadgeLabel(wanted)}` : ""}${yours ? ", hold to move" : ""}`,
+      )}
       placeholder={placeholder}
       targeted={targeted}
       corner={
         <>
           <Copies quantity={card.quantity} />
+          {wanted > 0 ? <WantedBadge count={wanted} /> : null}
           {strip ? (
             <View
               pointerEvents="none"
@@ -2118,7 +2150,7 @@ function samePocket(
     placeholder: boolean;
     targeted: boolean;
     offer: BinderOffer | null;
-    wanted: boolean;
+    wanted: number;
     fresh: boolean;
   },
   after: typeof before,

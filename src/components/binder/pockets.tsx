@@ -5,7 +5,9 @@ import Link from "next/link";
 
 import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { isRenderableImageUrl } from "@/lib/cards/images";
-import { WANTED_STRIP } from "@/lib/binder/binder-status";
+import { Flame } from "lucide-react";
+
+import { wantedBadgeLabel } from "@/lib/binder/binder-status";
 import { cn } from "@/lib/cn";
 
 /**
@@ -24,9 +26,33 @@ import { cn } from "@/lib/cn";
 export const COLUMNS = 3;
 export const POCKETS_PER_PAGE = COLUMNS * COLUMNS;
 
-/* A pocket: black, with the sleeve's lip catching the light at the top. */
+/* A pocket: a clear sleeve (2026-12-16, the founder: make it look like
+   a real binder page), a hairline edge with a little plastic showing
+   round the card, and the lip catching the light at the top. The app's
+   Pocket is the same sleeve. */
 export const POCKET =
-  "relative aspect-[63/88] w-full overflow-hidden rounded-[5px] bg-black ring-1 ring-black/80 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]";
+  "relative aspect-[63/88] w-full overflow-hidden rounded-[5px] border border-white/15 bg-white/[0.05] p-[2px]";
+
+/**
+ * The binder's three ring holes, punched down the page's left margin,
+ * inside its padding so they cost the pockets nothing. The app's
+ * RingHoles in pockets.tsx is the same.
+ */
+export function RingHoles() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 left-0 flex w-3 flex-col items-center justify-evenly"
+    >
+      {[0, 1, 2].map((hole) => (
+        <span
+          key={hole}
+          className="size-2 rounded-full border border-white/30 bg-canvas"
+        />
+      ))}
+    </span>
+  );
+}
 
 /** What a pocket needs to know about the card in it. */
 export interface PocketCard {
@@ -43,14 +69,14 @@ export function PocketTile({
   card,
   imagesEnabled,
   dim = false,
-  wanted = false,
+  wanted = 0,
   fresh = false,
   children,
 }: {
   card: PocketCard;
   imagesEnabled: boolean;
-  /** The owner's card somebody nearby wants: the WANTED NEARBY strip. */
-  wanted?: boolean;
+  /** How many nearby want the owner's card: a flame and the number. */
+  wanted?: number;
   /** Just went in, opened from a friend's pickup: the NEW strip. */
   fresh?: boolean;
   /** Faded: a hunt's card with every copy found. */
@@ -64,7 +90,12 @@ export function PocketTile({
     <div className={POCKET}>
       {/* The art alone goes black and white when dimmed - the Feed's
           found card, FeedTile - so the FOUND band over it stays crisp. */}
-      <div className={cn("size-full", dim && "opacity-60 grayscale")}>
+      <div
+        className={cn(
+          "size-full overflow-hidden rounded-[3px]",
+          dim && "opacity-60 grayscale",
+        )}
+      >
         {art ? (
           /* The picture is not its own drag source: the pocket is, so
              the whole tile travels, not the image out of it. */
@@ -90,7 +121,7 @@ export function PocketTile({
           lip where the plastic folds at the top. */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,transparent_25%,rgb(255_255_255/0.07)_42%,transparent_60%)]"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,transparent_25%,rgb(255_255_255/0.10)_42%,transparent_60%)]"
       />
       <span
         aria-hidden="true"
@@ -99,9 +130,19 @@ export function PocketTile({
       {card.quantity !== undefined && (
         <QuantityBadge quantity={card.quantity} className="absolute top-1 left-1" />
       )}
-      {(card.onYourHunt || fresh || wanted) && (
+      {wanted > 0 && (
+        <span
+          title={wantedBadgeLabel(wanted)}
+          className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-px text-[10px] font-extrabold text-accent-contrast"
+        >
+          <Flame className="size-2.5" aria-hidden="true" />
+          {wanted}
+          <span className="sr-only">, {wantedBadgeLabel(wanted)}</span>
+        </span>
+      )}
+      {(card.onYourHunt || fresh) && (
         <span className="absolute inset-x-0 bottom-0 bg-accent py-0.5 text-center text-[8px] font-bold tracking-wider text-accent-contrast uppercase">
-          {card.onYourHunt ? "ON YOUR HUNT" : fresh ? "NEW" : WANTED_STRIP}
+          {card.onYourHunt ? "ON YOUR HUNT" : "NEW"}
         </span>
       )}
       {children}

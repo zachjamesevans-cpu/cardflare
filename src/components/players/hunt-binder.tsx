@@ -11,6 +11,7 @@ import {
   POCKETS_PER_PAGE,
   PageDots,
   PocketTile,
+  RingHoles,
 } from "@/components/binder/pockets";
 import {
   CardImageZoom,
@@ -301,6 +302,7 @@ export function HuntBinder({
           viewer reads the same offer. */}
       <OfferPicksContext.Provider value={picks}>
         <div className="cfa-bg-binder-page relative overflow-hidden rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-card)]">
+          <RingHoles />
           <ul
             className="grid grid-cols-3 gap-1.5"
             aria-label={`Page ${page + 1} of ${pages}`}
