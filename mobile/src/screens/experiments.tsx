@@ -2,10 +2,7 @@ import { ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
-  INTENSITY_STEPS,
   LAB_FLAGS,
-  setLabIntensity,
-  useLabIntensitySetting,
   resetLabFlags,
   setAllLabFlags,
   setLabFlag,
@@ -25,7 +22,6 @@ export function ExperimentsScreen() {
   const flags = useLabFlags();
   const insets = useSafeAreaInsets();
   const onCount = LAB_FLAGS.filter((f) => flags[f.key]).length;
-  const intensity = useLabIntensitySetting();
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.canvas }}
@@ -89,44 +85,6 @@ export function ExperimentsScreen() {
           );
         })}
       </View>
-      {flags.cosmetics ? (
-        <View style={{ gap: spacing(2) }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
-            Cosmetic intensity
-          </Text>
-          <View style={{ flexDirection: "row", gap: spacing(2) }}>
-            {INTENSITY_STEPS.map((step) => {
-              const on = Math.abs(intensity - step) < 0.01;
-              return (
-                <Text
-                  key={step}
-                  onPress={() => setLabIntensity(step)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  style={{
-                    flex: 1,
-                    textAlign: "center",
-                    paddingVertical: spacing(2.5),
-                    borderRadius: 999,
-                    overflow: "hidden",
-                    borderWidth: 1,
-                    borderColor: on ? colors.accent : colors.border,
-                    backgroundColor: on ? colors.accentTint : colors.surface,
-                    color: on ? colors.accent : colors.textSecondary,
-                    fontSize: 13,
-                    fontWeight: "700",
-                  }}
-                >
-                  {`${Math.round(step * 100)}%`}
-                </Text>
-              );
-            })}
-          </View>
-          <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 16 }}>
-            Hold any showcase card to see its art without effects.
-          </Text>
-        </View>
-      ) : null}
       <Button label="Reset to original experience" variant="secondary" onPress={resetLabFlags} />
     </ScrollView>
   );

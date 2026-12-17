@@ -51,7 +51,7 @@ const read = (path: string) =>
   readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
 
 describe("the experiment switches", () => {
-  it("has ten independent switches, all off to begin with", () => {
+  it("has eight independent switches, all off to begin with", () => {
     expect(flags.LAB_FLAGS.map((f) => f.key)).toEqual([
       "binders",
       "feed",
@@ -61,7 +61,6 @@ describe("the experiment switches", () => {
       "bring",
       "profiles",
       "cosmetics",
-      "polish",
     ]);
     for (const f of flags.LAB_FLAGS) expect(flags.labFlag(f.key)).toBe(false);
   });
@@ -97,7 +96,6 @@ describe("the experiment switches", () => {
       ["src/lab/events-lab.tsx", 'useLabFlag("bring")'],
       ["src/lab/profile-lab.tsx", 'useLabFlag("profiles")'],
       ["src/cosmetic-card.tsx", 'useLabFlag("cosmetics")'],
-      ["src/screens/binder.tsx", 'useLabFlag("polish")'],
     ];
     for (const [file, ask] of asks) expect(read(file), `${file} ${ask}`).toContain(ask);
   });

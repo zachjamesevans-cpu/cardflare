@@ -22,7 +22,7 @@ import { CosmeticFilm } from "./cosmetic-film";
 import { getFoilKit, travellingFrame } from "./foil";
 import { shippedArt } from "./shipped-art";
 import { colors } from "./theme";
-import { useLabFlag, useLabIntensity } from "./lab-flags";
+import { useLabFlag } from "./lab-flags";
 
 /**
  * How long a foiled card waits for Skia before showing the plain art.
@@ -137,10 +137,9 @@ export function CosmeticCard({
   /* The same 60:84 the website's thumbnails use, so a card is a card. */
   const height = Math.round((width * 84) / 60);
 
-  /* Experiment "cosmetics" (src/lab-flags.ts): the effects at the
-     chosen strength, and a held card shows its plain art. */
+  /* Experiment "cosmetics" (src/lab-flags.ts): a held card shows its
+     plain art. */
   const labCosmetics = useLabFlag("cosmetics");
-  const intensity = useLabIntensity();
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peekStart = () => {
@@ -257,7 +256,6 @@ export function CosmeticCard({
 
       {/* The worn holo pattern, over the art and the foil. It draws on
           an empty face too, as the website does. */}
-      <View pointerEvents="none" style={{ position: "absolute", inset: 0, opacity: intensity }}>
       <WornPattern pattern={pattern} width={w} height={h} radius={faceRadius} />
 
       {/* The travelling frames move exactly as on the web; the static
@@ -274,7 +272,6 @@ export function CosmeticCard({
         ) : (
           <Orbit />
         ))}
-      </View>
     </>
   );
 
@@ -334,7 +331,6 @@ export function CosmeticCard({
             overflow: "hidden",
           }}
         >
-          <View style={{ flex: 1, opacity: intensity }}>
           <CosmeticFilm
             art={edgeFilm}
             width={width}
@@ -342,7 +338,6 @@ export function CosmeticCard({
             fit="fill"
             onReady={onEdgeReady}
           />
-          </View>
         </View>
       ) : null}
     </View>

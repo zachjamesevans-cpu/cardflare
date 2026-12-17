@@ -18,10 +18,6 @@ import { Tap } from "../ui";
  * - Under a Flare post whose cards you can answer, one line and one
  *   action: "You have 2 cards Kaito wants · Let Kaito know". The lime
  *   ring on the cards stays; this says what it means and what to do.
- * - A small kind label over posts that are not Flares (a binder
- *   pickup, a store post, an event update), so the Feed's kinds read
- *   apart without colour coding. Flare posts already say which way
- *   they point in their own header.
  *
  * Not here, and why: a game filter needs each Feed post to say its game,
  * which the server does not send yet (FeedCard has no `game`).
@@ -109,29 +105,6 @@ export function LabFeedFilterRow({
         );
       })}
     </ScrollView>
-  );
-}
-
-/** The kind label over a post that is not a Flare; null for the rest. */
-export function LabKindLabel({ item }: { item: FeedEntry }) {
-  const kind =
-    item.kind === "added"
-      ? { icon: "albums-outline" as const, label: "Collection" }
-      : item.kind === "storePost"
-        ? { icon: "storefront-outline" as const, label: item.event ? "Store event" : "Store" }
-        : item.kind === "eventUpdate"
-          ? { icon: "calendar-outline" as const, label: "Event update" }
-          : item.kind === "upcoming"
-            ? { icon: "calendar-outline" as const, label: "Event" }
-            : null;
-  if (!kind) return null;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
-      <Ionicons name={kind.icon} size={12} color={colors.textMuted} />
-      <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 0.6 }}>
-        {kind.label}
-      </Text>
-    </View>
   );
 }
 

@@ -30,8 +30,7 @@ export const LAB_FLAGS = [
   { key: "events", label: "Enhanced events", line: "Match counts on events, Who's going ordered by match" },
   { key: "bring", label: "What to bring", line: "Your cards that people at an event are hunting" },
   { key: "profiles", label: "Enhanced profiles", line: "Match actions and public binders on profiles" },
-  { key: "cosmetics", label: "Cosmetic improvements", line: "Effect intensity, hold a card to see its art" },
-  { key: "polish", label: "UI polish", line: "Spacing, contrast and touch target fixes" },
+  { key: "cosmetics", label: "Cosmetic improvements", line: "Hold a card to see its art without effects" },
 ] as const;
 
 export type LabFlag = (typeof LAB_FLAGS)[number]["key"];
@@ -128,49 +127,3 @@ export function useLabFlags(): Partial<Record<LabFlag, boolean>> {
   return DEV ? all : {};
 }
 
-/*
- * COSMETIC INTENSITY (experiment "cosmetics"): how strongly the worn
- * card effects draw over the art, 0.25 to 1. Read as 1 whenever the
- * experiment is off, so the original look is untouched.
- */
-const INTENSITY_KEY = "cardflare.labCosmeticIntensity";
-export const INTENSITY_STEPS = [0.25, 0.5, 0.75, 1] as const;
-let intensity = 1;
-const intensityListeners = new Set<() => void>();
-
-export function loadLabIntensity(): Promise<void> {
-  if (!DEV) return Promise.resolve();
-  return AsyncStorage.getItem(INTENSITY_KEY)
-    .then((raw) => {
-      const value = Number(raw);
-      if (raw && value >= 0.25 && value <= 1) {
-        intensity = value;
-        for (const listener of intensityListeners) listener();
-      }
-    })
-    .catch(() => {});
-}
-
-export function setLabIntensity(value: number) {
-  if (!DEV) return;
-  intensity = Math.max(0.25, Math.min(1, value));
-  void AsyncStorage.setItem(INTENSITY_KEY, String(intensity)).catch(() => {});
-  for (const listener of intensityListeners) listener();
-}
-
-function subscribeIntensity(listener: () => void) {
-  intensityListeners.add(listener);
-  return () => intensityListeners.delete(listener);
-}
-
-/** The stored step, for the Experiments screen. */
-export function useLabIntensitySetting(): number {
-  return useSyncExternalStore(subscribeIntensity, () => intensity, () => intensity);
-}
-
-/** What a card draws with: the step while "cosmetics" is on, else 1. */
-export function useLabIntensity(): number {
-  const on = useLabFlag("cosmetics");
-  const value = useLabIntensitySetting();
-  return on ? value : 1;
-}

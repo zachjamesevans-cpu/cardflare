@@ -2457,15 +2457,14 @@ function Chip({
   on: boolean;
   onPress: () => void;
 }) {
-  /* Experiment "polish": a 44pt touch area and a 32pt chip. */
-  const polish = useLabFlag("polish");
+  /* A 32pt chip with a 44pt touch area (it was about 22pt). */
   return (
     <Tap
       onPress={onPress}
       accessibilityLabel={count === undefined ? label : `${label} ${count}`}
-      hitSlop={polish ? 8 : undefined}
+      hitSlop={8}
       style={{
-        minHeight: polish ? 32 : undefined,
+        minHeight: 32,
         justifyContent: "center",
         borderRadius: 999,
         borderWidth: 1,

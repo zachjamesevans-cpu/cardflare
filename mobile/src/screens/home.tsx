@@ -10,7 +10,6 @@ import { LabNearbyMutual } from "../lab/mutual-card";
 import { LabYoursLink, labNearbyRank } from "../lab/nearby-lab";
 import {
   LabFeedFilterRow,
-  LabKindLabel,
   LabPostMatch,
   type LabFeedFilter,
   labFeedKeeps,
@@ -2177,7 +2176,6 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                   {item.reason && item.kind !== "hunt" ? (
                     <Muted>{item.reason}</Muted>
                   ) : null}
-                  {labFeed ? <LabKindLabel item={item} /> : null}
                   {body}
                   {labFeed && item.kind === "hunt" ? <LabPostMatch item={item} /> : null}
                 </View>
