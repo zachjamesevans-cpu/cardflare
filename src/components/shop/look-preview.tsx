@@ -72,7 +72,7 @@ export function ZoomedLook({
         backgroundClass(look),
       )}
     >
-      <WornBackdrop rive={wornArt(look, art)} />
+      <WornBackdrop rive={wornArt(look, art)} background={look.background} />
       <div className="relative">
         <LookCard owner={owner} look={look} art={art} />
       </div>
@@ -133,7 +133,7 @@ export function LookPreview({
         backgroundClass(look),
       )}
     >
-      <WornBackdrop rive={rive} />
+      <WornBackdrop rive={rive} background={look.background} />
       {onZoom ? (
         <button
           type="button"

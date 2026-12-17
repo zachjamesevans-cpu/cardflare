@@ -12,6 +12,7 @@ import {
   sceneFilmHeight,
   shippedArt,
 } from "@/lib/players/shipped-art";
+import { isWrapRing } from "@/lib/players/wrap-rings";
 
 /**
  * Snow, Falling Embers and Ice, redrawn for launch (2026-12-03). The
@@ -43,6 +44,11 @@ describe("the shipped-art list", () => {
     expect(hasShippedArt("border-ice")).toBe(true);
     expect(hasShippedArt("border-lava-cracks")).toBe(true);
     expect(hasShippedArt("border-sapphire")).toBe(true);
+    expect(hasShippedArt("pattern-hearts")).toBe(true);
+    expect(hasShippedArt("ring-heart")).toBe(true);
+    expect(hasShippedArt("border-lightning")).toBe(true);
+    expect(hasShippedArt("bg-lightning-storm")).toBe(true);
+    expect(hasShippedArt("ring-lightning")).toBe(false);
     expect(hasShippedArt("scene-rain")).toBe(false);
     expect(hasShippedArt("toString")).toBe(false);
     expect(hasShippedArt(null)).toBe(false);
@@ -84,11 +90,21 @@ describe.each([
   ["border-obsidian", "none"],
   ["border-ruby", "none"],
   ["border-emerald", "none"],
+  ["pattern-hearts", "xMidYMid slice"],
+  ["anim-heart-particles", "xMidYMid slice"],
+  ["ring-heart", "xMidYMid meet"],
+  ["aura-hearts", "xMidYMid meet"],
+  ["border-lightning", "none"],
+  ["pattern-lightning", "none"],
+  ["anim-electric-arcs", "none"],
+  ["ring-electric", "xMidYMid meet"],
+  ["aura-static", "xMidYMid meet"],
+  ["bg-lightning-storm", "xMidYMid slice"],
   ["pattern-star-shapes", "none"],
   ["anim-floating-stars", "none"],
   ["border-starfield", "none"],
-  ["ring-starfield", "xMidYMid meet"],
-  ["aura-stars", "xMidYMid meet"],
+  ["ring-starfield", "default"],
+  ["aura-stars", "default"],
   ["scene-shooting-stars", "xMidYMin slice"],
 ])("the shipped %s drawing", (slug, fit) => {
   const source = read(`src/cosmetics/${slug}.tsx`);
@@ -114,7 +130,7 @@ describe.each([
   it("places itself in any box, and animates without script", () => {
     /* No width or height: the film draws it with object-fit fill and
        this attribute decides the fit. */
-    if (fit === "xMidYMid meet") {
+    if (fit === "default") {
       /* A ring or an aura is square in a square film: the default fit. */
       expect(shipped.slice(0, shipped.indexOf(">"))).not.toContain(
         "preserveAspectRatio",
@@ -143,6 +159,23 @@ describe("the catalogue switch", () => {
     "border-obsidian",
     "border-ruby",
     "border-emerald",
+  ];
+
+  const hearts = read("supabase/migrations/20261217090000_hearts.sql");
+  const HEARTS: Record<string, [string, number]> = {
+    "pattern-hearts": ["rare", 100],
+    "anim-heart-particles": ["rare", 90],
+    "ring-heart": ["epic", 200],
+    "aura-hearts": ["epic", 150],
+  };
+  const storm = read("supabase/migrations/20261217110000_lightning.sql");
+  const STORM: [string, string, number][] = [
+    ["border-lightning", "legendary", 250],
+    ["ring-electric", "epic", 200],
+    ["aura-static", "epic", 110],
+    ["bg-lightning-storm", "epic", 80],
+    ["pattern-lightning", "rare", 100],
+    ["anim-electric-arcs", "rare", 90],
   ];
 
   it("makes all three drawings, carrying only their own art", () => {
@@ -185,6 +218,72 @@ describe("the catalogue switch", () => {
     expect(gems).toContain(`array[${GEMS.map((slug) => `'${slug}'`).join(", ")}]`);
     expect(gems).toContain("'draft'");
     expect(gems).toContain("on conflict (slug) do nothing;");
+  });
+
+  it("makes the Storm Collection drawings, each in one statement, still drafts", () => {
+    for (const [slug, rarity, embers] of STORM) {
+      const end = storm.indexOf(`where slug = '${slug}';`);
+      expect(end).toBeGreaterThan(0);
+      const statement = storm.slice(
+        storm.lastIndexOf("update public.cosmetics", end),
+        end,
+      );
+      expect(statement).toContain(
+        `set art_kind = 'svg', svg_path = '${SHIPPED_ART[slug]}', rive_path = null,`,
+      );
+      expect(statement).toContain(
+        `html_path = null, rarity = '${rarity}', cost_embers = ${embers}`,
+      );
+    }
+    /* Nothing goes live from here. */
+    expect(storm).not.toMatch(/status\s*=/);
+    expect(storm).toContain(
+      `array[${["border-lightning", "pattern-lightning", "anim-electric-arcs", "ring-electric", "aura-static", "bg-lightning-storm"].map((slug) => `'${slug}'`).join(", ")}]`,
+    );
+    /* A quarter off the pieces apart, to the nearest 10 below. */
+    const apart = STORM.reduce((sum, [, , embers]) => sum + embers, 0);
+    expect(storm).toContain(
+      `  ${Math.floor((apart * 0.75) / 10) * 10},\n  999,\n  'draft'`,
+    );
+    expect(storm).toContain("on conflict (slug) do nothing;");
+  });
+
+  it("makes the Heartbeat drawings, each in one statement, priced by rarity, still drafts", () => {
+    for (const [slug, [rarity, embers]] of Object.entries(HEARTS)) {
+      const end = hearts.indexOf(`where slug = '${slug}';`);
+      expect(end).toBeGreaterThan(-1);
+      const statement = hearts.slice(
+        hearts.lastIndexOf("update public.cosmetics", end),
+        end,
+      );
+      expect(statement).toContain(
+        `set art_kind = 'svg', svg_path = '${SHIPPED_ART[slug]}', rive_path = null,`,
+      );
+      expect(statement).toContain(
+        `html_path = null, rarity = '${rarity}', cost_embers = ${embers}`,
+      );
+    }
+    /* Nothing goes live from here. */
+    expect(hearts).not.toMatch(/status\s*=\s*'live'/);
+    const slugs = Object.keys(HEARTS);
+    expect(hearts).toContain(`array[${slugs.map((slug) => `'${slug}'`).join(", ")}]`);
+    /* The set: a quarter off the pieces, rounded down to the nearest 10. */
+    const apart = Object.values(HEARTS).reduce((sum, [, embers]) => sum + embers, 0);
+    expect(hearts).toContain(
+      `  ${Math.floor((apart * 0.75) / 10) * 10},\n  999,\n  'draft'`,
+    );
+    expect(hearts).toContain("'heartbeat-set'");
+    expect(hearts).toContain("on conflict (slug) do nothing;");
+  });
+
+  it("keeps the Heart ring off the picture: it is not a wrap ring", () => {
+    expect(isWrapRing("ring-heart")).toBe(false);
+  });
+
+  it("keeps the Hearts aura off the face: it masks its own middle out", () => {
+    const aura = read("public/cosmetics/aura-hearts.svg");
+    /* The film is laid over the avatar at -22%: the picture runs to 139. */
+    expect(aura).toMatch(/<mask[^>]*>[\s\S]*<circle cx="200" cy="200" r="140"/);
   });
 });
 
@@ -255,5 +354,88 @@ describe("every surface draws the drawing", () => {
     expect(read("mobile/src/screens/customize.tsx")).toContain(
       "item.art && !hasShippedArt(item.slug)",
     );
+  });
+});
+
+/*
+ * Holo patterns, card animations and showcase backgrounds are being
+ * redrawn as drawings. Each of the three must ask shippedArt on BOTH
+ * platforms, draw the drawing instead of its CSS / Skia, and fall back
+ * to that CSS / Skia for every slug without one.
+ */
+describe("a drawn pattern, animation or background draws on both platforms", () => {
+  const worn = read("src/components/players/worn.tsx");
+  const preview = read("src/components/players/cosmetic-art.tsx");
+  const paint = read("mobile/src/cosmetic-paint.tsx");
+  const body = (source: string, name: string) => {
+    const start = source.indexOf(`export function ${name}(`);
+    expect(start, name).toBeGreaterThan(-1);
+    const next = source.indexOf("\nexport function ", start + 1);
+    return source.slice(start, next === -1 ? undefined : next);
+  };
+
+  it("on the website: worn cards and backdrops ask shippedArt by slug", () => {
+    /* Pattern and animation ride the card shell's film loop. */
+    expect(worn).toContain('(["border", "pattern", "animation"] as const)');
+    expect(worn).toContain("const film = rive?.[kind] ?? shippedArt(worn[kind]);");
+    /* ...and their CSS steps aside for the drawing. */
+    expect(worn).toContain("hasShippedArt(worn.pattern) ? null : worn.pattern");
+    expect(worn).toContain("hasShippedArt(worn.animation) ? null : worn.animation");
+    expect(worn).toContain("pattern && `cfa-${pattern}`");
+    expect(worn).toContain("animation && `cfa-${animation}`");
+    /* The backdrop draws a shipped background with no file. */
+    expect(body(worn, "WornBackdrop")).toContain(
+      "const film = rive?.background ?? shippedArt(background);",
+    );
+    expect(body(worn, "backgroundClass")).toContain("!hasShippedArt(worn.background)");
+    for (const path of [
+      "src/components/players/showcase-shelf.tsx",
+      "src/components/shop/look-preview.tsx",
+    ]) {
+      const source = read(path);
+      const calls = source.match(/<WornBackdrop [^>]*\/>/g) ?? [];
+      expect(calls.length, path).toBeGreaterThan(0);
+      for (const call of calls) expect(call, path).toContain("background={");
+    }
+  });
+
+  it("on the website: preview tiles draw all three from the drawing", () => {
+    expect(preview).toContain(
+      'if (shipped && (kind === "pattern" || kind === "animation")) {',
+    );
+    expect(preview).toContain('if (shipped && kind === "background") {');
+  });
+
+  it("in the app: each component asks shippedArt before Skia", () => {
+    const pattern = body(paint, "WornPattern");
+    expect(pattern).toContain("const film = shippedArt(pattern);");
+    expect(pattern.indexOf("shippedArt(pattern)")).toBeLessThan(
+      pattern.indexOf("PATTERN_ART["),
+    );
+    const background = body(paint, "WornBackground");
+    expect(background).toContain("const film = shippedArt(background);");
+    expect(background.indexOf("shippedArt(background)")).toBeLessThan(
+      background.indexOf("BACKGROUND_ART["),
+    );
+    const animation = body(paint, "WornAnimation");
+    expect(animation).toContain("const film = shippedArt(animation);");
+    expect(animation.indexOf("shippedArt(animation)")).toBeLessThan(
+      animation.indexOf("kit.Animation"),
+    );
+    /* Over the face, inside the edge, at the face's corners. */
+    expect(animation).toContain("width={width - inset * 2}");
+    expect(animation).toContain("radius={faceRadius}");
+    /* All three draw in the bundled film, filling and clipped. */
+    expect(paint).toMatch(
+      /function ShippedFace[\s\S]*overflow: "hidden"[\s\S]*<CosmeticFilm art=\{film\} width=\{width\} height=\{height\} fit="fill" \/>/,
+    );
+    /* No Skia flame edge stands in for a drawn animation. */
+    expect(body(paint, "drawsAnimationEdge")).toContain("!hasShippedArt(slug)");
+  });
+
+  it("in the app: every screen's 'has art' check says yes for a drawing", () => {
+    for (const name of ["drawsPattern", "drawsBackground", "drawsAnimation"]) {
+      expect(body(paint, name), name).toMatch(/return hasShippedArt\(slug\) \|\|/);
+    }
   });
 });

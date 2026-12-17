@@ -69,7 +69,9 @@ export function CosmeticArt({
    * A shipped drawing (Snow, Falling Embers, the Ice border - see
    * src/lib/players/shipped-art.ts) is shown on the scaffold it will
    * dress, as worn: a scene behind the mini profile, the ice over a
-   * card's CSS edge. By slug when the catalogue sent no file.
+   * card's CSS edge, a drawn holo or animation over an empty card, a
+   * drawn background filling its panel. By slug when the catalogue
+   * sent no file.
    */
   const shipped = isShippedFile(art) ? art : shippedArt(slug);
   if (shipped && kind === "scene") {
@@ -96,6 +98,33 @@ export function CosmeticArt({
             <CosmeticFilm art={shipped} fit="fill" />
           </span>
         </div>
+      </div>
+    );
+  }
+  /* A drawn holo pattern or card animation, over an empty card. Its
+     CSS is not drawn under it: the drawing is the whole look. */
+  if (shipped && (kind === "pattern" || kind === "animation")) {
+    return (
+      <div className={cn("mx-auto w-24", className)}>
+        <div className="cfx-card">
+          <div className="cfx-card-face" />
+          <span
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+            aria-hidden="true"
+          >
+            <CosmeticFilm art={shipped} fit="fill" />
+          </span>
+        </div>
+      </div>
+    );
+  }
+  /* A drawn showcase background fills the panel it paints. */
+  if (shipped && kind === "background") {
+    return (
+      <div className={cn("cfx-panel", className)}>
+        <span className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <CosmeticFilm art={shipped} fit="fill" />
+        </span>
       </div>
     );
   }
