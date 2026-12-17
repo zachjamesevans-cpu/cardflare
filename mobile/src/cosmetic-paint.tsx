@@ -31,7 +31,7 @@ import {
 } from "./cosmetic-art-data";
 import { EDGE_RADIUS } from "./cosmetic-border";
 import { CosmeticFilm, type ArtFile } from "./cosmetic-film";
-import { sceneFilmHeight, shippedArt } from "./shipped-art";
+import { hasShippedArt, sceneFilmHeight, shippedArt } from "./shipped-art";
 import {
   LINEAR,
   TILT_PERSPECTIVE,
@@ -1282,25 +1282,34 @@ export function getPaintKit(): PaintKit | null {
   return cached;
 }
 
+/*
+ * A shipped drawing (shipped-art.ts) answers yes before Skia is asked:
+ * it is drawn by a film, not by the kit, so every screen that asks
+ * these before drawing - the Dress view, the showcase, Customize, the
+ * shop - draws it, Skia or not.
+ */
+
 /** Whether a holo pattern is one the app draws rather than approximates. */
 export function drawsPattern(slug: string | null): boolean {
-  return hasPatternArt(slug) && getPaintKit() !== null;
+  return hasShippedArt(slug) || (hasPatternArt(slug) && getPaintKit() !== null);
 }
 
 /** Whether a showcase background is one the app draws. */
 export function drawsBackground(slug: string | null): boolean {
-  return hasBackgroundArt(slug) && getPaintKit() !== null;
+  return hasShippedArt(slug) || (hasBackgroundArt(slug) && getPaintKit() !== null);
 }
 
 /** Whether a card animation is one the app plays. */
 export function drawsAnimation(slug: string | null): boolean {
-  return hasAnimationArt(slug) && getPaintKit() !== null;
+  return hasShippedArt(slug) || (hasAnimationArt(slug) && getPaintKit() !== null);
 }
 
 /** Whether an animation brings an edge of its own, in place of a border's. */
 export function drawsAnimationEdge(slug: string | null): boolean {
   return Boolean(
     slug &&
+    /* A shipped animation's drawing is the whole look: no Skia edge. */
+    !hasShippedArt(slug) &&
     slug in ANIMATION_ART &&
     ANIMATION_ART[slug].card.edge?.type === "linear" &&
     getPaintKit() !== null,
@@ -1376,6 +1385,11 @@ export function WornPattern({
   height: number;
   radius: number;
 }) {
+  /* A drawn pattern (shipped-art.ts) is a film over the face, and the
+     Skia stack never stands in for it while it loads. */
+  const film = shippedArt(pattern);
+  if (film) return <ShippedFace film={film} width={width} height={height} radius={radius} />;
+
   const art = pattern && hasPatternArt(pattern) ? PATTERN_ART[pattern] : undefined;
   if (!art) return null;
 
@@ -1412,6 +1426,11 @@ export function WornBackground({
   height: number;
   radius: number;
 }) {
+  /* A drawn background (shipped-art.ts) covers its block in a film;
+     the panel's own colour is what shows until it fades in. */
+  const film = shippedArt(background);
+  if (film) return <ShippedFace film={film} width={width} height={height} radius={radius} />;
+
   const art =
     background && hasBackgroundArt(background) ? BACKGROUND_ART[background] : undefined;
   if (!art) return null;
@@ -1459,6 +1478,28 @@ export function WornAnimation({
   faceRadius: number;
   children: ReactNode;
 }) {
+  /*
+   * A drawn animation (shipped-art.ts) is a film laid over the face,
+   * inside the edge, where the Skia fx would paint - and in place of
+   * all of it: no Skia track, sprite or edge stands in while it loads.
+   */
+  const film = shippedArt(animation);
+  if (film) {
+    return (
+      <View style={{ width, height }}>
+        {children}
+        <View pointerEvents="none" style={{ position: "absolute", left: inset, top: inset }}>
+          <ShippedFace
+            film={film}
+            width={width - inset * 2}
+            height={height - inset * 2}
+            radius={faceRadius}
+          />
+        </View>
+      </View>
+    );
+  }
+
   const kit = getPaintKit();
   const art =
     animation && hasAnimationArt(animation) ? ANIMATION_ART[animation] : undefined;
@@ -1568,6 +1609,42 @@ function ShippedScene({
         height={sceneFilmHeight(width, height)}
         fit="fill"
       />
+    </View>
+  );
+}
+
+/**
+ * A shipped pattern, animation or background: the drawing over its
+ * whole box, clipped to the box's corners, drawn with `fill` so the
+ * drawing's own preserveAspectRatio decides the fit, as the website's
+ * films do (shipped-art.ts). Invisible until drawn, then fades in.
+ */
+function ShippedFace({
+  film,
+  width,
+  height,
+  radius,
+}: {
+  film: ArtFile;
+  width: number;
+  height: number;
+  radius: number;
+}) {
+  if (width <= 0 || height <= 0) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width,
+        height,
+        borderRadius: radius,
+        overflow: "hidden",
+      }}
+    >
+      <CosmeticFilm art={film} width={width} height={height} fit="fill" />
     </View>
   );
 }

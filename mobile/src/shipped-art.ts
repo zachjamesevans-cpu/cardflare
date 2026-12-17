@@ -22,6 +22,15 @@
  * from the top, embers from the bottom, the ice frame stretches to the
  * card.
  *
+ * A holo PATTERN, a card ANIMATION and a showcase BACKGROUND can ship a
+ * drawing too, and then the drawing is the whole look: no `.cfa-` CSS
+ * (web) or Skia (app) is drawn under it. A pattern or animation is laid
+ * over the card (in the app, over the face inside its edge, clipped to
+ * the face's corners), a background over its whole block. Same `fill`
+ * rule, so a background that should cover its block says
+ * preserveAspectRatio="xMidYMid slice". Any slug not listed here keeps
+ * its CSS and Skia art.
+ *
  * Pure: no server, no React, so both platforms and the tests read the
  * same file.
  */

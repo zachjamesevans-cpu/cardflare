@@ -201,3 +201,86 @@ describe("every surface draws the drawing", () => {
     );
   });
 });
+
+/*
+ * Holo patterns, card animations and showcase backgrounds are being
+ * redrawn as drawings. Each of the three must ask shippedArt on BOTH
+ * platforms, draw the drawing instead of its CSS / Skia, and fall back
+ * to that CSS / Skia for every slug without one.
+ */
+describe("a drawn pattern, animation or background draws on both platforms", () => {
+  const worn = read("src/components/players/worn.tsx");
+  const preview = read("src/components/players/cosmetic-art.tsx");
+  const paint = read("mobile/src/cosmetic-paint.tsx");
+  const body = (source: string, name: string) => {
+    const start = source.indexOf(`export function ${name}(`);
+    expect(start, name).toBeGreaterThan(-1);
+    const next = source.indexOf("\nexport function ", start + 1);
+    return source.slice(start, next === -1 ? undefined : next);
+  };
+
+  it("on the website: worn cards and backdrops ask shippedArt by slug", () => {
+    /* Pattern and animation ride the card shell's film loop. */
+    expect(worn).toContain('(["border", "pattern", "animation"] as const)');
+    expect(worn).toContain("const film = rive?.[kind] ?? shippedArt(worn[kind]);");
+    /* ...and their CSS steps aside for the drawing. */
+    expect(worn).toContain("hasShippedArt(worn.pattern) ? null : worn.pattern");
+    expect(worn).toContain("hasShippedArt(worn.animation) ? null : worn.animation");
+    expect(worn).toContain("pattern && `cfa-${pattern}`");
+    expect(worn).toContain("animation && `cfa-${animation}`");
+    /* The backdrop draws a shipped background with no file. */
+    expect(body(worn, "WornBackdrop")).toContain(
+      "const film = rive?.background ?? shippedArt(background);",
+    );
+    expect(body(worn, "backgroundClass")).toContain("!hasShippedArt(worn.background)");
+    for (const path of [
+      "src/components/players/showcase-shelf.tsx",
+      "src/components/shop/look-preview.tsx",
+    ]) {
+      const source = read(path);
+      const calls = source.match(/<WornBackdrop [^>]*\/>/g) ?? [];
+      expect(calls.length, path).toBeGreaterThan(0);
+      for (const call of calls) expect(call, path).toContain("background={");
+    }
+  });
+
+  it("on the website: preview tiles draw all three from the drawing", () => {
+    expect(preview).toContain(
+      'if (shipped && (kind === "pattern" || kind === "animation")) {',
+    );
+    expect(preview).toContain('if (shipped && kind === "background") {');
+  });
+
+  it("in the app: each component asks shippedArt before Skia", () => {
+    const pattern = body(paint, "WornPattern");
+    expect(pattern).toContain("const film = shippedArt(pattern);");
+    expect(pattern.indexOf("shippedArt(pattern)")).toBeLessThan(
+      pattern.indexOf("PATTERN_ART["),
+    );
+    const background = body(paint, "WornBackground");
+    expect(background).toContain("const film = shippedArt(background);");
+    expect(background.indexOf("shippedArt(background)")).toBeLessThan(
+      background.indexOf("BACKGROUND_ART["),
+    );
+    const animation = body(paint, "WornAnimation");
+    expect(animation).toContain("const film = shippedArt(animation);");
+    expect(animation.indexOf("shippedArt(animation)")).toBeLessThan(
+      animation.indexOf("kit.Animation"),
+    );
+    /* Over the face, inside the edge, at the face's corners. */
+    expect(animation).toContain("width={width - inset * 2}");
+    expect(animation).toContain("radius={faceRadius}");
+    /* All three draw in the bundled film, filling and clipped. */
+    expect(paint).toMatch(
+      /function ShippedFace[\s\S]*overflow: "hidden"[\s\S]*<CosmeticFilm art=\{film\} width=\{width\} height=\{height\} fit="fill" \/>/,
+    );
+    /* No Skia flame edge stands in for a drawn animation. */
+    expect(body(paint, "drawsAnimationEdge")).toContain("!hasShippedArt(slug)");
+  });
+
+  it("in the app: every screen's 'has art' check says yes for a drawing", () => {
+    for (const name of ["drawsPattern", "drawsBackground", "drawsAnimation"]) {
+      expect(body(paint, name), name).toMatch(/return hasShippedArt\(slug\) \|\|/);
+    }
+  });
+});
