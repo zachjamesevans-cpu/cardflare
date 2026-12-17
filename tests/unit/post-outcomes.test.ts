@@ -55,10 +55,21 @@ describe("saying what a post did", () => {
     expect(app).toBe(web);
   });
 
-  it("is what the composer and the paste screen show, on both", async () => {
+  it("offers no deck paste and no add-a-card hint (founder, 2026-12-16)", async () => {
     for (const file of [
       "mobile/src/screens/flare-composer.tsx",
-      "mobile/src/screens/deck-paste.tsx",
+      "src/components/flares/flare-composer.tsx",
+    ]) {
+      const source = await readFile(file, "utf8");
+      expect(source).not.toContain("Have a whole deck");
+      expect(source).not.toContain("Add at least one card to post");
+      expect(source).not.toContain("DeckPaste");
+    }
+  });
+
+  it("is what the composer shows, on both", async () => {
+    for (const file of [
+      "mobile/src/screens/flare-composer.tsx",
       "src/components/flares/flare-composer.tsx",
     ]) {
       expect(await readFile(file, "utf8")).toContain("postSummary(");
