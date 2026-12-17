@@ -21,6 +21,9 @@ export { labCardMatches } from "./lab-logic";
  * previous pages' pictures fetched before they are turned to.
  */
 
+/** Past this many cards the grid switch appears. */
+export const LAB_GRID_FROM = 100;
+
 /** "Maya · 148 cards · 17 pages", the facts the pill does not say. */
 export function labBinderFacts(binder: Binder, pages: number): string {
   const bits = [
@@ -29,16 +32,6 @@ export function labBinderFacts(binder: Binder, pages: number): string {
     `${pages} ${pages === 1 ? "page" : "pages"}`,
   ];
   return bits.filter(Boolean).join(" · ");
-}
-
-/**
- * Visibility and trading are two facts; the pill says one word for
- * both. This says each plainly, for the owner.
- */
-export function labPrivacyLine(binder: Binder): string {
-  if (binder.forTrade) return "Public · cards matched with players nearby";
-  if (binder.isPublic) return "Public on your profile · not up for trade";
-  return "Private · only you can see it";
 }
 
 /** The two context lines on somebody else's binder. */
@@ -94,7 +87,8 @@ export function LabBinderTools({
   /** Cards on the viewer's Flares; 0 hides the chip. */
   matchCount: number;
   grid: boolean;
-  onGrid: (next: boolean) => void;
+  /** Absent: no grid switch (a short binder). */
+  onGrid?: (next: boolean) => void;
 }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
@@ -161,6 +155,7 @@ export function LabBinderTools({
           </Text>
         </Tap>
       ) : null}
+      {onGrid ? (
       <Tap
         onPress={() => onGrid(!grid)}
         accessibilityRole="button"
@@ -183,6 +178,7 @@ export function LabBinderTools({
           color={colors.textPrimary}
         />
       </Tap>
+      ) : null}
     </View>
   );
 }

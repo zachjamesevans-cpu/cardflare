@@ -13,8 +13,9 @@ import { Tap } from "../ui";
 /**
  * ENHANCED FEED (experiment "feed", src/lab-flags.ts).
  *
- * - A filter row over the Feed: All, Matches, Events, Stores. Client
- *   side, over the posts already loaded, so it is instant.
+ * - All or Matches over the Feed, client side over the posts already
+ *   loaded. Events and Stores were cut (2026-12-17 review): Nearby and
+ *   the Events screen already are those.
  * - Under a Flare post whose cards you can answer, one line and one
  *   action: "You have 2 cards Kaito wants · Let Kaito know". The lime
  *   ring on the cards stays; this says what it means and what to do.
@@ -23,13 +24,11 @@ import { Tap } from "../ui";
  * which the server does not send yet (FeedCard has no `game`).
  */
 
-export type LabFeedFilter = "all" | "matches" | "events" | "stores";
+export type LabFeedFilter = "all" | "matches";
 
 const FILTERS: { key: LabFeedFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "matches", label: "Matches" },
-  { key: "events", label: "Events" },
-  { key: "stores", label: "Stores" },
 ];
 
 type Hunt = Extract<FeedEntry, { kind: "hunt" }>;
@@ -54,10 +53,6 @@ export function labFeedKeeps(item: FeedEntry, filter: LabFeedFilter): boolean {
       if (item.kind === "hunt") return heldOnPost(item) > 0 || flaredOnPost(item) > 0;
       if (item.kind === "added") return (item.onYourListCount ?? 0) > 0;
       return item.kind === "nearbyMatch" || item.kind === "suggest";
-    case "events":
-      return item.kind === "upcoming" || item.kind === "eventUpdate" || (item.kind === "storePost" && Boolean(item.event));
-    case "stores":
-      return item.kind === "storePost" || item.kind === "nearbyStores" || item.kind === "board";
   }
 }
 

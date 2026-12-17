@@ -15,22 +15,20 @@ pushed, deployed, published or migrated.
 
 ## The switches
 
-Ten independent switches, all **off** by default, and always off outside
+Eight independent switches, all **off** by default, and always off outside
 a development build (`__DEV__`). The Experiments screen has All on, All
 off, Reset to original experience, and one switch each:
 
-| Switch                     | What it changes                                                                                                                                                                                                      | Data                                   |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Enhanced binders           | facts line (owner, cards, pages), privacy line, "N cards match your Flares" / "You have N cards they want", search, Matches only, grid view, page arrows, adjacent-page prefetch, pickup opens on its first new card | real reads                             |
-| Enhanced feed              | All / Matches / Events / Stores, a match line and action under Flares, kind labels, one-line live room banner                                                                                                        | real reads                             |
-| Mutual matching            | Mutual matches on Nearby, Trade possibilities comparison                                                                                                                                                             | real reads; labelled mock in demo mode |
-| Enhanced Nearby            | Nearby ordered by who to trade with; your Flares and binders folded to one row                                                                                                                                       | real reads                             |
-| Enhanced events            | match counts under upcoming nights; Who's going grouped by match                                                                                                                                                     | real reads; mock in demo mode          |
-| What to bring              | checklist of your cards that people going want                                                                                                                                                                       | real reads; ticks stay on the phone    |
-| Enhanced profiles          | "N you want · N of yours wanted" with View matches                                                                                                                                                                   | real reads                             |
-| Structured trade proposals | quantities, cash difference, note, propose / accept / counter / decline / mark completed                                                                                                                             | **on the phone only** (AsyncStorage)   |
-| Cosmetic improvements      | effect intensity, hold a card to see its art, Reduce Motion holds cosmetics still                                                                                                                                    | local setting                          |
-| UI polish                  | binder chip touch targets                                                                                                                                                                                            | none                                   |
+| Switch                | What it changes                                                                                                                                                                                                       | Data                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Enhanced binders      | facts line (owner, cards, pages), "N cards match your Flares" / "You have N cards they want", search, Matches only, grid view past 100 cards, page arrows, adjacent-page prefetch, pickup opens on its first new card | real reads                             |
+| Enhanced feed         | All / Matches, a match line and action under Flares, one-line live room banner                                                                                                                                        | real reads                             |
+| Mutual matching       | Mutual matches on Nearby, Trade possibilities comparison                                                                                                                                                              | real reads; labelled mock in demo mode |
+| Enhanced Nearby       | Nearby ordered by who to trade with; your Flares and binders folded to one row                                                                                                                                        | real reads                             |
+| Enhanced events       | match counts under upcoming nights; Who's going grouped by match                                                                                                                                                      | real reads; mock in demo mode          |
+| What to bring         | checklist of your cards that people going want                                                                                                                                                                        | real reads; ticks stay on the phone    |
+| Enhanced profiles     | "N you want · N of yours wanted" with View matches                                                                                                                                                                    | real reads                             |
+| Cosmetic improvements | effect intensity, hold a card to see its art, Reduce Motion holds cosmetics still                                                                                                                                     | local setting                          |
 
 The one server write any experiment can make is the existing one: a
 Message / Let them know button opens the direct conversation with an
@@ -117,3 +115,12 @@ RCT_jsLocation` (what `ux-v2-sim.sh original` runs) and stop Metro on 8090.
   reads per trader, ten traders, cached three minutes. A release wants
   one server route doing it in SQL (`night-matches.ts` already does it
   for a night).
+
+## After the 2026-12-17 review
+
+Reverted: structured proposals (duplicated the real trade offers),
+the cosmetic strength slider, and the feed kind labels. Changed: the
+mutual match card is compact, the binder privacy line is gone, the feed
+chips are All and Matches, the grid switch shows past 100 cards, and
+the profile match bar is a compact button. Shipped without a switch:
+Reduce Motion holds cosmetics still, and the binder chips' touch area.

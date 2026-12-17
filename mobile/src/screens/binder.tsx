@@ -113,9 +113,9 @@ import {
   LabBinderTools,
   LabGrid,
   LabPageNav,
+  LAB_GRID_FROM,
   labBinderFacts,
   labCardMatches,
-  labPrivacyLine,
   useAdjacentPrefetch,
 } from "../lab/binder-lab";
 import { RemoteImage } from "../remote-image";
@@ -984,11 +984,6 @@ export function BinderScreen({
           {/* Only when it says something the pill does not: why a
               visitor can see a private binder (a night it was
               brought to), and whether anybody nearby wants a card. */}
-          {lab && yours ? (
-            <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 16 }}>
-              {labPrivacyLine(binder)}
-            </Text>
-          ) : null}
           {lab ? <LabBinderContext binder={binder} /> : null}
           {binderLine(binder) ? (
             <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
@@ -1036,7 +1031,9 @@ export function BinderScreen({
             }}
             matchCount={yours ? 0 : binder.onYourHunts}
             grid={labGrid}
-            onGrid={setLabGrid}
+            /* The grid only where the pages get long (2026-12-17
+               review): under that, the binder is the view. */
+            onGrid={binder.count > LAB_GRID_FROM ? setLabGrid : undefined}
           />
         ) : null}
         {!lab && !yours && binder.onYourHunts > 0 ? (

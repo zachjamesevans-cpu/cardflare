@@ -41,13 +41,15 @@ export const flareAsMatchCard = (flare: ProfileFlare): MatchCard => ({
   match: flare.match === "other-printing" ? "other-printing" : "exact",
 });
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
 export function LabMutualCard({ row }: { row: MutualMatch }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const { trader, theyHave, theyWant } = row;
   const haveCount = theyHave.length || trader.matchCount;
-  const first = trader.displayName.split(" ")[0];
+  const compare = () =>
+    navigation.navigate("LabCompare", { playerId: trader.playerId, name: trader.displayName });
+  /* Compact (2026-12-17 review): no "Mutual" pill under a heading that
+     already says it, both sides on one row, and the way in a text link
+     rather than a full-width lime button. */
   return (
     <View
       style={{
@@ -55,82 +57,58 @@ export function LabMutualCard({ row }: { row: MutualMatch }) {
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.surface,
-        padding: spacing(3.5),
-        gap: spacing(3),
+        padding: spacing(3),
+        gap: spacing(2.5),
       }}
     >
-      <Tap
-        onPress={() => navigation.navigate("PlayerProfile", { playerId: trader.playerId })}
-        accessibilityLabel={`${trader.displayName}, ${trader.milesLabel}`}
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing(2.5) }}
-      >
-        <PlayerAvatar
-          displayName={trader.displayName}
-          seed={trader.playerId}
-          avatarUrl={trader.avatarUrl}
-          frame={trader.frame}
-          size={40}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "800" }} numberOfLines={1}>
-            {trader.displayName}
-          </Text>
-          <Text style={{ color: colors.textSecondary, fontSize: 12 }} numberOfLines={1}>
-            {`${trader.milesLabel} · ${trader.tradeCount} for trade`}
-          </Text>
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 4,
-            paddingHorizontal: spacing(2),
-            paddingVertical: 3,
-            borderRadius: 999,
-            backgroundColor: colors.accentTint,
-          }}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2.5) }}>
+        <Tap
+          onPress={() => navigation.navigate("PlayerProfile", { playerId: trader.playerId })}
+          accessibilityLabel={`${trader.displayName}, ${trader.milesLabel}`}
+          style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing(2.5) }}
         >
-          <Ionicons name="swap-horizontal" size={12} color={colors.accent} />
-          <Text style={{ color: colors.accent, fontSize: 11, fontWeight: "800" }}>Mutual</Text>
+          <PlayerAvatar
+            displayName={trader.displayName}
+            seed={trader.playerId}
+            avatarUrl={trader.avatarUrl}
+            frame={trader.frame}
+            size={36}
+          />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "800" }} numberOfLines={1}>
+              {trader.displayName}
+            </Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }} numberOfLines={1}>
+              {`${trader.milesLabel} · ${trader.tradeCount} for trade`}
+            </Text>
+          </View>
+        </Tap>
+        <Tap
+          onPress={compare}
+          accessibilityRole="button"
+          accessibilityLabel={`View trade possibilities with ${trader.displayName}`}
+          hitSlop={10}
+          style={{ flexDirection: "row", alignItems: "center", gap: 2, minHeight: 32 }}
+        >
+          <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "800" }}>View trade</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.accent} />
+        </Tap>
+      </View>
+
+      <View style={{ flexDirection: "row", gap: spacing(3) }}>
+        <View style={{ flex: 1 }}>
+          <ThumbRow label={`Has ${haveCount} you want`} cards={theyHave.slice(0, 3).map(asMatchCard)} width={36} />
         </View>
-      </Tap>
-
-      {theyHave.length > 0 ? (
-        <ThumbRow label={`${first} has ${plural(haveCount, "card", "cards")} you want`} cards={theyHave.map(asMatchCard)} />
-      ) : (
-        <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "600" }}>
-          {`${first} has ${plural(haveCount, "card", "cards")} you want`}
-        </Text>
-      )}
-      <ThumbRow
-        label={`You have ${plural(theyWant.length, "card", "cards")} ${first} wants`}
-        cards={theyWant.map(flareAsMatchCard)}
-        held
-      />
-
-      <Tap
-        onPress={() =>
-          navigation.navigate("LabCompare", {
-            playerId: trader.playerId,
-            name: trader.displayName,
-          })
-        }
-        accessibilityRole="button"
-        style={{
-          height: 44,
-          borderRadius: 999,
-          alignItems: "center",
-          justifyContent: "center",
-          flexDirection: "row",
-          gap: spacing(1.5),
-          backgroundColor: colors.accent,
-        }}
-      >
-        <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "800" }}>
-          View trade possibilities
-        </Text>
-        <Ionicons name="chevron-forward" size={15} color={colors.accentContrast} />
-      </Tap>
+        <View style={{ width: 1, backgroundColor: colors.border }} />
+        <View style={{ flex: 1 }}>
+          <ThumbRow
+            label={`Wants ${theyWant.length} of yours`}
+            cards={theyWant.slice(0, 3).map(flareAsMatchCard)}
+            width={36}
+            held
+          />
+        </View>
+      </View>
     </View>
   );
 }

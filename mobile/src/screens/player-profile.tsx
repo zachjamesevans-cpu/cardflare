@@ -659,6 +659,8 @@ export function PlayerProfileScreen() {
                       disabled={messaging}
                       onPress={() => void message()}
                     />
+                    {/* Experiment "profiles" (src/lab-flags.ts). */}
+                    <LabProfileMatches playerId={profile.playerId} name={profile.displayName} />
                   </>
                 ) : guest ? (
                   <ProfileActionButton
@@ -672,10 +674,6 @@ export function PlayerProfileScreen() {
           />
           <ErrorLine message={messageError} />
           <ErrorLine message={blockError} />
-          {/* Experiment "profiles" (src/lab-flags.ts). */}
-          {!profile.blocked && !profile.blockedBy && !guest ? (
-            <LabProfileMatches playerId={profile.playerId} name={profile.displayName} />
-          ) : null}
         </View>
 
         {/* Their binders up for trade, each with the lime ring. None
