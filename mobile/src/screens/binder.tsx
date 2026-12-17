@@ -23,6 +23,7 @@ import {
   Pressable,
   ScrollView,
   Share,
+  StyleSheet,
   Switch,
   Text,
   View,
@@ -847,7 +848,6 @@ export function BinderScreen({
       <BinderFloat title="Binder">
       <View
         style={{
-          flex: 1,
           paddingHorizontal: gutter,
           paddingVertical: spacing(4),
         }}
@@ -905,7 +905,7 @@ export function BinderScreen({
   return (
     <BinderFloat title={binderTitle(binder)}>
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flexGrow: 0 }}
         /* A card in hand roams; the screen under it holds still. */
         scrollEnabled={!drag.held}
         contentContainerStyle={{
@@ -1166,6 +1166,7 @@ export function BinderScreen({
         ) : (
           <MessageOwner playerId={binder.ownerId} name={binder.ownerName} />
         )}
+
       </ScrollView>
 
       {/* The offer bar, pinned at the foot (2026-12-02): how many are in
@@ -1286,54 +1287,68 @@ export function BinderScreen({
 }
 
 /**
- * A binder floats over the screen it was opened from, blurred and
- * darkened, the way a card opens (card.tsx): no black page behind it
- * (the founder, 2026-12-17: "not a fan of a big black background. maybe
- * we can make it blur the prior screen?"). Its name is the title, and
- * no X (the founder: "remove the other x here too"): a swipe from the
- * left edge or a pull down closes it. App.tsx presents the route as a
- * transparent modal with no header of its own.
+ * A binder pops up in a box over the screen it was opened from, which
+ * is blurred and darkened behind it, the way a card opens (card.tsx).
+ * The founder, 2026-12-17: "not a fan of a big black background. maybe
+ * we can make it blur the prior screen?", then "this should just be a
+ * pop up box for the binder." The box is as tall as the binder and no
+ * taller; a tap anywhere off it closes it, as a tap off any sheet does,
+ * and so do a swipe from the left edge and a pull down (sheet-swipe.tsx).
+ * No X. App.tsx presents the route as a transparent modal with no
+ * header of its own.
  */
 function BinderFloat({ title, children }: { title: string; children: ReactNode }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const close = () => navigation.goBack();
   return (
-    /* Closes the way every sheet does (sheet-swipe.tsx): a swipe from
-       the left edge, or a pull down from the title row (2026-12-17,
-       "make sure they can back swipe too from this screen"). */
-    <SwipeToClose
-      onClose={() => navigation.goBack()}
-      pullZone={insets.top + spacing(12)}
-      style={{ flex: 1 }}
-    >
+    <SwipeToClose onClose={close} pullZone={insets.top + spacing(12)} style={{ flex: 1 }}>
       <FloatBackdrop />
-      {/* VoiceOver's two-finger scrub closes it, with no X to find. */}
+      {/* Off the box: a tap closes. Not a button to VoiceOver, whose
+          escape gesture closes the box already. */}
+      <Pressable
+        onPress={close}
+        accessible={false}
+        style={StyleSheet.absoluteFill}
+      />
       <View
-        onAccessibilityEscape={() => navigation.goBack()}
+        pointerEvents="box-none"
         style={{
+          flex: 1,
+          justifyContent: "center",
           paddingTop: insets.top + spacing(2),
-          paddingHorizontal: gutter,
-          paddingBottom: spacing(1),
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing(2),
+          paddingBottom: insets.bottom + spacing(2),
+          paddingHorizontal: spacing(2),
         }}
       >
-        <Text
-          numberOfLines={1}
-          accessibilityRole="header"
+        <View
+          onAccessibilityEscape={close}
           style={{
-            flex: 1,
-            textAlign: "center",
-            color: colors.textPrimary,
-            fontSize: 17,
-            fontWeight: "800",
+            maxHeight: "100%",
+            borderRadius: radius.panel,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            overflow: "hidden",
           }}
         >
-          {title}
-        </Text>
+          <Text
+            numberOfLines={1}
+            accessibilityRole="header"
+            style={{
+              paddingTop: spacing(4),
+              paddingHorizontal: gutter,
+              textAlign: "center",
+              color: colors.textPrimary,
+              fontSize: 17,
+              fontWeight: "800",
+            }}
+          >
+            {title}
+          </Text>
+          {children}
+        </View>
       </View>
-      {children}
     </SwipeToClose>
   );
 }
