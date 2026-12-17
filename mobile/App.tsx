@@ -73,6 +73,8 @@ import { HomeScreen } from "./src/screens/home";
 import { HubScreen } from "./src/screens/hub";
 import { InboxScreen } from "./src/screens/inbox";
 import { LabScreen } from "./src/screens/lab";
+import { ExperimentsScreen } from "./src/screens/experiments";
+import { loadLabFlags } from "./src/lab-flags";
 import { DemoShotsScreen, SHOTS } from "./src/screens/demo-shots";
 import { ReplayIntro } from "./src/intro";
 import { queueSpotlight } from "./src/spotlight";
@@ -287,6 +289,8 @@ export type StackParams = {
   /** Every shape a Feed post can take, drawn with made-up data. See
       src/screens/lab.tsx - it reaches nothing and posts nothing. */
   Lab: undefined;
+  /** The UX v2 sandbox's switches (src/lab-flags.ts): development builds only. */
+  Experiments: undefined;
   /** Demo mode's shot list: development builds only (src/demo/demo-mode.ts). */
   DemoShots: undefined;
   /** The shop, the website's /shop: one page, no tabs. */
@@ -1195,6 +1199,7 @@ function AppGates() {
           /* Demo mode's queued shot, development builds only: launch
              straight onto one screen of the shot list. */
           if (__DEV__) {
+            void loadLabFlags();
             /* A shoot is filmed: no yellow warning box over the take. */
             void demoReady().then(() => {
               if (demoOn()) LogBox.ignoreAllLogs(true);
@@ -1377,6 +1382,13 @@ function AppGates() {
               name="Lab"
               component={LabScreen}
               options={{ title: "Design lab" }}
+            />
+          ) : null}
+          {__DEV__ ? (
+            <Stack.Screen
+              name="Experiments"
+              component={ExperimentsScreen}
+              options={{ title: "Experiments" }}
             />
           ) : null}
           {/* Every build: Settings opens it only for a development build or
