@@ -15,7 +15,7 @@ import {
   eventUpdateTitle,
   eventUpdateWhen,
 } from "@/lib/feed/event-update-copy";
-import { CalendarClock, ClipboardList, Flame, MapPin, Sparkles } from "lucide-react";
+import { CalendarClock, Flame, MapPin, Sparkles } from "lucide-react";
 
 import { agoFrom, FlareFeedCard } from "@/components/feed/flare-feed-card";
 import { FlareFeedCardCompact } from "@/components/feed/flare-feed-card-compact";
@@ -99,17 +99,6 @@ const STARTERS = {
     label: "Find your store",
     href: "/nights?tab=nearby",
   },
-  deck: {
-    icon: ClipboardList,
-    /* Secondary, deliberately. Two accent buttons stacked is two leads
-       and therefore none, and a store is the answer that makes every
-       other item on this screen possible. */
-    variant: "secondary",
-    headline: "What are you looking for?",
-    body: "Paste a deck list and every card in it goes up as one Flare post, so people nearby and your friends see what you are after.",
-    label: "Paste a deck list",
-    href: "/profile/settings",
-  },
 } as const;
 
 export function Item({
@@ -150,7 +139,7 @@ export function Item({
   if (item.kind === "start" && item.topic === "deck") return <FirstFlareCard />;
 
   if (item.kind === "start") {
-    const starter = STARTERS[item.topic];
+    const starter = STARTERS.store;
     const Icon = starter.icon;
 
     return (

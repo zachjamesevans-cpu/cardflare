@@ -45,10 +45,6 @@ const appTagged: [string, string][] = [
     "mobile/src/screens/local.tsx",
     'import { QuantityBadge } from "../quantity-badge";',
   ],
-  [
-    "mobile/src/screens/deck-paste.tsx",
-    'import { QuantityBadge } from "../quantity-badge";',
-  ],
 ];
 
 /** The code without its comments, so a remark about "×2" is not a tag. */

@@ -171,12 +171,6 @@ const STARTERS = {
     body: "Follow the store you play at and its events show up here, with who is going and who has the cards you want.",
     label: "Find your store",
   },
-  deck: {
-    icon: "clipboard-list-outline",
-    headline: "What are you looking for?",
-    body: "Paste a deck list and every card in it goes up as one Flare post, so people nearby and your friends see what you are after.",
-    label: "Paste a deck list",
-  },
 } as const;
 
 /**
@@ -1694,26 +1688,24 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                         }}
                       >
                         <MaterialCommunityIcons
-                          name={STARTERS[item.topic].icon}
+                          name={STARTERS.store.icon}
                           size={20}
                           color={colors.accent}
                         />
                       </View>
                       <View style={{ flexShrink: 1 }}>
-                        <Title>{STARTERS[item.topic].headline}</Title>
+                        <Title>{STARTERS.store.headline}</Title>
                       </View>
                     </View>
 
-                    <Body>{STARTERS[item.topic].body}</Body>
+                    <Body>{STARTERS.store.body}</Body>
 
                     <Button
-                      label={STARTERS[item.topic].label}
+                      label={STARTERS.store.label}
                       onPress={() =>
                         /* The store starter opens Events: the stores near
                            you and their events (2026-11-29). */
-                        item.topic === "store"
-                          ? navigation.navigate("Tabs", { screen: "Nights" })
-                          : navigation.navigate("DeckPaste")
+                        navigation.navigate("Tabs", { screen: "Nights" })
                       }
                     />
                   </Card>

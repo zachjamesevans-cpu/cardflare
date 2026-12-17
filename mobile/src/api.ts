@@ -4788,48 +4788,6 @@ export const syncApplePurchase = (
   );
 
 /**
- * A pasted deck list, saved to the want list under one name.
- *
- * The app's half of "post multiple flares at once". These land as WANTS,
- * not Flares: a deck is written at home and posted at a counter, often
- * days apart, and the room's "still hunting these?" panel posts the lot
- * as ONE batch when the player walks in — one notification, one Feed
- * item, however many cards.
- */
-/** One pasted line, looked up: the confirmation screen's row. */
-export interface DeckPreviewEntry {
-  cardNumber: string;
-  quantity: number;
-  /** Null when the number is not in the catalogue (yet). */
-  name: string | null;
-  imageUrl: string | null;
-}
-
-/**
- * The pasted list with names and art, nothing saved — what the
- * confirmation screen shows before `saveDeckList` writes anything.
- */
-export const previewDeckList = (list: string) =>
-  call<{ ok: true; entries: DeckPreviewEntry[]; unreadable: string[] }>(
-    "POST",
-    "/api/v1/wants",
-    { list, preview: true },
-  );
-
-export const saveDeckList = (list: string, deckLabel?: string | null) =>
-  call<{
-    ok: true;
-    saved: number;
-    /** Matched cards in the paste; older servers leave these out. */
-    total?: number;
-    alreadyUp?: number;
-    failed?: number;
-    unknown: string[];
-    unreadable: string[];
-    atCap: boolean;
-  }>("POST", "/api/v1/wants", { list, deckLabel: deckLabel || null });
-
-/**
  * Saving the ZIP a player typed, when they will not grant location.
  *
  * Five digits, or an empty string to clear it. Coarse on purpose: it

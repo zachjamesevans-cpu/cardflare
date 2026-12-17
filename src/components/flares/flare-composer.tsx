@@ -666,9 +666,6 @@ function ComposerBody({
           </Button>
         )}
       </div>
-      {draft.cards.length === 0 && (
-        <p className="text-sm text-text-muted">Add at least one card to post.</p>
-      )}
 
       {footer}
     </Card>

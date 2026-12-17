@@ -88,7 +88,6 @@ import { RoomTab } from "./src/screens/room";
 import { ThreadScreen } from "./src/screens/thread";
 import { ScanScreen } from "./src/screens/scan";
 import { SettingsScreen } from "./src/screens/settings";
-import { DeckPasteScreen } from "./src/screens/deck-paste";
 import { ShopScreen } from "./src/screens/shop";
 import { ProScreen } from "./src/screens/pro";
 import { SignInScreen } from "./src/screens/sign-in";
@@ -245,8 +244,6 @@ export type StackParams = {
   Invite: { handle: string };
   /** No section is the menu; a section opens that category (settings-sections.ts). */
   Settings: { section?: import("./src/settings-sections").SettingsSection } | undefined;
-  /* Paste a deck list: every card goes up as one Flare post. */
-  DeckPaste: undefined;
   /** Instagram's Edit profile: picture, effects, name, username,
       pronouns, bio. The website's /profile/edit. */
   /** Profile, Look or Showcase; Profile when none is named. */
@@ -1393,11 +1390,6 @@ function AppGates() {
             name="Settings"
             component={SettingsScreen}
             options={{ title: "Settings" }}
-          />
-          <Stack.Screen
-            name="DeckPaste"
-            component={DeckPasteScreen}
-            options={{ title: "Paste a deck list" }}
           />
           <Stack.Screen name="EditProfile" options={{ title: "Edit profile" }}>
             {({ route }) => <EditProfileScreen initialTab={route.params?.tab} />}

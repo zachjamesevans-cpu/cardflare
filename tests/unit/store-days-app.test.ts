@@ -188,16 +188,16 @@ describe("the Feed", () => {
   it('asks "Where do you play?" in the website\'s words, and Find your store opens Events', () => {
     const webFeed = read("src/components/feed/feed-items.tsx");
     const store = (source: string) =>
-      source.slice(source.indexOf("store: {"), source.indexOf("deck: {"));
+      source.slice(source.indexOf("store: {"), source.indexOf("} as const;"));
     const line = (source: string, key: string) =>
       new RegExp(`${key}: "([^"]*)"`).exec(store(source))?.[1];
     for (const key of ["headline", "body", "label"]) {
       expect(line(src.home, key), key).toBe(line(webFeed, key));
     }
     expect(line(src.home, "label")).toBe("Find your store");
-    expect(src.home).toMatch(
-      /item\.topic === "store"\s*\?\s*navigation\.navigate\("Tabs", \{ screen: "Nights" \}\)/,
-    );
+    expect(src.home).toContain('navigation.navigate("Tabs", { screen: "Nights" })');
+    /* The deck paste is gone (2026-12-16): nothing opens it. */
+    expect(src.home).not.toContain("DeckPaste");
   });
 
   it("wears the You're-here banner at the top, above the list", () => {
