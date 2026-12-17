@@ -684,9 +684,12 @@ export function Wardrobe({
                     ringArt={item.art ?? null}
                     size={PREVIEW}
                   />
-                ) : item.art && !hasShippedArt(item.slug) ? (
+                ) : (item.art && !hasShippedArt(item.slug)) ||
+                  (item.art && (section.kind === "ring" || section.kind === "aura")) ? (
                   /* A shipped scene or border (shipped-art.ts) is
-                     previewed on its scaffold below, not as a square. */
+                     previewed on its scaffold below, not as a square.
+                     A shipped ring or aura (Electric, Static) has no
+                     scaffold there, so it draws itself like any file. */
                   <CosmeticFilm art={item.art} size={PREVIEW * 1.5} />
                 ) : (
                   <CosmeticPreview kind={section.kind} slug={item.slug} />
