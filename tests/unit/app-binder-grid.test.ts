@@ -292,18 +292,15 @@ describe("the binder's model in the app", () => {
     );
   });
 
-  it("keeps its settings in a sheet behind a pencil in the header", () => {
+  it("keeps its settings in a sheet behind a pencil at the top", () => {
     /* Round 3. The founder: "having the binder edit screen be all the
        way at the bottom is kinda meh. Maybe a small edit icon at the
-       top or something." The pencil is the website's, in the header
-       the app already names, and opens the same sheet. */
+       top or something." Since 2026-12-16 the pencil sits beside Share
+       at the end of the status row, as on the website, not in the
+       header, and opens the same sheet. */
+    expect(page).toContain("navigation.setOptions({ title: binderTitle(binder) });");
     expect(page).toMatch(
-      /navigation\.setOptions\(\{\s*title: binderTitle\(binder\),\s*headerRight:/,
-    );
-    /* The header's own button (src/header.tsx): one box and one glyph
-       size for every header icon in the app. */
-    expect(page).toMatch(
-      /<HeaderButton\s+icon="pencil-outline"\s+label="Binder settings"/,
+      /<RowButton\s+icon="pencil-outline"\s+label="Binder settings"/,
     );
     expect(page).toContain("function BinderSettingsSheet(");
     expect(page).toContain("<SheetBackdrop />");

@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { TradeOfferLine } from "../api";
-import { HeaderButton } from "../header";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -416,26 +415,12 @@ export function BinderScreen({
 
   /* The header is the binder's name, once that is known: the name, or
      "<Name>'s <name>" on somebody else's. The website's page title
-     says the same. The owner's header carries the pencil that opens
-     the settings sheet, and nothing else: Share has its own button. */
+     says the same. Nothing else up there: Share and the owner's pencil
+     sit together at the end of the status row (2026-12-16), the way
+     the website's title row has them. */
   useEffect(() => {
     if (!binder) return;
-    navigation.setOptions({
-      title: binderTitle(binder),
-      headerRight: binder.yours
-        ? () => (
-            <View ref={tourSettings} collapsable={false}>
-              <HeaderButton
-                icon="pencil-outline"
-                label="Binder settings"
-                onPress={() => setSettingsOpen(true)}
-              />
-            </View>
-          )
-        : undefined,
-    });
-    /* tourSettings is a ref: the same object every render. */
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    navigation.setOptions({ title: binderTitle(binder) });
   }, [binder, navigation]);
 
   /* Writes go to the binder's own id once it is known: a share link
@@ -921,55 +906,61 @@ export function BinderScreen({
             not a swipe: a sideways swipe already turns the pages. */}
         {queue ? <QueueRow queue={queue} current={id} /> : null}
 
-        {/* What the switch means for this binder, in one line under
-            the title, and Share in its own round button beside it. A
-            visitor is never shown a private one. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}>
-          <View style={{ flex: 1, minWidth: 0, gap: spacing(2) }}>
-            <View
+        {/* The status row: the pill and the count on the left; Share,
+            and for the owner the pencil, on the right, all one height
+            on one line (2026-12-16: "formatting and alignment seem so
+            off"). Anything more the binder has to say goes under it. */}
+        <View style={{ gap: spacing(2) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+            <StatusPill
+              label={binderStatusLabel(binder.forTrade, binder.isPublic)}
+              on={binder.forTrade}
+              onPress={yours ? () => setSettingsOpen(true) : undefined}
+            />
+            <Text style={{ flex: 1, color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
+              {`${binder.count} ${binder.count === 1 ? "card" : "cards"}`}
+            </Text>
+            <View ref={tourShare} collapsable={false}>
+              <RowButton icon="share-outline" label="Share binder" onPress={share} />
+            </View>
+            {binder.yours ? (
+              <View ref={tourSettings} collapsable={false}>
+                <RowButton
+                  icon="pencil-outline"
+                  label="Binder settings"
+                  onPress={() => setSettingsOpen(true)}
+                />
+              </View>
+            ) : null}
+          </View>
+          {/* Only when it says something the pill does not: why a
+              visitor can see a private binder (a night it was
+              brought to), and whether anybody nearby wants a card. */}
+          {binderLine(binder) ? (
+            <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
+              {binderLine(binder)}
+            </Text>
+          ) : null}
+          {yours && wantedCount > 0 ? (
+            <Tap
+              onPress={() => navigation.navigate("WantedNearYou")}
+              accessibilityRole="link"
+              accessibilityLabel={wantedNearbyLine(wantedCount)}
+              hitSlop={6}
               style={{
                 flexDirection: "row",
-                flexWrap: "wrap",
                 alignItems: "center",
-                gap: spacing(2),
+                alignSelf: "flex-start",
+                gap: spacing(1.5),
               }}
             >
-              <StatusPill
-                label={binderStatusLabel(binder.forTrade, binder.isPublic)}
-                on={binder.forTrade}
-                onPress={yours ? () => setSettingsOpen(true) : undefined}
-              />
-              <Text style={{ color: colors.textMuted, fontSize: 13 }}>
-                {`${binder.count} ${binder.count === 1 ? "card" : "cards"}`}
+              <Ionicons name="flame" size={14} color={colors.accent} />
+              <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>
+                {wantedNearbyLine(wantedCount)}
               </Text>
-            </View>
-            {/* Only when it says something the pill does not: why a
-                visitor can see a private binder (a night it was
-                brought to), and whether anybody nearby wants a card. */}
-            {binderLine(binder) ? (
-              <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
-                {binderLine(binder)}
-              </Text>
-            ) : null}
-            {yours && wantedCount > 0 ? (
-              <Tap
-                onPress={() => navigation.navigate("WantedNearYou")}
-                accessibilityRole="link"
-                accessibilityLabel={wantedNearbyLine(wantedCount)}
-                hitSlop={6}
-                style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}
-              >
-                <Ionicons name="flame" size={14} color={colors.accent} />
-                <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>
-                  {wantedNearbyLine(wantedCount)}
-                </Text>
-                <Ionicons name="chevron-forward" size={13} color={colors.accent} />
-              </Tap>
-            ) : null}
-          </View>
-          <View ref={tourShare} collapsable={false}>
-            <ShareButton onPress={share} />
-          </View>
+              <Ionicons name="chevron-forward" size={13} color={colors.accent} />
+            </Tap>
+          ) : null}
           {/* Your own binder, still empty: three stops, once. A binder
               with cards in it does not need "tap a pocket". */}
           <Tour id="binder" when={binder.yours && binder.count === 0} />
@@ -979,18 +970,10 @@ export function BinderScreen({
             the founder (2026-11-27), the Trades binder "is where we will
             explain that." The website's binder says the same. */}
         {binder.yours && binder.forTrade ? (
-          <Text
-            style={{
-              color: colors.textSecondary,
-              fontSize: 14,
-              lineHeight: 20,
-              textAlign: "center",
-              paddingHorizontal: spacing(4),
-            }}
-          >
+          <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
             {binder.count === 0
               ? "Cards you add here are matched with players near you who are hunting them."
-              : "Matched with players near you who are hunting these cards."}
+              : "Matched with nearby players who want these."}
           </Text>
         ) : null}
 
@@ -1153,7 +1136,8 @@ export function BinderScreen({
           <RemoveZone over={drag.overRemove} onLayout={drag.onRemoveZoneLayout} />
         ) : null}
 
-        <PageDots at={at} of={pageCount} />
+        {/* One page has nowhere to turn to: no dots, as on the website. */}
+        {pageCount > 1 ? <PageDots at={at} of={pageCount} /> : null}
 
         {cards.length === 0 && !yours ? <Muted>Nothing to trade yet.</Muted> : null}
 
@@ -1299,19 +1283,27 @@ export function BinderScreen({
 }
 
 /**
- * Share, on its own: a round button, never in the header's bubble with
- * the pencil. For the owner and for anyone looking.
+ * Share and the owner's pencil, at the end of the status row: round,
+ * the status pill's height, so the row is one line of one height.
  */
-function ShareButton({ onPress }: { onPress: () => void }) {
+function RowButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: "share-outline" | "pencil-outline";
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <Tap
       onPress={onPress}
-      hitSlop={6}
-      accessibilityLabel="Share binder"
+      hitSlop={8}
+      accessibilityLabel={label}
       style={{
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 32,
+        height: 32,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.surface,
@@ -1319,7 +1311,7 @@ function ShareButton({ onPress }: { onPress: () => void }) {
         justifyContent: "center",
       }}
     >
-      <Ionicons name="share-outline" size={20} color={colors.textPrimary} />
+      <Ionicons name={icon} size={16} color={colors.textPrimary} />
     </Tap>
   );
 }

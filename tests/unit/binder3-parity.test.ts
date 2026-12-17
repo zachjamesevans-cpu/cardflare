@@ -193,8 +193,8 @@ describe("the settings sit behind a pencil at the top", () => {
     expect(web.settings).toContain("saveBinderSettingsAction(patch, binderId)");
   });
 
-  it("opens a Binder settings sheet from the header pencil in the app", () => {
-    expect(app.binder).toContain("headerRight");
+  it("opens a Binder settings sheet from the pencil beside Share in the app", () => {
+    expect(app.binder).not.toContain("headerRight");
     expect(app.binder).toContain('"pencil-outline"');
     expect(app.binder).toContain('label="Binder settings"');
     expect(app.binder).toContain("colors.textPrimary");

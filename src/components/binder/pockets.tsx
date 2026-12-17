@@ -127,7 +127,7 @@ export function EmptyPocket({ faint = false }: { faint?: boolean }) {
 }
 
 const ADD_POCKET =
-  "flex aspect-[63/88] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[5px] border-2 border-dashed border-border-strong bg-black/60 text-text-secondary transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
+  "flex aspect-[63/88] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[5px] border border-dashed border-border-strong text-accent transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
 
 /**
  * The owner's empty pocket: a "+" that opens Add cards. The founder:
@@ -139,7 +139,7 @@ const ADD_POCKET =
    "+", still a door to exactly this pocket. A page of nine loud "+ Add"
    boxes read as a form, not a binder. The app's AddPocket matches. */
 const QUIET_POCKET =
-  "flex aspect-[63/88] w-full cursor-pointer items-center justify-center rounded-[5px] border border-dashed border-white/10 text-text-muted/60 transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
+  "flex aspect-[63/88] w-full cursor-pointer items-center justify-center rounded-[5px] border border-dashed border-border-strong text-text-muted/60 transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
 
 export function AddPocket({
   onClick,

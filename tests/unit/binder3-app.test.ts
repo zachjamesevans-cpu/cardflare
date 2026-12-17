@@ -174,16 +174,19 @@ describe("real pockets", () => {
 });
 
 describe("share", () => {
-  it("is its own round button, apart from the pencil, for owner and visitor", () => {
+  it("is a round button at the end of the status row, beside the owner's pencil", () => {
+    /* 2026-12-16: nothing in the header but the name; Share and the
+       pencil are one height with the status pill, on its line. */
     const header = src.binder.slice(
       src.binder.indexOf("navigation.setOptions({"),
       src.binder.indexOf("}, [binder, navigation]);"),
     );
-    expect(header).toContain('"pencil-outline"');
-    expect(header).not.toContain("share-outline");
-    expect(src.binder).toContain("function ShareButton(");
-    expect(src.binder).toContain("<ShareButton onPress={share} />");
-    expect(src.binder).toContain("borderRadius: 20,");
+    expect(header).not.toContain("headerRight");
+    expect(src.binder).toContain("function RowButton(");
+    expect(src.binder).toContain(
+      '<RowButton icon="share-outline" label="Share binder" onPress={share} />',
+    );
+    expect(src.binder).toContain("borderRadius: 16,");
     expect(src.binder).toContain(
       "const url = binderShareUrl(binder.shareCode ?? binder.id);",
     );

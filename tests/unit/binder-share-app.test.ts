@@ -65,7 +65,7 @@ describe("the share link", () => {
     expect(binder).toContain(
       ": { message: url, title: `${binder.name} on cardflare` },",
     );
-    expect(binder).toContain('name="share-outline"');
+    expect(binder).toContain('icon="share-outline"');
     /* Shown is enough for a link: public, or up for trade. */
     expect(binder).toContain("if (!binder.forTrade && !binder.isPublic) {");
     expect(binder).toContain(
