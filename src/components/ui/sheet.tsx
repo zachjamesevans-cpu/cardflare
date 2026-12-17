@@ -26,10 +26,11 @@ export function Sheet({
   hideTitle = false,
 }: {
   /**
-   * The title for screen readers only, the X alone on the bar: for a
+   * No bar at all: the title for screen readers only and no X, for a
    * sheet whose button already says what it is (the binder's pencil;
-   * the founder, 2026-12-17: "it's obvious what it is, no need to write
-   * it out").
+   * the founder, 2026-12-17: "it's obvious what it is" and "no need
+   * for an x ... we have tap to close everywhere"). A click outside or
+   * Escape closes it, as every sheet.
    */
   hideTitle?: boolean;
   /**
@@ -97,22 +98,19 @@ export function Sheet({
         </>
       ) : (
         <div className="flex max-h-[88dvh] flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface text-text-primary shadow-[var(--shadow-panel)]">
-          <div
-            className={cn(
-              "flex items-center gap-3 px-4 py-3",
-              hideTitle ? "justify-end" : "justify-between border-b border-border",
-            )}
-          >
-            {!hideTitle && <p className="min-w-0 truncate font-semibold">{title}</p>}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="-m-1 shrink-0 cursor-pointer rounded-full p-1 text-text-muted hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-            >
-              <X className="size-5" aria-hidden="true" />
-            </button>
-          </div>
+          {!hideTitle && (
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <p className="min-w-0 truncate font-semibold">{title}</p>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="-m-1 shrink-0 cursor-pointer rounded-full p-1 text-text-muted hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto p-4">{open && children}</div>
           {footer && (
             <div className="border-t border-border bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

@@ -129,13 +129,8 @@ export function BinderSettings({
         />
       </label>
 
-      {isDefault ? (
-        /* The Trades binder: no switches to turn, the one line instead. */
-        <p className="text-sm text-text-secondary">
-          Your Trades binder is always up for trade. Cards you add here are matched with
-          players near you who are hunting them.
-        </p>
-      ) : (
+      {isDefault ? null /* The Trades binder: no switches to turn. Its first-open
+           tips say what Up for trade does; the sheet stays short (2026-12-17). */ : (
         <>
           <PublicSwitch
             on={isPublic}
