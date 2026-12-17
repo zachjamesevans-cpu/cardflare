@@ -38,7 +38,10 @@ const flags = (await import(/* @vite-ignore */ FLAGS)) as {
 const logic = (await import(/* @vite-ignore */ LOGIC)) as {
   labCardMatches: (card: Card, query: string) => boolean;
   labNearbyRank: (item: never) => number;
-  labGoingGroups: <P extends Person>(people: P[], matches: never) => { label: string | null; people: P[] }[];
+  labGoingGroups: <P extends Person>(
+    people: P[],
+    matches: never,
+  ) => { label: string | null; people: P[] }[];
 };
 const proposals = (await import(/* @vite-ignore */ PROPOSALS)) as {
   proposalActions: (status: string) => string[];
@@ -49,7 +52,8 @@ const pockets = (await import(/* @vite-ignore */ POCKETS)) as {
   pageOf: <T extends Pocketed>(cards: readonly T[], page: number) => (T | undefined)[];
 };
 
-const read = (path: string) => readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
+const read = (path: string) =>
+  readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
 
 describe("the experiment switches", () => {
   it("has ten independent switches, all off to begin with", () => {
@@ -80,9 +84,13 @@ describe("the experiment switches", () => {
     for (const name of ["Experiments", "LabCompare", "LabBring", "LabProposal"]) {
       const at = app.indexOf(`name="${name}"`);
       expect(at, name).toBeGreaterThan(0);
-      expect(app.lastIndexOf("{__DEV__ ? (", at), name).toBeGreaterThan(app.lastIndexOf(") : null}", at));
+      expect(app.lastIndexOf("{__DEV__ ? (", at), name).toBeGreaterThan(
+        app.lastIndexOf(") : null}", at),
+      );
     }
-    expect(read("src/screens/settings.tsx")).toContain('navigation.navigate("Experiments")');
+    expect(read("src/screens/settings.tsx")).toContain(
+      'navigation.navigate("Experiments")',
+    );
   });
 
   it("is asked by every screen it changes", () => {
@@ -102,7 +110,11 @@ describe("the experiment switches", () => {
   });
 
   it("never writes What to bring's packed column or a trade offer", () => {
-    for (const file of ["src/lab/events-lab.tsx", "src/lab/lab-proposals.ts", "src/screens/lab-proposal.tsx"]) {
+    for (const file of [
+      "src/lab/events-lab.tsx",
+      "src/lab/lab-proposals.ts",
+      "src/screens/lab-proposal.tsx",
+    ]) {
       const source = read(file);
       expect(source, file).not.toMatch(/\bsetPacked\(\s*eventId/);
       expect(source, file).not.toContain("createTradeOffer");
@@ -136,7 +148,9 @@ describe("a 2,000-card binder", () => {
     expect(pages).toBe(Math.ceil(2004 / 9));
     expect(hits.length).toBe(big.filter((c) => c.printingLabel).length);
     /* Pockets 1000-1003 were left empty on purpose and stay empty. */
-    expect(pockets.pageOf(big, 111).filter(Boolean).length).toBe(page.filter(Boolean).length);
+    expect(pockets.pageOf(big, 111).filter(Boolean).length).toBe(
+      page.filter(Boolean).length,
+    );
     expect(big.some((c) => c.pocket >= 1000 && c.pocket < 1004)).toBe(false);
     expect(took).toBeLessThan(100);
   });
@@ -158,7 +172,14 @@ describe("Nearby's order", () => {
       .map((kind) => ({ kind }) as never)
       .sort((a, b) => logic.labNearbyRank(a) - logic.labNearbyRank(b))
       .map((item: { kind: string }) => item.kind);
-    expect(sorted).toEqual(["nearbyMatch", "wanted", "storePost", "upcoming", "hunt", "mystery"]);
+    expect(sorted).toEqual([
+      "nearbyMatch",
+      "wanted",
+      "storePost",
+      "upcoming",
+      "hunt",
+      "mystery",
+    ]);
   });
 });
 
@@ -176,7 +197,11 @@ describe("Who's going for a 500-person night", () => {
   const player = (id: string) => ({ playerId: id }) as never;
   const matches = {
     summary: { total: 0, cardsHuntingHere: 0, playersWantYours: 0, mutual: 3 },
-    mutual: ["p0", "p10", "p20"].map((id) => ({ player: player(id), youWant: [], theyWant: [] })),
+    mutual: ["p0", "p10", "p20"].map((id) => ({
+      player: player(id),
+      youWant: [],
+      theyWant: [],
+    })),
     theyHave: [],
     theyWant: ["p0", "p3", "p5"].map((id) => ({ player: player(id), cards: [] })),
     bring: [],
@@ -209,7 +234,11 @@ describe("a trade proposal's lifecycle", () => {
   it("offers the next steps for each state, and nothing after the end", () => {
     expect(proposals.proposalActions("draft")).toEqual(["send"]);
     expect(proposals.proposalActions("sent")).toEqual(["accept", "counter", "decline"]);
-    expect(proposals.proposalActions("countered")).toEqual(["accept", "counter", "decline"]);
+    expect(proposals.proposalActions("countered")).toEqual([
+      "accept",
+      "counter",
+      "decline",
+    ]);
     expect(proposals.proposalActions("accepted")).toEqual(["complete"]);
     expect(proposals.proposalActions("completed")).toEqual([]);
     expect(proposals.proposalActions("declined")).toEqual([]);
