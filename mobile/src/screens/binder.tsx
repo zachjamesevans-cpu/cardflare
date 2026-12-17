@@ -46,7 +46,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../../App";
 import { SheetBackdrop } from "../action-menu";
-import { FloatBackdrop, FloatClose } from "../float-backdrop";
+import { FloatBackdrop } from "../float-backdrop";
 import { SwipeToClose } from "../sheet-swipe";
 import {
   ApiError,
@@ -1290,8 +1290,9 @@ export function BinderScreen({
  * darkened, the way a card opens (card.tsx): no black page behind it
  * (the founder, 2026-12-17: "not a fan of a big black background. maybe
  * we can make it blur the prior screen?"). Its name is the title, and
- * the round X closes it; App.tsx presents the route as a transparent
- * modal with no header of its own.
+ * no X (the founder: "remove the other x here too"): a swipe from the
+ * left edge or a pull down closes it. App.tsx presents the route as a
+ * transparent modal with no header of its own.
  */
 function BinderFloat({ title, children }: { title: string; children: ReactNode }) {
   const navigation = useNavigation();
@@ -1306,7 +1307,9 @@ function BinderFloat({ title, children }: { title: string; children: ReactNode }
       style={{ flex: 1 }}
     >
       <FloatBackdrop />
+      {/* VoiceOver's two-finger scrub closes it, with no X to find. */}
       <View
+        onAccessibilityEscape={() => navigation.goBack()}
         style={{
           paddingTop: insets.top + spacing(2),
           paddingHorizontal: gutter,
@@ -1316,7 +1319,6 @@ function BinderFloat({ title, children }: { title: string; children: ReactNode }
           gap: spacing(2),
         }}
       >
-        <View style={{ width: 34 }} />
         <Text
           numberOfLines={1}
           accessibilityRole="header"
@@ -1330,7 +1332,6 @@ function BinderFloat({ title, children }: { title: string; children: ReactNode }
         >
           {title}
         </Text>
-        <FloatClose onPress={() => navigation.goBack()} />
       </View>
       {children}
     </SwipeToClose>
