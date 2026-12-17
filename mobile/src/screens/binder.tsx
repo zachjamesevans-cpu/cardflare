@@ -4,7 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -38,6 +46,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../../App";
 import { SheetBackdrop } from "../action-menu";
+import { FloatBackdrop, FloatClose } from "../float-backdrop";
 import {
   ApiError,
   type Binder,
@@ -833,10 +842,10 @@ export function BinderScreen({
 
   if (!binder) {
     return (
+      <BinderFloat title="Binder">
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.canvas,
           paddingHorizontal: gutter,
           paddingVertical: spacing(4),
         }}
@@ -858,6 +867,7 @@ export function BinderScreen({
           <Loading />
         )}
       </View>
+      </BinderFloat>
     );
   }
 
@@ -891,9 +901,9 @@ export function BinderScreen({
   const heldCard = drag.held?.card;
 
   return (
-    <>
+    <BinderFloat title={binderTitle(binder)}>
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.canvas }}
+        style={{ flex: 1 }}
         /* A card in hand roams; the screen under it holds still. */
         scrollEnabled={!drag.held}
         contentContainerStyle={{
@@ -1278,7 +1288,52 @@ export function BinderScreen({
           onDelete={() => void remove()}
         />
       ) : null}
-    </>
+    </BinderFloat>
+  );
+}
+
+/**
+ * A binder floats over the screen it was opened from, blurred and
+ * darkened, the way a card opens (card.tsx): no black page behind it
+ * (the founder, 2026-12-17: "not a fan of a big black background. maybe
+ * we can make it blur the prior screen?"). Its name is the title, and
+ * the round X closes it; App.tsx presents the route as a transparent
+ * modal with no header of its own.
+ */
+function BinderFloat({ title, children }: { title: string; children: ReactNode }) {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1 }}>
+      <FloatBackdrop />
+      <View
+        style={{
+          paddingTop: insets.top + spacing(2),
+          paddingHorizontal: gutter,
+          paddingBottom: spacing(1),
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing(2),
+        }}
+      >
+        <View style={{ width: 34 }} />
+        <Text
+          numberOfLines={1}
+          accessibilityRole="header"
+          style={{
+            flex: 1,
+            textAlign: "center",
+            color: colors.textPrimary,
+            fontSize: 17,
+            fontWeight: "800",
+          }}
+        >
+          {title}
+        </Text>
+        <FloatClose onPress={() => navigation.goBack()} />
+      </View>
+      {children}
+    </View>
   );
 }
 

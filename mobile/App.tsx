@@ -1400,7 +1400,20 @@ function AppGates() {
           <Stack.Screen name="Binders" options={{ title: "Binders" }}>
             {({ route }) => <BindersScreen playerId={route.params?.playerId} />}
           </Stack.Screen>
-          <Stack.Screen name="Binder" options={{ title: "Binder" }}>
+          <Stack.Screen
+            name="Binder"
+            /* Floats over the screen it was opened from, blurred, the way
+               the Card screen does (2026-12-17): no black page, no header;
+               the binder draws its own title and X (screens/binder.tsx). */
+            options={{
+              title: "Binder",
+              headerShown: false,
+              presentation: "transparentModal",
+              animation: "fade",
+              contentStyle: { backgroundColor: "transparent" },
+              gestureEnabled: false,
+            }}
+          >
             {({ route }) => (
               <BinderScreen
                 playerId={route.params?.playerId}
