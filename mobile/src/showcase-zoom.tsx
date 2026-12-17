@@ -277,15 +277,6 @@ function ZoomBody({
                     {shown.note}
                   </Text>
                 ) : null}
-                <Text
-                  style={{
-                    color: colors.textMuted,
-                    fontSize: 12,
-                    paddingTop: spacing(1),
-                  }}
-                >
-                  Tap anywhere to close
-                </Text>
               </Pressable>
               {onEdit ? (
                 <Pressable

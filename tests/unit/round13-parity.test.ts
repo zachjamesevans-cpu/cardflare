@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -143,6 +143,18 @@ describe("the viewer never sends, never notes, and never spins", () => {
       expect(zoom).not.toContain("Pick this card");
       expect(zoom).not.toContain("Tap anywhere to close");
       expect(zoom).not.toContain("offerButtonLabel");
+    }
+  });
+
+  it("says Tap anywhere to close nowhere in the app (founder, 2026-12-16)", () => {
+    const dir = resolve(import.meta.dirname, "../../mobile/src");
+    const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) =>
+      /\.tsx?$/.test(f),
+    );
+    for (const file of files) {
+      expect(readFileSync(resolve(dir, file), "utf8"), file).not.toMatch(
+        /tap anywhere to close/i,
+      );
     }
   });
 
