@@ -47,6 +47,17 @@ export const SHIPPED_ART: Record<string, string> = {
   "border-obsidian": "/cosmetics/border-obsidian.svg",
   "border-ruby": "/cosmetics/border-ruby.svg",
   "border-emerald": "/cosmetics/border-emerald.svg",
+  /* Starfall (2026-12-17): the Stars family, redrawn. A PATTERN and an
+     ANIMATION are laid over the card face like a border, a RING is
+     drawn in the 400 box at radius 152 (not a wrap ring: it stops at
+     the picture's edge), and an AURA in the avatar's film box, clear of
+     the picture out to radius 150. */
+  "pattern-star-shapes": "/cosmetics/pattern-star-shapes.svg",
+  "anim-floating-stars": "/cosmetics/anim-floating-stars.svg",
+  "border-starfield": "/cosmetics/border-starfield.svg",
+  "ring-starfield": "/cosmetics/ring-starfield.svg",
+  "aura-stars": "/cosmetics/aura-stars.svg",
+  "scene-shooting-stars": "/cosmetics/scene-shooting-stars.svg",
   /* Storm Collection (2026-12-17): the Lightning family, redrawn. */
   "border-lightning": "/cosmetics/border-lightning.svg",
   "pattern-lightning": "/cosmetics/pattern-lightning.svg",
