@@ -314,7 +314,7 @@ describe("a screen that opened on a spinner paints its last copy first", () => {
 
   it("no card is moved on the strength of a cached binder", () => {
     expect(read("mobile/src/screens/binder.tsx")).toContain(
-      "enabled: yours && confirmed === cacheKey,",
+      "enabled: yours && confirmed === cacheKey",
     );
   });
 });
