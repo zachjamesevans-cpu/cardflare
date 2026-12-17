@@ -8,12 +8,19 @@ import {
   QrCode,
   Repeat,
   Timer,
-  TrendingUp,
+  Tv,
   Volume2,
 } from "lucide-react";
 
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { FLARECAST_GAMES_LINE } from "@/components/marketing/ultra-games";
+import {
+  FaqList,
+  PitchHeading,
+  PointRow,
+  type Point,
+} from "@/components/marketing/ultra-pitch";
 import { UltraMark } from "@/components/stores/ultra-mark";
 import { UltraSignupForm } from "@/components/stores/ultra-signup-form";
 import {
@@ -23,7 +30,7 @@ import {
 } from "@/components/stores/ultra-visuals";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Section, SectionHeading } from "@/components/ui/section";
+import { Section } from "@/components/ui/section";
 import { getViewer } from "@/lib/auth/session";
 import { GAME_PROFILES } from "@/lib/event-hub/game-profiles";
 import { roundReadyLine } from "@/lib/event-hub/voice";
@@ -52,7 +59,7 @@ export const dynamic = "force-dynamic";
  * a roadmap.
  */
 
-const SALES = [
+const SALES: readonly Point[] = [
   {
     icon: PackageSearch,
     title: "Your singles, matched to every Flare",
@@ -61,16 +68,16 @@ const SALES = [
   {
     icon: Repeat,
     title: "Players come for the trade and stay for the night",
-    body: "Every Flare posted in your room stays in your store, between the people standing in it. A player who finished a deck at your tables comes back to your tables.",
+    body: "Every Flare posted in your room stays in your store, between the people standing in it. The trade happens at your tables, and a player who finished a deck there comes back to them.",
   },
   {
     icon: BellRing,
     title: "A reason to walk in on a Tuesday",
     body: "Your early board opens before the event, and when the first Flares land the players who follow your store hear about it. Flares go up from the couch and get answered at the counter.",
   },
-] as const;
+];
 
-const AUTO = [
+const AUTO: readonly Point[] = [
   {
     icon: Timer,
     title: "Time hits, the countdown starts",
@@ -86,9 +93,13 @@ const AUTO = [
     title: "The next round starts itself",
     body: "Round number up, regulation reloaded, every screen back to normal. Hold, add two minutes, or start now: three buttons for when reality disagrees.",
   },
-] as const;
+];
 
-const FLARECAST = [
+/* What the television in the hero is doing. This used to be its own
+   section, "The whole room, on your TV", under Auto Mode; it said
+   again what the hero and the sample night already show, so the three
+   facts it carried now sit directly under the television. */
+const FLARECAST: readonly Point[] = [
   {
     icon: QrCode,
     title: "Scan in from the wall",
@@ -100,11 +111,11 @@ const FLARECAST = [
     body: "The room's Flares rotate on the screen, so a player who has the card knows before they leave their table.",
   },
   {
-    icon: TrendingUp,
-    title: "Trades stay in your store",
-    body: "Matches happen at your tables and the cards come from your singles. The store is the venue and the answer.",
+    icon: Tv,
+    title: "One screen, all night",
+    body: "Every tournament clock, your code and what the room is looking for. Put it on at the start of the night and leave it running.",
   },
-] as const;
+];
 
 /* Every line names something on the console the moment the trial
    starts. Nothing here is a roadmap. */
@@ -113,7 +124,7 @@ const INCLUDED = [
   "A room for every event night, and walk-in rooms between them",
   "FlareCast: timers, the room's Flares and your code on the TV",
   "Auto Mode with the round-ready voice on the organizer's computer",
-  "Every game's real overtime rules on the wall, with a beginner mode",
+  "Each game's end-of-round rules on the wall, as its publisher writes them, with a beginner mode",
   "Your singles, from a TCGplayer export, matched against every Flare in your room",
   "Early boards that open before the event, with a push to your regulars",
   "Your store page, with a Follow button for every player who finds it",
@@ -136,30 +147,13 @@ const FAQ = [
     a: `Stripe charges ${ULTRA_PRICE_LABEL} a month to the card on file. Cancel before day ${ULTRA_TRIAL_DAYS} and nothing is charged; cancel later and Ultra stays on until the end of the month you paid for.`,
   },
   {
+    /* Not every publisher writes a round length or an end-of-round
+       procedure (Sorcery's leaves both to the organizer), so the
+       answer promises the publisher's rules only where they exist. */
     q: "Which games?",
-    a: "One Piece, Pokemon, Lorcana, Riftbound, Flesh and Blood and Magic: The Gathering, each with its own timer presets and overtime rules.",
+    a: `${FLARECAST_GAMES_LINE}, each with its publisher's own round lengths and end-of-round rules where the publisher writes them.`,
   },
 ];
-
-function FeatureGrid({
-  items,
-}: {
-  items: readonly { icon: typeof Timer; title: string; body: string }[];
-}) {
-  return (
-    <div className="mt-12 grid gap-5 md:grid-cols-3">
-      {items.map((item) => (
-        <Card key={item.title} className="flex flex-col gap-4">
-          <span className="flex size-11 items-center justify-center rounded-[var(--radius-control)] border border-accent/30 bg-accent/10">
-            <item.icon className="size-5 text-accent" aria-hidden="true" />
-          </span>
-          <h3 className="text-lg font-semibold text-text-primary">{item.title}</h3>
-          <p className="leading-relaxed text-text-secondary">{item.body}</p>
-        </Card>
-      ))}
-    </div>
-  );
-}
 
 export default async function ForStoresPage() {
   const viewer = await getViewer();
@@ -185,14 +179,14 @@ export default async function ForStoresPage() {
     <>
       <SiteHeader />
       <main>
-        <Section labelledBy="ultra-title" className="pb-10 md:pb-16">
+        <Section labelledBy="ultra-title" padding="pt-12 pb-16 md:pt-20 md:pb-24">
           <div className="flex flex-col items-center gap-6 text-center">
             <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
               For game stores
             </p>
             <h1
               id="ultra-title"
-              className="text-5xl font-bold tracking-tight text-balance text-text-primary sm:text-6xl"
+              className="text-5xl font-bold tracking-tight text-balance text-text-primary sm:text-6xl lg:text-7xl"
             >
               {SITE.name} <UltraMark />
             </h1>
@@ -205,7 +199,7 @@ export default async function ForStoresPage() {
               <span className="text-text-muted"> /month</span>
               <span className="text-text-muted"> · {ULTRA_TRIAL_DAYS} days free</span>
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
               <ButtonLink href="#start" size="lg">
                 Start your free trial
               </ButtonLink>
@@ -219,53 +213,53 @@ export default async function ForStoresPage() {
           <div id="demo" className="mx-auto mt-12 w-full max-w-5xl scroll-mt-24">
             <FlareCastPreview />
           </div>
+          <PointRow items={FLARECAST} className="mx-auto mt-12 max-w-5xl" />
         </Section>
 
-        <Section id="sales" labelledBy="sales-title" className="bg-surface">
-          <SectionHeading
+        <Section
+          id="sales"
+          labelledBy="sales-title"
+          padding="py-16 md:py-24"
+          className="bg-surface"
+        >
+          <PitchHeading
             id="sales-title"
             eyebrow="More sales"
             title="Sell to the players already in your store"
             description="Every event night is a room full of people looking for specific cards. Ultra puts your singles in front of the exact person who wants one."
           />
-          <FeatureGrid items={SALES} />
-          <div className="mx-auto mt-8 w-full max-w-3xl">
+          <PointRow items={SALES} className="mt-12" />
+          <div className="mx-auto mt-10 w-full max-w-3xl">
             <InventoryPreview />
           </div>
         </Section>
 
-        <Section id="auto-mode" labelledBy="auto-title">
-          <SectionHeading
+        <Section id="auto-mode" labelledBy="auto-title" padding="py-16 md:py-24">
+          <PitchHeading
             id="auto-title"
             eyebrow="Auto Mode"
             title="Start the tournament and let FlareCast run the room"
-            description="Timers for One Piece, Pokemon, Lorcana, Riftbound, Flesh and Blood and Magic, with each game's real overtime procedure on the wall. Auto Mode takes the round changes off your plate."
+            description={`Timers for ${FLARECAST_GAMES_LINE}, with each publisher's end-of-round rules on the wall where the publisher writes them. Auto Mode takes the round changes off your plate.`}
           />
           <div className="mt-12">
             <AutoModePreview />
           </div>
-          <FeatureGrid items={AUTO} />
-          <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-text-muted">
-            Any TV with a browser, or a laptop plugged into one. Nothing to install,
-            nothing for players to download at the door.
-          </p>
+          <PointRow items={AUTO} className="mt-12" />
         </Section>
 
-        <Section id="flarecast" labelledBy="flarecast-title" className="bg-surface">
-          <SectionHeading
-            id="flarecast-title"
-            eyebrow="FlareCast"
-            title="The whole room, on your TV"
-            description="Put it on at the start of the night and leave it running. Your counter code, the tournament clocks and what the room is looking for, all on one screen."
-          />
-          <FeatureGrid items={FLARECAST} />
-        </Section>
-
-        <Section id="start" labelledBy="start-title">
+        <Section
+          id="start"
+          labelledBy="start-title"
+          padding="py-16 md:py-24"
+          className="border-t border-border"
+        >
           <div className="mx-auto grid w-full max-w-5xl gap-8 lg:grid-cols-[1fr_1.1fr]">
             <Card className="flex flex-col gap-6 border-accent">
               <div className="flex flex-col gap-1">
-                <h2 id="start-title" className="text-2xl font-bold text-text-primary">
+                <h2
+                  id="start-title"
+                  className="text-3xl font-bold tracking-tight text-text-primary"
+                >
                   {SITE.name} <UltraMark />
                 </h2>
                 <p className="text-text-secondary">For local game stores</p>
@@ -366,18 +360,9 @@ export default async function ForStoresPage() {
           </div>
         </Section>
 
-        <Section labelledBy="faq-title" className="bg-surface">
-          <SectionHeading id="faq-title" title="Questions stores ask" />
-          <dl className="mx-auto mt-10 grid w-full max-w-4xl gap-6 sm:grid-cols-2">
-            {FAQ.map((item) => (
-              <div key={item.q} className="flex flex-col gap-2">
-                <dt className="font-semibold text-text-primary">{item.q}</dt>
-                <dd className="text-sm leading-relaxed text-text-secondary">
-                  {item.a}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <Section labelledBy="faq-title" padding="py-16 md:py-24" className="bg-surface">
+          <PitchHeading id="faq-title" title="Questions stores ask" />
+          <FaqList items={FAQ} />
         </Section>
       </main>
       <SiteFooter />

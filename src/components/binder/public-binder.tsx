@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { BinderView } from "@/components/binder/binder-page";
+import { JoinBar } from "@/components/marketing/join-bar";
 import { BlockControls, BlockProvider } from "@/components/players/block-controls";
 import { MessageButton } from "@/components/players/message-button";
 import { TabPageShell } from "@/components/players/tab-page-shell";
@@ -33,9 +34,15 @@ export async function PublicBinder({
   binderId,
   nightId = null,
   fresh = [],
+  joinPath = null,
 }: {
   playerId: string;
   binderId: string;
+  /**
+   * Opened from the share link /b/<code>: that path. A signed-out
+   * visitor gets the JoinBar on top, and sign-up comes back here.
+   */
+  joinPath?: string | null;
   /** Opened from a friend's pickup: the card ids that just went in. */
   fresh?: readonly string[];
   /**
@@ -90,6 +97,7 @@ export async function PublicBinder({
 
   return (
     <TabPageShell title={name}>
+      {joinPath && <JoinBar viewer={viewer} path={joinPath} wordmark={false} />}
       <Link
         href={`/p/${playerId}?tab=binders`}
         className="inline-flex w-fit items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary"

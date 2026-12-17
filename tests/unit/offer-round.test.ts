@@ -40,7 +40,11 @@ describe("one notice that counts the cards", () => {
     expect(notify).toContain(
       "`${responderName} has ${batch.count} of the cards you're looking for`",
     );
-    expect(notify).toContain("`${responderName} has your ${context.cardName}`");
+    expect(notify).toContain(
+      "`${responderName} has the ${context.cardName} you're looking for`",
+    );
+    /* Founder, 2026-12-16: nobody "has your" card they are hunting. */
+    expect(notify).not.toMatch(/has your \$\{/);
   });
 
   it("names the cards in the thread", () => {

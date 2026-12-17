@@ -279,18 +279,6 @@ export function haveItBody(
   return `${HAVE_PREFIX}${shortList(asked)}.${also}${said}`;
 }
 
-/** Under the card's title: "Maya has your Luffy" or "You told Maya you have Luffy". */
-export function haveItSubtitle(
-  yours: boolean,
-  theirName: string | null,
-  asked: string[],
-): string {
-  const name = theirName ?? "them";
-  return yours
-    ? `You told ${name} you have ${shortList(asked)}`
-    : `${theirName ?? "They"} has your ${shortList(asked)}`;
-}
-
 /** The extras line: "Also has: A and B", or "Also: A and B" on your own. */
 export function haveItAlso(yours: boolean, extras: string[]): string | null {
   if (extras.length === 0) return null;

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   alreadyHaveLine,
   bundleMoneyFor,
+  isSetProduct,
+  restoredLine,
   bundlePriceFor,
   EARLIER_CAME_THROUGH,
   endsInLabel,
@@ -131,15 +133,39 @@ describe("buying with money", () => {
     expect(snapToPricePoint(10).cents).toBe(99);
   });
 
-  it("sells a set for money only while none of it is owned: Get the rest after", () => {
-    /* The founder (2026-12-02): Apple sells only the price points, so a
-       part-owned set has no money price; its pieces are sold one by one
-       ("Get the rest") and Embers keep the set's discount. */
-    const bundle = { priceCents: 999, items: ["a", "b", "c"] };
-    expect(bundleMoneyFor(bundle, () => false)?.cents).toBe(999);
+  it("sells a set for money on its own product, only while none of it is owned", () => {
+    /* 2026-12-16: each set is its own App Store product, named for it;
+       a part-owned set is Embers only, at the set's discounted rate. */
+    const bundle = {
+      priceCents: 999,
+      items: ["a", "b", "c"],
+      appleProductId: "gg.cardflare.app.set.frost",
+    };
+    expect(bundleMoneyFor(bundle, () => false)).toEqual({
+      cents: 999,
+      label: "$9.99",
+      appleProductId: "gg.cardflare.app.set.frost",
+    });
     expect(bundleMoneyFor(bundle, (s) => s === "b")).toBeNull();
     expect(bundleMoneyFor(bundle, () => true)).toBeNull();
     expect(bundleMoneyFor({ priceCents: null, items: ["a"] }, () => false)).toBeNull();
+    /* No product of its own yet: Embers only, on both platforms. */
+    expect(bundleMoneyFor({ priceCents: 999, items: ["a"] }, () => false)).toBeNull();
+    expect(
+      bundleMoneyFor(
+        {
+          priceCents: 999,
+          items: ["a"],
+          appleProductId: "gg.cardflare.app.cosmetic.999",
+        },
+        () => false,
+      ),
+    ).toBeNull();
+    expect(isSetProduct("gg.cardflare.app.set.inferno")).toBe(true);
+    expect(isSetProduct("gg.cardflare.app.set.")).toBe(false);
+    expect(isSetProduct("gg.cardflare.app.cosmetic.499")).toBe(false);
+    expect(restoredLine(1)).toBe("Restored 1 set.");
+    expect(restoredLine(2)).toBe("Restored 2 sets.");
 
     const piece = (slug: string, owned: boolean) => ({ slug, owned });
     expect(restOfSet([piece("a", false), piece("b", false)])).toBeNull();
@@ -272,11 +298,14 @@ describe("launching with six (in_shop)", () => {
     expect(shop).toContain("const locker = everything.filter((item) => item.owned);");
   });
 
-  it("gives the founder a switch per cosmetic in the console", () => {
-    expect(read("src/lib/admin/catalog-actions.ts")).toContain(
-      "export async function setCosmeticInShopAction(",
+  it("gives the founder a Store choice per cosmetic in the console", () => {
+    expect(read("src/lib/admin/release-actions.ts")).toContain(
+      "export async function setCosmeticStoreAction(",
     );
     const browser = read("src/components/admin/catalog-browser.tsx");
-    expect(browser).toContain('"Take out of shop" : "Put in shop"');
+    expect(browser).toContain("<StoreForm");
+    expect(read("src/components/admin/release-control.tsx")).toContain(
+      '{ mode: "hidden", label: "Hidden" }',
+    );
   });
 });

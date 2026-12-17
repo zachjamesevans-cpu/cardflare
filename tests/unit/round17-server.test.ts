@@ -71,7 +71,7 @@ describe("notices that read right", () => {
       notify.indexOf("export type TestNoticeKind"),
     );
     expect(samples).not.toContain("CHUNC");
-    expect(samples).toContain("Kaito has your Charizard");
+    expect(samples).toContain("Kaito has the Charizard you're looking for");
   });
 
   it("the follower notice knows when this follow is the follow back", () => {

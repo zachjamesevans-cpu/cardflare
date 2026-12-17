@@ -103,7 +103,7 @@ describe("the landing page sells what is on", () => {
   const found = read("src/components/marketing/found-panel.tsx");
   const hero = read("src/components/marketing/hero.tsx");
   const steps = read("src/components/marketing/how-it-works.tsx");
-  const trio = read("src/components/marketing/audience-trio.tsx");
+  const page = read("src/app/page.tsx");
   const band = read("src/components/marketing/ultra-band.tsx");
 
   it("never shows a price on a card", () => {
@@ -119,17 +119,25 @@ describe("the landing page sells what is on", () => {
   });
 
   it("describes the room and followers unless Local is on", () => {
-    for (const source of [places, found, hero, steps]) {
+    for (const source of [places, found, hero]) {
       expect(source).toContain("LOCAL_ENABLED");
     }
     expect(places).toContain('eyebrow: "In the room"');
     expect(hero).toContain("the players who follow you");
-    expect(steps).toContain("The room, your followers");
+  });
+
+  it("explains the app with its own five intro cards and scenes (2026-12-16)", () => {
+    /* The same words and pictures a new player is shown after sign-up,
+       so the homepage cannot sell a different app from the one they get. */
+    expect(steps).toContain("INTRO_CARDS.map(");
+    expect(steps).toContain('<IntroScene card={card.key} game="one-piece" />');
+    expect(steps).toContain('id="how-it-works"');
   });
 
   it("sends stores to Ultra from the band and the pricing tile, not a third card", () => {
-    expect(trio).not.toContain('eyebrow: "Stores"');
-    expect(trio).not.toContain("for-stores");
+    /* The players and vendors cards went too (2026-12-16): the hero and
+       the Max pricing tile are those doors. */
+    expect(page).not.toContain("AudienceTrio");
     expect(band).not.toContain('id="for-stores"');
     expect(ANCHORS).not.toHaveProperty("forStores");
     expect(places).toContain("For stores\n");

@@ -149,13 +149,13 @@ drawn, and the matrix-rain pattern's text glyphs have no path.
 
 The founder's rarity ladder, lowest to highest, with its colour:
 
-| Rarity | Colour |
-|---|---|
-| Common | white |
-| Uncommon | green |
-| Rare | blue |
-| Epic | purple |
-| Legendary | orange |
+| Rarity                        | Colour    |
+| ----------------------------- | --------- |
+| Common                        | white     |
+| Uncommon                      | green     |
+| Rare                          | blue      |
+| Epic                          | purple    |
+| Legendary                     | orange    |
 | Mythic (future, not yet used) | blood red |
 
 **The art must earn its rarity and its price.** The founder: "the style

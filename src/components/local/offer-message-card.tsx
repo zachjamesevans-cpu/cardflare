@@ -15,7 +15,6 @@ import {
   OFFER_SIDE_EMPTY,
   OFFER_SIDES_DIVIDER,
   haveItAlso,
-  haveItSubtitle,
   offerCardCount,
   offerSender,
   offerSides,
@@ -68,13 +67,15 @@ export function OfferMessageCard({
 }) {
   /* "I have it" (2026-12-03): who has what, and the extras from the "+". */
   const haveCount = view.haveCount ?? cards.length;
+  /*
+   * "I have it" stands alone (founder, 2026-12-16): "it should just say
+   * 'I have it' then delete the text below it". The old line, "Maya has
+   * your Zoro", read as if the card were already yours. The pictures
+   * and the count say which card.
+   */
   const subtitle =
     view.kind === "have"
-      ? haveItSubtitle(
-          yours,
-          theirName,
-          cards.slice(0, haveCount).map((card) => card.name),
-        )
+      ? null
       : view.kind === "traded"
         ? tradedWith(theirName)
         : offerSender(yours, theirName);
@@ -99,7 +100,9 @@ export function OfferMessageCard({
 
   return (
     <section
-      aria-label={`${title}, ${subtitle}, ${offerCardCount(cards.length)}`}
+      aria-label={[title, subtitle, offerCardCount(cards.length)]
+        .filter(Boolean)
+        .join(", ")}
       className={cn(
         "flex w-[min(19rem,74vw)] max-w-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-l-[3px] border-border bg-surface",
         quiet ? "border-l-border-strong" : "border-l-accent",
@@ -118,7 +121,9 @@ export function OfferMessageCard({
           <span className="truncate text-[15px] leading-tight font-extrabold text-text-primary">
             {title}
           </span>
-          <span className="line-clamp-2 text-xs text-text-muted">{subtitle}</span>
+          {subtitle && (
+            <span className="line-clamp-2 text-xs text-text-muted">{subtitle}</span>
+          )}
         </span>
         <span className="shrink-0 text-xs font-bold text-text-secondary">
           {offerCardCount(cards.length)}

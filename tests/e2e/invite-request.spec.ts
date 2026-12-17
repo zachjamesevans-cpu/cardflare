@@ -247,7 +247,7 @@ test.describe("mobile navigation", () => {
 
     await page
       .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "How It Works" })
+      .getByRole("link", { name: "How it works" })
       .click();
 
     await expect(page).toHaveURL(/#how-it-works$/);

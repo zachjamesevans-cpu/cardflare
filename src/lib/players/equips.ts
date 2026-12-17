@@ -5,7 +5,7 @@ import { ownedCosmetics, ownsCosmetic } from "@/lib/players/cosmetics";
 import { tierAllows } from "@/lib/tiers";
 import { artFilesFor, artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
 import type { CosmeticRow } from "@/lib/supabase/types";
-import { pricePoint, type PricePoint } from "@/lib/shop/shop-rules";
+import { onSaleNow, type PricePoint } from "@/lib/shop/shop-rules";
 
 /**
  * Wearing the catalogue: one slot per category.
@@ -319,9 +319,13 @@ export interface CustomizeSection {
  * is the store's advertisement); DRAFT items appear only for a player
  * whose grant reaches them, per the founder's rule above.
  */
-/** On the shop floor now: live, priced and switched on (in_shop). */
-function onShelf(row: CosmeticRow): boolean {
-  return row.status === "live" && row.cost_embers > 0 && row.in_shop !== false;
+/**
+ * On the shop floor now: priced, and on sale (live, switched on with
+ * in_shop, and past its release_at). Owned ones stay wearable either
+ * way; this only decides whether an unowned one shows a price.
+ */
+function onShelf(row: CosmeticRow, now = Date.now()): boolean {
+  return row.cost_embers > 0 && onSaleNow(row, now);
 }
 
 export async function customizeSections(playerId: string): Promise<{
@@ -379,7 +383,8 @@ export async function customizeSections(playerId: string): Promise<{
         equipped: equips[kind] === row.slug,
         art: artFileOf(row),
         shop: onShelf(row)
-          ? { price: row.cost_embers, money: pricePoint(row.price_cents) }
+          ? /* A single piece is Embers only; money buys sets (shop-rules.ts). */
+            { price: row.cost_embers, money: null }
           : null,
       })),
   })).filter((section) => section.items.length > 0);

@@ -30,7 +30,7 @@ import {
   type ShopFront,
   type ShopItem,
 } from "../api";
-import { buyWithMoney, priceLabels, settleOnShopOpen, type MoneyOutcome } from "../cosmetic-iap";
+import { buyWithMoney, priceLabels, restoreSets, settleOnShopOpen, type MoneyOutcome } from "../cosmetic-iap";
 import { BundleArt, ItemArt, RARITY_COLOR, type Look, type ShopOwner } from "../shop-art";
 import {
   BundleSheet,
@@ -51,6 +51,11 @@ import {
   KIND_SINGULAR,
   NOTHING_HERE,
   OWNED,
+  PAY_UNAVAILABLE,
+  RESTORE_NONE,
+  RESTORE_NOTE,
+  RESTORE_PURCHASES,
+  SETS,
   SHOP_KINDS,
   SHUFFLE,
   SORT_LABEL,
@@ -59,6 +64,7 @@ import {
   endsInLabel,
   giftedLine,
   restOfSet,
+  restoredLine,
   savingLabel,
   sortItems,
   toSpendLabel,
@@ -119,15 +125,21 @@ export function ShopScreen() {
   const [now, setNow] = useState(Date.now());
   /* Apple's price strings for the points, once the store answers. */
   const [moneyLabels, setMoneyLabels] = useState<Record<string, string>>({});
+  /* Each set's own product, asked of the store once the floor is in. */
+  const setProducts = (shop?.bundles ?? [])
+    .flatMap((each) => (each.money ? [each.money.appleProductId] : []))
+    .sort()
+    .join(",");
   useEffect(() => {
+    if (!setProducts) return;
     let alive = true;
-    priceLabels()
+    priceLabels(setProducts.split(","))
       .then((labels) => alive && setMoneyLabels(labels))
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, []);
+  }, [setProducts]);
   const moneyLabel = useCallback(
     (point: { appleProductId: string; label: string }) => moneyLabels[point.appleProductId] ?? point.label,
     [moneyLabels],
@@ -451,6 +463,16 @@ export function ShopScreen() {
           onWish={(each) => actions.wish(each, !each.wished)}
           width={width}
         />
+
+        <SetsRow
+          bundles={shop.bundles.filter((each) => !shop.drop?.bundles.includes(each.slug))}
+          owner={owner}
+          piecesOf={piecesOf}
+          look={look}
+          onBundle={(each) => setOpenBundle(each.slug)}
+        />
+
+        <RestoreRow onRestored={() => void refreshShop()} />
       </ScrollView>
 
       {/* The welcome gift's popup, a new player's first visit, once
@@ -622,58 +644,9 @@ function DropHero({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: spacing(3), paddingHorizontal: gutter }}
       >
-        {bundles.map((each) => {
-          const pieces = piecesOf(each);
-          const saving = savingLabel(each.price, each.fullPrice);
-          const worn = each.owned && pieces.every((piece) => look[piece.kind] === piece.slug);
-          return (
-            <Tap
-              key={each.slug}
-              onPress={() => onBundle(each)}
-              accessibilityLabel={each.name}
-              style={{
-                width: BUNDLE_TILE.w,
-                height: BUNDLE_TILE.h,
-                borderRadius: radius.card,
-                borderWidth: 1,
-                borderColor: colors.borderStrong,
-                backgroundColor: colors.surface,
-                overflow: "hidden",
-              }}
-            >
-              <BundleArt
-                owner={owner}
-                pieces={pieces.map((piece) => ({ kind: piece.kind, slug: piece.slug }))}
-                width={BUNDLE_TILE.w}
-                height={BUNDLE_TILE.h - 74}
-              />
-              <View style={{ padding: spacing(3), gap: spacing(1) }}>
-                <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "900" }}>
-                  {each.name}
-                </Text>
-                {each.owned ? (
-                  <Text style={{ color: worn ? colors.accent : colors.textSecondary, fontSize: 14, fontWeight: "700" }}>
-                    {worn ? WEARING : OWNED}
-                  </Text>
-                ) : (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-                    <Prices price={each.price} money={each.money} />
-                    {saving ? (
-                      <Text style={{ color: colors.success, fontSize: 14, fontWeight: "800" }}>{saving}</Text>
-                    ) : null}
-                    {/* Owned in part: no set price in money, the rest
-                        piece by piece (restOfSet). */}
-                    {restOfSet(pieces) ? (
-                      <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>
-                        {GET_THE_REST}
-                      </Text>
-                    ) : null}
-                  </View>
-                )}
-              </View>
-            </Tap>
-          );
-        })}
+        {bundles.map((each) => (
+          <BundleTile key={each.slug} each={each} owner={owner} piecesOf={piecesOf} look={look} onBundle={onBundle} />
+        ))}
         {singles.map((each) => (
           <Tap
             key={each.slug}
@@ -700,6 +673,142 @@ function DropHero({
           </Tap>
         ))}
       </ScrollView>
+    </View>
+  );
+}
+
+/** One set's tile: its pieces together, its name, and what it costs. */
+function BundleTile({
+  each,
+  owner,
+  piecesOf,
+  look,
+  onBundle,
+}: {
+  each: ShopBundle;
+  owner: ShopOwner;
+  piecesOf: (bundle: ShopBundle) => ShopItem[];
+  look: Look;
+  onBundle: (bundle: ShopBundle) => void;
+}) {
+  const pieces = piecesOf(each);
+  const saving = savingLabel(each.price, each.fullPrice);
+  const worn = each.owned && pieces.every((piece) => look[piece.kind] === piece.slug);
+  return (
+      <Tap
+        onPress={() => onBundle(each)}
+        accessibilityLabel={each.name}
+        style={{
+          width: BUNDLE_TILE.w,
+          height: BUNDLE_TILE.h,
+          borderRadius: radius.card,
+          borderWidth: 1,
+          borderColor: colors.borderStrong,
+          backgroundColor: colors.surface,
+          overflow: "hidden",
+        }}
+      >
+        <BundleArt
+          owner={owner}
+          pieces={pieces.map((piece) => ({ kind: piece.kind, slug: piece.slug }))}
+          width={BUNDLE_TILE.w}
+          height={BUNDLE_TILE.h - 74}
+        />
+        <View style={{ padding: spacing(3), gap: spacing(1) }}>
+          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "900" }}>
+            {each.name}
+          </Text>
+          {each.owned ? (
+            <Text style={{ color: worn ? colors.accent : colors.textSecondary, fontSize: 14, fontWeight: "700" }}>
+              {worn ? WEARING : OWNED}
+            </Text>
+          ) : (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+              <Prices price={each.price} money={each.money} />
+              {saving ? (
+                <Text style={{ color: colors.success, fontSize: 14, fontWeight: "800" }}>{saving}</Text>
+              ) : null}
+              {/* Owned in part: no set price in money, the rest
+                  piece by piece (restOfSet). */}
+              {restOfSet(pieces) ? (
+                <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>
+                  {GET_THE_REST}
+                </Text>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </Tap>
+  );
+}
+
+/**
+ * Every set on sale outside the drop above (2026-12-16): a set is never
+ * hidden because no drop is running, and a set released later lands
+ * here. The website's twin is SetsRow in shop-floor.tsx.
+ */
+function SetsRow({
+  bundles,
+  owner,
+  piecesOf,
+  look,
+  onBundle,
+}: {
+  bundles: ShopBundle[];
+  owner: ShopOwner;
+  piecesOf: (bundle: ShopBundle) => ShopItem[];
+  look: Look;
+  onBundle: (bundle: ShopBundle) => void;
+}) {
+  if (bundles.length === 0) return null;
+  return (
+    <View style={{ gap: spacing(3) }}>
+      <Text style={{ paddingHorizontal: gutter, color: colors.textPrimary, fontSize: 22, fontWeight: "900" }}>{SETS}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: spacing(3), paddingHorizontal: gutter }}
+      >
+        {bundles.map((each) => (
+          <BundleTile key={each.slug} each={each} owner={owner} piecesOf={piecesOf} look={look} onBundle={onBundle} />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Restore purchases: the sets this Apple ID bought, handed back. */
+function RestoreRow({ onRestored }: { onRestored: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <View style={{ paddingHorizontal: gutter, alignItems: "center", gap: spacing(1) }}>
+      <Tap
+        onPress={() => {
+          if (busy) return;
+          setBusy(true);
+          setSaid(null);
+          void restoreSets()
+            .then((result) => {
+              if (!result) setSaid(PAY_UNAVAILABLE);
+              else if (result.restored === 0) setSaid(RESTORE_NONE);
+              else {
+                setSaid(restoredLine(result.restored));
+                onRestored();
+              }
+            })
+            .catch(() => setSaid(RESTORE_NONE))
+            .finally(() => setBusy(false));
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={RESTORE_PURCHASES}
+        style={{ paddingVertical: spacing(2), paddingHorizontal: spacing(3) }}
+      >
+        <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "700", opacity: busy ? 0.5 : 1 }}>
+          {RESTORE_PURCHASES}
+        </Text>
+      </Tap>
+      <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: "center" }}>{said ?? RESTORE_NOTE}</Text>
     </View>
   );
 }

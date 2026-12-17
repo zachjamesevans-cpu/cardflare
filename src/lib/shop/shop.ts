@@ -12,7 +12,8 @@ import { tierAllows } from "@/lib/tiers";
 import {
   bundleMoneyFor,
   bundlePriceFor,
-  pricePoint,
+  onSaleNow,
+  releasedBy,
   SHOP_KINDS,
   type PricePoint,
   type Rarity,
@@ -52,7 +53,7 @@ export interface ShopItem {
   sortOrder: number;
   /** Lifetime-earned Embers needed before it can be bought, or null. */
   requiresEarned: number | null;
-  /** Its money price, or null when it can only be bought with Embers. */
+  /** Always null now: a single piece is Embers only, money buys sets. */
   money: PricePoint | null;
   /**
    * The drawing behind it when it is not CSS art - an SVG ring like
@@ -211,18 +212,19 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
         dropSlug: extra.drop_slug ?? null,
         sortOrder: row.sort_order,
         requiresEarned: row.requires_earned,
-        money: pricePoint(
-          (row as typeof row & { price_cents?: number | null }).price_cents,
-        ),
+        /* A single piece is Embers only; money buys sets (shop-rules.ts). */
+        money: null,
         art: artFileOf(row),
       },
     ];
   });
-  /* For sale: priced, and switched on in the shop (in_shop, the admin
-     console's switch). Owners keep everything either way. */
+  /* For sale: priced, switched on in the shop (in_shop, the admin
+     console's switch) and past its release moment (release_at, null for
+     "as soon as live"). Owners keep everything either way: the locker
+     reads every live row, released or not. */
   const inShop = new Set(
     (catalog.data ?? [])
-      .filter((row) => (row as typeof row & { in_shop?: boolean }).in_shop !== false)
+      .filter((row) => onSaleNow(row, Date.parse(now)))
       .map((row) => row.slug),
   );
   const items = everything.filter((item) => item.price > 0 && inShop.has(item.slug));
@@ -232,7 +234,9 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
   const shaped: ShopBundle[] = missing(bundles.error)
     ? []
     : (bundles.data ?? []).flatMap((row) => {
-        /* A bundle sells only while every piece of it is on sale. */
+        /* A set opens at its own release moment (release_at), and sells
+           only while every piece of it is on sale too. */
+        if (!onSaleNow(row, Date.parse(now))) return [];
         if (!row.items.every((slug) => bySlug.has(slug))) return [];
         const priced = bundlePriceFor(
           { price: row.price_embers, items: row.items },
@@ -251,10 +255,9 @@ export async function shopFront(playerId: string): Promise<ShopFront> {
             owned: priced.left === 0,
             money: bundleMoneyFor(
               {
-                priceCents:
-                  (row as typeof row & { price_cents?: number | null }).price_cents ??
-                  null,
+                priceCents: row.price_cents ?? null,
                 items: row.items,
+                appleProductId: row.apple_product_id ?? null,
               },
               (slug) => bySlug.get(slug)?.owned ?? false,
             ),
@@ -461,10 +464,13 @@ export async function giftShopItem(
       .maybeSingle(),
     admin.from("players").select("id").eq("id", toPlayerId).maybeSingle(),
   ]);
+  /* Only what the shop sells now: live (the query asked), switched on
+     (in_shop) and released (release_at). */
   if (
     !item ||
     !isShopKind(item.kind) ||
-    (item as typeof item & { in_shop?: boolean }).in_shop === false
+    item.in_shop === false ||
+    !releasedBy(item.release_at)
   ) {
     return "not-for-sale";
   }

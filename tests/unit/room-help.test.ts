@@ -42,7 +42,9 @@ describe("the room's ?", () => {
     expect(read("mobile/src/screens/room.tsx")).toContain("label={ROOM_HELP_LABEL}");
     /* The room's lines are the sheet's default; the store page's Ultra ⓘ
        passes its own (2026-12-01). */
-    expect(read("mobile/src/tournament-help.tsx")).toContain("lines = ROOM_HELP_LINES,");
+    expect(read("mobile/src/tournament-help.tsx")).toContain(
+      "lines = ROOM_HELP_LINES,",
+    );
     for (const path of [
       "src/components/events/night-header.tsx",
       "src/components/events/room-door.tsx",

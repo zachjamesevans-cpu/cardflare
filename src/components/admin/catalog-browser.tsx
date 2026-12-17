@@ -13,9 +13,9 @@ import { TextInput } from "@/components/ui/controls";
 import {
   deleteCosmeticAction,
   renameCosmeticAction,
-  setCosmeticInShopAction,
-  setCosmeticStatusAction,
 } from "@/lib/admin/catalog-actions";
+import { setCosmeticStoreAction } from "@/lib/admin/release-actions";
+import { ReleaseBadge, StoreForm } from "./release-control";
 import { CATALOG_IDLE, type CatalogState } from "@/lib/admin/catalog-schema";
 import type { CatalogEntry } from "@/lib/admin/catalog";
 
@@ -38,22 +38,17 @@ import type { CatalogEntry } from "@/lib/admin/catalog";
 export function CatalogBrowser({
   entries,
   groups,
+  now,
 }: {
   entries: CatalogEntry[];
   /** Kind to heading and blurb, in display order. */
   groups: { kind: string; title: string; blurb: string }[];
+  /** When the page was drawn: what "scheduled" is measured against. */
+  now: number;
 }) {
   const [filter, setFilter] = useState("");
   const [openKind, setOpenKind] = useState<string | null>(null);
 
-  const [statusState, flip] = useActionState<CatalogState, FormData>(
-    setCosmeticStatusAction,
-    CATALOG_IDLE,
-  );
-  const [shopState, toggleShop] = useActionState<CatalogState, FormData>(
-    setCosmeticInShopAction,
-    CATALOG_IDLE,
-  );
   const [deleteState, remove] = useActionState<CatalogState, FormData>(
     deleteCosmeticAction,
     CATALOG_IDLE,
@@ -63,10 +58,15 @@ export function CatalogBrowser({
     CATALOG_IDLE,
   );
 
+  /* Hidden, on sale now, or on sale from a moment, with its price. */
+  const [storeState, store] = useActionState<CatalogState, FormData>(
+    setCosmeticStoreAction,
+    CATALOG_IDLE,
+  );
+
   const said =
-    [statusState, shopState, deleteState, renameState].find(
-      (state) => state.status !== "idle",
-    ) ?? CATALOG_IDLE;
+    [storeState, deleteState, renameState].find((state) => state.status !== "idle") ??
+    CATALOG_IDLE;
 
   const term = filter.trim().toLowerCase();
 
@@ -164,10 +164,10 @@ export function CatalogBrowser({
                     <CatalogTile
                       key={entry.slug}
                       entry={entry}
-                      onFlip={flip}
-                      onShop={toggleShop}
+                      onStore={store}
                       onDelete={remove}
                       onRename={rename}
+                      now={now}
                     />
                   ))}
                 </ul>
@@ -191,19 +191,22 @@ const SHIPPED = new Set(["frame", "holo", "effect"]);
  */
 function CatalogTile({
   entry,
-  onFlip,
-  onShop,
+  onStore,
   onDelete,
   onRename,
+  now,
 }: {
   entry: CatalogEntry;
-  onFlip: (formData: FormData) => void;
-  /** The shop's switch: sell it, or keep it for owners only. */
-  onShop: (formData: FormData) => void;
+  /** Hidden, on sale now, or on sale from a moment, with its price. */
+  onStore: (formData: FormData) => void;
   onDelete: (formData: FormData) => void;
   onRename: (formData: FormData) => void;
+  now: number;
 }) {
   const [renaming, setRenaming] = useState(false);
+  /* A live free one is everybody's (ownsCosmetic), so there is nothing
+     to sell or schedule; everything else gets the Store form. */
+  const schedulable = entry.status === "draft" || entry.costEmbers > 0;
 
   return (
     <li className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border bg-elevated p-3">
@@ -301,16 +304,15 @@ function CatalogTile({
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {entry.status === "draft" ? (
-          <Badge tone="neutral">hidden</Badge>
-        ) : (
-          <Badge>live</Badge>
-        )}
-        {entry.status === "live" && entry.costEmbers > 0 && (
-          <Badge tone={entry.inShop ? undefined : "neutral"}>
-            {entry.inShop ? "in shop" : "not in shop"}
-          </Badge>
-        )}
+        {/* Draft, Off shop, Scheduled for a time, or Live. A live free
+            one is everybody's rather than sold, so the shop switch and
+            the schedule do not apply to it. */}
+        <ReleaseBadge
+          status={entry.status}
+          inShop={schedulable ? entry.inShop : true}
+          releaseAt={schedulable ? entry.releaseAt : null}
+          now={now}
+        />
         {entry.art && <Badge tone="neutral">{entry.art.kind}</Badge>}
         {entry.owners > 0 && (
           <span className="text-xs text-text-muted tabular-nums">
@@ -324,33 +326,22 @@ function CatalogTile({
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-1.5">
-        {/* The shop's switch (2026-12-03): sold, or kept for owners. Only
-            a live cosmetic with a price can be sold. */}
-        {entry.status === "live" && entry.costEmbers > 0 && (
-          <form action={onShop}>
-            <input type="hidden" name="slug" value={entry.slug} />
-            <input type="hidden" name="inShop" value={entry.inShop ? "off" : "on"} />
-            <SmallSubmit
-              label={entry.inShop ? "Take out of shop" : "Put in shop"}
-              pendingLabel="Saving…"
-            />
-          </form>
-        )}
+      {schedulable ? (
+        <StoreForm
+          slug={entry.slug}
+          name={entry.name}
+          status={entry.status}
+          inShop={entry.inShop}
+          releaseAt={entry.releaseAt}
+          priceEmbers={entry.costEmbers}
+          now={now}
+          action={onStore}
+        />
+      ) : (
+        <span className="text-xs text-text-muted">Free for everyone.</span>
+      )}
 
-        <form action={onFlip}>
-          <input type="hidden" name="slug" value={entry.slug} />
-          <input
-            type="hidden"
-            name="status"
-            value={entry.status === "live" ? "draft" : "live"}
-          />
-          <SmallSubmit
-            label={entry.status === "live" ? "Hide" : "Set live"}
-            pendingLabel="Saving…"
-          />
-        </form>
-
+      <div className="mt-auto flex flex-wrap items-center gap-1.5">
         {/* Re-exporting a file is the same gesture as judging it: look,
             change, look again. Nothing else about the cosmetic moves -
             not its name, not its status, not which sets it is in. */}

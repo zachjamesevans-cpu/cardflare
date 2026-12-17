@@ -355,7 +355,7 @@ describe("notifications inbox", () => {
         {
           id: "n1",
           kind: "offer-received",
-          title: "Kaito has your Perona",
+          title: "Kaito has the Perona you're looking for",
           body: null,
           url: "/e/K3M9PZ",
           created_at: "2026-08-07T00:00:00Z",
@@ -371,7 +371,7 @@ describe("notifications inbox", () => {
     expect(calls.notifications.eq).toEqual([["player_id", "player-1"]]);
     expect(body.notifications[0]).toMatchObject({
       id: "n1",
-      title: "Kaito has your Perona",
+      title: "Kaito has the Perona you're looking for",
       actor: null,
     });
   });

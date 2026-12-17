@@ -22,6 +22,15 @@
  * from the top, embers from the bottom, the ice frame stretches to the
  * card.
  *
+ * A holo PATTERN, a card ANIMATION and a showcase BACKGROUND can ship a
+ * drawing too, and then the drawing is the whole look: no `.cfa-` CSS
+ * (web) or Skia (app) is drawn under it. A pattern or animation is laid
+ * over the card (in the app, over the face inside its edge, clipped to
+ * the face's corners), a background over its whole block. Same `fill`
+ * rule, so a background that should cover its block says
+ * preserveAspectRatio="xMidYMid slice". Any slug not listed here keeps
+ * its CSS and Skia art.
+ *
  * Pure: no server, no React, so both platforms and the tests read the
  * same file.
  */
@@ -32,6 +41,38 @@ export const SHIPPED_ART: Record<string, string> = {
   "scene-falling-embers": "/cosmetics/scene-falling-embers.svg",
   "border-ice": "/cosmetics/border-ice.svg",
   "border-lava-cracks": "/cosmetics/border-lava-cracks.svg",
+  /* Five Mana Gems (2026-12-16): the five gem borders, redrawn at Epic. */
+  "border-white-pearl": "/cosmetics/border-white-pearl.svg",
+  "border-sapphire": "/cosmetics/border-sapphire.svg",
+  "border-obsidian": "/cosmetics/border-obsidian.svg",
+  "border-ruby": "/cosmetics/border-ruby.svg",
+  "border-emerald": "/cosmetics/border-emerald.svg",
+  /* Starfall (2026-12-17): the Stars family, redrawn. A PATTERN and an
+     ANIMATION are laid over the card face like a border, a RING is
+     drawn in the 400 box at radius 152 (not a wrap ring: it stops at
+     the picture's edge), and an AURA in the avatar's film box, clear of
+     the picture out to radius 150. */
+  "pattern-star-shapes": "/cosmetics/pattern-star-shapes.svg",
+  "anim-floating-stars": "/cosmetics/anim-floating-stars.svg",
+  "border-starfield": "/cosmetics/border-starfield.svg",
+  "ring-starfield": "/cosmetics/ring-starfield.svg",
+  "aura-stars": "/cosmetics/aura-stars.svg",
+  "scene-shooting-stars": "/cosmetics/scene-shooting-stars.svg",
+  /* Storm Collection (2026-12-17): the Lightning family, redrawn. */
+  "border-lightning": "/cosmetics/border-lightning.svg",
+  "pattern-lightning": "/cosmetics/pattern-lightning.svg",
+  "anim-electric-arcs": "/cosmetics/anim-electric-arcs.svg",
+  "ring-electric": "/cosmetics/ring-electric.svg",
+  "aura-static": "/cosmetics/aura-static.svg",
+  "bg-lightning-storm": "/cosmetics/bg-lightning-storm.svg",
+  /* Heartbeat (2026-12-17): the hearts family, redrawn. The holo and
+     the animation are laid over the card face; the ring and the aura
+     are drawn round the picture in the 400 box (the ring stops at the
+     picture's edge, the aura masks its own middle out). */
+  "pattern-hearts": "/cosmetics/pattern-hearts.svg",
+  "anim-heart-particles": "/cosmetics/anim-heart-particles.svg",
+  "ring-heart": "/cosmetics/ring-heart.svg",
+  "aura-hearts": "/cosmetics/aura-hearts.svg",
 };
 
 /**

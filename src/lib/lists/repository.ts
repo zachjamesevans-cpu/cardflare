@@ -211,7 +211,11 @@ async function lookupsFor(rows: EntryRow[], withNames: boolean): Promise<Lookups
   const cards = new Map(
     (cardRows.data ?? []).map((row) => [
       row.id,
-      { number: row.canonical_card_number, name: row.exact_name, game: row.game ?? null },
+      {
+        number: row.canonical_card_number,
+        name: row.exact_name,
+        game: row.game ?? null,
+      },
     ]),
   );
 

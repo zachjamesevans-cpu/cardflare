@@ -225,9 +225,9 @@ describe("the pickers put what is in the shop first", () => {
     expect(equips).toContain(
       ".sort((a, b) => Number(onShelf(b)) - Number(onShelf(a)))",
     );
-    expect(equips).toContain(
-      'return row.status === "live" && row.cost_embers > 0 && row.in_shop !== false;',
-    );
+    /* On the shelf: priced and on sale now (live, in_shop and released,
+       onSaleNow in shop-rules.ts). */
+    expect(equips).toContain("return row.cost_embers > 0 && onSaleNow(row, now);");
   });
 });
 

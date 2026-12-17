@@ -48,16 +48,20 @@ export function siteUrl(): string {
  */
 export const ANCHORS = {
   howItWorks: "/#how-it-works",
-  forPlayers: "/#for-players",
-  forVendors: "/#for-vendors",
   pricing: "/#pricing",
   invite: "/invite",
 } as const;
 
+/*
+ * Four links, then Sign in and Join free. The homepage is the players'
+ * page, so "For Players" pointed at the page you were on; stores and
+ * vendors go to their own pages rather than to a card halfway down this
+ * one, and Contact lives in the footer (the founder's website pass,
+ * 2026-12-16).
+ */
 export const NAV_LINKS = [
-  { href: ANCHORS.howItWorks, label: "How It Works" },
-  { href: ANCHORS.forPlayers, label: "For Players" },
-  { href: ANCHORS.forVendors, label: "For Vendors" },
-  { href: "/ultra", label: "For Stores" },
+  { href: ANCHORS.howItWorks, label: "How it works" },
+  { href: "/ultra", label: "For stores" },
+  { href: "/max", label: "For vendors" },
   { href: ANCHORS.pricing, label: "Pricing" },
 ] as const;

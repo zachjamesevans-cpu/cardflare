@@ -67,6 +67,8 @@ export interface CatalogEntry {
   art: CosmeticArtFile | null;
   /** The shop sells it (in_shop). Off keeps it for everyone who owns it. */
   inShop: boolean;
+  /** When it opens in the shop (release_at, UTC), or null for "as soon as live". */
+  releaseAt: string | null;
 }
 
 /**
@@ -117,6 +119,7 @@ export async function catalogForConsole(): Promise<CatalogEntry[]> {
     artKind: row.art_kind,
     art: artFileOf(row),
     inShop: row.in_shop !== false,
+    releaseAt: row.release_at ?? null,
   }));
 }
 
@@ -347,6 +350,32 @@ export async function setCosmeticInShop(
     return false;
   }
   return true;
+}
+
+/**
+ * Puts one cosmetic where the Store choice says, in a single write:
+ * status, in_shop, release_at and its Embers price (storeWriteFor).
+ */
+export async function setCosmeticStore(
+  slug: string,
+  write: {
+    status: "live" | "draft";
+    in_shop: boolean;
+    release_at: string | null;
+    cost_embers: number;
+  },
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  const { data, error } = await getSupabaseAdmin()
+    .from("cosmetics")
+    .update(write)
+    .eq("slug", slug)
+    .select("slug");
+  if (error) {
+    console.error("Could not put the cosmetic in the store", error);
+    return false;
+  }
+  return (data ?? []).length > 0;
 }
 
 export async function setCosmeticStatus(

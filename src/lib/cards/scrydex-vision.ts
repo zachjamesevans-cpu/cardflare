@@ -111,7 +111,10 @@ async function identify(
     }
     body = await response.json();
   } catch (error) {
-    console.error("Scrydex Vision failed", error instanceof Error ? error.name : "Error");
+    console.error(
+      "Scrydex Vision failed",
+      error instanceof Error ? error.name : "Error",
+    );
     return "failed";
   }
   const answer = readVisionBody(body);
@@ -152,7 +155,14 @@ export async function recogniseCard(
     matches: [],
     sure: false,
     printingSettled: false,
-    read: { found: false, game: "other", name: "", englishName: "", number: "", setCode: "" },
+    read: {
+      found: false,
+      game: "other",
+      name: "",
+      englishName: "",
+      number: "",
+      setCode: "",
+    },
     paid,
   };
   const game = answer.game ? SEGMENT_TO_GAME.get(answer.game) : undefined;
@@ -174,7 +184,10 @@ export async function recogniseCard(
     data.map((row) => [row.provider_external_id as string, row.id as string]),
   );
   const cards = new Map(
-    (await cardResultsByIds([...new Set(ours.values())])).map((card) => [card.id, card]),
+    (await cardResultsByIds([...new Set(ours.values())])).map((card) => [
+      card.id,
+      card,
+    ]),
   );
 
   const matches: ScanMatch[] = [];
@@ -195,7 +208,8 @@ export async function recogniseCard(
   return {
     matches,
     sure: judged.sure && topIsOurs,
-    printingSettled: judged.printingSettled && topIsOurs && matches[0].printingId !== null,
+    printingSettled:
+      judged.printingSettled && topIsOurs && matches[0].printingId !== null,
     read: {
       found: true,
       game,

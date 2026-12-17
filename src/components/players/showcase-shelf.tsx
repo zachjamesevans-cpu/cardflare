@@ -112,11 +112,12 @@ export function ShowcasePanel({
     <div
       className={cn(
         "relative",
-        (bg || backgroundArt) && "overflow-hidden rounded-[var(--radius-control)] p-3",
+        (background || backgroundArt) &&
+          "overflow-hidden rounded-[var(--radius-control)] p-3",
         bg,
       )}
     >
-      <WornBackdrop rive={{ background: backgroundArt }} />
+      <WornBackdrop rive={{ background: backgroundArt }} background={background} />
       {children}
     </div>
   );

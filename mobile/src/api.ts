@@ -5953,7 +5953,8 @@ export type CosmeticTarget = { slug: string } | { bundle: string };
  */
 export const confirmAppleCosmetic = (
   transactionId: string,
-  target: CosmeticTarget,
+  /** Null for a set's own product (Restore): Apple says which set. */
+  target: CosmeticTarget | null,
   /** StoreKit's environmentIOS ("Sandbox" under TestFlight): which of
       Apple's hosts the server asks first. A hint, never a proof. */
   environment?: string | null,
@@ -5961,5 +5962,5 @@ export const confirmAppleCosmetic = (
   call<{ ok: boolean; slugs?: string[]; reason?: string }>(
     "POST",
     "/api/v1/shop/apple",
-    environment ? { transactionId, ...target, environment } : { transactionId, ...target },
+    { transactionId, ...(target ?? {}), ...(environment ? { environment } : {}) },
   );
