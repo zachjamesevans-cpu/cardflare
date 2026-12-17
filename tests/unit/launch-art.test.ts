@@ -46,6 +46,9 @@ describe("the shipped-art list", () => {
     expect(hasShippedArt("border-sapphire")).toBe(true);
     expect(hasShippedArt("pattern-hearts")).toBe(true);
     expect(hasShippedArt("ring-heart")).toBe(true);
+    expect(hasShippedArt("border-lightning")).toBe(true);
+    expect(hasShippedArt("bg-lightning-storm")).toBe(true);
+    expect(hasShippedArt("ring-lightning")).toBe(false);
     expect(hasShippedArt("scene-rain")).toBe(false);
     expect(hasShippedArt("toString")).toBe(false);
     expect(hasShippedArt(null)).toBe(false);
@@ -91,6 +94,12 @@ describe.each([
   ["anim-heart-particles", "xMidYMid slice"],
   ["ring-heart", "xMidYMid meet"],
   ["aura-hearts", "xMidYMid meet"],
+  ["border-lightning", "none"],
+  ["pattern-lightning", "none"],
+  ["anim-electric-arcs", "none"],
+  ["ring-electric", "xMidYMid meet"],
+  ["aura-static", "xMidYMid meet"],
+  ["bg-lightning-storm", "xMidYMid slice"],
 ])("the shipped %s drawing", (slug, fit) => {
   const source = read(`src/cosmetics/${slug}.tsx`);
   const shipped = read(`public/cosmetics/${slug}.svg`);
@@ -146,13 +155,27 @@ describe("the catalogue switch", () => {
     "ring-heart": ["epic", 200],
     "aura-hearts": ["epic", 150],
   };
+  const storm = read("supabase/migrations/20261217110000_lightning.sql");
+  const STORM: [string, string, number][] = [
+    ["border-lightning", "legendary", 250],
+    ["ring-electric", "epic", 200],
+    ["aura-static", "epic", 110],
+    ["bg-lightning-storm", "epic", 80],
+    ["pattern-lightning", "rare", 100],
+    ["anim-electric-arcs", "rare", 90],
+  ];
+  const STORM_SLUGS = STORM.map(([slug]) => slug);
 
   it("makes all three drawings, carrying only their own art", () => {
     expect(sql).toContain("art_kind = 'svg'");
     for (const [slug, path] of Object.entries(SHIPPED_ART)) {
-      if (slug === "border-lava-cracks" || GEMS.includes(slug) || slug in HEARTS) {
+      if (
+        slug === "border-lava-cracks" ||
+        GEMS.includes(slug) ||
+        slug in HEARTS ||
+        STORM_SLUGS.includes(slug)
+      )
         continue;
-      }
       expect(sql).toContain(`when '${slug}' then '${path}'`);
     }
     expect(sql).toContain("rive_path = null");
@@ -189,6 +212,34 @@ describe("the catalogue switch", () => {
     expect(gems).toContain(`array[${GEMS.map((slug) => `'${slug}'`).join(", ")}]`);
     expect(gems).toContain("'draft'");
     expect(gems).toContain("on conflict (slug) do nothing;");
+  });
+
+  it("makes the Storm Collection drawings, each in one statement, still drafts", () => {
+    for (const [slug, rarity, embers] of STORM) {
+      const end = storm.indexOf(`where slug = '${slug}';`);
+      expect(end).toBeGreaterThan(0);
+      const statement = storm.slice(
+        storm.lastIndexOf("update public.cosmetics", end),
+        end,
+      );
+      expect(statement).toContain(
+        `set art_kind = 'svg', svg_path = '${SHIPPED_ART[slug]}', rive_path = null,`,
+      );
+      expect(statement).toContain(
+        `html_path = null, rarity = '${rarity}', cost_embers = ${embers}`,
+      );
+    }
+    /* Nothing goes live from here. */
+    expect(storm).not.toMatch(/status\s*=/);
+    expect(storm).toContain(
+      `array[${["border-lightning", "pattern-lightning", "anim-electric-arcs", "ring-electric", "aura-static", "bg-lightning-storm"].map((slug) => `'${slug}'`).join(", ")}]`,
+    );
+    /* A quarter off the pieces apart, to the nearest 10 below. */
+    const apart = STORM.reduce((sum, [, , embers]) => sum + embers, 0);
+    expect(storm).toContain(
+      `  ${Math.floor((apart * 0.75) / 10) * 10},\n  999,\n  'draft'`,
+    );
+    expect(storm).toContain("on conflict (slug) do nothing;");
   });
 
   it("makes the Heartbeat drawings, each in one statement, priced by rarity, still drafts", () => {

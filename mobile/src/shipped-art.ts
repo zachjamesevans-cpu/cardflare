@@ -47,6 +47,13 @@ export const SHIPPED_ART: Record<string, string> = {
   "border-obsidian": "/cosmetics/border-obsidian.svg",
   "border-ruby": "/cosmetics/border-ruby.svg",
   "border-emerald": "/cosmetics/border-emerald.svg",
+  /* Storm Collection (2026-12-17): the Lightning family, redrawn. */
+  "border-lightning": "/cosmetics/border-lightning.svg",
+  "pattern-lightning": "/cosmetics/pattern-lightning.svg",
+  "anim-electric-arcs": "/cosmetics/anim-electric-arcs.svg",
+  "ring-electric": "/cosmetics/ring-electric.svg",
+  "aura-static": "/cosmetics/aura-static.svg",
+  "bg-lightning-storm": "/cosmetics/bg-lightning-storm.svg",
   /* Heartbeat (2026-12-17): the hearts family, redrawn. The holo and
      the animation are laid over the card face; the ring and the aura
      are drawn round the picture in the 400 box (the ring stops at the
