@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { CosmeticFilm } from "@/components/players/cosmetic-film";
 import type { CosmeticArtFileRef } from "@/components/players/cosmetic-art";
 import type { EquipKind } from "@/lib/players/equips";
-import { isShippedFile, shippedArt } from "@/lib/players/shipped-art";
+import { hasShippedArt, isShippedFile, shippedArt } from "@/lib/players/shipped-art";
 import { BADGE_MARK_FALLBACK, BADGE_MARKS, titleWords } from "@/lib/players/worn-words";
 
 export { titleWords };
@@ -93,11 +93,17 @@ export function WornCardShell({
   /* A Rive border, pattern or animation plays over the card face. Each
      is its own layer, so a Rive foil and a CSS border still mix. */
   const films = (["border", "pattern", "animation"] as const).flatMap((kind) => {
-    /* A shipped drawing (the Ice border) is drawn by slug when the
-       catalogue sent no file, over the CSS edge it sits on. */
+    /* A shipped drawing (the Ice border, a drawn holo or animation) is
+       drawn by slug when the catalogue sent no file. */
     const film = rive?.[kind] ?? shippedArt(worn[kind]);
     return film ? [{ kind, film }] : [];
   });
+  /* A border's drawing sits ON its CSS edge (the edge keeps the card's
+     padding and glow). A drawn pattern or animation is the whole look,
+     as a drawn scene is: its CSS never draws under it, the way the app
+     never lets the Skia version stand in. */
+  const pattern = hasShippedArt(worn.pattern) ? null : worn.pattern;
+  const animation = hasShippedArt(worn.animation) ? null : worn.animation;
 
   /*
    * The padded, coloured edge exists ONLY when a border is worn. The
@@ -110,11 +116,11 @@ export function WornCardShell({
       className={cn(
         worn.border ? "cfx-card block" : "cfx-card-bare block",
         worn.border && `cfa-${worn.border}`,
-        worn.animation && `cfa-${worn.animation}`,
+        animation && `cfa-${animation}`,
         /* On the card, not the fx layer: the art's rules read
            `.cfa-pattern-x .cfx-card-fx`, a layer INSIDE the class, so a
            class on the layer itself drew nothing on real profiles. */
-        worn.pattern && `cfa-${worn.pattern}`,
+        pattern && `cfa-${pattern}`,
         className,
       )}
     >
@@ -173,12 +179,20 @@ export function WornSceneLayer({ worn, rive }: { worn: Worn; rive?: WornArt }) {
 }
 
 /**
- * The showcase shelf's backdrop, when the worn background is a Rive
- * file. CSS backgrounds stay a class on the panel (backgroundClass);
- * a file needs a layer of its own to play in.
+ * The showcase shelf's backdrop, when the worn background is a file:
+ * the catalogue's, or a shipped drawing by slug (shipped-art.ts). CSS
+ * backgrounds stay a class on the panel (backgroundClass); a file
+ * needs a layer of its own to play in.
  */
-export function WornBackdrop({ rive }: { rive?: WornArt }) {
-  const film = rive?.background ?? null;
+export function WornBackdrop({
+  rive,
+  background = null,
+}: {
+  rive?: WornArt;
+  /** The worn background's slug, so a shipped drawing draws without a file. */
+  background?: string | null;
+}) {
+  const film = rive?.background ?? shippedArt(background);
   if (!film) return null;
 
   return (
@@ -186,11 +200,16 @@ export function WornBackdrop({ rive }: { rive?: WornArt }) {
       className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
       aria-hidden="true"
     >
-      <CosmeticFilm art={film} fit="cover" />
+      {/* A shipped drawing places itself (its own preserveAspectRatio),
+          exactly as the app's film draws it; any other file covers. */}
+      <CosmeticFilm art={film} fit={isShippedFile(film) ? "fill" : "cover"} />
     </span>
   );
 }
 
+/** The panel's CSS background, or none when a drawing covers it. */
 export function backgroundClass(worn: Worn): string | undefined {
-  return worn.background ? `cfa-${worn.background}` : undefined;
+  return worn.background && !hasShippedArt(worn.background)
+    ? `cfa-${worn.background}`
+    : undefined;
 }
