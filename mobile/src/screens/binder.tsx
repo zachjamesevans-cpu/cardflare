@@ -2427,6 +2427,9 @@ function BinderSettingsSheet({
         >
           <Pressable
             onPress={() => {}}
+            /* The name is said, not shown: the pencil that opened it
+               already says what it is (2026-12-17). */
+            accessibilityLabel="Binder settings"
             style={{
               maxHeight: "85%",
               borderRadius: radius.card,
@@ -2437,19 +2440,7 @@ function BinderSettingsSheet({
               gap: spacing(3),
             }}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: spacing(3),
-              }}
-            >
-              <Text
-                style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 16 }}
-              >
-                Binder settings
-              </Text>
+            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
               <SheetClose onPress={onClose} />
             </View>
             <ScrollView keyboardShouldPersistTaps="handled">

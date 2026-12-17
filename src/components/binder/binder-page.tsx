@@ -889,6 +889,7 @@ export function BinderView({
             open={settingsOpen}
             onClose={() => setSettingsOpen(false)}
             title="Binder settings"
+            hideTitle
           >
             <BinderSettings
               binderId={binder.id}
