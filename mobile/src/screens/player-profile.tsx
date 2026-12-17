@@ -32,6 +32,7 @@ import { BinderHighlights } from "../binder-highlights";
 import { BinderList } from "../binder-list";
 import { WornScene } from "../cosmetic-paint";
 import { FollowButton } from "../follow-button";
+import { LabProfileMatches } from "../lab/profile-lab";
 import { formatHandle } from "../handle";
 import { HuntsPanel } from "../hunts-panel";
 import { PeopleSheet } from "../people-sheet";
@@ -671,6 +672,10 @@ export function PlayerProfileScreen() {
           />
           <ErrorLine message={messageError} />
           <ErrorLine message={blockError} />
+          {/* Experiment "profiles" (src/lab-flags.ts). */}
+          {!profile.blocked && !profile.blockedBy && !guest ? (
+            <LabProfileMatches playerId={profile.playerId} name={profile.displayName} />
+          ) : null}
         </View>
 
         {/* Their binders up for trade, each with the lime ring. None
