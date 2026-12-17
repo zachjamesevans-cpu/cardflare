@@ -22,6 +22,7 @@ import { CosmeticFilm } from "./cosmetic-film";
 import { getFoilKit, travellingFrame } from "./foil";
 import { shippedArt } from "./shipped-art";
 import { colors } from "./theme";
+import { useLabFlag, useLabIntensity } from "./lab-flags";
 
 /**
  * How long a foiled card waits for Skia before showing the plain art.
@@ -136,6 +137,22 @@ export function CosmeticCard({
   /* The same 60:84 the website's thumbnails use, so a card is a card. */
   const height = Math.round((width * 84) / 60);
 
+  /* Experiment "cosmetics" (src/lab-flags.ts): the effects at the
+     chosen strength, and a held card shows its plain art. */
+  const labCosmetics = useLabFlag("cosmetics");
+  const intensity = useLabIntensity();
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekStart = () => {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => setPeek(true), 350);
+  };
+  const peekEnd = () => {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+    setPeek(false);
+  };
+
   const frameColor = frame ? FRAME_COLOR[frame] : null;
   /* Skia and a slug we have art for, or the legacy frame keeps the card. */
   const edge = drawsBorder(border) ? border : null;
@@ -240,6 +257,7 @@ export function CosmeticCard({
 
       {/* The worn holo pattern, over the art and the foil. It draws on
           an empty face too, as the website does. */}
+      <View pointerEvents="none" style={{ position: "absolute", inset: 0, opacity: intensity }}>
       <WornPattern pattern={pattern} width={w} height={h} radius={faceRadius} />
 
       {/* The travelling frames move exactly as on the web; the static
@@ -256,6 +274,7 @@ export function CosmeticCard({
         ) : (
           <Orbit />
         ))}
+      </View>
     </>
   );
 
@@ -315,6 +334,7 @@ export function CosmeticCard({
             overflow: "hidden",
           }}
         >
+          <View style={{ flex: 1, opacity: intensity }}>
           <CosmeticFilm
             art={edgeFilm}
             width={width}
@@ -322,6 +342,7 @@ export function CosmeticCard({
             fit="fill"
             onReady={onEdgeReady}
           />
+          </View>
         </View>
       ) : null}
     </View>
@@ -352,7 +373,7 @@ export function CosmeticCard({
    * face inside the edge, where the pattern is. Hands the card back
    * untouched when nothing is worn.
    */
-  return (
+  const worn = (
     <WornAnimation
       animation={animation}
       width={width}
@@ -363,6 +384,31 @@ export function CosmeticCard({
     >
       {body}
     </WornAnimation>
+  );
+  if (!labCosmetics || !imageUrl) return worn;
+  /* Touch events, not a responder: a tap still reaches whatever the
+     card sits in (the showcase's zoom); only a hold peeks. */
+  return (
+    <View onTouchStart={peekStart} onTouchEnd={peekEnd} onTouchCancel={peekEnd}>
+      {worn}
+      {peek ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width,
+            height,
+            borderRadius: framed ? EDGE_RADIUS : 6,
+            overflow: "hidden",
+            backgroundColor: colors.canvas,
+          }}
+        >
+          <RemoteImage uri={imageUrl} style={{ width: "100%", height: "100%" }} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

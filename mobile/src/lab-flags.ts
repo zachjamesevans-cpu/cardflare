@@ -15,9 +15,11 @@ import { useSyncExternalStore } from "react";
  * Design lab). Every experiment defaults to OFF, so a fresh install is
  * the original app until somebody turns something on.
  *
- * Nothing an experiment does writes to the server: matches are computed
- * from data the app already reads, and the trade proposal works on the
- * phone only (lab-proposals.ts).
+ * Matches are computed from data the app already reads, and the trade
+ * proposal and What to bring ticks stay on the phone. The one write is
+ * the existing one: a Message / Let them know button opens the direct
+ * conversation (POST /api/v1/local/threads) with an unsent draft. Demo
+ * mode answers that on the phone too.
  */
 
 export const LAB_FLAGS = [
@@ -125,4 +127,51 @@ export function useLabFlag(flag: LabFlag): boolean {
 export function useLabFlags(): Partial<Record<LabFlag, boolean>> {
   const all = useSyncExternalStore(subscribe, snapshot, snapshot);
   return DEV ? all : {};
+}
+
+/*
+ * COSMETIC INTENSITY (experiment "cosmetics"): how strongly the worn
+ * card effects draw over the art, 0.25 to 1. Read as 1 whenever the
+ * experiment is off, so the original look is untouched.
+ */
+const INTENSITY_KEY = "cardflare.labCosmeticIntensity";
+export const INTENSITY_STEPS = [0.25, 0.5, 0.75, 1] as const;
+let intensity = 1;
+const intensityListeners = new Set<() => void>();
+
+export function loadLabIntensity(): Promise<void> {
+  if (!DEV) return Promise.resolve();
+  return AsyncStorage.getItem(INTENSITY_KEY)
+    .then((raw) => {
+      const value = Number(raw);
+      if (raw && value >= 0.25 && value <= 1) {
+        intensity = value;
+        for (const listener of intensityListeners) listener();
+      }
+    })
+    .catch(() => {});
+}
+
+export function setLabIntensity(value: number) {
+  if (!DEV) return;
+  intensity = Math.max(0.25, Math.min(1, value));
+  void AsyncStorage.setItem(INTENSITY_KEY, String(intensity)).catch(() => {});
+  for (const listener of intensityListeners) listener();
+}
+
+function subscribeIntensity(listener: () => void) {
+  intensityListeners.add(listener);
+  return () => intensityListeners.delete(listener);
+}
+
+/** The stored step, for the Experiments screen. */
+export function useLabIntensitySetting(): number {
+  return useSyncExternalStore(subscribeIntensity, () => intensity, () => intensity);
+}
+
+/** What a card draws with: the step while "cosmetics" is on, else 1. */
+export function useLabIntensity(): number {
+  const on = useLabFlag("cosmetics");
+  const value = useLabIntensitySetting();
+  return on ? value : 1;
 }

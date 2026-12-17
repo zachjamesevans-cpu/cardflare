@@ -3,6 +3,7 @@ import {
   Easing,
   cancelAnimation,
   useDerivedValue,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSequence,
@@ -12,6 +13,7 @@ import {
 } from "react-native-reanimated";
 
 import type { BorderMotion, MotionStop, Timing } from "./cosmetic-art-data";
+import { useLabFlag } from "./lab-flags";
 import {
   curveOf,
   easingOf,
@@ -51,7 +53,12 @@ export function useClock(timing: Timing | BorderMotion | null): SharedValue<numb
   /* Keyed on the numbers, not the object: a timing built in render is
      a new object every time, and restarting the clock on each one
      would be a card that stutters whenever its screen re-renders. */
-  const active = timing !== null && timing.seconds > 0;
+  /* Experiment "cosmetics": iOS Reduce Motion holds every cosmetic
+     still (the pose at rest), instead of looping forever. */
+  const reduceMotion = useReducedMotion();
+  const labCosmetics = useLabFlag("cosmetics");
+  const stillForMotion = reduceMotion && labCosmetics;
+  const active = timing !== null && timing.seconds > 0 && !stillForMotion;
   const seconds = timing?.seconds ?? 0;
   const alternate = timing?.alternate ?? false;
   const delay = timing && "delaySeconds" in timing ? timing.delaySeconds : 0;

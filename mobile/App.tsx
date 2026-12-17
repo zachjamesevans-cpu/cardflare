@@ -77,7 +77,7 @@ import { ExperimentsScreen } from "./src/screens/experiments";
 import { LabCompareScreen } from "./src/screens/lab-compare";
 import { LabBringScreen } from "./src/lab/events-lab";
 import { LabProposalScreen } from "./src/screens/lab-proposal";
-import { loadLabFlags } from "./src/lab-flags";
+import { loadLabFlags, loadLabIntensity } from "./src/lab-flags";
 import { DemoShotsScreen, SHOTS } from "./src/screens/demo-shots";
 import { ReplayIntro } from "./src/intro";
 import { queueSpotlight } from "./src/spotlight";
@@ -1219,6 +1219,7 @@ function AppGates() {
              straight onto one screen of the shot list. */
           if (__DEV__) {
             void loadLabFlags();
+            void loadLabIntensity();
             /* A shoot is filmed: no yellow warning box over the take. */
             void demoReady().then(() => {
               if (demoOn()) LogBox.ignoreAllLogs(true);
