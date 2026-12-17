@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../../App";
 import { openDirectThread, serverMessage, storedAccessToken } from "../api";
+import { useLabFlag } from "../lab-flags";
 import { asMatchCard, flareAsMatchCard } from "../lab/mutual-card";
 import { theyHaveForYou, theyWantFromYou } from "../lab/match-data";
 import type { MatchCard } from "../api";
@@ -23,6 +24,8 @@ import { ErrorLine, Tap } from "../ui";
 export function LabCompareScreen({ playerId, name }: { playerId: string; name: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const insets = useSafeAreaInsets();
+  /* Experiment "proposals": the same picks as a structured proposal. */
+  const proposals = useLabFlag("proposals");
   const first = name.split(" ")[0];
   const [get, setGet] = useState<MatchCard[] | null>(null);
   const [give, setGive] = useState<MatchCard[] | null>(null);
@@ -136,7 +139,21 @@ export function LabCompareScreen({ playerId, name }: { playerId: string; name: s
           {`${chosenGet.length} to get · ${chosenGive.length} to give`}
         </Text>
         <View style={{ flexDirection: "row", gap: spacing(2) }}>
-          {/* PROPOSE_SLOT */}
+          {proposals ? (
+            <FooterButton
+              label="Propose trade"
+              secondary
+              disabled={total === 0}
+              onPress={() =>
+                navigation.navigate("LabProposal", {
+                  playerId,
+                  name,
+                  get: JSON.stringify(chosenGet),
+                  give: JSON.stringify(chosenGive),
+                })
+              }
+            />
+          ) : null}
           <FooterButton
             label={busy ? "Opening…" : `Message ${first}`}
             disabled={total === 0 || busy}
