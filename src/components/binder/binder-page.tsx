@@ -48,6 +48,7 @@ import {
   POCKETS_PER_PAGE,
   PageDots,
   PocketTile,
+  RingHoles,
 } from "@/components/binder/pockets";
 import {
   CardImageZoom,
@@ -658,6 +659,7 @@ export function BinderView({
         className="cfa-bg-binder-page relative overflow-hidden rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-card)]"
         data-tour="binder:pockets"
       >
+        <RingHoles />
         <ul
           ref={grid}
           className="grid grid-cols-3 gap-1.5"
@@ -731,7 +733,7 @@ export function BinderView({
                         <PocketTile
                           card={card}
                           imagesEnabled={imagesEnabled}
-                          wanted={settings.forTrade && wantedIds.has(card.cardId)}
+                          wanted={settings.forTrade ? (wanted[card.cardId] ?? 0) : 0}
                           fresh={freshIds.has(card.cardId)}
                         />
                       }

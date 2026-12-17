@@ -22,8 +22,14 @@ export function wantedNearbyLine(cards: number): string {
   return `${cards} of these ${cards === 1 ? "is" : "are"} wanted nearby`;
 }
 
-/** The strip on a pocket somebody nearby wants: ON YOUR HUNT's shape. */
-export const WANTED_STRIP = "WANTED NEARBY";
+/**
+ * The flame on a pocket somebody nearby wants, said aloud: the badge
+ * itself is a flame and the number (2026-12-16, in place of the
+ * WANTED NEARBY strip).
+ */
+export function wantedBadgeLabel(players: number): string {
+  return `wanted by ${players} nearby`;
+}
 
 /** The move tip, until the owner has held a card once. */
 export const MOVE_HINT = "Hold a card to move it, or drop it on Remove.";

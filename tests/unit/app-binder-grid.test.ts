@@ -68,7 +68,7 @@ describe("the binder grid on the phone", () => {
        the picture is told the width inside the ring. */
     expect(page).toContain("width={width - 2 * POCKET_RING}");
     expect(pockets).toMatch(
-      /width,\s+height,\s+borderRadius: 5,[\s\S]{0,400}overflow: "hidden"/,
+      /width,\s+height,\s+borderRadius: 5,[\s\S]{0,800}overflow: "hidden"/,
     );
   });
 
