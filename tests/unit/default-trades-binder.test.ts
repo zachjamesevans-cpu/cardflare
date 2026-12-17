@@ -37,11 +37,20 @@ describe("the Trades binder every account has", () => {
     expect(binder).toContain("summary.count > 0 || !summary.forTrade");
   });
 
-  it("explains itself where the cards go in, and has no Delete, on both platforms", () => {
+  it("explains itself behind the ? under the page, and has no Delete, on both platforms", () => {
+    /* 2026-12-17: the line left the page for the owner's "?" (BinderHelp). */
     const line =
       "Cards you add here are matched with players near you who are hunting them.";
-    expect(read("mobile/src/screens/binder.tsx")).toContain(line);
-    expect(read("src/components/binder/binder-page.tsx")).toContain(line);
+    expect(read("mobile/src/binder-status.ts")).toContain(line);
+    expect(read("src/lib/binder/binder-status.ts")).toContain(line);
+    expect(read("mobile/src/screens/binder.tsx")).toContain(
+      "{yours ? <BinderHelp forTrade={binder.forTrade} /> : null}",
+    );
+    expect(read("src/components/binder/binder-page.tsx")).toContain(
+      "{binder.yours && <BinderHelp forTrade={settings.forTrade} />}",
+    );
+    expect(read("mobile/src/screens/binder.tsx")).not.toContain(line);
+    expect(read("src/components/binder/binder-page.tsx")).not.toContain(line);
     expect(read("mobile/src/screens/binder.tsx")).toContain(
       "{binder.isDefault ? null : (",
     );

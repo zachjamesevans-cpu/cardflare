@@ -36,3 +36,20 @@ export const MOVE_HINT = "Hold a card to move it, or drop it on Remove.";
 
 /** Where "the owner has moved a card" is remembered, on this device. */
 export const MOVE_HINT_KEY = "cardflare.binderMoveHintDone";
+
+/**
+ * What the owner's "?" under the page says (2026-12-17, the founder:
+ * "I prefer not having too much text on this page - maybe a small
+ * question mark tappable circle ... that explains this binder").
+ */
+export const BINDER_HELP_TITLE = "How this binder works";
+
+export function binderHelp(forTrade: boolean): string[] {
+  return [
+    forTrade
+      ? "Cards you add here are matched with players near you who are hunting them. A flame on a card shows how many want it."
+      : "Turn on Up for trade and players near you who are hunting these cards are matched with them.",
+    "Tap an empty pocket to add a card. Hold a card to move it, or drop it on Remove.",
+    "Share sends a link to this binder. The pencil changes its name and who can see it.",
+  ];
+}

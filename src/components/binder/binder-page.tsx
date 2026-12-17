@@ -24,6 +24,7 @@ import {
   ChevronRight,
   Flame,
   Hand,
+  HelpCircle,
   Lock,
   Pencil,
   Share2,
@@ -67,8 +68,10 @@ import { useOpened } from "@/components/ui/use-opened";
 import { placeBinderCardAction, removeBinderCardAction } from "@/lib/binder/actions";
 import { nightSharedLine } from "@/lib/events/night-binder-rules";
 import {
+  BINDER_HELP_TITLE,
   MOVE_HINT,
   MOVE_HINT_KEY,
+  binderHelp,
   binderStatusLabel,
   wantedNearbyLine,
 } from "@/lib/binder/binder-status";
@@ -645,16 +648,6 @@ export function BinderView({
       {/* Your own binder, still empty: three stops, once (onboarding/tour).
           A binder with cards in it does not need "tap a pocket". */}
       <Tour id="binder" when={binder.yours && binder.count === 0} />
-      {/* What a binder up for trade does, said where the cards go in: the
-          founder (2026-11-27), the Trades binder "is where we will explain
-          that." The app's binder says the same. */}
-      {binder.yours && binder.forTrade && (
-        <p className="text-sm text-text-secondary">
-          {binder.count === 0
-            ? "Cards you add here are matched with players near you who are hunting them."
-            : "Matched with nearby players who want these."}
-        </p>
-      )}
       <div
         className="cfa-bg-binder-page relative overflow-hidden rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-card)]"
         data-tour="binder:pockets"
@@ -790,6 +783,10 @@ export function BinderView({
         )}
 
       {pages > 1 && <PageDots pages={pages} page={page} onPick={setAt} />}
+
+      {/* What the binder does, behind a "?" under the page rather than a
+          sentence over it (2026-12-17). The owner's alone. */}
+      {binder.yours && <BinderHelp forTrade={settings.forTrade} />}
 
       {/* "2 in your offer · Review", the Feed post's bar, while
           anything is picked; once an offer goes, what it said and the
@@ -1134,6 +1131,47 @@ function StatusPill({
  * The move tip, until the owner has held a card once: a quiet bar with
  * a close, not a sentence that sits under the page forever.
  */
+/**
+ * The owner's "?" under the page: a small round button, bottom left,
+ * that opens a short card on how the binder works and closes again on
+ * a second press. The app's BinderHelp says the same lines.
+ */
+function BinderHelp({ forTrade }: { forTrade: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <button
+        type="button"
+        aria-label={BINDER_HELP_TITLE}
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className={cn(
+          "flex size-7 items-center justify-center rounded-full border bg-surface transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none",
+          open
+            ? "border-accent text-accent"
+            : "border-border text-text-secondary hover:text-text-primary",
+        )}
+      >
+        {open ? (
+          <XIcon className="size-4" aria-hidden="true" />
+        ) : (
+          <HelpCircle className="size-4" aria-hidden="true" />
+        )}
+      </button>
+      {open && (
+        <div className="flex w-full flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-3">
+          <p className="text-sm font-bold text-text-primary">{BINDER_HELP_TITLE}</p>
+          {binderHelp(forTrade).map((line) => (
+            <p key={line} className="text-sm text-text-secondary">
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MoveTip({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2">

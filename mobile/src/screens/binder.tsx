@@ -80,6 +80,8 @@ import { nightSharedLine } from "../night-binder-copy";
 import {
   MOVE_HINT,
   MOVE_HINT_KEY,
+  BINDER_HELP_TITLE,
+  binderHelp,
   wantedBadgeLabel,
   binderStatusLabel,
   wantedNearbyLine,
@@ -976,17 +978,6 @@ export function BinderScreen({
           <Tour id="binder" when={binder.yours && binder.count === 0} />
         </View>
 
-        {/* What a binder up for trade does, said where the cards go in:
-            the founder (2026-11-27), the Trades binder "is where we will
-            explain that." The website's binder says the same. */}
-        {binder.yours && binder.forTrade ? (
-          <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
-            {binder.count === 0
-              ? "Cards you add here are matched with players near you who are hunting them."
-              : "Matched with nearby players who want these."}
-          </Text>
-        ) : null}
-
         {/* The chips: a visitor whose hunts this binder answers can
             look at only those. The owner has no chips. */}
         {!yours && binder.onYourHunts > 0 ? (
@@ -1149,6 +1140,10 @@ export function BinderScreen({
         {/* One page has nowhere to turn to: no dots, as on the website. */}
         {pageCount > 1 ? <PageDots at={at} of={pageCount} /> : null}
 
+        {/* What the binder does, behind a "?" under the page rather than
+            a sentence over it (2026-12-17). The owner's alone. */}
+        {yours ? <BinderHelp forTrade={binder.forTrade} /> : null}
+
         {cards.length === 0 && !yours ? <Muted>Nothing to trade yet.</Muted> : null}
 
         {yours ? (
@@ -1289,6 +1284,67 @@ export function BinderScreen({
         />
       ) : null}
     </BinderFloat>
+  );
+}
+
+/**
+ * The owner's "?" under the page: a small round button, bottom left,
+ * that opens a short card on how the binder works and closes again on
+ * a second tap. The website's BinderHelp says the same lines.
+ */
+function BinderHelp({ forTrade }: { forTrade: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: spacing(2), alignItems: "flex-start" }}>
+      <Tap
+        onPress={() => setOpen((was) => !was)}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={BINDER_HELP_TITLE}
+        accessibilityState={{ expanded: open }}
+        style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: open ? colors.accent : colors.border,
+          backgroundColor: colors.surface,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons
+          name={open ? "close" : "help"}
+          size={16}
+          color={open ? colors.accent : colors.textSecondary}
+        />
+      </Tap>
+      {open ? (
+        <View
+          style={{
+            alignSelf: "stretch",
+            gap: spacing(2),
+            padding: spacing(3),
+            borderRadius: radius.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "700" }}>
+            {BINDER_HELP_TITLE}
+          </Text>
+          {binderHelp(forTrade).map((line) => (
+            <Text
+              key={line}
+              style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}
+            >
+              {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
