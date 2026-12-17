@@ -76,8 +76,7 @@ import { LabScreen } from "./src/screens/lab";
 import { ExperimentsScreen } from "./src/screens/experiments";
 import { LabCompareScreen } from "./src/screens/lab-compare";
 import { LabBringScreen } from "./src/lab/events-lab";
-import { LabProposalScreen } from "./src/screens/lab-proposal";
-import { loadLabFlags, loadLabIntensity } from "./src/lab-flags";
+import { loadLabFlags } from "./src/lab-flags";
 import { DemoShotsScreen, SHOTS } from "./src/screens/demo-shots";
 import { ReplayIntro } from "./src/intro";
 import { queueSpotlight } from "./src/spotlight";
@@ -298,8 +297,6 @@ export type StackParams = {
   LabCompare: { playerId: string; name: string };
   /** Experiment "bring": your cards that people going to a night are hunting. */
   LabBring: { eventId: string; name: string };
-  /** Experiment "proposals": a structured proposal, on this phone only. get/give are JSON MatchCard lists. */
-  LabProposal: { playerId: string; name: string; get?: string; give?: string };
   /** Demo mode's shot list: development builds only (src/demo/demo-mode.ts). */
   DemoShots: undefined;
   /** The shop, the website's /shop: one page, no tabs. */
@@ -907,16 +904,6 @@ class StartupGuard extends Component<
  * because the apex answers with a redirect to it, so a link can reach
  * the phone in either spelling.
  */
-/** The proposal route's card lists, passed as JSON; [] when unreadable. */
-function parseCards(raw: string | undefined): import("./src/api").MatchCard[] {
-  try {
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 const linking: LinkingOptions<StackParams> = {
   prefixes: ["cardflare://", "https://cardflare.gg", "https://www.cardflare.gg"],
   config: {
@@ -1219,7 +1206,6 @@ function AppGates() {
              straight onto one screen of the shot list. */
           if (__DEV__) {
             void loadLabFlags();
-            void loadLabIntensity();
             /* A shoot is filmed: no yellow warning box over the take. */
             void demoReady().then(() => {
               if (demoOn()) LogBox.ignoreAllLogs(true);
@@ -1421,18 +1407,6 @@ function AppGates() {
           {__DEV__ ? (
             <Stack.Screen name="LabBring" options={{ title: "What to bring" }}>
               {({ route }) => <LabBringScreen eventId={route.params.eventId} />}
-            </Stack.Screen>
-          ) : null}
-          {__DEV__ ? (
-            <Stack.Screen name="LabProposal" options={{ title: "Trade proposal" }}>
-              {({ route }) => (
-                <LabProposalScreen
-                  playerId={route.params.playerId}
-                  name={route.params.name}
-                  get={parseCards(route.params.get)}
-                  give={parseCards(route.params.give)}
-                />
-              )}
             </Stack.Screen>
           ) : null}
           {/* Every build: Settings opens it only for a development build or

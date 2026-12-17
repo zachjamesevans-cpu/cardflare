@@ -15,8 +15,8 @@ import { useSyncExternalStore } from "react";
  * Design lab). Every experiment defaults to OFF, so a fresh install is
  * the original app until somebody turns something on.
  *
- * Matches are computed from data the app already reads, and the trade
- * proposal and What to bring ticks stay on the phone. The one write is
+ * Matches are computed from data the app already reads, and What to
+ * bring's ticks stay on the phone. The one write is
  * the existing one: a Message / Let them know button opens the direct
  * conversation (POST /api/v1/local/threads) with an unsent draft. Demo
  * mode answers that on the phone too.
@@ -30,7 +30,6 @@ export const LAB_FLAGS = [
   { key: "events", label: "Enhanced events", line: "Match counts on events, Who's going ordered by match" },
   { key: "bring", label: "What to bring", line: "Your cards that people at an event are hunting" },
   { key: "profiles", label: "Enhanced profiles", line: "Match actions and public binders on profiles" },
-  { key: "proposals", label: "Structured trade proposals", line: "Offer, counter, accept, on this phone only" },
   { key: "cosmetics", label: "Cosmetic improvements", line: "Effect intensity, hold a card to see its art" },
   { key: "polish", label: "UI polish", line: "Spacing, contrast and touch target fixes" },
 ] as const;

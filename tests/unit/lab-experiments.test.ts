@@ -20,7 +20,6 @@ vi.mock("@react-native-async-storage/async-storage", () => {
 
 const FLAGS = "../../mobile/src/lab-flags";
 const LOGIC = "../../mobile/src/lab/lab-logic";
-const PROPOSALS = "../../mobile/src/lab/lab-proposals";
 const POCKETS = "../../mobile/src/pocket-math";
 
 /* Local shapes, not `typeof import(...)`: a type import would walk
@@ -43,10 +42,6 @@ const logic = (await import(/* @vite-ignore */ LOGIC)) as {
     matches: never,
   ) => { label: string | null; people: P[] }[];
 };
-const proposals = (await import(/* @vite-ignore */ PROPOSALS)) as {
-  proposalActions: (status: string) => string[];
-  cashLine: (cash: number, name: string) => string | null;
-};
 const pockets = (await import(/* @vite-ignore */ POCKETS)) as {
   pagesFor: (cards: readonly Pocketed[], owner: boolean) => number;
   pageOf: <T extends Pocketed>(cards: readonly T[], page: number) => (T | undefined)[];
@@ -65,7 +60,6 @@ describe("the experiment switches", () => {
       "events",
       "bring",
       "profiles",
-      "proposals",
       "cosmetics",
       "polish",
     ]);
@@ -81,7 +75,7 @@ describe("the experiment switches", () => {
 
   it("registers every experiment screen under __DEV__ only", () => {
     const app = read("App.tsx");
-    for (const name of ["Experiments", "LabCompare", "LabBring", "LabProposal"]) {
+    for (const name of ["Experiments", "LabCompare", "LabBring"]) {
       const at = app.indexOf(`name="${name}"`);
       expect(at, name).toBeGreaterThan(0);
       expect(app.lastIndexOf("{__DEV__ ? (", at), name).toBeGreaterThan(
@@ -102,7 +96,6 @@ describe("the experiment switches", () => {
       ["src/screens/whos-going.tsx", 'useLabFlag("events")'],
       ["src/lab/events-lab.tsx", 'useLabFlag("bring")'],
       ["src/lab/profile-lab.tsx", 'useLabFlag("profiles")'],
-      ["src/screens/lab-compare.tsx", 'useLabFlag("proposals")'],
       ["src/cosmetic-card.tsx", 'useLabFlag("cosmetics")'],
       ["src/screens/binder.tsx", 'useLabFlag("polish")'],
     ];
@@ -110,11 +103,7 @@ describe("the experiment switches", () => {
   });
 
   it("never writes What to bring's packed column or a trade offer", () => {
-    for (const file of [
-      "src/lab/events-lab.tsx",
-      "src/lab/lab-proposals.ts",
-      "src/screens/lab-proposal.tsx",
-    ]) {
+    for (const file of ["src/lab/events-lab.tsx", "src/screens/lab-compare.tsx"]) {
       const source = read(file);
       expect(source, file).not.toMatch(/\bsetPacked\(\s*eventId/);
       expect(source, file).not.toContain("createTradeOffer");
@@ -227,26 +216,5 @@ describe("Who's going for a 500-person night", () => {
     expect(groups[3].people.map((p) => p.playerId)).toEqual(["p3", "p5"]);
     const haves = groups[2].people.map((p) => p.has);
     expect([...haves].sort((a, b) => b - a)).toEqual(haves);
-  });
-});
-
-describe("a trade proposal's lifecycle", () => {
-  it("offers the next steps for each state, and nothing after the end", () => {
-    expect(proposals.proposalActions("draft")).toEqual(["send"]);
-    expect(proposals.proposalActions("sent")).toEqual(["accept", "counter", "decline"]);
-    expect(proposals.proposalActions("countered")).toEqual([
-      "accept",
-      "counter",
-      "decline",
-    ]);
-    expect(proposals.proposalActions("accepted")).toEqual(["complete"]);
-    expect(proposals.proposalActions("completed")).toEqual([]);
-    expect(proposals.proposalActions("declined")).toEqual([]);
-  });
-
-  it("says who adds the cash", () => {
-    expect(proposals.cashLine(0, "Maya Chen")).toBeNull();
-    expect(proposals.cashLine(15, "Maya Chen")).toBe("You add $15");
-    expect(proposals.cashLine(-20, "Maya Chen")).toBe("Maya adds $20");
   });
 });
