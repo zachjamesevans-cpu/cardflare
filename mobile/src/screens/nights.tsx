@@ -1,4 +1,5 @@
 import { HeaderButton } from "../header";
+import { LabNightPreview } from "../lab/events-lab";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -407,14 +408,17 @@ export function NightsScreen() {
         ) : null}
 
         {rows.map((night) => (
-          <NightCard
-            key={night.eventId}
-            night={night}
-            onOpen={() => void open(night)}
-            onStore={() =>
-              navigation.navigate("StoreProfile", { storeId: night.storeId })
-            }
-          />
+          <View key={night.eventId} style={{ gap: spacing(2) }}>
+            <NightCard
+              night={night}
+              onOpen={() => void open(night)}
+              onStore={() =>
+                navigation.navigate("StoreProfile", { storeId: night.storeId })
+              }
+            />
+            {/* Experiments "events" and "bring" (src/lab-flags.ts). */}
+            {phaseOf(night) !== "finished" ? <LabNightPreview night={night} /> : null}
+          </View>
         ))}
 
         {/* Nothing on this tab: each tab's own line, the website's

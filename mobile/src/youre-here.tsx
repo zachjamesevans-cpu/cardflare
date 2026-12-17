@@ -42,6 +42,7 @@ import {
 } from "./store-day-copy";
 import { colors, radius, spacing } from "./theme";
 import { Muted, Tap } from "./ui";
+import { useLabFlag } from "./lab-flags";
 
 /**
  * You're here: the app opened inside a store, so it offers the store's
@@ -357,6 +358,10 @@ export function YoureHereBanner() {
   const opening = useRef(false);
   const [stripWidth, setStripWidth] = useState(0);
   const dx = useRef(new Animated.Value(0)).current;
+  /* Experiment "feed" (src/lab-flags.ts): one line until it is opened. */
+  const labFeed = useLabFlag("feed");
+  const [labOpen, setLabOpen] = useState(false);
+  const compact = labFeed && !labOpen;
 
   const putAway = () => {
     const current = here;
@@ -471,15 +476,34 @@ export function YoureHereBanner() {
               label={checkedInChip(paid.earned + paid.started)}
             />
           ) : null}
+          {labFeed ? (
+            <Tap
+              onPress={() => setLabOpen(!labOpen)}
+              accessibilityRole="button"
+              accessibilityLabel={labOpen ? "Show less" : "Show more"}
+              hitSlop={10}
+              style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
+            >
+              <Ionicons name={labOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textSecondary} />
+            </Tap>
+          ) : null}
         </View>
-        {paid && paid.started > 0 ? (
+        {compact ? (
+          <LabRoomLine
+            timer={timers[0] ? readRoomTimer(timers[0], now) : null}
+            round={timers[0]?.round ?? null}
+            flares={peek?.flareCount ?? null}
+            door={door}
+          />
+        ) : null}
+        {!compact && paid && paid.started > 0 ? (
           <Text style={{ color: colors.ember, fontSize: 12, fontWeight: "700" }}>
             {roomStartedLine(paid.started)}
           </Text>
         ) : null}
 
         {/* The wall's clocks, for whoever stepped away from it. */}
-        {timers.map((wire) => {
+        {(compact ? [] : timers).map((wire) => {
           const reading = readRoomTimer(wire, now);
           return (
             <View
@@ -524,7 +548,7 @@ export function YoureHereBanner() {
         })}
 
         {/* What people here are looking for. */}
-        <View style={{ gap: spacing(1.5) }}>
+        <View style={{ gap: spacing(1.5), display: compact ? "none" : "flex" }}>
           <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600" }}>
             {peek ? roomPeekLine(peek.flareCount) : " "}
           </Text>
@@ -587,6 +611,7 @@ export function YoureHereBanner() {
 
         <View
           style={{
+            display: compact ? "none" : "flex",
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
@@ -603,6 +628,50 @@ export function YoureHereBanner() {
         </View>
       </Tap>
     </Animated.View>
+  );
+}
+
+/**
+ * The banner closed (experiment "feed"): the round clock, how many
+ * Flares are in the room, and the door, on one line. The whole banner
+ * still opens the room; the chevron opens the full banner. A personal
+ * match count needs the peek's cards to carry their card ids, which
+ * they do not yet (src/lib/stores/store-peek.ts).
+ */
+function LabRoomLine({
+  timer,
+  round,
+  flares,
+  door,
+}: {
+  timer: { clock: string; atTime: boolean } | null;
+  round: number | null;
+  flares: number | null;
+  door: string;
+}) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+      {timer ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
+          <Ionicons name="timer-outline" size={14} color={timer.atTime ? colors.danger : colors.textSecondary} />
+          <Text
+            style={{
+              color: timer.atTime ? colors.danger : colors.textPrimary,
+              fontSize: 14,
+              fontWeight: "800",
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {round !== null ? `R${round} ${timer.clock}` : timer.clock}
+          </Text>
+        </View>
+      ) : null}
+      <Text numberOfLines={1} style={{ flex: 1, color: colors.textSecondary, fontSize: 13 }}>
+        {flares !== null ? `${flares} ${flares === 1 ? "Flare" : "Flares"}` : ""}
+      </Text>
+      <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "800" }}>{door}</Text>
+      <Ionicons name="chevron-forward" size={14} color={colors.accent} />
+    </View>
   );
 }
 

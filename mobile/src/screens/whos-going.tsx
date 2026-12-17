@@ -6,6 +6,8 @@ import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
 import { ApiError, getWhosGoing, type GoingList, type GoingPerson } from "../api";
+import { useLabFlag } from "../lab-flags";
+import { LabGroupHeading, labGoingGroups, useNightMatches } from "../lab/events-lab";
 import { BinderCover } from "../binder-cover";
 import {
   GOING_LOCKED,
@@ -32,6 +34,9 @@ export function WhosGoingScreen({ code }: { code: string }) {
   const navigation = useNavigation<Nav>();
   const [list, setList] = useState<GoingList | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "guest" | "failed">("loading");
+  /* Experiment "events": grouped by how you could trade. */
+  const labEvents = useLabFlag("events");
+  const labMatches = useNightMatches(list?.event.id ?? null, labEvents && !list?.locked);
 
   useEffect(() => {
     let live = true;
@@ -77,19 +82,27 @@ export function WhosGoingScreen({ code }: { code: string }) {
           ) : list.people.length === 0 ? (
             <Muted>{NOBODY_GOING_YET}</Muted>
           ) : null}
-          {list.people.map((person) => (
-            <GoingRow
-              key={person.playerId}
-              person={person}
-              navigation={navigation}
-              queue={list.people
-                .filter((entry) => entry.binder && !entry.you)
-                .map(
-                  (entry) =>
-                    `${entry.playerId}:${entry.binder?.id}:${encodeURIComponent(entry.displayName)}`,
-                )
-                .join(",")}
-            />
+          {(labEvents && labMatches
+            ? labGoingGroups(list.people, labMatches)
+            : [{ label: null, people: list.people }]
+          ).map((group) => (
+            <View key={group.label ?? "all"} style={{ gap: spacing(3) }}>
+              {group.label ? <LabGroupHeading label={group.label} /> : null}
+              {group.people.map((person) => (
+                <GoingRow
+                  key={person.playerId}
+                  person={person}
+                  navigation={navigation}
+                  queue={list.people
+                    .filter((entry) => entry.binder && !entry.you)
+                    .map(
+                      (entry) =>
+                        `${entry.playerId}:${entry.binder?.id}:${encodeURIComponent(entry.displayName)}`,
+                    )
+                    .join(",")}
+                />
+              ))}
+            </View>
           ))}
         </>
       ) : null}

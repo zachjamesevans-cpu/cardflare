@@ -32,6 +32,7 @@ import { BinderHighlights } from "../binder-highlights";
 import { BinderList } from "../binder-list";
 import { WornScene } from "../cosmetic-paint";
 import { FollowButton } from "../follow-button";
+import { LabProfileMatches } from "../lab/profile-lab";
 import { formatHandle } from "../handle";
 import { HuntsPanel } from "../hunts-panel";
 import { PeopleSheet } from "../people-sheet";
@@ -658,6 +659,8 @@ export function PlayerProfileScreen() {
                       disabled={messaging}
                       onPress={() => void message()}
                     />
+                    {/* Experiment "profiles" (src/lab-flags.ts). */}
+                    <LabProfileMatches playerId={profile.playerId} name={profile.displayName} />
                   </>
                 ) : guest ? (
                   <ProfileActionButton

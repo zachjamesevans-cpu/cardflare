@@ -125,7 +125,7 @@ describe("hold and drag on the phone, in one touch", () => {
     expect(page).toContain(".enabled(enabled)");
     /* The owner alone, and only once the fresh read has landed over
        the cached paint: a card is never moved from the last visit's copy. */
-    expect(page).toContain("enabled: yours && confirmed === cacheKey,");
+    expect(page).toContain("enabled: yours && confirmed === cacheKey");
     expect(page).toMatch(
       /<GestureDetector gesture=\{drag\.gesture\}>\s*<View\s+onLayout=\{onFrameLayout\}/,
     );

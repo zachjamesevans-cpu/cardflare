@@ -107,6 +107,17 @@ import {
   type Geometry,
 } from "../pockets";
 import { sameShallow } from "../quiet-refresh";
+import { useLabFlag } from "../lab-flags";
+import {
+  LabBinderContext,
+  LabBinderTools,
+  LabGrid,
+  LabPageNav,
+  LAB_GRID_FROM,
+  labBinderFacts,
+  labCardMatches,
+  useAdjacentPrefetch,
+} from "../lab/binder-lab";
 import { RemoteImage } from "../remote-image";
 import { CHECK_NOW, pagesWaitingLine } from "../scan-copy";
 import { colors, gutter, radius, spacing } from "../theme";
@@ -295,6 +306,10 @@ export function BinderScreen({
   /* What the last batch said: "Added 3 cards." */
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  /* Experiment "binders" (src/lab-flags.ts): search and the grid. */
+  const lab = useLabFlag("binders");
+  const [labQuery, setLabQuery] = useState("");
+  const [labGrid, setLabGrid] = useState(false);
   const [page, setPage] = useState(0);
   /* The add menu, open on the pocket it was opened from; null while closed. */
   const [addAt, setAddAt] = useState<number | null>(null);
@@ -547,14 +562,17 @@ export function BinderScreen({
      the first pocket: gaps are the owner's, not a filter's. */
   /* Memoised: the filtered list is new objects, and a page that is
      handed the same cards does not draw again (see BinderPage). */
+  /* The experiment's search packs its answers the same way. */
+  const searching = lab && labQuery.trim().length > 0;
   const cards = useMemo(
     () =>
-      filter === "hunts"
+      filter === "hunts" || searching
         ? allCards
-            .filter((card) => card.onYourHunt)
+            .filter((card) => filter !== "hunts" || card.onYourHunt)
+            .filter((card) => !searching || labCardMatches(card, labQuery))
             .map((card, index) => ({ ...card, pocket: index }))
         : allCards,
-    [allCards, filter],
+    [allCards, filter, searching, labQuery],
   );
 
   const geometry = useMemo(() => geometryFor(pageWidth), [pageWidth]);
@@ -626,7 +644,7 @@ export function BinderScreen({
   const drag = useDragToPocket({
     /* Only the owner, and only once the fresh read has landed: a card
        is never moved on the strength of the last visit's paint. */
-    enabled: yours && confirmed === cacheKey,
+    enabled: yours && confirmed === cacheKey && !searching,
     cards: allCards,
     geometry,
     page,
@@ -693,6 +711,20 @@ export function BinderScreen({
   const pageCount = Math.max(pagesFor(cards, yours), pagesFor(shown, yours));
   pageCountRef.current = pageCount;
   const at = Math.min(page, pageCount - 1);
+
+  /* Experiment "binders": the pages either side fetched ahead, and a
+     binder opened from a Feed pickup turned to its first new card. */
+  useAdjacentPrefetch(cards, at, lab);
+  const freshTurned = useRef(false);
+  useEffect(() => {
+    if (!lab || freshTurned.current || freshIds.size === 0 || pageWidth <= 0) return;
+    const first = cards.find((card) => freshIds.has(card.cardId));
+    if (!first) return;
+    freshTurned.current = true;
+    const target = Math.floor(first.pocket / POCKETS_PER_PAGE);
+    if (target > 0) setTimeout(() => turnTo(target), 250);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lab, cards, freshIds, pageWidth]);
 
   const onPagerEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (pageWidth <= 0) return;
@@ -932,7 +964,9 @@ export function BinderScreen({
               />
             </View>
             <Text style={{ flex: 1, color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
-              {`${binder.count} ${binder.count === 1 ? "card" : "cards"}`}
+              {lab
+                ? labBinderFacts(binder, pagesFor(allCards, false))
+                : `${binder.count} ${binder.count === 1 ? "card" : "cards"}`}
             </Text>
             <View ref={tourShare} collapsable={false}>
               <RowButton icon="share-outline" label="Share binder" onPress={share} />
@@ -950,6 +984,7 @@ export function BinderScreen({
           {/* Only when it says something the pill does not: why a
               visitor can see a private binder (a night it was
               brought to), and whether anybody nearby wants a card. */}
+          {lab ? <LabBinderContext binder={binder} /> : null}
           {binderLine(binder) ? (
             <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
               {binderLine(binder)}
@@ -982,7 +1017,26 @@ export function BinderScreen({
 
         {/* The chips: a visitor whose hunts this binder answers can
             look at only those. The owner has no chips. */}
-        {!yours && binder.onYourHunts > 0 ? (
+        {lab && binder.count > 0 ? (
+          <LabBinderTools
+            query={labQuery}
+            onQuery={(next) => {
+              setLabQuery(next);
+              turnTo(0);
+            }}
+            matchesOnly={filter === "hunts"}
+            onMatchesOnly={(next) => {
+              setFilter(next ? "hunts" : "all");
+              turnTo(0);
+            }}
+            matchCount={yours ? 0 : binder.onYourHunts}
+            grid={labGrid}
+            /* The grid only where the pages get long (2026-12-17
+               review): under that, the binder is the view. */
+            onGrid={binder.count > LAB_GRID_FROM ? setLabGrid : undefined}
+          />
+        ) : null}
+        {!lab && !yours && binder.onYourHunts > 0 ? (
           <View style={{ flexDirection: "row", gap: spacing(2) }}>
             <Chip
               label="All"
@@ -1063,6 +1117,18 @@ export function BinderScreen({
             the cards sliding under the finger never takes the gesture
             away. The card in hand is drawn beside the pager, not in
             it, so the pager keeps clipping and paging like any other. */}
+        {lab && labGrid ? (
+          <LabGrid
+            cards={cards}
+            fresh={freshIds}
+            onOpen={(card) => {
+              const target = Math.floor(card.pocket / POCKETS_PER_PAGE);
+              setPage(target);
+              reach(target);
+              setLabGrid(false);
+            }}
+          />
+        ) : (
         <GestureDetector gesture={drag.gesture}>
           <View
             onLayout={onFrameLayout}
@@ -1081,6 +1147,8 @@ export function BinderScreen({
                 onScrollBeginDrag={onPagerDrag}
                 onScroll={onPagerScroll}
                 scrollEventThrottle={32}
+                /* Back from the experiment's grid on the card's page. */
+                contentOffset={lab ? { x: at * pageWidth, y: 0 } : undefined}
                 style={{ width: pageWidth }}
               >
                 {Array.from({ length: pageCount }, (_, index) => {
@@ -1131,6 +1199,7 @@ export function BinderScreen({
             ) : null}
           </View>
         </GestureDetector>
+        )}
 
         {/* Under the page frame, only while a card is in hand: drop it
             here and it leaves the binder. Measured against the same
@@ -1140,9 +1209,14 @@ export function BinderScreen({
         ) : null}
 
         {/* One page has nowhere to turn to: no dots, as on the website. */}
-        {pageCount > 1 ? <PageDots at={at} of={pageCount} /> : null}
+        {lab && labGrid ? null : lab && pageCount > 3 ? (
+          <LabPageNav at={at} of={pageCount} onTurn={turnTo} />
+        ) : pageCount > 1 ? (
+          <PageDots at={at} of={pageCount} />
+        ) : null}
 
-        {cards.length === 0 && !yours ? <Muted>Nothing to trade yet.</Muted> : null}
+        {cards.length === 0 && searching ? <Muted>No cards match.</Muted> : null}
+        {cards.length === 0 && !yours && !searching ? <Muted>Nothing to trade yet.</Muted> : null}
 
         {yours ? (
           <View style={{ gap: spacing(3) }}>
@@ -2380,11 +2454,15 @@ function Chip({
   on: boolean;
   onPress: () => void;
 }) {
+  /* A 32pt chip with a 44pt touch area (it was about 22pt). */
   return (
     <Tap
       onPress={onPress}
       accessibilityLabel={count === undefined ? label : `${label} ${count}`}
+      hitSlop={8}
       style={{
+        minHeight: 32,
+        justifyContent: "center",
         borderRadius: 999,
         borderWidth: 1,
         borderColor: on ? colors.accent : colors.border,
