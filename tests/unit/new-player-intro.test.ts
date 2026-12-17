@@ -331,7 +331,7 @@ describe("the profile tour", () => {
     expect(line("shop")).toBe(
       "Borders, rings and scenes. Earn Embers, or buy outright.",
     );
-    expect(line("showcase")).toBe("Tap a showcase card to dress it.");
+    expect(line("showcase")).toBe("Tap a showcase card, then Edit to dress it.");
   });
 
   it("has a target for each new stop on both platforms", () => {

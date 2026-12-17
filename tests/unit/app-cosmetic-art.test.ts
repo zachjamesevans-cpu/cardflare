@@ -355,7 +355,8 @@ describe("holo patterns and showcase backgrounds, in the app", () => {
     expect(own).toContain("equips={profile.equips}");
     expect(theirs).toContain("equips={profile.equips}");
     expect(zoom).toContain("pattern={entry.pattern ?? null}");
-    expect(zoom).toContain("pattern={shown.pattern ?? null}");
+    /* The single card is drawn by the same dressed() as the pager. */
+    expect(zoom).toContain("{dressed(shown, true)}");
 
     /* The website dresses showcase cards and no others. */
     for (const file of ["player-peek.tsx"]) {
@@ -483,7 +484,7 @@ describe("card animations and profile scenes, in the app", () => {
     expect(grid).toContain("animation: worn.animation,");
     expect(sheet).toContain("animation={wearing.animation}");
     expect(zoom).toContain("animation={entry.animation ?? null}");
-    expect(zoom).toContain("animation={shown.animation ?? null}");
+    expect(zoom).toContain("{dressed(shown, true)}");
 
     for (const file of ["player-peek.tsx"]) {
       expect(app(file), `${file} animates a card outside the showcase`).not.toContain(

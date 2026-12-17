@@ -11,10 +11,14 @@ import {
   type ScrollViewProps,
 } from "react-native";
 
-import { RemoteImage } from "./remote-image";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { CosmeticCard } from "./cosmetic-card";
-import { LinearGradient } from "expo-linear-gradient";
+import { EDGE_RADIUS } from "./cosmetic-border";
+import { RemoteImage } from "./remote-image";
+import { SHOWCASE_WORDS } from "./showcase-dress";
+import { TiltCard, useTiltSource } from "./tilt";
 
 import { colors, radius, spacing } from "./theme";
 
@@ -63,27 +67,69 @@ export function ShowcaseZoom({
   card,
   cards,
   onClose,
+  onEdit,
 }: {
   /** Null when closed. */
   card: ZoomedCard | null;
   /** The rest of the shelf, for paging. One card is no shelf. */
   cards?: ZoomedCard[];
   onClose: () => void;
+  /**
+   * Your own showcase: a small Edit under the card opens its Dress
+   * view. The founder (2026-12-11): a tap should show the card "in a
+   * normal view, with a small edit button so you can get a better view
+   * of what ppl see on ur profile and how they see it."
+   */
+  onEdit?: (card: ZoomedCard) => void;
+}) {
+  return (
+    <Modal
+      visible={card !== null}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      {card ? (
+        <ZoomBody card={card} cards={cards} onClose={onClose} onEdit={onEdit} />
+      ) : (
+        <View style={{ flex: 1, backgroundColor: colors.scrim }} />
+      )}
+    </Modal>
+  );
+}
+
+/** Room above and below the rail, so a tilted card's corners show. */
+const TILT_ROOM = 14;
+
+/**
+ * The open viewer. Its own component so the gyro (useTiltSource) only
+ * runs while a card is open, never behind a profile.
+ */
+function ZoomBody({
+  card,
+  cards,
+  onClose,
+  onEdit,
+}: {
+  card: ZoomedCard;
+  cards?: ZoomedCard[];
+  onClose: () => void;
+  onEdit?: (card: ZoomedCard) => void;
 }) {
   const window = useWindowDimensions();
+  const tilt = useTiltSource();
   const large = Math.min(window.width - spacing(12), 340);
 
   const shelf = cards && cards.length > 1 ? cards : null;
-  const opened =
-    shelf && card
-      ? Math.max(
+  const opened = shelf
+    ? Math.max(
           0,
-          shelf.findIndex((c) => c.id === card.id),
-        )
-      : 0;
+        shelf.findIndex((c) => c.id === card.id),
+      )
+    : 0;
   const [at, setAt] = useState(opened);
   useEffect(() => {
-    if (card) setAt(opened);
+    setAt(opened);
   }, [card, opened]);
 
   /* Did this gesture scroll the rail? A press that arrives with this
@@ -96,13 +142,36 @@ export function ShowcaseZoom({
   const sidePad = (large - hero) / 2;
   const cardHeight = Math.round((hero * 84) / 60);
 
-  return (
-    <Modal
-      visible={card !== null}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+  /* The card with the light on it leans; its neighbours lie flat. */
+  const dressed = (entry: ZoomedCard, lit: boolean) => (
+    <TiltCard
+      source={lit ? tilt : null}
+      width={hero}
+      height={cardHeight}
+      radius={entry.border ? EDGE_RADIUS : 6}
+      holo={Boolean(entry.pattern ?? entry.holo)}
     >
+      <CosmeticCard
+        imageUrl={entry.imageUrl}
+        width={hero}
+        frame={entry.frame}
+        holo={entry.holo}
+        effect={entry.effect}
+        border={entry.border ?? null}
+        pattern={entry.pattern ?? null}
+        animation={entry.animation ?? null}
+      />
+    </TiltCard>
+  );
+
+  /* A finger that tilted the card is not a tap on it. */
+  const tapped = () => {
+    if (scrolled.current || tilt.dragged()) return;
+    onClose();
+  };
+
+  return (
+    <>
       <View style={{ flex: 1, backgroundColor: colors.scrim }}>
         {/* The closer sits behind rather than wrapping: a Pressable
             around the rail would claim the pan and the cards would not
@@ -121,7 +190,7 @@ export function ShowcaseZoom({
           {shown && (
             <>
               {shelf ? (
-                <View style={{ width: large, height: cardHeight }}>
+                <View style={{ width: large, height: cardHeight + TILT_ROOM * 2 }}>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -142,6 +211,7 @@ export function ShowcaseZoom({
                     style={{ flex: 1 }}
                     contentContainerStyle={{
                       paddingHorizontal: sidePad,
+                      paddingVertical: TILT_ROOM,
                       gap: PEEK_GAP,
                       alignItems: "center",
                     }}
@@ -158,41 +228,21 @@ export function ShowcaseZoom({
                         key={entry.id ?? index}
                         accessibilityRole="button"
                         accessibilityLabel={`${entry.name}. Close`}
-                        onPress={() => {
-                          if (scrolled.current) return;
-                          onClose();
-                        }}
+                        onPress={tapped}
                       >
-                        <CosmeticCard
-                          imageUrl={entry.imageUrl}
-                          width={hero}
-                          frame={entry.frame}
-                          holo={entry.holo}
-                          effect={entry.effect}
-                          border={entry.border ?? null}
-                          pattern={entry.pattern ?? null}
-                          animation={entry.animation ?? null}
-                        />
+                        {dressed(entry, index === at)}
                       </Pressable>
                     ))}
                   </ScrollView>
                 </View>
               ) : (
                 <Pressable
-                  onPress={onClose}
+                  onPress={tapped}
                   accessibilityRole="button"
                   accessibilityLabel={`${shown.name}. Close`}
+                  style={{ paddingVertical: TILT_ROOM }}
                 >
-                  <CosmeticCard
-                    imageUrl={shown.imageUrl}
-                    width={hero}
-                    frame={shown.frame}
-                    holo={shown.holo}
-                    effect={shown.effect}
-                    border={shown.border ?? null}
-                    pattern={shown.pattern ?? null}
-                    animation={shown.animation ?? null}
-                  />
+                  {dressed(shown, true)}
                 </Pressable>
               )}
               <Pressable
@@ -237,11 +287,37 @@ export function ShowcaseZoom({
                   Tap anywhere to close
                 </Text>
               </Pressable>
+              {onEdit ? (
+                <Pressable
+                  onPress={() => onEdit(shown)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${SHOWCASE_WORDS.edit} ${shown.name}`}
+                  hitSlop={8}
+                  style={({ pressed }) => ({
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing(1),
+                    paddingHorizontal: spacing(3),
+                    paddingVertical: spacing(1.5),
+                    borderRadius: 999,
+                    backgroundColor: pressed ? colors.elevated : colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.borderStrong,
+                  })}
+                >
+                  <Ionicons name="color-palette-outline" size={15} color={colors.textPrimary} />
+                  <Text
+                    style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "700" }}
+                  >
+                    {SHOWCASE_WORDS.edit}
+                  </Text>
+                </Pressable>
+              ) : null}
             </>
           )}
         </View>
       </View>
-    </Modal>
+    </>
   );
 }
 

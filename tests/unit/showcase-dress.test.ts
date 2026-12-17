@@ -64,7 +64,7 @@ describe("the shared rules", () => {
 
   it("is never handed the profile's equips by a screen that draws a card", () => {
     for (const path of [
-      "src/components/players/showcase-shelf.tsx",
+      "src/components/players/showcase-viewer.tsx",
       "src/components/players/showcase-dress.tsx",
       "mobile/src/showcase-grid.tsx",
     ]) {
@@ -125,15 +125,15 @@ describe("both platforms draw it with the shared words", () => {
     grid: read("mobile/src/showcase-grid.tsx"),
     sheet: read("mobile/src/showcase-dress-sheet.tsx"),
   };
-  const webAll = web.shelf + web.dress;
-  const appAll = app.grid + app.sheet;
+  const webAll =
+    web.shelf + web.dress + read("src/components/players/showcase-viewer.tsx");
+  const appAll = app.grid + app.sheet + read("mobile/src/showcase-zoom.tsx");
 
   it("uses the same words on both, from the shared module", () => {
     for (const key of [
       "SHOWCASE_WORDS.emptyOwnTitle",
       "SHOWCASE_WORDS.emptyOwnBody",
       "SHOWCASE_WORDS.emptyTheirs",
-      "SHOWCASE_WORDS.hint",
       "SHOWCASE_WORDS.full",
       "SHOWCASE_WORDS.rows[row]",
       "SHOWCASE_WORDS.none",
@@ -145,6 +145,7 @@ describe("both platforms draw it with the shared words", () => {
       "SHOWCASE_WORDS.moveLater",
       "SHOWCASE_WORDS.remove",
       "SHOWCASE_WORDS.note",
+      "SHOWCASE_WORDS.edit",
     ]) {
       expect(webAll, `web ${key}`).toContain(key);
       expect(appAll, `app ${key}`).toContain(key);
