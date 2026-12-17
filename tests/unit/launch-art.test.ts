@@ -12,6 +12,7 @@ import {
   sceneFilmHeight,
   shippedArt,
 } from "@/lib/players/shipped-art";
+import { isWrapRing } from "@/lib/players/wrap-rings";
 
 /**
  * Snow, Falling Embers and Ice, redrawn for launch (2026-12-03). The
@@ -43,6 +44,8 @@ describe("the shipped-art list", () => {
     expect(hasShippedArt("border-ice")).toBe(true);
     expect(hasShippedArt("border-lava-cracks")).toBe(true);
     expect(hasShippedArt("border-sapphire")).toBe(true);
+    expect(hasShippedArt("pattern-hearts")).toBe(true);
+    expect(hasShippedArt("ring-heart")).toBe(true);
     expect(hasShippedArt("scene-rain")).toBe(false);
     expect(hasShippedArt("toString")).toBe(false);
     expect(hasShippedArt(null)).toBe(false);
@@ -84,6 +87,10 @@ describe.each([
   ["border-obsidian", "none"],
   ["border-ruby", "none"],
   ["border-emerald", "none"],
+  ["pattern-hearts", "xMidYMid slice"],
+  ["anim-heart-particles", "xMidYMid slice"],
+  ["ring-heart", "xMidYMid meet"],
+  ["aura-hearts", "xMidYMid meet"],
 ])("the shipped %s drawing", (slug, fit) => {
   const source = read(`src/cosmetics/${slug}.tsx`);
   const shipped = read(`public/cosmetics/${slug}.svg`);
@@ -132,10 +139,20 @@ describe("the catalogue switch", () => {
     "border-emerald",
   ];
 
+  const hearts = read("supabase/migrations/20261217090000_hearts.sql");
+  const HEARTS: Record<string, [string, number]> = {
+    "pattern-hearts": ["rare", 100],
+    "anim-heart-particles": ["rare", 90],
+    "ring-heart": ["epic", 200],
+    "aura-hearts": ["epic", 150],
+  };
+
   it("makes all three drawings, carrying only their own art", () => {
     expect(sql).toContain("art_kind = 'svg'");
     for (const [slug, path] of Object.entries(SHIPPED_ART)) {
-      if (slug === "border-lava-cracks" || GEMS.includes(slug)) continue;
+      if (slug === "border-lava-cracks" || GEMS.includes(slug) || slug in HEARTS) {
+        continue;
+      }
       expect(sql).toContain(`when '${slug}' then '${path}'`);
     }
     expect(sql).toContain("rive_path = null");
@@ -172,6 +189,44 @@ describe("the catalogue switch", () => {
     expect(gems).toContain(`array[${GEMS.map((slug) => `'${slug}'`).join(", ")}]`);
     expect(gems).toContain("'draft'");
     expect(gems).toContain("on conflict (slug) do nothing;");
+  });
+
+  it("makes the Heartbeat drawings, each in one statement, priced by rarity, still drafts", () => {
+    for (const [slug, [rarity, embers]] of Object.entries(HEARTS)) {
+      const end = hearts.indexOf(`where slug = '${slug}';`);
+      expect(end).toBeGreaterThan(-1);
+      const statement = hearts.slice(
+        hearts.lastIndexOf("update public.cosmetics", end),
+        end,
+      );
+      expect(statement).toContain(
+        `set art_kind = 'svg', svg_path = '${SHIPPED_ART[slug]}', rive_path = null,`,
+      );
+      expect(statement).toContain(
+        `html_path = null, rarity = '${rarity}', cost_embers = ${embers}`,
+      );
+    }
+    /* Nothing goes live from here. */
+    expect(hearts).not.toMatch(/status\s*=\s*'live'/);
+    const slugs = Object.keys(HEARTS);
+    expect(hearts).toContain(`array[${slugs.map((slug) => `'${slug}'`).join(", ")}]`);
+    /* The set: a quarter off the pieces, rounded down to the nearest 10. */
+    const apart = Object.values(HEARTS).reduce((sum, [, embers]) => sum + embers, 0);
+    expect(hearts).toContain(
+      `  ${Math.floor((apart * 0.75) / 10) * 10},\n  999,\n  'draft'`,
+    );
+    expect(hearts).toContain("'heartbeat-set'");
+    expect(hearts).toContain("on conflict (slug) do nothing;");
+  });
+
+  it("keeps the Heart ring off the picture: it is not a wrap ring", () => {
+    expect(isWrapRing("ring-heart")).toBe(false);
+  });
+
+  it("keeps the Hearts aura off the face: it masks its own middle out", () => {
+    const aura = read("public/cosmetics/aura-hearts.svg");
+    /* The film is laid over the avatar at -22%: the picture runs to 139. */
+    expect(aura).toMatch(/<mask[^>]*>[\s\S]*<circle cx="200" cy="200" r="140"/);
   });
 });
 

@@ -38,6 +38,14 @@ export const SHIPPED_ART: Record<string, string> = {
   "border-obsidian": "/cosmetics/border-obsidian.svg",
   "border-ruby": "/cosmetics/border-ruby.svg",
   "border-emerald": "/cosmetics/border-emerald.svg",
+  /* Heartbeat (2026-12-17): the hearts family, redrawn. The holo and
+     the animation are laid over the card face; the ring and the aura
+     are drawn round the picture in the 400 box (the ring stops at the
+     picture's edge, the aura masks its own middle out). */
+  "pattern-hearts": "/cosmetics/pattern-hearts.svg",
+  "anim-heart-particles": "/cosmetics/anim-heart-particles.svg",
+  "ring-heart": "/cosmetics/ring-heart.svg",
+  "aura-hearts": "/cosmetics/aura-hearts.svg",
 };
 
 /**
