@@ -46,7 +46,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../../App";
 import { SheetBackdrop } from "../action-menu";
-import { FloatBackdrop, FloatClose } from "../float-backdrop";
+import { FloatBackdrop } from "../float-backdrop";
+import { SwipeToClose } from "../sheet-swipe";
 import {
   ApiError,
   type Binder,
@@ -117,7 +118,6 @@ import {
   Input,
   Loading,
   Muted,
-  SheetClose,
   Tap,
   type ZoomCard,
   type ZoomHave,
@@ -283,7 +283,9 @@ export function BinderScreen({
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const id = binderId || "";
   const [binder, setBinder] = useState<Binder | null>(null);
-  /* The binder tour's stops (tour.tsx): the pockets, Share, the pencil. */
+  /* The binder tour's stops (tour.tsx): the status pill, the pockets,
+     Share, the pencil. */
+  const tourStatus = useTourTarget("binder", "status");
   const tourPockets = useTourTarget("binder", "pockets");
   const tourShare = useTourTarget("binder", "share");
   const tourSettings = useTourTarget("binder", "settings");
@@ -922,11 +924,13 @@ export function BinderScreen({
             off"). Anything more the binder has to say goes under it. */}
         <View style={{ gap: spacing(2) }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-            <StatusPill
-              label={binderStatusLabel(binder.forTrade, binder.isPublic)}
-              on={binder.forTrade}
-              onPress={yours ? () => setSettingsOpen(true) : undefined}
-            />
+            <View ref={tourStatus} collapsable={false}>
+              <StatusPill
+                label={binderStatusLabel(binder.forTrade, binder.isPublic)}
+                on={binder.forTrade}
+                onPress={yours ? () => setSettingsOpen(true) : undefined}
+              />
+            </View>
             <Text style={{ flex: 1, color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
               {`${binder.count} ${binder.count === 1 ? "card" : "cards"}`}
             </Text>
@@ -971,21 +975,10 @@ export function BinderScreen({
               <Ionicons name="chevron-forward" size={13} color={colors.accent} />
             </Tap>
           ) : null}
-          {/* Your own binder, still empty: three stops, once. A binder
-              with cards in it does not need "tap a pocket". */}
-          <Tour id="binder" when={binder.yours && binder.count === 0} />
+          {/* The first time you open a binder of your own: four stops,
+              once (the status pill first: what Up for trade does). */}
+          <Tour id="binder" when={binder.yours} />
         </View>
-
-        {/* What a binder up for trade does, said where the cards go in:
-            the founder (2026-11-27), the Trades binder "is where we will
-            explain that." The website's binder says the same. */}
-        {binder.yours && binder.forTrade ? (
-          <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
-            {binder.count === 0
-              ? "Cards you add here are matched with players near you who are hunting them."
-              : "Matched with nearby players who want these."}
-          </Text>
-        ) : null}
 
         {/* The chips: a visitor whose hunts this binder answers can
             look at only those. The owner has no chips. */}
@@ -1297,16 +1290,26 @@ export function BinderScreen({
  * darkened, the way a card opens (card.tsx): no black page behind it
  * (the founder, 2026-12-17: "not a fan of a big black background. maybe
  * we can make it blur the prior screen?"). Its name is the title, and
- * the round X closes it; App.tsx presents the route as a transparent
- * modal with no header of its own.
+ * no X (the founder: "remove the other x here too"): a swipe from the
+ * left edge or a pull down closes it. App.tsx presents the route as a
+ * transparent modal with no header of its own.
  */
 function BinderFloat({ title, children }: { title: string; children: ReactNode }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1 }}>
+    /* Closes the way every sheet does (sheet-swipe.tsx): a swipe from
+       the left edge, or a pull down from the title row (2026-12-17,
+       "make sure they can back swipe too from this screen"). */
+    <SwipeToClose
+      onClose={() => navigation.goBack()}
+      pullZone={insets.top + spacing(12)}
+      style={{ flex: 1 }}
+    >
       <FloatBackdrop />
+      {/* VoiceOver's two-finger scrub closes it, with no X to find. */}
       <View
+        onAccessibilityEscape={() => navigation.goBack()}
         style={{
           paddingTop: insets.top + spacing(2),
           paddingHorizontal: gutter,
@@ -1316,7 +1319,6 @@ function BinderFloat({ title, children }: { title: string; children: ReactNode }
           gap: spacing(2),
         }}
       >
-        <View style={{ width: 34 }} />
         <Text
           numberOfLines={1}
           accessibilityRole="header"
@@ -1330,10 +1332,9 @@ function BinderFloat({ title, children }: { title: string; children: ReactNode }
         >
           {title}
         </Text>
-        <FloatClose onPress={() => navigation.goBack()} />
       </View>
       {children}
-    </View>
+    </SwipeToClose>
   );
 }
 
@@ -2423,47 +2424,44 @@ function BinderSettingsSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <Pressable
-          onPress={onClose}
-          style={{
-            flex: 1,
-            justifyContent: "flex-end",
-            padding: spacing(3),
-            paddingBottom: Math.max(spacing(3), insets.bottom),
-          }}
-        >
-          <Pressable
-            onPress={() => {}}
+        <Pressable onPress={onClose} style={{ flex: 1, justifyContent: "flex-end" }}>
+          {/* The app's bottom sheet (share-post-sheet.tsx): no title and
+              no X (2026-12-17, the founder: "no need for an x ... we
+              have tap to close everywhere on the app, and swipe down to
+              close"). A tap off it, a pull down from its handle, or a
+              swipe from its left edge closes it (sheet-swipe.tsx). */}
+          <SwipeToClose
+            onClose={onClose}
+            pullZone={spacing(8)}
             style={{
               maxHeight: "85%",
-              borderRadius: radius.card,
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.panel,
+              borderTopRightRadius: radius.panel,
               borderWidth: 1,
               borderColor: colors.border,
-              backgroundColor: colors.surface,
-              padding: spacing(4),
+              paddingTop: spacing(2),
+              paddingHorizontal: spacing(4),
+              paddingBottom: spacing(3) + insets.bottom,
               gap: spacing(3),
             }}
           >
             <View
+              accessible
+              accessibilityLabel="Binder settings"
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: spacing(3),
+                alignSelf: "center",
+                width: 36,
+                height: 5,
+                borderRadius: 3,
+                backgroundColor: colors.borderStrong,
               }}
-            >
-              <Text
-                style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 16 }}
-              >
-                Binder settings
-              </Text>
-              <SheetClose onPress={onClose} />
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled">
+            />
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               <BinderSettings binder={binder} onSave={onSave} onDelete={onDelete} />
               <ErrorLine message={error} />
             </ScrollView>
-          </Pressable>
+          </SwipeToClose>
         </Pressable>
       </KeyboardAvoidingView>
     </Modal>
@@ -2527,14 +2525,9 @@ function BinderSettings({
       {/* Public, then for trade: you can show a binder without putting
           its cards up, but anything up for trade is shown, so the first
           switch holds on while the second is on. */}
-      {binder.isDefault ? (
-        /* The Trades binder every account has: no switches to turn
-           (binder.ts), the one line instead. The website says the same. */
-        <Text style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
-          Your Trades binder is always up for trade. Cards you add here are matched with
-          players near you who are hunting them.
-        </Text>
-      ) : (
+      {binder.isDefault ? null /* The Trades binder every account has: no
+           switches to turn (binder.ts). Its first-open tips say what Up
+           for trade does; the sheet stays short (2026-12-17). */ : (
         <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

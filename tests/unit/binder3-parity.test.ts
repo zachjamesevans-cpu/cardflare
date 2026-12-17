@@ -177,7 +177,7 @@ describe("the settings sit behind a pencil at the top", () => {
     );
     expect(web.view).toContain('import { Sheet } from "@/components/ui/sheet";');
     expect(web.view).toMatch(
-      /<Sheet\s+open=\{settingsOpen\}\s+onClose=\{\(\) => setSettingsOpen\(false\)\}\s+title="Binder settings"\s*>\s*<BinderSettings/,
+      /<Sheet\s+open=\{settingsOpen\}\s+onClose=\{\(\) => setSettingsOpen\(false\)\}\s+title="Binder settings"\s+hideTitle\s*>\s*<BinderSettings/,
     );
     /* The settings are the sheet's body, no strip and no second heading. */
     expect(web.settings).not.toContain("<section");

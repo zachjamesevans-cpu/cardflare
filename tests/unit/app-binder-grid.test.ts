@@ -304,7 +304,9 @@ describe("the binder's model in the app", () => {
     );
     expect(page).toContain("function BinderSettingsSheet(");
     expect(page).toContain("<SheetBackdrop />");
-    expect(page).toMatch(/>\s*Binder settings\s*</);
+    /* Said, not shown (2026-12-17): the pencil already says what it is. */
+    expect(page).toContain('accessibilityLabel="Binder settings"');
+    expect(page).not.toMatch(/>\s*Binder settings\s*</);
     expect(page).toContain(
       "<BinderSettings binder={binder} onSave={onSave} onDelete={onDelete} />",
     );

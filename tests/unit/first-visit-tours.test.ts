@@ -28,7 +28,9 @@ describe("the tours", () => {
       "showcase",
     ]);
     expect(TOURS.room.map((stop) => stop.key)).toEqual(["board", "yours", "add"]);
+    /* The status pill first: what Up for trade does (2026-12-17). */
     expect(TOURS.binder.map((stop) => stop.key)).toEqual([
+      "status",
       "pockets",
       "share",
       "settings",
@@ -90,11 +92,11 @@ describe("the app's targets", () => {
     expect(card).toContain('<Tour id="card" />');
   });
 
-  it("show each tour on its own screen, the binder's only while it is empty", () => {
+  it("show each tour on its own screen, the binder's on any of your own", () => {
     expect(read("mobile/src/screens/profile.tsx")).toContain("<ProfileTour />");
     expect(read("mobile/src/screens/room.tsx")).toContain('<Tour id="room" />');
     expect(read("mobile/src/screens/binder.tsx")).toContain(
-      '<Tour id="binder" when={binder.yours && binder.count === 0} />',
+      '<Tour id="binder" when={binder.yours} />',
     );
     expect(read("mobile/src/screens/home.tsx")).toContain(
       '{mode === "nearby" && !guest ? <Tour id="nearby" /> : null}',
@@ -122,12 +124,10 @@ describe("the website's targets", () => {
       'data-tour="room:add"',
     );
     const binder = read("src/components/binder/binder-page.tsx");
-    for (const key of ["pockets", "share", "settings"]) {
+    for (const key of ["status", "pockets", "share", "settings"]) {
       expect(binder, key).toContain(`data-tour="binder:${key}"`);
     }
-    expect(binder).toContain(
-      '<Tour id="binder" when={binder.yours && binder.count === 0} />',
-    );
+    expect(binder).toContain('<Tour id="binder" when={binder.yours} />');
     const local = read("src/components/local/local-screen.tsx");
     expect(local).toContain('data-tour="nearby:wanted"');
     expect(local).toContain('tour="nearby:location"');
