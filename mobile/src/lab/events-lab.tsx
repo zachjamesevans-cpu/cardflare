@@ -7,7 +7,6 @@ import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
 import {
-  type GoingPerson,
   type NightItem,
   type NightMatches,
   getNightMatches,
@@ -18,6 +17,7 @@ import { demoNightMatches } from "./lab-demo";
 import { RemoteImage } from "../remote-image";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Tap } from "../ui";
+export { labGoingGroups } from "./lab-logic";
 
 /**
  * ENHANCED EVENTS and WHAT TO BRING (experiments "events" and "bring",
@@ -104,38 +104,6 @@ export function LabNightPreview({ night }: { night: NightItem }) {
       ) : null}
     </View>
   );
-}
-
-/**
- * Who's going, in the order that matters for trading: mutual matches,
- * people with cards you want, people who want yours, everyone else.
- * You stay first. Empty groups draw nothing.
- */
-export function labGoingGroups(
-  people: GoingPerson[],
-  matches: NightMatches,
-): { label: string | null; people: GoingPerson[] }[] {
-  const mutual = new Set(matches.mutual.map((row) => row.player.playerId));
-  const wantYours = new Set(matches.theyWant.map((row) => row.player.playerId));
-  const you = people.filter((p) => p.you);
-  const rest = people.filter((p) => !p.you);
-  const groups = [
-    { label: null, people: you },
-    { label: "Mutual matches", people: rest.filter((p) => mutual.has(p.playerId)) },
-    {
-      label: "Have cards you want",
-      people: rest.filter((p) => !mutual.has(p.playerId) && p.has > 0).sort((a, b) => b.has - a.has),
-    },
-    {
-      label: "Want cards you have",
-      people: rest.filter((p) => !mutual.has(p.playerId) && p.has === 0 && wantYours.has(p.playerId)),
-    },
-    {
-      label: "Everyone else",
-      people: rest.filter((p) => !mutual.has(p.playerId) && p.has === 0 && !wantYours.has(p.playerId)),
-    },
-  ];
-  return groups.filter((group) => group.people.length > 0);
 }
 
 export function LabGroupHeading({ label }: { label: string }) {

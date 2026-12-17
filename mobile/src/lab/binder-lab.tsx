@@ -9,6 +9,7 @@ import { RemoteImage } from "../remote-image";
 import { colors, spacing } from "../theme";
 import { Tap } from "../ui";
 import { theyWantFromYou } from "./match-data";
+export { labCardMatches } from "./lab-logic";
 
 /**
  * ENHANCED BINDERS (experiment "binders", src/lab-flags.ts).
@@ -183,15 +184,6 @@ export function LabBinderTools({
         />
       </Tap>
     </View>
-  );
-}
-
-/** Does a card answer the search: its name, number or printing. */
-export function labCardMatches(card: BinderCard, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [card.name, card.number, card.printingLabel ?? ""].some((field) =>
-    field.toLowerCase().includes(q),
   );
 }
 

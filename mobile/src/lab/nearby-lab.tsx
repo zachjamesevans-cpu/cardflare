@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "react-native";
 
-import type { FeedEntry } from "../api";
 import { colors, spacing } from "../theme";
 import { Tap } from "../ui";
+export { labNearbyRank } from "./lab-logic";
 
 /**
  * ENHANCED NEARBY (experiment "nearby", src/lab-flags.ts).
@@ -15,24 +15,6 @@ import { Tap } from "../ui";
  * in them draw nothing. Your own Flares and binders leave the middle
  * of discovery for one quiet row.
  */
-
-/** Lower comes first. Kinds this build has never heard of go last. */
-export function labNearbyRank(item: FeedEntry): number {
-  switch (item.kind) {
-    case "nearbyMatch":
-      return 0;
-    case "wanted":
-      return 1;
-    case "upcoming":
-    case "storePost":
-    case "eventUpdate":
-      return 2;
-    case "hunt":
-      return 3;
-    default:
-      return 4;
-  }
-}
 
 export function LabYoursLink({
   flares,
