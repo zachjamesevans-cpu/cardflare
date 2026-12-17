@@ -84,6 +84,12 @@ describe.each([
   ["border-obsidian", "none"],
   ["border-ruby", "none"],
   ["border-emerald", "none"],
+  ["pattern-star-shapes", "none"],
+  ["anim-floating-stars", "none"],
+  ["border-starfield", "none"],
+  ["ring-starfield", "xMidYMid meet"],
+  ["aura-stars", "xMidYMid meet"],
+  ["scene-shooting-stars", "xMidYMin slice"],
 ])("the shipped %s drawing", (slug, fit) => {
   const source = read(`src/cosmetics/${slug}.tsx`);
   const shipped = read(`public/cosmetics/${slug}.svg`);
@@ -108,7 +114,14 @@ describe.each([
   it("places itself in any box, and animates without script", () => {
     /* No width or height: the film draws it with object-fit fill and
        this attribute decides the fit. */
-    expect(shipped).toContain(`preserveAspectRatio="${fit}"`);
+    if (fit === "xMidYMid meet") {
+      /* A ring or an aura is square in a square film: the default fit. */
+      expect(shipped.slice(0, shipped.indexOf(">"))).not.toContain(
+        "preserveAspectRatio",
+      );
+    } else {
+      expect(shipped).toContain(`preserveAspectRatio="${fit}"`);
+    }
     expect(shipped.slice(0, shipped.indexOf(">"))).not.toMatch(/\s(width|height)=/);
     expect(shipped).toContain("@keyframes");
     expect(shipped).not.toMatch(/<script|on[a-z]+=/i);
@@ -134,9 +147,9 @@ describe("the catalogue switch", () => {
 
   it("makes all three drawings, carrying only their own art", () => {
     expect(sql).toContain("art_kind = 'svg'");
-    for (const [slug, path] of Object.entries(SHIPPED_ART)) {
-      if (slug === "border-lava-cracks" || GEMS.includes(slug)) continue;
-      expect(sql).toContain(`when '${slug}' then '${path}'`);
+    /* The launch three only: every later drawing has its own migration. */
+    for (const slug of ["scene-snow", "scene-falling-embers", "border-ice"]) {
+      expect(sql).toContain(`when '${slug}' then '${SHIPPED_ART[slug]}'`);
     }
     expect(sql).toContain("rive_path = null");
     expect(sql).toContain("html_path = null");
@@ -172,6 +185,49 @@ describe("the catalogue switch", () => {
     expect(gems).toContain(`array[${GEMS.map((slug) => `'${slug}'`).join(", ")}]`);
     expect(gems).toContain("'draft'");
     expect(gems).toContain("on conflict (slug) do nothing;");
+  });
+});
+
+describe("the Starfall switch", () => {
+  const stars = read("supabase/migrations/20261217100000_stars.sql");
+  const STARS: Record<string, [string, number]> = {
+    "pattern-star-shapes": ["rare", 100],
+    "anim-floating-stars": ["rare", 90],
+    "border-starfield": ["epic", 150],
+    "ring-starfield": ["epic", 200],
+    "aura-stars": ["epic", 150],
+    "scene-shooting-stars": ["legendary", 250],
+  };
+
+  it.each(Object.entries(STARS))(
+    "makes %s a drawing at its rarity and price, in one statement",
+    (slug, [rarity, embers]) => {
+      expect(SHIPPED_ART[slug]).toBe(`/cosmetics/${slug}.svg`);
+      const end = stars.indexOf(`where slug = '${slug}';`);
+      expect(end).toBeGreaterThan(-1);
+      const statement = stars.slice(
+        stars.lastIndexOf("update public.cosmetics", end),
+        end,
+      );
+      expect(statement).toContain(
+        `set art_kind = 'svg', svg_path = '${SHIPPED_ART[slug]}', rive_path = null,`,
+      );
+      expect(statement).toContain(
+        `html_path = null, rarity = '${rarity}', cost_embers = ${embers}`,
+      );
+    },
+  );
+
+  it("leaves every piece a draft and adds the set as a draft, once", () => {
+    /* Nothing goes live from here. */
+    expect(stars).not.toMatch(/status\s*=/);
+    expect(stars).toContain("'starfall-set',\n  'Starfall Collection',");
+    for (const slug of Object.keys(STARS)) expect(stars).toContain(`'${slug}'`);
+    /* A quarter off the pieces' 940, to the nearest 10, and $9.99. */
+    const apart = Object.values(STARS).reduce((sum, [, embers]) => sum + embers, 0);
+    expect(apart).toBe(940);
+    expect(stars).toContain("  700,\n  999,\n  'draft'\n)");
+    expect(stars).toContain("on conflict (slug) do nothing;");
   });
 });
 
