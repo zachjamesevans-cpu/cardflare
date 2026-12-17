@@ -75,6 +75,7 @@ import { InboxScreen } from "./src/screens/inbox";
 import { LabScreen } from "./src/screens/lab";
 import { ExperimentsScreen } from "./src/screens/experiments";
 import { LabCompareScreen } from "./src/screens/lab-compare";
+import { LabBringScreen } from "./src/lab/events-lab";
 import { loadLabFlags } from "./src/lab-flags";
 import { DemoShotsScreen, SHOTS } from "./src/screens/demo-shots";
 import { ReplayIntro } from "./src/intro";
@@ -294,6 +295,8 @@ export type StackParams = {
   Experiments: undefined;
   /** Experiment "mutual": both sides of a possible trade with one player. */
   LabCompare: { playerId: string; name: string };
+  /** Experiment "bring": your cards that people going to a night are hunting. */
+  LabBring: { eventId: string; name: string };
   /** Demo mode's shot list: development builds only (src/demo/demo-mode.ts). */
   DemoShots: undefined;
   /** The shop, the website's /shop: one page, no tabs. */
@@ -1399,6 +1402,11 @@ function AppGates() {
               {({ route }) => (
                 <LabCompareScreen playerId={route.params.playerId} name={route.params.name} />
               )}
+            </Stack.Screen>
+          ) : null}
+          {__DEV__ ? (
+            <Stack.Screen name="LabBring" options={{ title: "What to bring" }}>
+              {({ route }) => <LabBringScreen eventId={route.params.eventId} />}
             </Stack.Screen>
           ) : null}
           {/* Every build: Settings opens it only for a development build or
