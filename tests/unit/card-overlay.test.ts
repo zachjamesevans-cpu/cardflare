@@ -59,10 +59,13 @@ describe("sheets stand on frosted glass", () => {
        (2026-12-01). */
     expect(read("mobile/src/screens/flare-composer.tsx")).toContain("<Frosted />");
     expect(read("mobile/src/header.tsx")).toContain("{inSheet ? <Frosted /> : null}");
+    /* The composer, the card, and the binder, which floats over the
+       screen it came from since 2026-12-17 ("maybe we can make it blur
+       the prior screen?"). */
     const app = read("mobile/App.tsx");
     expect(
       app.match(/contentStyle: \{ backgroundColor: "transparent" \}/g),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 });
 
