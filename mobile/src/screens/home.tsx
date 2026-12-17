@@ -8,6 +8,13 @@ import { TradersStrip } from "../traders-strip";
 import { useLabFlag } from "../lab-flags";
 import { LabNearbyMutual } from "../lab/mutual-card";
 import { LabYoursLink, labNearbyRank } from "../lab/nearby-lab";
+import {
+  LabFeedFilterRow,
+  LabKindLabel,
+  LabPostMatch,
+  type LabFeedFilter,
+  labFeedKeeps,
+} from "../lab/feed-lab";
 import { UI_EXPERIMENT } from "../ui-experiment";
 import {
   type RouteProp,
@@ -670,6 +677,8 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   /* Nearby's reach in miles, from the server; null until it says. */
   const [nearbyMiles, setNearbyMiles] = useState<number | null>(null);
   const labNearby = useLabFlag("nearby");
+  const labFeed = useLabFlag("feed");
+  const [labFilter, setLabFilter] = useState<LabFeedFilter>("all");
   /* Traders near you, once counted: the empty state says the right thing. */
   const [tradersCount, setTradersCount] = useState<number | null>(null);
   /* How this player wants the Feed drawn. Anything this build does not
@@ -1418,7 +1427,9 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       ? labNearby
         ? [...plan.items].sort((a, b) => labNearbyRank(a) - labNearbyRank(b))
         : [...mine, ...plan.items]
-      : all;
+      : labFeed && tab === "following" && !guest
+        ? all.filter((item) => labFeedKeeps(item, labFilter))
+        : all;
     const sectionsShown = new Set(shown.map((item) => item.section)).size;
     /* Rows keyed by what they are, not where they sit: see feed-keys.ts. */
     const shownKeys = feedKeys(shown);
@@ -1431,6 +1442,12 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
          * of this tab: "weird to have those text blocks then more text
          * between them." The store banner above all of it stays first.
          */}
+        {labFeed && tab === "following" && !guest ? (
+          <LabFeedFilterRow value={labFilter} onChange={setLabFilter} />
+        ) : null}
+        {labFeed && tab === "following" && labFilter !== "all" && shown.length === 0 ? (
+          <Muted>Nothing here right now.</Muted>
+        ) : null}
         {plan ? (
           <NearbyHeader
             miles={nearbyMiles}
@@ -2160,7 +2177,9 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                   {item.reason && item.kind !== "hunt" ? (
                     <Muted>{item.reason}</Muted>
                   ) : null}
+                  {labFeed ? <LabKindLabel item={item} /> : null}
                   {body}
+                  {labFeed && item.kind === "hunt" ? <LabPostMatch item={item} /> : null}
                 </View>
               );
             })}
