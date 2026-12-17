@@ -5,6 +5,9 @@ import { useTabReset } from "../tab-reset";
 import { openComposer } from "../open-composer";
 import { FirstFlareCard } from "../first-flare-card";
 import { TradersStrip } from "../traders-strip";
+import { useLabFlag } from "../lab-flags";
+import { LabNearbyMutual } from "../lab/mutual-card";
+import { LabYoursLink, labNearbyRank } from "../lab/nearby-lab";
 import { UI_EXPERIMENT } from "../ui-experiment";
 import {
   type RouteProp,
@@ -666,6 +669,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   const tab: FeedTab = mode;
   /* Nearby's reach in miles, from the server; null until it says. */
   const [nearbyMiles, setNearbyMiles] = useState<number | null>(null);
+  const labNearby = useLabFlag("nearby");
   /* Traders near you, once counted: the empty state says the right thing. */
   const [tradersCount, setTradersCount] = useState<number | null>(null);
   /* How this player wants the Feed drawn. Anything this build does not
@@ -1406,8 +1410,15 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           )
           .slice(0, 3)
       : [];
-    const showsYours = plan !== null && !plan.ask && (mine.length > 0 || tradeBinders.length > 0);
-    const shown = plan ? [...mine, ...plan.items] : all;
+    const showsYours =
+      !labNearby && plan !== null && !plan.ask && (mine.length > 0 || tradeBinders.length > 0);
+    /* Experiment "nearby" (src/lab-flags.ts): who to trade with first,
+       your own Flares and binders behind one quiet link instead. */
+    const shown = plan
+      ? labNearby
+        ? [...plan.items].sort((a, b) => labNearbyRank(a) - labNearbyRank(b))
+        : [...mine, ...plan.items]
+      : all;
     const sectionsShown = new Set(shown.map((item) => item.section)).size;
     /* Rows keyed by what they are, not where they sit: see feed-keys.ts. */
     const shownKeys = feedKeys(shown);
@@ -1429,6 +1440,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
             }}
           />
         ) : null}
+        {plan && !plan.ask ? <LabNearbyMutual radius={nearbyMiles} /> : null}
         {plan && UI_EXPERIMENT && !plan.ask ? <TradersStrip onCount={setTradersCount} /> : null}
         {/* Nothing here works without a place, so the ask comes first. */}
         {plan?.ask ? (
@@ -1483,6 +1495,13 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
               </Card>
             )}
 
+            {labNearby && plan && !plan.ask && (mine.length > 0 || tradeBinders.length > 0) ? (
+              <LabYoursLink
+                flares={mine.length}
+                binders={tradeBinders.length}
+                onPress={() => navigation.navigate("Binders")}
+              />
+            ) : null}
             {showsYours ? (
               <NearbyYours
                 binders={tradeBinders}

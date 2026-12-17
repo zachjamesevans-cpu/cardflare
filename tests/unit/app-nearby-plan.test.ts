@@ -57,7 +57,8 @@ describe("the Nearby tab is a trade room", () => {
       'const plan = tab === "nearby" && !guest ? planNearby(all) : null;',
     );
     /* Yours first (2026-11-27): your open Flares, then the room. */
-    expect(home).toContain("const shown = plan ? [...mine, ...plan.items] : all;");
+    /* The original order (the "nearby" experiment, src/lab-flags.ts, reorders it). */
+    expect(home).toContain(": [...mine, ...plan.items]");
     expect(home).toContain("<NearbyHeader");
     expect(home).toContain("void setLocalRadius(miles)");
     /* Posts near you are drawn by the same branch as Following's, so

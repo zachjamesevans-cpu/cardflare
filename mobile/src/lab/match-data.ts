@@ -7,6 +7,8 @@ import {
   listBinders,
   peekPlayer,
 } from "../api";
+import { demoOn } from "../demo/demo-mode";
+import { demoTheyHave, demoTheyWant } from "./lab-demo";
 
 /**
  * MATCH DATA FOR THE EXPERIMENTS (src/lab-flags.ts), built only from
@@ -50,9 +52,10 @@ function cached<T>(map: Map<string, Stamped<T>>, key: string, load: () => Promis
 
 /** Their open wants that you hold, exact printing first. [] on any failure. */
 export function theyWantFromYou(playerId: string): Promise<ProfileFlare[]> {
+  if (demoOn()) return demoTheyWant(playerId);
   return cached(theyWantCache, playerId, async () => {
     const profile = await peekPlayer(playerId);
-    const flares = (profile as { flares?: ProfileFlare[] }).flares ?? [];
+    const flares = profile.flares ?? [];
     return flares
       .filter((flare) => flare.direction === "want" && flare.match)
       .sort((a, b) => (a.match === "exact" ? 0 : 1) - (b.match === "exact" ? 0 : 1));
@@ -61,6 +64,7 @@ export function theyWantFromYou(playerId: string): Promise<ProfileFlare[]> {
 
 /** Their cards up for trade that are on your Flares or hunts. [] on any failure. */
 export function theyHaveForYou(playerId: string): Promise<BinderCard[]> {
+  if (demoOn()) return Promise.resolve(demoTheyHave(playerId));
   return cached(theyHaveCache, playerId, async () => {
     const { binders } = await listBinders(playerId);
     const hits = binders
