@@ -909,6 +909,9 @@ export function BinderScreen({
         /* A card in hand roams; the screen under it holds still. */
         scrollEnabled={!drag.held}
         contentContainerStyle={{
+          /* At least the screen's height, so the space under a short
+             binder is there to tap (below). */
+          flexGrow: 1,
           paddingHorizontal: gutter,
           paddingVertical: spacing(3),
           gap: spacing(3),
@@ -1166,6 +1169,16 @@ export function BinderScreen({
         ) : (
           <MessageOwner playerId={binder.ownerId} name={binder.ownerName} />
         )}
+
+        {/* The empty space under the binder closes it, as a tap off any
+            sheet does (2026-12-17: "should be able to tap this bottom
+            dead space to close this screen"). Not a button to VoiceOver:
+            its escape gesture closes the binder already. */}
+        <Pressable
+          onPress={() => navigation.goBack()}
+          accessible={false}
+          style={{ flexGrow: 1, minHeight: spacing(6) }}
+        />
       </ScrollView>
 
       {/* The offer bar, pinned at the foot (2026-12-02): how many are in
