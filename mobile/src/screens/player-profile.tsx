@@ -32,7 +32,7 @@ import { BinderHighlights } from "../binder-highlights";
 import { BinderList } from "../binder-list";
 import { WornScene } from "../cosmetic-paint";
 import { FollowButton } from "../follow-button";
-import { LabProfileMatches } from "../lab/profile-lab";
+import { TradeBar } from "../trade-bar";
 import { formatHandle } from "../handle";
 import { HuntsPanel } from "../hunts-panel";
 import { PeopleSheet } from "../people-sheet";
@@ -471,6 +471,7 @@ export function PlayerProfileScreen() {
   }));
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.surface }}>
     <Animated.ScrollView
       onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: pull } } }], {
         useNativeDriver: true,
@@ -486,7 +487,8 @@ export function PlayerProfileScreen() {
            screen". Its rows keep their own inset. No top padding:
            the cover starts right under the header. */
         gap: spacing(4),
-        paddingBottom: spacing(4),
+        /* Room for the trade bar pinned over the foot. */
+        paddingBottom: other ? spacing(24) + insets.bottom : spacing(4),
       }}
     >
       {/* The profile block: cover, picture, name, badge, shelf. Full
@@ -659,8 +661,6 @@ export function PlayerProfileScreen() {
                       disabled={messaging}
                       onPress={() => void message()}
                     />
-                    {/* Experiment "profiles" (src/lab-flags.ts). */}
-                    <LabProfileMatches playerId={profile.playerId} name={profile.displayName} />
                   </>
                 ) : guest ? (
                   <ProfileActionButton
@@ -712,6 +712,16 @@ export function PlayerProfileScreen() {
         }}
       />
     </Animated.ScrollView>
+    {/* Trade with them, pinned (2026-12-18): not on your own profile,
+        not across a block, not for a guest. */}
+    {other && !profile.blocked && !profile.blockedBy ? (
+      <TradeBar
+        playerId={profile.playerId}
+        name={profile.displayName}
+        tradeBinderId={(profile.binders ?? []).find((binder) => binder.forTrade)?.id ?? null}
+      />
+    ) : null}
+    </View>
   );
 }
 

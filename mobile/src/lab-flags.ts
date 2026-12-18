@@ -29,7 +29,6 @@ export const LAB_FLAGS = [
   { key: "nearby", label: "Enhanced Nearby", line: "Sections ordered by who you should trade with" },
   { key: "events", label: "Enhanced events", line: "Match counts on events, Who's going ordered by match" },
   { key: "bring", label: "What to bring", line: "Your cards that people at an event are hunting" },
-  { key: "profiles", label: "Enhanced profiles", line: "Match actions and public binders on profiles" },
   { key: "cosmetics", label: "Cosmetic improvements", line: "Hold a card to see its art without effects" },
 ] as const;
 

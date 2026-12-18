@@ -31,6 +31,9 @@ export const BINDER_OFFER_COPY = {
   notePlaceholder: "Add a note: what you could trade, when you're at the store",
 } as const;
 
+/** The offer bar on somebody's trade binder before anything is picked. */
+export const BINDER_PICK_HINT = "Tap cards to trade for them";
+
 /** "Sent to Mia. It's in your messages." */
 export function binderOfferSentLine(ownerName: string): string {
   return `Sent to ${ownerName}. It's in your messages.`;

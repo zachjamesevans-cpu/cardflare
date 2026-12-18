@@ -60,7 +60,6 @@ import {
   type ZoomAsk,
   type ZoomCard,
 } from "@/components/cards/card-image-zoom";
-import { InYourOffer } from "@/components/feed/post-actions";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { useOpened } from "@/components/ui/use-opened";
@@ -78,7 +77,10 @@ import {
   BINDER_OFFER_COPY,
   BINDER_OFFER_MAX_CARDS,
   BINDER_OFFER_NOTE_MAX,
+  BINDER_PICK_HINT,
 } from "@/lib/binder/offer-copy";
+import { binderTotal, picksTotal, totalPrice } from "@/lib/binder/binder-value";
+import { inYourOfferLine } from "@/lib/feed/offer-copy";
 import {
   LAST_POCKET,
   pageOf,
@@ -302,6 +304,40 @@ export function BinderView({
   /** Share was pressed on the owner's private binder. */
   const [shareRefused, setShareRefused] = useState(false);
   const [pending, start] = useTransition();
+
+  /*
+   * WHAT IT IS WORTH (2026-12-18): each pocket's market price and the
+   * binder's total, read after the binder so opening one never waits
+   * on prices. Read again when the cards change. Anything but a map of
+   * prices (a refusal, an old server) is no prices, never a crash. The
+   * app's Binder screen reads the same route.
+   */
+  const [values, setValues] = useState<Readonly<Record<string, number | null>>>({});
+  const valuesUrl = `/api/players/${encodeURIComponent(binder.ownerId)}/binders/${encodeURIComponent(binder.id)}/values`;
+  const valuesKey = `${valuesUrl}:${binder.count}`;
+  useEffect(() => {
+    let live = true;
+    fetch(valuesUrl, { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer: unknown) => {
+        if (!live) return;
+        const map =
+          answer && typeof answer === "object" && "values" in answer
+            ? (answer as { values: unknown }).values
+            : null;
+        setValues(
+          map && typeof map === "object" && !Array.isArray(map)
+            ? (map as Record<string, number | null>)
+            : {},
+        );
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valuesKey]);
+  const valueTotal = useMemo(() => binderTotal(cards, values), [cards, values]);
 
   /* The pockets a checked page must not write over. */
   const taken = useMemo(() => new Set(cards.map((card) => card.pocket)), [cards]);
@@ -536,7 +572,11 @@ export function BinderView({
     act(() => removeBinderCardAction(card.entryId, binder.id));
   };
 
-  const countLine = `${binder.count} ${binder.count === 1 ? "card" : "cards"}`;
+  /* "7 cards · $172": the total once any pocket has a price. */
+  const countLine = `${binder.count} ${binder.count === 1 ? "card" : "cards"}${
+    valueTotal > 0 ? ` · ${totalPrice(valueTotal)}` : ""
+  }`;
+  const picksValue = picksTotal(offers.picks, values);
   const line = binderLine(
     settings.forTrade,
     binder.yours,
@@ -662,6 +702,9 @@ export function BinderView({
             /* The held card's own pocket: where it will land, or where
                it goes back to, drawn faint with the accent ring. */
             const own = card !== undefined && card.entryId === dragging;
+            /* In your offer: the same accent ring, at full strength. */
+            const picked =
+              picking && card !== undefined && (offers.picks[card.entryId] ?? 0) > 0;
             return (
               <li
                 key={card ? card.entryId : `empty-${page}-${index}`}
@@ -669,6 +712,7 @@ export function BinderView({
                 className={cn(
                   "relative rounded-[5px] transition-opacity",
                   own && "opacity-40 ring-2 ring-accent",
+                  picked && !own && "ring-2 ring-accent",
                 )}
               >
                 {card ? (
@@ -727,6 +771,7 @@ export function BinderView({
                           imagesEnabled={imagesEnabled}
                           wanted={settings.forTrade ? (wanted[card.cardId] ?? 0) : 0}
                           fresh={freshIds.has(card.cardId)}
+                          price={values[card.entryId] ?? null}
                         />
                       }
                     />
@@ -783,12 +828,40 @@ export function BinderView({
 
       {pages > 1 && <PageDots pages={pages} page={page} onPick={setAt} />}
 
-      {/* "2 in your offer · Review", the Feed post's bar, while
-          anything is picked; once an offer goes, what it said and the
-          way into the chat. */}
+      {/* The offer bar, always on somebody's trade binder (2026-12-18):
+          "Tap cards to trade for them" before anything is picked, then
+          "2 in your offer", the picks' value, and Send offer, which
+          opens the review. Once an offer goes, what it said and the
+          way into the chat. The app's OfferBar. */}
       {picking && (
-        <div className="flex flex-col items-center gap-1 text-center">
-          <InYourOffer />
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="flex w-full items-center gap-3 rounded-[var(--radius-panel)] border border-accent bg-elevated px-4 py-3 text-left shadow-[var(--shadow-panel)]">
+            <div className="flex min-w-0 flex-1 flex-col gap-px">
+              <p
+                role="status"
+                className={cn(
+                  "text-[15px] font-bold tabular-nums",
+                  offers.count > 0 ? "text-text-primary" : "text-text-secondary",
+                )}
+              >
+                {offers.count > 0 ? inYourOfferLine(offers.count) : BINDER_PICK_HINT}
+              </p>
+              {offers.count > 0 && picksValue > 0 && (
+                <p className="text-[13px] font-extrabold text-accent tabular-nums">
+                  {totalPrice(picksValue)}
+                </p>
+              )}
+            </div>
+            {offers.count > 0 && (
+              <button
+                type="button"
+                onClick={offers.openReview}
+                className="shrink-0 cursor-pointer rounded-full bg-accent px-4 py-2 text-sm font-extrabold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none"
+              >
+                {`${BINDER_OFFER_COPY.send} →`}
+              </button>
+            )}
+          </div>
           {offers.count > 0 && <AttachBinders value={attach} onChange={setAttach} />}
           {sent && chat && offers.count === 0 && (
             <p role="status" className="text-sm text-text-secondary">

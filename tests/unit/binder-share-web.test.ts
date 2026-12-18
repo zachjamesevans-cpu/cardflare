@@ -132,7 +132,11 @@ describe("an offer on a trade binder's cards: the Flare viewer's stack", () => {
     expect(view).toContain(
       "<OfferPicksContext.Provider value={offers}>{view}</OfferPicksContext.Provider>",
     );
-    expect(view).toContain("<InYourOffer />");
+    /* The offer bar (2026-12-18): always there, the count, Send offer. */
+    expect(view).toContain(
+      "{offers.count > 0 ? inYourOfferLine(offers.count) : BINDER_PICK_HINT}",
+    );
+    expect(view).toContain("onClick={offers.openReview}");
     /* Keyed by the pocket, capped at the copies in it. */
     expect(view).toContain("flareId: card.entryId,");
     expect(view).toContain("max: Math.max(1, card.quantity),");

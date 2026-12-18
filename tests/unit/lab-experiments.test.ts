@@ -51,7 +51,7 @@ const read = (path: string) =>
   readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
 
 describe("the experiment switches", () => {
-  it("has eight independent switches, all off to begin with", () => {
+  it("has seven independent switches, all off to begin with", () => {
     expect(flags.LAB_FLAGS.map((f) => f.key)).toEqual([
       "binders",
       "feed",
@@ -59,7 +59,6 @@ describe("the experiment switches", () => {
       "nearby",
       "events",
       "bring",
-      "profiles",
       "cosmetics",
     ]);
     for (const f of flags.LAB_FLAGS) expect(flags.labFlag(f.key)).toBe(false);
@@ -74,7 +73,7 @@ describe("the experiment switches", () => {
 
   it("registers every experiment screen under __DEV__ only", () => {
     const app = read("App.tsx");
-    for (const name of ["Experiments", "LabCompare", "LabBring"]) {
+    for (const name of ["Experiments", "LabBring"]) {
       const at = app.indexOf(`name="${name}"`);
       expect(at, name).toBeGreaterThan(0);
       expect(app.lastIndexOf("{__DEV__ ? (", at), name).toBeGreaterThan(
@@ -94,14 +93,13 @@ describe("the experiment switches", () => {
       ["src/lab/mutual-card.tsx", 'useLabFlag("mutual")'],
       ["src/screens/whos-going.tsx", 'useLabFlag("events")'],
       ["src/lab/events-lab.tsx", 'useLabFlag("bring")'],
-      ["src/lab/profile-lab.tsx", 'useLabFlag("profiles")'],
       ["src/cosmetic-card.tsx", 'useLabFlag("cosmetics")'],
     ];
     for (const [file, ask] of asks) expect(read(file), `${file} ${ask}`).toContain(ask);
   });
 
   it("never writes What to bring's packed column or a trade offer", () => {
-    for (const file of ["src/lab/events-lab.tsx", "src/screens/lab-compare.tsx"]) {
+    for (const file of ["src/lab/events-lab.tsx", "src/screens/trade-compare.tsx"]) {
       const source = read(file);
       expect(source, file).not.toMatch(/\bsetPacked\(\s*eventId/);
       expect(source, file).not.toContain("createTradeOffer");

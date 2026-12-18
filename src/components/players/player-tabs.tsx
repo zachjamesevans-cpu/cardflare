@@ -97,7 +97,9 @@ function isActive(label: string, href: string, pathname: string): boolean {
  */
 export function PlayerTabs({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname();
-  /* The Flare button, above the bar, for whatever this page is. */
+  /* The Flare button, above the bar, for whatever this page is. On a
+     profile wearing the trade bar (players/trade-bar.tsx) it rises
+     above that bar too, so the two never sit on each other. */
   const flare = flareTarget(pathname);
 
   return (
@@ -106,7 +108,7 @@ export function PlayerTabs({ unread = 0 }: { unread?: number }) {
         <FlareButton
           href={flare.href}
           label={flare.label}
-          className="fixed right-4 bottom-[5.25rem] z-50 sm:right-[max(1rem,calc(50%-21rem))]"
+          className="fixed right-4 bottom-[5.25rem] z-50 sm:right-[max(1rem,calc(50%-21rem))] [body:has([data-trade-bar])_&]:bottom-[9.5rem]"
         />
       )}
       <nav

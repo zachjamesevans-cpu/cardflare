@@ -12,6 +12,7 @@ import { isBinderCover } from "./binder-covers";
 import { Frosted } from "./frosted";
 import { RemoteImage } from "./remote-image";
 import { lineOf, noteFaces } from "./chat-pick";
+import { totalPrice } from "./binder-value";
 import { OwnBinderPicker, PlusTile, useOfferExtras } from "./offer-plus";
 import { colors, gutter, radius, spacing } from "./theme";
 import {
@@ -27,13 +28,19 @@ import { AsyncButton, ErrorLine, Input, Muted, Tap } from "./ui";
  * offer · Send offer", then "✓ Sent to Maya · Open chat" for a moment
  * instead of a pop-up.
  */
+/** The bar on somebody's trade binder before anything is picked. */
+export const PICK_HINT = "Tap cards to trade for them";
+
 export function OfferBar({
   count,
+  value = 0,
   sentTo,
   onSend,
   onOpenChat,
 }: {
   count: number;
+  /** The picks' market value, copies counted; 0 hides it (2026-12-18). */
+  value?: number;
   sentTo: { name: string; threadId: string } | null;
   onSend: () => void;
   onOpenChat: () => void;
@@ -77,9 +84,17 @@ export function OfferBar({
         </>
       ) : (
         <>
-          <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>
-            {`${count} in your offer`}
-          </Text>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={{ color: count > 0 ? colors.textPrimary : colors.textSecondary, fontSize: 15, fontWeight: "700" }}>
+              {count > 0 ? `${count} in your offer` : PICK_HINT}
+            </Text>
+            {count > 0 && value > 0 ? (
+              <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                {totalPrice(value)}
+              </Text>
+            ) : null}
+          </View>
+          {count > 0 ? (
           <Tap
             onPress={onSend}
             accessibilityRole="button"
@@ -94,6 +109,7 @@ export function OfferBar({
               {`${SEND_OFFER} →`}
             </Text>
           </Tap>
+          ) : null}
         </>
       )}
     </View>

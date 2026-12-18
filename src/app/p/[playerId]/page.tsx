@@ -17,6 +17,11 @@ import { ProfileMenu } from "@/components/players/profile-menu";
 import { ShareProfileButton } from "@/components/players/share-profile-button";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { TabPageShell } from "@/components/players/tab-page-shell";
+import {
+  TradeBar,
+  TradeBarSpacer,
+  tradeBarFacts,
+} from "@/components/players/trade-bar";
 import { buttonStyles } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
@@ -154,6 +159,9 @@ export default async function PublicProfilePage({
     ]),
   ]);
   const imagesEnabled = cardImagesEnabled();
+  /* Trade with them, pinned (2026-12-18): an account on somebody
+     else's page, and a block already sent both ways off above. */
+  const trade = other ? tradeBarFacts(profile.binders, profile.flares) : null;
 
   /* The Feed's chrome, not the console's: the wordmark with the Feed
      behind it and the tab bar below. The name is drawn once, by
@@ -313,6 +321,18 @@ export default async function PublicProfilePage({
           />
         </div>
       </BlockProvider>
+      {trade?.binderId && (
+        <>
+          <TradeBarSpacer />
+          <TradeBar
+            playerId={profile.playerId}
+            name={profile.displayName}
+            binderId={trade.binderId}
+            have={trade.have}
+            want={trade.want}
+          />
+        </>
+      )}
     </TabPageShell>
   );
 }

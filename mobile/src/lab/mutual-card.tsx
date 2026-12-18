@@ -19,7 +19,7 @@ import { type MutualAnswer, type MutualMatch, loadMutualMatches } from "./match-
  * One compact card per trader who has cards you want AND wants cards
  * you have: who, how far (already rounded to a ZIP centroid by the
  * server), how many cards they trade, both sides as thumbnails, and
- * the way into the comparison (screens/lab-compare.tsx). The thumbnail
+ * the way into the comparison (screens/trade-compare.tsx). The thumbnail
  * rows are the night matches' own (mutual-match.tsx), not a copy.
  */
 
@@ -46,7 +46,7 @@ export function LabMutualCard({ row }: { row: MutualMatch }) {
   const { trader, theyHave, theyWant } = row;
   const haveCount = theyHave.length || trader.matchCount;
   const compare = () =>
-    navigation.navigate("LabCompare", { playerId: trader.playerId, name: trader.displayName });
+    navigation.navigate("TradeCompare", { playerId: trader.playerId, name: trader.displayName });
   /* Compact (2026-12-17 review): no "Mutual" pill under a heading that
      already says it, both sides on one row, and the way in a text link
      rather than a full-width lime button. */
