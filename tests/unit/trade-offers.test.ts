@@ -133,3 +133,23 @@ describe("We traded, one line (2026-12-02)", () => {
     }
   });
 });
+
+describe("answering an offer twice at once (2026-12-17)", () => {
+  it("writes only if the offer is still what was checked, and sends nothing otherwise", () => {
+    const source = read("src/lib/trades/trade-offers.ts");
+    const answer = source.slice(
+      source.indexOf("export async function answerOffer("),
+      source.indexOf("async function checkSides("),
+    );
+    /* Compare-and-set on status, round and turn: a second Accept (or an
+       Accept racing a Decline) matches no row. */
+    expect(answer).toContain('.eq("status", row.status)');
+    expect(answer).toContain('.eq("round", row.round)');
+    expect(answer).toContain('.eq("turn_player_id", viewerId)');
+    expect(answer).toContain('.select("id")');
+    /* The no-row branch returns before the chat line is sent. */
+    const noRow = answer.indexOf("written.length === 0");
+    expect(noRow).toBeGreaterThan(0);
+    expect(noRow).toBeLessThan(answer.indexOf("await sendCardsMessage("));
+  });
+});
