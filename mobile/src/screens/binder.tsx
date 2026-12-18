@@ -68,6 +68,7 @@ import {
   type OfferOutcome,
   openDirectThread,
   type PageQueue,
+  getBinderValues,
   placeBinderCard,
   removeBinderCard,
   setBinderCardQuantity,
@@ -107,6 +108,7 @@ import {
   type Geometry,
 } from "../pockets";
 import { sameShallow } from "../quiet-refresh";
+import { binderTotal, picksTotal, pocketPrice, totalPrice } from "../binder-value";
 import { useLabFlag } from "../lab-flags";
 import {
   LabBinderContext,
@@ -690,6 +692,37 @@ export function BinderScreen({
     AsyncStorage.setItem(MOVE_HINT_KEY, "1").catch(() => {});
   }, [holding, hintDone]);
 
+  /*
+   * WHAT IT IS WORTH (2026-12-18): each pocket's market price and the
+   * binder's total, read after the binder so opening one never waits
+   * on prices. Read again when the cards change.
+   */
+  const [values, setValues] = useState<Record<string, number | null>>({});
+  const valuesKey = binder ? `${binder.id}:${binder.count}` : null;
+  useEffect(() => {
+    if (!binder || !valuesKey) return;
+    let live = true;
+    void getBinderValues(binder.ownerId, binder.id)
+      .then((answer) => {
+        /* Anything but a map of prices (an old server, demo mode's
+           binder answer) is no prices, never a crash. */
+        if (live) {
+          setValues(
+            answer && answer.values && typeof answer.values === "object" ? answer.values : {},
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valuesKey]);
+  const valueTotal = useMemo(
+    () => binderTotal(binder?.cards ?? [], values),
+    [binder?.cards, values],
+  );
+
   /* The cards somebody nearby wants, for the pockets' strip. */
   const wantedIds = useMemo(
     () => new Set(Object.keys(wanted).filter((cardId) => (wanted[cardId] ?? 0) > 0)),
@@ -942,7 +975,9 @@ export function BinderScreen({
         scrollEnabled={!drag.held}
         contentContainerStyle={{
           paddingHorizontal: gutter,
-          paddingVertical: spacing(3),
+          paddingTop: spacing(3),
+          /* Room for the offer bar pinned over the foot (2026-12-18). */
+          paddingBottom: offering ? spacing(24) : spacing(3),
           gap: spacing(3),
         }}
       >
@@ -964,9 +999,11 @@ export function BinderScreen({
               />
             </View>
             <Text style={{ flex: 1, color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
-              {lab
-                ? labBinderFacts(binder, pagesFor(allCards, false))
-                : `${binder.count} ${binder.count === 1 ? "card" : "cards"}`}
+              {`${
+                lab
+                  ? labBinderFacts(binder, pagesFor(allCards, false))
+                  : `${binder.count} ${binder.count === 1 ? "card" : "cards"}`
+              }${valueTotal > 0 ? ` · ${totalPrice(valueTotal)}` : ""}`}
             </Text>
             <View ref={tourShare} collapsable={false}>
               <RowButton icon="share-outline" label="Share binder" onPress={share} />
@@ -1178,6 +1215,7 @@ export function BinderScreen({
                       offer={offer}
                       wanted={wanted}
                       fresh={freshIds}
+                      prices={values}
                     />
                   );
                 })}
@@ -1245,9 +1283,13 @@ export function BinderScreen({
 
       {/* The offer bar, pinned at the foot (2026-12-02): how many are in
           your offer and Send offer, then "Sent to Maya" for a moment. */}
-      {offering && (inOffer > 0 || sentTo) ? (
+      {/* On somebody's trade binder the bar is always there (2026-12-18):
+          a hint before anything is picked, then the picks and their
+          value, then Send offer. */}
+      {offering ? (
         <OfferBar
           count={inOffer}
+          value={picksTotal(picks, values)}
           sentTo={sentTo}
           onSend={() => setReviewing(true)}
           onOpenChat={() => {
@@ -1503,6 +1545,34 @@ interface BinderOffer {
   haveOf: (card: BinderCard) => ZoomHave | null;
   /** Asked for already this visit (2026-12-02). */
   offered: ReadonlySet<string>;
+}
+
+/**
+ * A pocket's market price, bottom right (2026-12-18): "$41", "$8.24".
+ * Above the lime strip when the pocket wears one.
+ */
+function PriceTag({ price, raised }: { price: number; raised: boolean }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        right: 4,
+        bottom: raised ? 22 : 4,
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        borderRadius: 999,
+        backgroundColor: "rgba(0,0,0,0.78)",
+      }}
+    >
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={{ color: colors.textPrimary, fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] }}
+      >
+        {pocketPrice(price)}
+      </Text>
+    </View>
+  );
 }
 
 /** The check on a picked pocket. */
@@ -2044,6 +2114,7 @@ const BinderPage = memo(function BinderPage({
   offer,
   wanted,
   fresh,
+  prices,
 }: {
   page: number;
   geometry: Geometry;
@@ -2065,6 +2136,8 @@ const BinderPage = memo(function BinderPage({
   wanted: Readonly<Record<string, number>>;
   /** Card ids that just went in, from a pickup: NEW on their pockets. */
   fresh: ReadonlySet<string>;
+  /** entryId -> one copy's market price, for the tag on each pocket. */
+  prices: Readonly<Record<string, number | null>>;
 }) {
   const { pocketWidth, pocketHeight } = geometry;
   /* The page's first empty pocket says "+ Add"; the rest stay quiet. */
@@ -2105,6 +2178,7 @@ const BinderPage = memo(function BinderPage({
               offer={offer}
               wanted={wanted[card.cardId] ?? 0}
               fresh={fresh.has(card.cardId)}
+              price={prices[card.entryId] ?? null}
             />
           </Animated.View>
         );
@@ -2135,11 +2209,13 @@ function samePage(
     offer: BinderOffer | null;
     wanted: Readonly<Record<string, number>>;
     fresh: ReadonlySet<string>;
+    prices: Readonly<Record<string, number | null>>;
   },
   after: typeof before,
 ): boolean {
   return (
     before.page === after.page &&
+    before.prices === after.prices &&
     before.wanted === after.wanted &&
     before.fresh === after.fresh &&
     before.geometry === after.geometry &&
@@ -2179,6 +2255,7 @@ const BinderPocket = memo(function BinderPocket({
   offer,
   wanted,
   fresh,
+  price,
 }: {
   card: BinderCard;
   /** This pocket's place on its page. */
@@ -2196,8 +2273,13 @@ const BinderPocket = memo(function BinderPocket({
   wanted: number;
   /** Just went in, from a friend's pickup: NEW at the foot. */
   fresh: boolean;
+  /** One copy's market price: the tag in the corner. Null: none. */
+  price: number | null;
 }) {
   const { pocketWidth: width } = geometry;
+  /* In your offer: the pocket wears the accent ring, so a pick reads
+     at a glance across the page (2026-12-18). */
+  const picked = Boolean(offer?.picks[card.entryId]);
   /* The strip at the foot: the visitor's ON YOUR HUNT, or NEW from a
      pickup. Demand is the owner's flame in the corner instead, with how
      many want it (2026-12-16): said on the card, not in a sentence. */
@@ -2212,10 +2294,11 @@ const BinderPocket = memo(function BinderPocket({
         `${wanted > 0 ? `, ${wantedBadgeLabel(wanted)}` : ""}${yours ? ", hold to move" : ""}`,
       )}
       placeholder={placeholder}
-      targeted={targeted}
+      targeted={targeted || picked}
       corner={
         <>
           <Copies quantity={card.quantity} />
+          {price !== null ? <PriceTag price={price} raised={strip !== null} /> : null}
           {wanted > 0 ? <WantedBadge count={wanted} /> : null}
           {strip ? (
             <View
@@ -2297,11 +2380,13 @@ function samePocket(
     offer: BinderOffer | null;
     wanted: number;
     fresh: boolean;
+    price: number | null;
   },
   after: typeof before,
 ): boolean {
   return (
     sameShallow(before.card, after.card) &&
+    before.price === after.price &&
     before.wanted === after.wanted &&
     before.fresh === after.fresh &&
     before.index === after.index &&

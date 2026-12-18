@@ -74,7 +74,7 @@ import { HubScreen } from "./src/screens/hub";
 import { InboxScreen } from "./src/screens/inbox";
 import { LabScreen } from "./src/screens/lab";
 import { ExperimentsScreen } from "./src/screens/experiments";
-import { LabCompareScreen } from "./src/screens/lab-compare";
+import { TradeCompareScreen } from "./src/screens/trade-compare";
 import { LabBringScreen } from "./src/lab/events-lab";
 import { loadLabFlags } from "./src/lab-flags";
 import { DemoShotsScreen, SHOTS } from "./src/screens/demo-shots";
@@ -293,8 +293,8 @@ export type StackParams = {
   Lab: undefined;
   /** The UX v2 sandbox's switches (src/lab-flags.ts): development builds only. */
   Experiments: undefined;
-  /** Experiment "mutual": both sides of a possible trade with one player. */
-  LabCompare: { playerId: string; name: string };
+  /** Both sides of a possible trade with one player: the trade bar's and mutual matching's door. */
+  TradeCompare: { playerId: string; name: string };
   /** Experiment "bring": your cards that people going to a night are hunting. */
   LabBring: { eventId: string; name: string };
   /** Demo mode's shot list: development builds only (src/demo/demo-mode.ts). */
@@ -1397,13 +1397,12 @@ function AppGates() {
               options={{ title: "Experiments" }}
             />
           ) : null}
-          {__DEV__ ? (
-            <Stack.Screen name="LabCompare" options={{ title: "Trade possibilities" }}>
-              {({ route }) => (
-                <LabCompareScreen playerId={route.params.playerId} name={route.params.name} />
-              )}
-            </Stack.Screen>
-          ) : null}
+          {/* Every build: the profile's trade bar opens it (2026-12-18). */}
+          <Stack.Screen name="TradeCompare" options={{ title: "Trade possibilities" }}>
+            {({ route }) => (
+              <TradeCompareScreen playerId={route.params.playerId} name={route.params.name} />
+            )}
+          </Stack.Screen>
           {__DEV__ ? (
             <Stack.Screen name="LabBring" options={{ title: "What to bring" }}>
               {({ route }) => <LabBringScreen eventId={route.params.eventId} />}

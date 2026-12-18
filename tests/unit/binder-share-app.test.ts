@@ -145,7 +145,10 @@ describe("the offer stack on somebody's trade binder", () => {
 
   it("keeps the picks in sight in a bar at the foot", () => {
     expect(binder).toContain("<OfferBar");
-    expect(binder).toContain("offering && (inOffer > 0 || sentTo)");
+    /* Always there on somebody's trade binder (2026-12-18): a hint
+       before anything is picked, then the picks and their value. */
+    expect(binder).toContain("{offering ? ( <OfferBar");
+    expect(binder).toContain("value={picksTotal(picks, values)}");
   });
 
   it("says where it went in the bar, not a pop-up, with the way to the chat", () => {

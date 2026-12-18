@@ -2856,6 +2856,22 @@ export const listBinders = (playerId?: string) =>
 export const getBinder = (playerId: string | undefined, binderId: string) =>
   call<{ binder: Binder }>("GET", binderPath(binderId, playerId));
 
+/** What a binder's cards are worth: each pocket's price and the total
+    (src/lib/binder/binder-values.ts). The owner's id even for your own. */
+export interface BinderValues {
+  values: Record<string, number | null>;
+  total: number;
+  priced: number;
+  pockets: number;
+  currency: "USD";
+}
+
+export const getBinderValues = (ownerId: string, binderId: string) =>
+  call<BinderValues>(
+    "GET",
+    `/api/players/${encodeURIComponent(ownerId)}/binders/${encodeURIComponent(binderId)}/values`,
+  );
+
 /**
  * Which of your binder's cards somebody nearby wants, and how many
  * people: card id to people. Empty for a private binder, and for an

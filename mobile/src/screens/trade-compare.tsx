@@ -15,12 +15,12 @@ import { colors, gutter, spacing } from "../theme";
 import { ErrorLine, Tap } from "../ui";
 
 /**
- * TRADE POSSIBILITIES (experiment "mutual"): both sides of a possible
+ * TRADE POSSIBILITIES: both sides of a possible
  * trade with one player, side by side. Tap cards to choose them, then
  * Message: the existing direct conversation opens with a draft naming
  * the cards (nothing is sent until Send is tapped there).
  */
-export function LabCompareScreen({ playerId, name }: { playerId: string; name: string }) {
+export function TradeCompareScreen({ playerId, name }: { playerId: string; name: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const insets = useSafeAreaInsets();
   const first = name.split(" ")[0];

@@ -7,6 +7,7 @@ import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { isRenderableImageUrl } from "@/lib/cards/images";
 import { Flame } from "lucide-react";
 
+import { pocketPrice } from "@/lib/binder/binder-value";
 import { wantedBadgeLabel } from "@/lib/binder/binder-status";
 import { cn } from "@/lib/cn";
 
@@ -71,6 +72,7 @@ export function PocketTile({
   dim = false,
   wanted = 0,
   fresh = false,
+  price = null,
   children,
 }: {
   card: PocketCard;
@@ -81,6 +83,11 @@ export function PocketTile({
   fresh?: boolean;
   /** Faded: a hunt's card with every copy found. */
   dim?: boolean;
+  /**
+   * The pocket's market price (2026-12-18), bottom right: "$41",
+   * "$8.24". Null or missing draws nothing. The app's PriceTag.
+   */
+  price?: number | null;
   /** Anything else drawn over the art: a hunt's check or count chip. */
   children?: ReactNode;
 }) {
@@ -143,6 +150,17 @@ export function PocketTile({
       {(card.onYourHunt || fresh) && (
         <span className="absolute inset-x-0 bottom-0 bg-accent py-0.5 text-center text-[8px] font-bold tracking-wider text-accent-contrast uppercase">
           {card.onYourHunt ? "ON YOUR HUNT" : "NEW"}
+        </span>
+      )}
+      {/* The price, raised above the strip when the pocket wears one. */}
+      {typeof price === "number" && Number.isFinite(price) && (
+        <span
+          className={cn(
+            "pointer-events-none absolute right-1 rounded-full bg-canvas/80 px-[5px] py-px text-[10px] leading-tight font-bold text-text-primary tabular-nums",
+            card.onYourHunt || fresh ? "bottom-[18px]" : "bottom-1",
+          )}
+        >
+          {pocketPrice(price)}
         </span>
       )}
       {children}
