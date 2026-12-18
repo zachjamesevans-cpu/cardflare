@@ -741,13 +741,35 @@ export async function answerOffer(
     line = offerLine("declined", viewerName, [], null);
   }
 
-  const { error } = await getSupabaseAdmin()
+  /*
+   * Compare-and-set: the write lands only if the offer is still exactly
+   * what was checked above (same status, same round, still this
+   * player's turn). Two Accept taps, or Accept racing Decline, used to
+   * both pass the checks and both write, each posting its own line in
+   * the conversation. Now the second matches no row and stops here,
+   * before any message is sent.
+   */
+  const { data: written, error } = await getSupabaseAdmin()
     .from("trade_offers")
     .update(patch)
-    .eq("id", offerId);
+    .eq("id", offerId)
+    .eq("status", row.status)
+    .eq("round", row.round)
+    .eq("turn_player_id", viewerId)
+    .select("id");
   if (error) {
     console.error("Could not answer the offer", error);
     return { ok: false, reason: "unavailable" };
+  }
+  if (!written || written.length === 0) {
+    const current = await loadRow(offerId);
+    return {
+      ok: false,
+      reason:
+        current && (current.status === "agreed" || current.status === "declined")
+          ? "closed"
+          : "not-your-turn",
+    };
   }
   await sendCardsMessage(
     viewerId,
