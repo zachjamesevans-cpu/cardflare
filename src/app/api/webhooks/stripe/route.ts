@@ -105,8 +105,10 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     /* A cosmetic bought with money on the website (2026-12-03): a
-       one-off payment, so this is the only event that carries it. */
-    case "checkout.session.completed": {
+       one-off payment, so these are the only events that carry it. A
+       bank payment completes unpaid and succeeds later, as the second. */
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       if (!(await creditStripeCosmetic(event.data.object))) {
         return new Response("Could not hand over the cosmetic", { status: 500 });
       }

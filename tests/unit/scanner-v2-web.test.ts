@@ -33,7 +33,6 @@ vi.mock("@/lib/cards/scan-actions", () => ({
   scannerAccessAction: vi.fn(),
   scanRightsAction: vi.fn(),
 }));
-vi.mock("@/lib/cards/actions", () => ({ searchCardsAction: vi.fn() }));
 
 const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");

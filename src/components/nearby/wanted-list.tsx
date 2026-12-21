@@ -12,6 +12,7 @@ import { cardImageAlt } from "@/lib/cards/images";
 import { stopTradingAction } from "@/lib/nearby/actions";
 import type { NearbyMatch, WantedGroup } from "@/lib/nearby/matching";
 import { newMessageHref, shortMiles } from "@/lib/nearby/shared";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 const threadHref = (threadId: string) =>
   `/local?thread=${encodeURIComponent(threadId)}`;
@@ -101,7 +102,10 @@ function PeopleForCard({ group }: { group: WantedGroup }) {
   const stop = () =>
     startTransition(async () => {
       setError(null);
-      const result = await stopTradingAction(group.haveEntryId);
+      const result = await safeAction(() => stopTradingAction(group.haveEntryId), {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (result.ok) router.refresh();
       else setError(result.message);
     });

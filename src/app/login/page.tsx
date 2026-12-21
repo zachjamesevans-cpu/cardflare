@@ -8,7 +8,7 @@ import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { SignInForm } from "@/components/auth/sign-in-form";
 import { AuthArt } from "@/components/marketing/auth-art";
 import { WelcomeWall } from "@/components/onboarding/welcome-wall";
-import { safeNextPath, signedInHome } from "@/lib/auth/redirect";
+import { askedPath, landingPath, withNext } from "@/lib/auth/redirect";
 import { getViewer } from "@/lib/auth/session";
 import { SITE } from "@/lib/site";
 
@@ -38,8 +38,7 @@ export default async function LoginPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await props.searchParams;
-  const rawNext = firstValue(params.next);
-  const next = rawNext ? safeNextPath(rawNext) : undefined;
+  const next = askedPath(firstValue(params.next));
   const error = ERRORS[firstValue(params.error) ?? ""];
 
   /*
@@ -51,7 +50,7 @@ export default async function LoginPage(props: {
    * server. So the question is answered here instead, on a page that is
    * already dynamic and already has the session in hand.
    *
-   * `safeNextPath` sends them wherever they were headed. With nowhere in
+   * `landingPath` sends them wherever they were headed. With nowhere in
    * mind, a player lands on the Feed and everybody else on `/store`, which
    * forwards an admin to `/admin` and shows an unaffiliated account the "no
    * store yet" explanation. That is the same destination signing in would
@@ -60,7 +59,7 @@ export default async function LoginPage(props: {
   const viewer = await getViewer();
 
   if (viewer.kind !== "anonymous") {
-    redirect(rawNext ? safeNextPath(rawNext) : signedInHome(viewer.kind));
+    redirect(await landingPath(next, async () => viewer));
   }
 
   return (
@@ -104,7 +103,10 @@ export default async function LoginPage(props: {
 
             <p className="text-center text-sm text-text-muted">
               New to cardflare?{" "}
-              <Link href="/signup" className="text-accent hover:underline">
+              <Link
+                href={withNext("/signup", next)}
+                className="text-accent hover:underline"
+              >
                 Create an account
               </Link>
             </p>

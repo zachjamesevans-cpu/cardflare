@@ -1,20 +1,20 @@
-import { CheckCircle2, Clock, HelpCircle, Undo2 } from "lucide-react";
+import { CheckCircle2, Clock, Undo2 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acknowledgeTradeAction } from "@/lib/trades/actions";
 import type { TradeRecord } from "@/lib/trades/schema";
+import { RoomTradeBinders } from "./room-trade-binders";
 
 /**
  * The room's history for one viewer: what they traded tonight, both sides.
  *
- * Two hands on every trade now. The author confirms; the partner is
- * asked, right here, "did you?", and their Yes is what pays both of
- * them. So this list is also the partner's inbox for the night: a
- * pending row on the holder's side leads with the question and a
- * button, and the same row on the author's side says who it is
- * waiting for. The timeZone is the store's own, the clock on the wall.
+ * One tap confirms a trade (founder, 2026-12-03), and each side's
+ * binders move with it: the row says what came out of yours, with Undo,
+ * and asks which binder a card you got goes in, the lines the chat has.
+ * A row still asking "did you?" is a trade said the old way, before one
+ * tap was enough. The timeZone is the store's own, the clock on the wall.
  */
 
 /** "7:42 PM", in the store's own zone. */
@@ -37,17 +37,9 @@ function statusLine(trade: TradeRecord): { icon: typeof Clock; text: string } | 
         ? { icon: Clock, text: `Waiting for ${trade.partnerName ?? "them"} to confirm` }
         : null;
     case "late":
-      return {
-        icon: Clock,
-        text:
-          trade.youWere === "requester"
-            ? `${trade.partnerName ?? "They"} never confirmed, so it paid the unconfirmed rate`
-            : "Not confirmed in time, so it paid nothing",
-      };
+      return { icon: Clock, text: "Not confirmed in time" };
     case "disputed":
-      return { icon: Undo2, text: "Reversed. Its Embers were taken back." };
-    case "unnamed":
-      return { icon: HelpCircle, text: "Nobody named, so it earned nothing" };
+      return { icon: Undo2, text: "Reversed" };
     default:
       return null;
   }
@@ -121,9 +113,6 @@ export function TradedTonight({
                       variant="primary"
                       size="sm"
                     />
-                    <span className="text-xs text-text-muted">
-                      Your tap pays you both Embers.
-                    </span>
                   </form>
                 </li>
               );
@@ -157,6 +146,13 @@ export function TradedTonight({
                     <line.icon className="size-3.5" aria-hidden="true" />
                     {line.text}
                   </p>
+                )}
+                {trade.binder && (
+                  <RoomTradeBinders
+                    code={code}
+                    tradeId={trade.id}
+                    state={trade.binder}
+                  />
                 )}
               </li>
             );

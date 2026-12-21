@@ -19,6 +19,7 @@ import {
 } from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
 import { formatHandle } from "@/lib/players/handle";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { logTradeAction } from "@/lib/trades/logged-actions";
 import {
   LOGGED_NOTE_MAX,
@@ -173,18 +174,22 @@ export function LogTradeSheet({
     }
     setError(null);
     start(async () => {
-      const result = await logTradeAction({
-        cardId: card.card.id,
-        printingId: card.printing?.id ?? null,
-        quantity,
-        direction,
-        partnerPlayerId: partner?.playerId ?? null,
-        partnerName: partner ? partner.displayName : partnerName,
-        place,
-        tradedOn,
-        note,
-        updateHaveList,
-      });
+      const result = await safeAction(
+        () =>
+          logTradeAction({
+            cardId: card.card.id,
+            printingId: card.printing?.id ?? null,
+            quantity,
+            direction,
+            partnerPlayerId: partner?.playerId ?? null,
+            partnerName: partner ? partner.displayName : partnerName,
+            place,
+            tradedOn,
+            note,
+            updateHaveList,
+          }),
+        { ok: false as const, message: DROPPED_LINE },
+      );
       if (!result.ok) {
         setError(result.message);
         return;

@@ -33,6 +33,7 @@ import { pagesScannedLately } from "@/lib/cards/scan-bench";
 import { catalogBySet, failuresForRun } from "@/lib/cards/health";
 import { ScrydexProvider } from "@/lib/cards/providers/scrydex/adapter";
 import { scrydexUsage } from "@/lib/cards/scrydex-usage";
+import { spentToday, type SpendKind } from "@/lib/cards/scrydex-spend";
 import type { ScrydexUsage } from "@/lib/cards/scrydex-usage-shape";
 import { countCards, countPrintingImages } from "@/lib/cards/search";
 import { latestSyncRun } from "@/lib/cards/sync";
@@ -196,7 +197,7 @@ export default async function AdminPage() {
   const providerName = new ScrydexProvider("one-piece").displayName;
 
   // Depends on which run was last, so it cannot join the batch above.
-  const [setCoverage, failures, wentWrong, credits] = await Promise.all([
+  const [setCoverage, failures, wentWrong, credits, spent] = await Promise.all([
     within("catalogBySet", { sets: [], truncated: true }, catalogBySet()),
     within(
       "failuresForRun",
@@ -211,6 +212,7 @@ export default async function AdminPage() {
       recentFailures(),
     ),
     within("scrydexUsage", null, scrydexUsage()),
+    within("scrydexSpend", null, spentToday()),
   ]);
 
   return (
@@ -360,7 +362,7 @@ export default async function AdminPage() {
           </p>
         </div>
 
-        <ScrydexCredits usage={credits} />
+        <ScrydexCredits usage={credits} spent={spent} />
 
         <Card>
           <SyncCatalogForm providerName={providerName} />
@@ -406,7 +408,13 @@ export default async function AdminPage() {
  * scans all spend them, so the founder sees the balance and the pace
  * here rather than learning from a failed request.
  */
-function ScrydexCredits({ usage }: { usage: ScrydexUsage | null }) {
+function ScrydexCredits({
+  usage,
+  spent,
+}: {
+  usage: ScrydexUsage | null;
+  spent: Record<SpendKind, number> | null;
+}) {
   const number = (value: number) => value.toLocaleString("en-US");
   if (!usage) {
     return (
@@ -434,6 +442,12 @@ function ScrydexCredits({ usage }: { usage: ScrydexUsage | null }) {
           {number(usage.used)} used this period · about {number(usage.perDay)} a day ·
           resets {resets}
         </p>
+        {spent ? (
+          <p className="text-sm text-text-secondary">
+            Today: {number(spent.price + spent.set)} on prices · {number(spent.history)}{" "}
+            on price charts · {number(spent.scan)} on card scans
+          </p>
+        ) : null}
         {usage.overage > 0 ? (
           <p className="text-sm font-semibold text-danger">
             {number(usage.overage)} credits over the plan, billed next cycle.

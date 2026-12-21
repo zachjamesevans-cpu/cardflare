@@ -58,7 +58,6 @@ describe("store search", () => {
     expect(search).toContain('.eq("listing_state", "published")');
     expect(search).toContain("name.ilike.${like},city.ilike.${like}");
     expect(search).toContain("const LIMIT = 8;");
-    expect(read("src/lib/stores/search-actions.ts")).toContain('"use server";');
     expect(read("src/app/api/v1/stores/search/route.ts")).toContain(
       "Response.json({ stores: await searchStores(query) })",
     );

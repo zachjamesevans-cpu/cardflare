@@ -17,6 +17,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { LIMITS } from "@/lib/api/throttle";
 import { clearWantForFlare } from "@/lib/players/wants";
 import { acknowledgeTrade, confirmTrade } from "./repository";
+import { answerTradeBinders, tradeBinderAnswer } from "./trade-binders";
 
 /**
  * Confirming a trade. One action for both shapes: with a partner (tapped
@@ -87,7 +88,7 @@ export async function confirmTradeAction(formData: FormData): Promise<void> {
 
 /**
  * The partner's "Yes, we traded". The second hand on a trade, and the
- * tap that pays both sides. Re-establishes the session and the room the
+ * tap that settles it. Re-establishes the session and the room the
  * same way confirming does; `acknowledgeTrade` scopes the write to the
  * holder's own session.
  */
@@ -119,4 +120,29 @@ export async function acknowledgeTradeAction(formData: FormData): Promise<void> 
 
   revalidatePath(`/e/${code}`);
   redirect(`/e/${code}`);
+}
+
+/**
+ * The viewer's answer about their own binders after a room's trade: Undo,
+ * or which binder the card goes in. The same answer the chat takes. The
+ * account comes from the session, never the request, and
+ * `answerTradeBinders` only touches that account's own lines. Allowed
+ * after the night has ended: a card is put away at home.
+ */
+export async function answerRoomTradeBindersAction(
+  code: string,
+  tradeId: string,
+  answer: unknown,
+): Promise<{ ok: boolean }> {
+  const joinCode = normalizeJoinCode(String(code));
+  const parsed = tradeBinderAnswer.safeParse(answer);
+  if (!isValidJoinCode(joinCode) || !parsed.success) return { ok: false };
+  if (!/^[0-9a-f-]{36}$/i.test(String(tradeId))) return { ok: false };
+
+  const session = await getPlayerSession();
+  if (!session?.player_id) return { ok: false };
+
+  const ok = await answerTradeBinders(tradeId, session.player_id, parsed.data);
+  if (ok) revalidatePath(`/e/${joinCode}`);
+  return { ok };
 }

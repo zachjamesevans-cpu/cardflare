@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Checkbox, Select, TextInput } from "@/components/ui/controls";
 import { addTimerAction } from "@/lib/event-hub/actions";
-import { FORM_IDLE } from "@/lib/forms/notice";
+import { keepTyped } from "@/lib/forms/keep-typed";
+import { FORM_IDLE, type FormNotice } from "@/lib/forms/notice";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import {
   allProfiles,
   GAME_PROFILES,
@@ -32,6 +34,21 @@ export function rulesCheckedOn(isoDate: string): string {
 }
 
 /**
+ * Clears what was typed, and leaves the choices React holds alone: a plain
+ * `reset()` would put the Game list back to its first game on screen while
+ * the form still believed in the one that was picked.
+ */
+function clearTyped(form: HTMLFormElement): void {
+  for (const field of form.elements) {
+    if (!(field instanceof HTMLInputElement)) continue;
+    if (field.type === "text" || field.type === "number") field.value = "";
+    else if (field.type === "checkbox" && field.name !== "autoMode") {
+      field.checked = field.defaultChecked;
+    }
+  }
+}
+
+/**
  * Adding a tournament to the wall.
  *
  * The target the whole feature is measured against: a shop employee
@@ -40,7 +57,20 @@ export function rulesCheckedOn(isoDate: string): string {
  * a defensible default, and the preset already knows the round length.
  */
 export function AddTimerForm({ displayId }: { displayId: string }) {
-  const [notice, formAction] = useActionState(addTimerAction, FORM_IDLE);
+  const form = useRef<HTMLFormElement>(null);
+  const [notice, formAction] = useActionState<FormNotice, FormData>(
+    async (previous, formData) => {
+      const next = await safeAction(() => addTimerAction(previous, formData), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+      });
+      /* Added, so the name and round are ready for the next one. Refused,
+         everything typed stays (keepTyped). */
+      if (next.status === "done" && form.current) clearTyped(form.current);
+      return next;
+    },
+    FORM_IDLE,
+  );
   const [game, setGame] = useState<GameId>("one-piece");
   const [presetId, setPresetId] = useState(GAME_PROFILES["one-piece"].defaultPresetId);
   const [bracket, setBracket] = useState<Bracket>("swiss");
@@ -52,7 +82,12 @@ export function AddTimerForm({ displayId }: { displayId: string }) {
   const procedure = procedureFor(profile, bracket);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form
+      ref={form}
+      action={formAction}
+      onSubmit={keepTyped(formAction)}
+      className="flex flex-col gap-4"
+    >
       {/* The draft check's own words, when it refuses: the form used to
           do nothing at all. */}
       {notice.status === "error" && (

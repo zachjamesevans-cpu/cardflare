@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
 import { answerNearbyAction } from "@/lib/nearby/actions";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * The composer of a conversation not started yet, the first line
@@ -29,7 +30,10 @@ export function NewMessageComposer({
   const send = () =>
     startTransition(async () => {
       setError(null);
-      const result = await answerNearbyAction(ask, text);
+      const result = await safeAction(() => answerNearbyAction(ask, text), {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (!result.ok) {
         setError(result.message);
         return;

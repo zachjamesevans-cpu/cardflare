@@ -14,7 +14,6 @@ import {
 import { CardImageZoom } from "@/components/cards/card-image-zoom";
 import { Card } from "@/components/ui/card";
 import { QuantityBadge } from "@/components/ui/quantity-badge";
-import { searchCardsAction } from "@/lib/cards/actions";
 import {
   ALL_GAMES,
   resolveGameScope,
@@ -35,6 +34,7 @@ import {
 } from "@/lib/cards/schema";
 import { SEARCH_GAME_KEY } from "@/lib/account-locals";
 import { cn } from "@/lib/cn";
+import { askSearch, SEARCH_FAILED, SEARCH_FAILED_HINT } from "@/lib/search/ask";
 
 /**
  * Long enough that a phone keyboard's word-at-a-time typing does not fire a
@@ -725,13 +725,12 @@ export function CardSearch({
     query: string;
     kind: Exclude<Status, "idle" | "loading">;
     results: CardResult[];
-    message: string | null;
   } | null>(null);
+  /* Try again: the same words, asked once more. */
+  const [attempt, setAttempt] = useState(0);
 
   const listId = useId();
   const inputId = useId();
-  /* Guards against an earlier, slower response overwriting a later one. */
-  const requestId = useRef(0);
 
   /*
    * Skips the first run: a mounted, empty search does not need clearing,
@@ -778,7 +777,9 @@ export function CardSearch({
   useEffect(() => {
     if (tooShort) return;
 
-    const id = ++requestId.current;
+    /* A newer search calls this one off, so an earlier, slower response
+       can never overwrite a later one. */
+    const controller = new AbortController();
 
     const timer = setTimeout(async () => {
       /* The game a search actually ran in is the one to come back to:
@@ -788,37 +789,34 @@ export function CardSearch({
       if (scopedGame && !scope.locked && remembered !== scopedGame) {
         rememberGame(scopedGame);
       }
-      const response = await searchCardsAction(trimmed, { game: scopedGame });
+      const answer = await askSearch(trimmed, ["cards"], {
+        game: scopedGame,
+        signal: controller.signal,
+      }).catch(() => null);
 
-      // A response from a superseded keystroke is discarded.
-      if (id !== requestId.current) return;
+      if (controller.signal.aborted) return;
 
+      const cards = answer?.cards ?? null;
       setActive(0);
-
-      if (response.status === "ok") {
-        setSettled({
-          query: trimmed,
-          kind: response.poolEmpty
-            ? "pool-empty"
-            : response.results.length === 0
-              ? "empty"
-              : "ready",
-          results: response.results,
-          message: null,
-        });
-        return;
-      }
-
       setSettled({
         query: trimmed,
-        kind: "error",
-        results: [],
-        message: response.message,
+        kind:
+          cards === null
+            ? "error"
+            : answer?.poolEmpty
+              ? "pool-empty"
+              : cards.length === 0
+                ? "empty"
+                : "ready",
+        results: cards ?? [],
       });
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
-  }, [trimmed, tooShort, scopedGame, scope.locked, remembered]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [trimmed, tooShort, scopedGame, scope.locked, remembered, attempt]);
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
@@ -903,9 +901,21 @@ export function CardSearch({
       {status === "error" && (
         <div
           role="alert"
-          className="rounded-[var(--radius-card)] border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+          className="flex flex-col items-start rounded-[var(--radius-card)] border border-danger/40 bg-danger/10 px-4 pt-3 pb-1 text-sm text-danger"
         >
-          {settled?.message}
+          <p>
+            {SEARCH_FAILED} {SEARCH_FAILED_HINT}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSettled(null);
+              setAttempt((current) => current + 1);
+            }}
+            className="min-h-11 font-semibold underline-offset-4 hover:underline"
+          >
+            Try again
+          </button>
         </div>
       )}
 

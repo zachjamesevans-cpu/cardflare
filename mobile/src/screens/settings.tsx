@@ -113,7 +113,8 @@ interface SettingsData {
   /* The ZIP on the account, which Nearby and distances read. */
   postalCode: string | null;
   prefs: PushPrefs | null;
-  blocked: BlockedPlayer[];
+  /* Null when the list could not be read: never drawn as nobody. */
+  blocked: BlockedPlayer[] | null;
 }
 
 export function SettingsScreen() {
@@ -238,12 +239,22 @@ export function SettingsScreen() {
           }
           return;
         }
+        /* What a read that failed said last time: "Not set" and "Nobody"
+           are answers, and a dropped request is not one. */
+        const last = await readCache<SettingsData>("settings", account.value.player.id);
+        if (!live) return;
         const data: SettingsData = {
           me: account.value,
-          postalCode: zip.status === "fulfilled" ? zip.value.postalCode : null,
+          postalCode:
+            zip.status === "fulfilled" ? zip.value.postalCode : (last?.postalCode ?? null),
           prefs: push.status === "fulfilled" ? push.value.prefs : null,
           /* An older server has no list: an empty one, not a gap. */
-          blocked: blocks.status === "fulfilled" ? blocks.value.blocked : [],
+          blocked:
+            blocks.status === "fulfilled"
+              ? blocks.value.blocked
+              : blocks.reason instanceof ApiError && blocks.reason.status === 404
+                ? []
+                : (last?.blocked ?? null),
         };
         fresh.current = true;
         apply(data);
@@ -442,8 +453,13 @@ export function SettingsScreen() {
     <DeleteAccount handle={deleteFallback.handle} />
   ) : null;
 
+  /* The keyboard moves the page up, and a tap on a button is a press
+     rather than the keyboard going away: the last thing on Account is the
+     handle typed to delete it, with its button right under. */
   const page = (children: React.ReactNode) => (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       contentContainerStyle={{
         paddingHorizontal: gutter,
         paddingVertical: spacing(4),
@@ -799,13 +815,13 @@ function BlockedPlayers({ initial }: { initial: BlockedPlayer[] | null }) {
   }, [initial]);
 
   /* After an unblock, the list as the server now has it. */
-  const load = async () => {
+  const load = async (gone: string) => {
     try {
       const result = await listBlockedPlayers();
       setBlocked(result.blocked);
     } catch {
-      /* An older server has no list; the card stays on its last word. */
-      setBlocked((current) => current ?? []);
+      /* The card stays on its last word, less the one just unblocked. */
+      setBlocked((current) => current?.filter((each) => each.playerId !== gone) ?? null);
     }
   };
 
@@ -815,7 +831,7 @@ function BlockedPlayers({ initial }: { initial: BlockedPlayer[] | null }) {
     setError(null);
     try {
       await unblockPlayer(playerId);
-      await load();
+      await load(playerId);
     } catch {
       setError("Could not unblock them right now. Try again in a moment.");
     } finally {
@@ -830,7 +846,9 @@ function BlockedPlayers({ initial }: { initial: BlockedPlayer[] | null }) {
         You do not see their posts, and neither of you can message the other. They are
         not told.
       </Muted>
-      {blocked === null ? null : blocked.length === 0 ? (
+      {blocked === null ? (
+        <Muted>Could not load this list right now. Try again in a moment.</Muted>
+      ) : blocked.length === 0 ? (
         <Muted>Nobody. Blocking somebody on their profile puts them here.</Muted>
       ) : (
         <View style={{ gap: spacing(2) }}>

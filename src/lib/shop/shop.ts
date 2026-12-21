@@ -1,5 +1,7 @@
 import "server-only";
 
+import { afterResponse } from "@/lib/after-response";
+import { notifyGift } from "@/lib/notifications/notify";
 import { artFileOf, type CosmeticArtFile } from "@/lib/players/art-files";
 import { purchaseRef } from "@/lib/players/ember-rules";
 import { mayGiftNow, spendEmbers } from "@/lib/players/embers";
@@ -489,6 +491,9 @@ export async function giftShopItem(
     note: note?.trim().slice(0, 140) || null,
   });
   if (error && !missing(error)) console.error("Could not note the gift", error);
+  afterResponse(() =>
+    notifyGift(playerId, toPlayerId, { slug, name: item.name }, note),
+  );
   return "sent";
 }
 

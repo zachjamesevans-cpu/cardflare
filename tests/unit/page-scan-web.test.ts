@@ -33,7 +33,6 @@ vi.mock("@/lib/cards/page-job-actions", () => ({
   rescanPocketAction: vi.fn(),
 }));
 vi.mock("@/lib/binder/actions", () => ({ placeBinderPagesAction: vi.fn() }));
-vi.mock("@/lib/cards/actions", () => ({ searchCardsAction: vi.fn() }));
 
 const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");

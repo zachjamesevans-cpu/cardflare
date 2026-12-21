@@ -46,6 +46,8 @@ export type { InviteView, ReferralFriend, ReferralPerson, ReferralsPage };
 
 /* How many friends the page checks and lists, newest first. */
 const LIST_LIMIT = 50;
+/** Referrals checked side by side when the page opens. */
+const CHECKS_AT_ONCE = 8;
 
 type PlayerBits = {
   id: string;
@@ -549,17 +551,29 @@ export async function referralsPage(
         : { data: [] as PlayerBits[] };
     const byId = new Map((people ?? []).map((row) => [row.id, row]));
 
-    const friends: ReferralFriend[] = [];
-    for (const row of list) {
+    /* A few at a time: each is half a dozen reads, and fifty friends one
+       after another was most of the page's wait. Paying side by side is
+       safe: pay_referral locks the inviter's row, so the monthly limit is
+       counted one payout at a time whatever order they arrive in. */
+    const invited = list.flatMap((row) => {
       const invitee = byId.get(row.invitee_id);
-      if (!invitee) continue;
-      const progress = await evaluateReferral(row, invitee, now);
-      friends.push({
-        ...person(invitee),
-        joinedAt: row.created_at,
-        status: progress.status,
-        left: progress.left,
-      });
+      return invitee ? [{ row, invitee }] : [];
+    });
+    const friends: ReferralFriend[] = [];
+    for (let at = 0; at < invited.length; at += CHECKS_AT_ONCE) {
+      friends.push(
+        ...(await Promise.all(
+          invited.slice(at, at + CHECKS_AT_ONCE).map(async ({ row, invitee }) => {
+            const progress = await evaluateReferral(row, invitee, now);
+            return {
+              ...person(invitee),
+              joinedAt: row.created_at,
+              status: progress.status,
+              left: progress.left,
+            };
+          }),
+        )),
+      );
     }
 
     let inviter: ReferralsPage["inviter"] = null;
@@ -571,7 +585,7 @@ export async function referralsPage(
     }
 
     /* Counted after the checks above, so a payout they just made shows. */
-    const [invited, rewarded, ledger] = await Promise.all([
+    const [total, rewarded, ledger] = await Promise.all([
       admin
         .from("referrals")
         .select("id", { count: "exact", head: true })
@@ -592,7 +606,7 @@ export async function referralsPage(
       handle: me.handle,
       link: inviteLink(me.handle),
       totals: {
-        invited: invited.count ?? friends.length,
+        invited: total.count ?? friends.length,
         rewarded: rewarded.count ?? 0,
         embers: (ledger.data ?? []).reduce((sum, row) => sum + row.balance_delta, 0),
       },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/controls";
 import { describedBy, Field, fieldIds } from "@/components/ui/field";
 import { checkSignupHandleAction, signUpWithPassword } from "@/lib/auth/actions";
-import { PASSWORD_SIGN_IN_IDLE } from "@/lib/auth/state";
+import { withNext } from "@/lib/auth/redirect";
+import { PASSWORD_SIGN_IN_IDLE, type PasswordSignInState } from "@/lib/auth/state";
 import {
   SIGNUP_INVITE_HINT,
   SIGNUP_INVITE_LABEL,
@@ -27,6 +28,7 @@ import {
   handleWhileTyping,
   type HandleAvailability,
 } from "@/lib/players/handle";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -65,9 +67,11 @@ function useHandleAvailability(handle: string): HandleStatus {
 
     let current = true;
     const timer = setTimeout(() => {
-      void checkSignupHandleAction(handle).then((verdict) => {
-        if (current) setSettled({ handle, verdict });
-      });
+      void safeAction(() => checkSignupHandleAction(handle), "unknown" as const).then(
+        (verdict) => {
+          if (current) setSettled({ handle, verdict });
+        },
+      );
     }, 400);
 
     return () => {
@@ -102,16 +106,36 @@ export function SignupForm({
   /** The inviter's handle, filled in from an invite link (referral-rules.ts). */
   inviter?: string;
 }) {
-  const [state, formAction] = useActionState(signUpWithPassword, PASSWORD_SIGN_IN_IDLE);
-  /* Held here so a refused submit keeps what was typed. */
+  const [state, formAction] = useActionState<PasswordSignInState, FormData>(
+    (previous, form) =>
+      /* A redirect is how signing up succeeds, and safeAction lets it by. */
+      safeAction(() => signUpWithPassword(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+        fieldErrors: {},
+        email: String(form.get("email") ?? ""),
+      }),
+    PASSWORD_SIGN_IN_IDLE,
+  );
+  /* The error is said at the top of a form taller than a phone, and the
+     button is at the bottom: bring it to the person who just pressed it. */
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (state.status === "error") said.current?.scrollIntoView({ block: "center" });
+  }, [state]);
+  /* Held here so a refused submit keeps what was typed. React empties a
+     form after its action whatever the action said, so every field is
+     held, the password too: in this page only, never sent back to it. */
   const [inviter, setInviter] = useState(invitedBy);
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
 
   const [handle, setHandle] = useState("");
   const availability = useHandleAvailability(handle);
   /* The address once. It used to be asked twice; now a mistyped
      well-known domain gets one line under the field offering the fix
      (see emailTypoSuggestion). An offer only: it never holds the button. */
-  const [email, setEmail] = useState(state.status === "error" ? state.email : "");
+  const [email, setEmail] = useState("");
   const emailSuggestion = emailTypoSuggestion(email);
 
   const availabilityLine =
@@ -131,6 +155,7 @@ export function SignupForm({
     >
       {next && <input type="hidden" name="next" value={next} />}
       <p
+        ref={said}
         role="alert"
         className={
           state.status === "error"
@@ -180,6 +205,8 @@ export function SignupForm({
           type="password"
           autoComplete="new-password"
           minLength={PASSWORD_MIN}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
           aria-describedby={describedBy("password", false, true)}
           required
         />
@@ -195,6 +222,8 @@ export function SignupForm({
           name="displayName"
           autoComplete="nickname"
           maxLength={40}
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
           placeholder="Your name"
           aria-describedby={describedBy("displayName", false, true)}
           required
@@ -287,7 +316,7 @@ export function SignupForm({
 
       <p className="text-center text-sm text-text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href={withNext("/login", next)} className="text-accent hover:underline">
           Sign in
         </Link>
       </p>

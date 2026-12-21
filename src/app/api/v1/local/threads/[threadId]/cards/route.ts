@@ -4,6 +4,7 @@ import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
 import { LIMITS, tooMany } from "@/lib/api/throttle";
 import { CHAT_CARDS_MAX } from "@/lib/local/chat-cards-copy";
+import { sendFailureMessage } from "@/lib/local/message-refusal";
 import { shareCardsInThread } from "@/lib/local/threads";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ const STATUS: Record<string, number> = {
   "not-found": 404,
   closed: 409,
   empty: 400,
+  refused: 409,
 };
 
 export async function POST(
@@ -56,7 +58,11 @@ export async function POST(
   );
   if (!result.ok) {
     return Response.json(
-      { ok: false, reason: result.reason },
+      {
+        ok: false,
+        reason: result.reason,
+        message: sendFailureMessage(result.reason),
+      },
       { status: STATUS[result.reason] ?? 400 },
     );
   }

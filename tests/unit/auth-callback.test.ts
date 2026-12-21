@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const exchangeCodeForSession = vi.fn();
 const claimPendingInvite = vi.fn();
+const getViewer = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
@@ -25,6 +26,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/auth/session", () => ({
   claimPendingInvite: (...a: unknown[]) => claimPendingInvite(...a),
+  getViewer: () => getViewer(),
 }));
 
 const { NextRequest } = await import("next/server");
@@ -47,6 +49,7 @@ beforeEach(() => {
     error: null,
   });
   claimPendingInvite.mockReset().mockResolvedValue(undefined);
+  getViewer.mockReset().mockResolvedValue({ kind: "store" });
 });
 
 describe("/auth/callback", () => {
@@ -54,6 +57,19 @@ describe("/auth/callback", () => {
     await expect(follow("?code=abc&next=%2Fwelcome")).resolves.toBe(
       "https://cardflare.gg/welcome",
     );
+  });
+
+  /* Nowhere in particular: everybody gets their own home. A player used to
+     be sent to the console, which bounced them to their profile. */
+  it.each([
+    [{ kind: "player", organizerStoreIds: [] }, "/feed"],
+    [{ kind: "player", organizerStoreIds: ["s1"] }, "/store"],
+    [{ kind: "store" }, "/store"],
+    [{ kind: "admin" }, "/store"],
+  ])("lands %o at home when the link asked for nowhere", async (viewer, home) => {
+    getViewer.mockResolvedValue(viewer);
+
+    await expect(follow("?code=abc")).resolves.toBe(`https://cardflare.gg${home}`);
   });
 
   /*

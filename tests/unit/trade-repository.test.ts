@@ -215,10 +215,13 @@ describe("listMyTrades", () => {
       data: [{ id: "card-1", exact_name: "Sanji", canonical_card_number: "OP01-013" }],
       error: null,
     });
-    queue("player_sessions", {
-      data: [{ id: "them", display_name: "Kaito" }],
-      error: null,
-    });
+    /* First whose binders to say anything about (a guest: nobody's), then
+       the partners' names. */
+    queue(
+      "player_sessions",
+      { data: { player_id: null }, error: null },
+      { data: [{ id: "them", display_name: "Kaito" }], error: null },
+    );
 
     const trades = await listMyTrades("event-1", "me");
 
@@ -230,5 +233,6 @@ describe("listMyTrades", () => {
     });
     expect(trades[1]).toMatchObject({ youWere: "holder", partnerName: "Kaito" });
     expect(trades[2]).toMatchObject({ youWere: "requester", partnerName: null });
+    expect(trades.every((trade) => !trade.binder)).toBe(true);
   });
 });

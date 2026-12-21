@@ -9,8 +9,10 @@ import { avatarPathFor, avatarSrc } from "@/lib/players/profile-image";
 import { blockedSet } from "@/lib/players/safety";
 import { DEFAULT_LOCAL_RADIUS, isLocalRadius } from "@/lib/local/shared";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { everyRow, everyRowIn, type PageableQuery } from "@/lib/supabase/every-row";
 import type { CosmeticArtFile } from "@/lib/players/art-files";
 
+import { askFromNoticeKey } from "./live";
 import {
   distinctPeople,
   groupByCard,
@@ -95,21 +97,17 @@ export interface NearbyMatch {
 }
 
 /**
- * Reads an `.in()` list in slices. One request with a thousand ids is a
- * URL long enough for a proxy to refuse, and a big city's worth of
- * wanters or a big binder's worth of cards gets there.
+ * Every row for an `.in()` list, in slices and past the 1000-row cap (see
+ * every-row.ts). A slice that fails is logged and left out: fewer matches
+ * for a moment, never a screen that will not load.
  */
 async function inSlices<T>(
   ids: string[],
-  read: (slice: string[]) => PromiseLike<{ data: T[] | null }>,
-  size = 150,
+  read: (slice: string[]) => PageableQuery<T>,
 ): Promise<T[]> {
-  const out: T[] = [];
-  for (let at = 0; at < ids.length; at += size) {
-    const { data } = await read(ids.slice(at, at + size));
-    out.push(...(data ?? []));
-  }
-  return out;
+  const { data, error } = await everyRowIn(ids, read);
+  if (error) console.error("Could not read part of the nearby matches", error);
+  return data;
 }
 
 interface Anchor {
@@ -138,17 +136,25 @@ async function anchorFor(playerId: string): Promise<Anchor | null> {
 /** The holder's cards marked Trade locally, keyed for matching. */
 async function tradeableCards(
   playerId: string,
+  onlyCardIds?: string[],
 ): Promise<{ id: string; cardId: string; printingId: string | null }[]> {
   const session = await sessionForPlayer(playerId);
   if (!session) return [];
 
-  const { data } = await getSupabaseAdmin()
-    .from("player_cards")
-    .select("id, card_id, printing_id")
-    .eq("player_session_id", session.id)
-    .eq("local_trade", true);
+  const { data, error } = await everyRow(() => {
+    const read = getSupabaseAdmin()
+      .from("player_cards")
+      .select("id, card_id, printing_id")
+      .eq("player_session_id", session.id)
+      .eq("local_trade", true);
+    /* A change to a few cards reads those few, not the whole list. */
+    return onlyCardIds && onlyCardIds.length <= 150
+      ? read.in("card_id", onlyCardIds)
+      : read;
+  });
+  if (error) console.error("Could not read the holder's trade cards", error);
 
-  return (data ?? []).map((row) => ({
+  return data.map((row) => ({
     id: row.id,
     cardId: row.card_id,
     printingId: row.printing_id,
@@ -164,16 +170,17 @@ async function tradeableCards(
  */
 export async function nearbyMatchesForHolder(
   holderId: string,
-  /** Restrict to one card, for the trigger that fires when one is marked. */
-  onlyCardId?: string,
+  /** Restrict to these cards, for the trigger that fires when they change. */
+  onlyCardIds?: string[],
 ): Promise<NearbyMatch[]> {
   if (!isSupabaseConfigured()) return [];
 
   const holder = await anchorFor(holderId);
   if (!holder) return [];
 
-  const cards = (await tradeableCards(holderId)).filter(
-    (card) => !onlyCardId || card.cardId === onlyCardId,
+  const only = onlyCardIds ? new Set(onlyCardIds) : null;
+  const cards = (await tradeableCards(holderId, onlyCardIds)).filter(
+    (card) => !only || only.has(card.cardId),
   );
   if (cards.length === 0) return [];
 
@@ -181,9 +188,9 @@ export async function nearbyMatchesForHolder(
   const held = heldByCard(cards);
   const cardIds = [...held.keys()];
 
-  /* Every ask for these cards, read in slices of cards. The cap is per
-     slice and generous: it used to be 500 nationwide, taken before any
-     distance was measured, so a busy card's nearby askers could be
+  /* Every ask for these cards, read in slices of cards, every page of
+     each: it used to be the newest few hundred nationwide, taken before
+     any distance was measured, so a busy card's nearby askers could be
      crowded out by far-away ones. */
   const [wants, area] = await Promise.all([
     inSlices(cardIds, (slice) =>
@@ -192,8 +199,7 @@ export async function nearbyMatchesForHolder(
         .select("id, player_id, card_id, printing_id, created_at, note")
         .in("card_id", slice)
         .neq("player_id", holderId)
-        .order("created_at", { ascending: false })
-        .limit(5000),
+        .order("created_at", { ascending: false }),
     ),
     inSlices(cardIds, (slice) =>
       admin
@@ -206,8 +212,7 @@ export async function nearbyMatchesForHolder(
         .eq("status", "open")
         .eq("intent", "want")
         .neq("player_id", holderId)
-        .order("created_at", { ascending: false })
-        .limit(5000),
+        .order("created_at", { ascending: false }),
     ),
   ]);
 
@@ -337,7 +342,11 @@ export async function nearbyMatchesForHolder(
     if (row.want_id) threadByAsk.set(`want:${row.want_id}`, row.id);
     if (row.flare_id) threadByAsk.set(`flare:${row.flare_id}`, row.id);
   }
-  const entryByCard = new Map(cards.map((card) => [card.cardId, card.id]));
+  const entryByCard = new Map(
+    [...cards]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((card) => [card.cardId, card.id]),
+  );
 
   const matches: NearbyMatch[] = [];
   for (const want of usable) {
@@ -493,12 +502,38 @@ export function wantedInBinder(
   );
 }
 
+/**
+ * The asks this holder already has a notice about. A notice is keyed on
+ * the Have row as well as the ask, so a second printing of the same card
+ * would otherwise ring again about the same person.
+ */
+async function alreadyTold(holderId: string): Promise<Set<string>> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("notifications")
+    .select("dedupe_key")
+    .eq("player_id", holderId)
+    .eq("kind", "nearby-match")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  /* Unread, the notice's own key still stops an exact repeat. */
+  if (error) return new Set();
+  return new Set(
+    (data ?? []).flatMap((row) => {
+      const parsed = askFromNoticeKey(row.dedupe_key);
+      return parsed ? [`${parsed.ask.kind}:${parsed.ask.id}`] : [];
+    }),
+  );
+}
+
 /** Tells the holder about every match on their list that has not been told yet. */
-async function tellHolder(holderId: string, onlyCardId?: string): Promise<void> {
-  const matches = await nearbyMatchesForHolder(holderId, onlyCardId);
+async function tellHolder(holderId: string, onlyCardIds?: string[]): Promise<void> {
+  const matches = await nearbyMatchesForHolder(holderId, onlyCardIds);
+  if (matches.length === 0) return;
+  const told = await alreadyTold(holderId);
   for (const match of matches) {
     /* Already talking about it: no need to ring again. */
     if (match.threadId) continue;
+    if (told.has(`${match.ask.kind}:${match.ask.id}`)) continue;
     await notifyNearbyMatch({
       holderId,
       askKey: `${match.ask.kind}:${match.ask.id}`,
@@ -512,18 +547,19 @@ async function tellHolder(holderId: string, onlyCardId?: string): Promise<void> 
 }
 
 /**
- * The holder marked a card, or switched matching on: look now.
+ * The holder marked cards, or switched matching on: look now. One call for
+ * a whole binder, not one per card: each look reads everybody nearby.
  *
  * Fire and forget from the caller; the save already landed, and the
  * dedupe key means a repeat is free.
  */
 export async function afterHolderChanged(
   holderId: string,
-  onlyCardId?: string,
+  onlyCardIds?: string[],
 ): Promise<void> {
   if (!isSupabaseConfigured()) return;
   try {
-    await tellHolder(holderId, onlyCardId);
+    await tellHolder(holderId, onlyCardIds);
   } catch (error) {
     console.error("Could not look for nearby matches", error);
   }
@@ -577,43 +613,45 @@ export async function afterWantSaved(wanterId: string, cardId: string): Promise<
 
     /* Every marked copy of this card, whoever holds it, then down to
        the holders who opted in and are within THEIR radius of here. */
-    const { data: entries } = await admin
-      .from("player_cards")
-      .select("player_session_id")
-      .eq("card_id", cardId)
-      .eq("local_trade", true)
-      .limit(500);
-    const sessionIds = [
-      ...new Set((entries ?? []).map((row) => row.player_session_id)),
-    ];
+    const { data: entries, error } = await everyRow(() =>
+      admin
+        .from("player_cards")
+        .select("player_session_id")
+        .eq("card_id", cardId)
+        .eq("local_trade", true),
+    );
+    if (error) console.error("Could not read everybody holding a card", error);
+    const sessionIds = [...new Set(entries.map((row) => row.player_session_id))];
     if (sessionIds.length === 0) return;
 
-    const { data: sessions } = await admin
-      .from("player_sessions")
-      .select("player_id")
-      .in("id", sessionIds)
-      .not("player_id", "is", null);
+    const sessions = await inSlices(sessionIds, (slice) =>
+      admin
+        .from("player_sessions")
+        .select("player_id")
+        .in("id", slice)
+        .not("player_id", "is", null),
+    );
     const holderIds = [
-      ...new Set(
-        (sessions ?? []).flatMap((row) => (row.player_id ? [row.player_id] : [])),
-      ),
+      ...new Set(sessions.flatMap((row) => (row.player_id ? [row.player_id] : []))),
     ].filter((id) => id !== wanterId);
     if (holderIds.length === 0) return;
 
-    const { data: holders } = await admin
-      .from("players")
-      .select("id, postal_code, local_radius_miles")
-      .in("id", holderIds)
-      .eq("nearby_matching", true);
+    const holders = await inSlices(holderIds, (slice) =>
+      admin
+        .from("players")
+        .select("id, postal_code, local_radius_miles")
+        .in("id", slice)
+        .eq("nearby_matching", true),
+    );
 
-    for (const holder of holders ?? []) {
+    for (const holder of holders) {
       const point = pointForPostalCode(holder.postal_code);
       if (!point) continue;
       const radius = isLocalRadius(holder.local_radius_miles)
         ? holder.local_radius_miles
         : DEFAULT_LOCAL_RADIUS;
       if (milesApart(point, wanter.point) > radius) continue;
-      await tellHolder(holder.id, cardId);
+      await tellHolder(holder.id, [cardId]);
     }
   } catch (error) {
     console.error("Could not look for holders of a saved Flare", error);

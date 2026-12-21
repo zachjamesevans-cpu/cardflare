@@ -79,11 +79,10 @@ describe("the chat header", () => {
     expect(thread).toContain('label="Mark as traded"');
   });
 
-  it("dropped the meet suggestion entirely", () => {
+  it("dropped the meet block (an agreed trade has one line: trade-meet-copy.test.ts)", () => {
     expect(thread).not.toContain("Meet somewhere public");
     expect(thread).not.toContain("suggestText");
     expect(thread).not.toContain("meetLine");
-    expect(thread).not.toContain("setMeet");
   });
 });
 

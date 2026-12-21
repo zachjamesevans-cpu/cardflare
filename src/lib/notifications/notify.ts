@@ -1,6 +1,7 @@
 import "server-only";
 
 import { unreadCount } from "@/lib/notifications/inbox";
+import { nightDay } from "@/lib/notifications/night-day";
 import { messagePreview, postHref, truncatePreview } from "@/lib/notifications/preview";
 import { groupForKind } from "@/lib/notifications/push-prefs";
 import { pushPrefsFor } from "@/lib/notifications/push-prefs-server";
@@ -10,6 +11,7 @@ import { sendEmail } from "@/lib/email/client";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { avatarSrc } from "@/lib/players/profile-image";
 import { blockedBetween } from "@/lib/players/safety";
+import { isObjectionable } from "@/lib/moderation/objectionable";
 import {
   DIGEST_BODY,
   DIGEST_TITLE,
@@ -17,6 +19,7 @@ import {
   WANTED_PATH,
 } from "@/lib/nearby/shared";
 import { siteUrl } from "@/lib/site";
+import { giftedLine } from "@/lib/shop/shop-rules";
 import {
   REFERRALS_PATH,
   REWARD_NOTICE_BODY,
@@ -24,6 +27,7 @@ import {
   rewardNoticeTitle,
 } from "@/lib/players/referral-rules";
 import { STORE_POST_NOTICES_PER_DAY } from "@/lib/stores/post-schema";
+import { everyRow, everyRowIn } from "@/lib/supabase/every-row";
 
 /**
  * The notification backbone: record first, deliver second.
@@ -150,7 +154,8 @@ async function record(entry: {
     | "pages-ready"
     | "support-reply"
     | "support-new"
-    | "referral-reward";
+    | "referral-reward"
+    | "gift-received";
   title: string;
   body: string | null;
   url: string;
@@ -163,19 +168,28 @@ async function record(entry: {
    */
   actorId: string | null;
 }): Promise<string | null> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("notifications")
-    .insert({
-      player_id: entry.playerId,
-      kind: entry.kind,
-      title: entry.title,
-      body: entry.body,
-      url: entry.url,
-      dedupe_key: entry.dedupeKey,
-      actor_id: entry.actorId,
-    })
-    .select("id")
-    .maybeSingle();
+  const write = (kind: NotificationRow["kind"]) =>
+    getSupabaseAdmin()
+      .from("notifications")
+      .insert({
+        player_id: entry.playerId,
+        kind,
+        title: entry.title,
+        body: entry.body,
+        url: entry.url,
+        dedupe_key: entry.dedupeKey,
+        actor_id: entry.actorId,
+      })
+      .select("id")
+      .maybeSingle();
+
+  let { data, error } = await write(entry.kind);
+  /* 23514: the database has not heard of this kind yet, because its
+     migration (20261221100000) has not run. The notice goes in under the
+     nearest older kind rather than being lost. */
+  if (error?.code === "23514" && entry.kind === "gift-received") {
+    ({ data, error } = await write("referral-reward"));
+  }
 
   if (error) {
     // 23505 is the dedupe doing its job; anything else is a real failure.
@@ -321,6 +335,19 @@ async function deliverByPush(
     }
   } catch (caught) {
     console.error("Could not reach the push service", caught);
+  }
+}
+
+/** How many people a fan-out works on at once. */
+const FAN_OUT = 10;
+
+/** A step for each person, FAN_OUT at a time. */
+async function forEachInBatches<T>(
+  everyone: T[],
+  step: (one: T) => Promise<void>,
+): Promise<void> {
+  for (let at = 0; at < everyone.length; at += FAN_OUT) {
+    await Promise.all(everyone.slice(at, at + FAN_OUT).map(step));
   }
 }
 
@@ -509,19 +536,26 @@ export async function notifyShowcaseMatch(
 /**
  * The doorbell: "the board for Friday's locals is open."
  *
- * Fired by the hourly cron the moment a scheduled event's board opens —
- * the store's early window or midnight of event day, whichever comes
- * first — so the board starts filling before anyone is in the building.
+ * Fired by the daily cron once a scheduled event's board has opened (the
+ * store's early window or midnight of event day, whichever comes first),
+ * so the board starts filling before anyone is in the building. A board
+ * that opens after this run for a night that starts before the next one
+ * is announced ahead: the cron passes `opensAt`, and the title says when
+ * it opens rather than that it has.
+ *
  * Sent to players who saved this store as a local, excluding anyone
  * already on the board; the body carries the player's own Flare count,
- * because "RSVP and your 5 Flares go up" is the whole pitch.
+ * because "RSVP, and they go up when you check in" is the whole pitch.
  *
- * Push and inbox only, no email on purpose. This can fire at midnight,
- * which is phone-notification territory; the early-board digest keeps
- * the email lane for when there is actually a board worth reading.
- * The per-player dedupe key makes every re-run of the cron free.
+ * Push and inbox only, no email on purpose. The per-player dedupe key
+ * makes every re-run of the cron free, and whoever already has theirs is
+ * skipped before any work is done for them.
  */
-export async function notifyBoardOpen(eventId: string): Promise<void> {
+export async function notifyBoardOpen(
+  eventId: string,
+  /** When the board opens, for one that has not yet. Null: it is open. */
+  opensAt: number | null = null,
+): Promise<void> {
   if (!isSupabaseConfigured()) return;
 
   try {
@@ -534,65 +568,164 @@ export async function notifyBoardOpen(eventId: string): Promise<void> {
       .maybeSingle();
     if (!event?.join_code) return;
 
-    const [{ data: store }, { data: savers }, { data: inRoom }] = await Promise.all([
-      admin.from("stores").select("name").eq("id", event.store_id).maybeSingle(),
-      admin.from("player_locals").select("player_id").eq("store_id", event.store_id),
+    const [{ data: store }, { data: savers }, joined] = await Promise.all([
       admin
-        .from("event_participants")
-        .select("player_session_id")
-        .eq("event_id", eventId),
+        .from("stores")
+        .select("name, timezone")
+        .eq("id", event.store_id)
+        .maybeSingle(),
+      everyRow(() =>
+        admin.from("player_locals").select("player_id").eq("store_id", event.store_id),
+      ),
+      // Players already on the board rang their own doorbell.
+      seatedPlayers(eventId),
     ]);
 
-    if (!savers || savers.length === 0) return;
+    const waiting = [...new Set((savers ?? []).map((row) => row.player_id))].filter(
+      (playerId) => !joined.has(playerId),
+    );
+    if (waiting.length === 0) return;
 
-    // Players already on the board rang their own doorbell.
-    const sessionIds = (inRoom ?? []).map((row) => row.player_session_id);
-    const joinedPlayers = new Set<string>();
-    if (sessionIds.length > 0) {
-      const { data: sessions } = await admin
-        .from("player_sessions")
-        .select("player_id")
-        .in("id", sessionIds);
-      for (const row of sessions ?? []) {
-        if (row.player_id) joinedPlayers.add(row.player_id);
-      }
-    }
+    const keyFor = (playerId: string) => `board-open:${eventId}:${playerId}`;
+    /* Keys are long, so fewer to a request than bare ids. */
+    const { data: told } = await everyRowIn(
+      waiting.map(keyFor),
+      (keys) => admin.from("notifications").select("dedupe_key").in("dedupe_key", keys),
+      80,
+    );
+    const already = new Set((told ?? []).map((row) => row.dedupe_key));
 
+    const timeZone = store?.timezone ?? "UTC";
+    /* The store's day: a 7pm night in New York is already tomorrow in UTC. */
     const day = new Intl.DateTimeFormat("en-US", {
       weekday: "long",
-      timeZone: "UTC",
+      timeZone,
     }).format(new Date(event.starts_at));
     const storeName = store?.name ?? "your local store";
-    const title = `The board is open: ${event.name} at ${storeName}`;
+    const title =
+      opensAt === null
+        ? `The board is open: ${event.name} at ${storeName}`
+        : `The board opens ${nightDay(opensAt, timeZone)}: ${event.name} at ${storeName}`;
     const path = `/e/${event.join_code}`;
 
-    for (const saver of savers) {
-      if (joinedPlayers.has(saver.player_id)) continue;
+    await forEachInBatches(
+      waiting.filter((playerId) => !already.has(keyFor(playerId))),
+      async (playerId) => {
+        const { count } = await admin
+          .from("player_wants")
+          .select("id", { count: "exact", head: true })
+          .eq("player_id", playerId);
 
-      const { count } = await admin
-        .from("player_wants")
-        .select("id", { count: "exact", head: true })
-        .eq("player_id", saver.player_id);
+        const body =
+          (count ?? 0) > 0
+            ? `You are looking for ${count} ${count === 1 ? "card" : "cards"}. RSVP, and ${count === 1 ? "it goes" : "they go"} up when you check in on ${day}.`
+            : `Post what you are looking for and see who is coming ${day}.`;
 
-      const body =
-        (count ?? 0) > 0
-          ? `You are looking for ${count} ${count === 1 ? "card" : "cards"}. RSVP and ${count === 1 ? "it goes" : "they go"} up for ${day}.`
-          : `Post what you are looking for and see who is coming ${day}.`;
+        const id = await record({
+          playerId,
+          kind: "board-open",
+          actorId: null,
+          title,
+          body,
+          url: path,
+          dedupeKey: keyFor(playerId),
+        });
 
-      const id = await record({
-        playerId: saver.player_id,
-        kind: "board-open",
-        actorId: null,
-        title,
-        body,
-        url: path,
-        dedupeKey: `board-open:${eventId}:${saver.player_id}`,
-      });
-
-      if (id) await deliverByPush(saver.player_id, title, body, path, "board-open");
-    }
+        if (id) await deliverByPush(playerId, title, body, path, "board-open");
+      },
+    );
   } catch (error) {
     console.error("Could not ring the board-open doorbell", error);
+  }
+}
+
+/** The accounts seated at a night. A guest has nowhere to be told. */
+async function seatedPlayers(eventId: string): Promise<Set<string>> {
+  const admin = getSupabaseAdmin();
+  const { data: seats } = await everyRow(() =>
+    admin
+      .from("event_participants")
+      .select("player_session_id")
+      .eq("event_id", eventId),
+  );
+  const sessionIds = (seats ?? []).map((row) => row.player_session_id);
+  if (sessionIds.length === 0) return new Set();
+  const { data: sessions } = await everyRowIn(sessionIds, (ids) =>
+    admin.from("player_sessions").select("player_id").in("id", ids),
+  );
+  return new Set(
+    (sessions ?? []).flatMap((row) => (row.player_id ? [row.player_id] : [])),
+  );
+}
+
+/** What changed about a night, in the words its people read. Pure. */
+export function nightChangeCopy(entry: {
+  eventName: string;
+  storeName: string;
+  /** `formatEventMoment` in the store's zone: when it was going to be. */
+  was: string;
+  /** When it is now, or null for a night called off. */
+  now: string | null;
+}): { title: string; body: string } {
+  const night = `${entry.eventName} at ${entry.storeName}`;
+  return entry.now === null
+    ? {
+        title: `${night} is cancelled`,
+        body: `It was ${entry.was}. Tap to see what else is coming up there.`,
+      }
+    : {
+        title: `${night} has a new time`,
+        body: `Now ${entry.now}. It was ${entry.was}.`,
+      };
+}
+
+/**
+ * A night was called off or given a new start time: told to everyone who
+ * said they were going, because they are the ones about to travel to it.
+ *
+ * Called once per change (events/actions.ts decides what counts as one),
+ * so the key carries the moment of the change: a night moved twice tells
+ * people twice, or the last thing they heard would be wrong.
+ *
+ * Recorded under the board-open kind, like a store post was: from the
+ * store with nobody behind it, behind the "Rooms and events" switch, and
+ * drawn with the storefront on every build already out.
+ */
+export async function notifyNightChanged(entry: {
+  eventId: string;
+  eventName: string;
+  storeId: string;
+  storeName: string;
+  /** The room's code, or the store's for a night with none of its own. */
+  code: string;
+  was: string;
+  now: string | null;
+}): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+
+  try {
+    const { title, body } = nightChangeCopy(entry);
+    /* A cancelled night's room is over; the store's page has the rest. */
+    const path = entry.now === null ? `/s/${entry.storeId}` : `/e/${entry.code}`;
+    const change = entry.now === null ? "cancelled" : `moved:${Date.now()}`;
+
+    await forEachInBatches(
+      [...(await seatedPlayers(entry.eventId))],
+      async (playerId) => {
+        const id = await record({
+          playerId,
+          kind: "board-open",
+          title,
+          body,
+          url: path,
+          dedupeKey: `night-change:${entry.eventId}:${playerId}:${change}`,
+          actorId: null,
+        });
+        if (id) await deliverByPush(playerId, title, body, path, "board-open");
+      },
+    );
+  } catch (error) {
+    console.error("Could not tell a night's people it changed", error);
   }
 }
 
@@ -616,7 +749,7 @@ export const TEST_NOTICES = {
   },
   "board-open": {
     title: "The board is open: Friday Locals at Card Cavern",
-    body: "You are looking for 5 cards. RSVP and they go up for Friday.",
+    body: "You are looking for 5 cards. RSVP, and they go up when you check in on Friday.",
   },
   "early-board": {
     title: "The Friday Locals board is open at Card Cavern",
@@ -829,6 +962,10 @@ export async function notifyMessageReceived(
   context?: { flareCardId?: string },
 ): Promise<void> {
   if (!isSupabaseConfigured() || senderId === recipientId) return;
+  /* A confirmed trade's receipt ("✓ Traded Luffy") is a message too, and
+     `notifyThreadTrade` tells them about the same tap a moment later. One
+     tap is one notice: the receipt waits in the chat. */
+  if (/^✓ Traded /.test(body)) return;
 
   try {
     const admin = getSupabaseAdmin();
@@ -1055,10 +1192,12 @@ export function nightReminderCopy(entry: {
   eventName: string;
   storeName: string;
   when: string;
+  /** `nightDay`: "today" or "tomorrow", in the store's zone. */
+  day: string;
   matches: number;
   bring: number;
 }): { title: string; body: string } {
-  const title = `${entry.eventName} is today at ${entry.storeName}`;
+  const title = `${entry.eventName} is ${entry.day} at ${entry.storeName}`;
   if (entry.matches === 0) {
     return {
       title,
@@ -1074,10 +1213,22 @@ export function nightReminderCopy(entry: {
 }
 
 /**
- * The reminder on the day: once per night per player who said Going,
- * sent by the daily cron in the hours before doors, with the two
- * numbers that decide what goes in the bag. Nobody did this, so no
- * actor; the dedupe key makes a second run of the cron free.
+ * A reminder's sent-marker. The start time is part of it, so a night that
+ * is moved after its reminder went out reminds again for the new time.
+ */
+export function reminderKey(
+  eventId: string,
+  playerId: string,
+  startsAt: string,
+): string {
+  return `reminder:${eventId}:${playerId}:${Math.floor(Date.parse(startsAt) / 60_000)}`;
+}
+
+/**
+ * The reminder: once per night per player who said Going, sent by the
+ * daily cron in the day before doors, with the two numbers that decide
+ * what goes in the bag. Nobody did this, so no actor; the dedupe key
+ * makes a second run of the cron free.
  */
 export async function notifyNightReminder(entry: {
   playerId: string;
@@ -1086,6 +1237,8 @@ export async function notifyNightReminder(entry: {
   storeName: string;
   /** `formatEventMoment` in the store's zone. */
   when: string;
+  day: string;
+  startsAt: string;
   code: string;
   matches: number;
   bring: number;
@@ -1102,7 +1255,7 @@ export async function notifyNightReminder(entry: {
       title,
       body,
       url: path,
-      dedupeKey: `reminder:${entry.eventId}:${entry.playerId}`,
+      dedupeKey: reminderKey(entry.eventId, entry.playerId, entry.startsAt),
       actorId: null,
     });
 
@@ -1324,7 +1477,8 @@ export async function notifyThreadTrade(
         : moment === "confirmed"
           ? `${name} marked it done. Your binders are updated.`
           : "It will not count. Talk it over in the conversation.";
-    const path = "/local";
+    /* The conversation itself, not the list, as a message's notice does. */
+    const path = `/local?thread=${encodeURIComponent(threadId)}`;
 
     const id = await record({
       playerId: recipientId,
@@ -1340,6 +1494,99 @@ export async function notifyThreadTrade(
       await deliverByPush(recipientId, title, body, path, "trade-confirmed", actorId);
   } catch (error) {
     console.error("Could not announce the conversation's trade", error);
+  }
+}
+
+/**
+ * "Did you and Maya trade?", the day after an offer was agreed in chat
+ * and nobody confirmed it (trade-check.ts decides which). The trade only
+ * counts, and the binders only move, once somebody says it happened, and
+ * by the next day both have put the chat away. Asked of both sides, once
+ * per offer each. Never says they did, or that they should have.
+ */
+export async function notifyTradeCheck(entry: {
+  offerId: string;
+  threadId: string;
+  playerId: string;
+  otherId: string;
+  otherName: string;
+}): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+
+  try {
+    const title = `Did you and ${entry.otherName} trade?`;
+    const body = "Confirm it in your chat.";
+    const path = `/local?thread=${encodeURIComponent(entry.threadId)}`;
+
+    const id = await record({
+      playerId: entry.playerId,
+      kind: "trade-confirmed",
+      title,
+      body,
+      url: path,
+      dedupeKey: `trade-check:${entry.offerId}:${entry.playerId}`,
+      actorId: entry.otherId,
+    });
+
+    if (id)
+      await deliverByPush(
+        entry.playerId,
+        title,
+        body,
+        path,
+        "trade-confirmed",
+        entry.otherId,
+      );
+    return id !== null;
+  } catch (error) {
+    console.error("Could not ask about an agreed trade", error);
+    return false;
+  }
+}
+
+/**
+ * Somebody bought you a cosmetic. It used to arrive in silence, seen only
+ * by opening the Shop, which is where a tap goes: the banner there offers
+ * to put it on. Once per gift, by the key a gift is paid for under.
+ */
+export async function notifyGift(
+  fromId: string,
+  toId: string,
+  item: { slug: string; name: string },
+  note: string | null,
+): Promise<void> {
+  if (!isSupabaseConfigured() || fromId === toId) return;
+
+  try {
+    if (await blockedBetween(fromId, toId)) return;
+    const { data: from } = await getSupabaseAdmin()
+      .from("players")
+      .select("display_name")
+      .eq("id", fromId)
+      .maybeSingle();
+
+    const title = giftedLine(from?.display_name ?? "A player", item.name);
+    const said = note?.trim();
+    /* A lock screen is no place for a note a message would be refused for. */
+    const body =
+      said && !isObjectionable(said)
+        ? `They said: “${truncatePreview(said)}”`
+        : "It's yours. Tap to put it on.";
+    const path = "/shop";
+
+    const id = await record({
+      playerId: toId,
+      kind: "gift-received",
+      title,
+      body,
+      url: path,
+      dedupeKey: `gift:${fromId}:${toId}:${item.slug}`,
+      actorId: fromId,
+    });
+
+    if (id) await deliverByPush(toId, title, body, path, "gift-received", fromId);
+  } catch (error) {
+    console.error("Could not announce the gift", error);
   }
 }
 
@@ -1408,24 +1655,19 @@ export async function notifyStorePost(
     const body = truncatePreview(postTitle);
     const path = `/s/${storeId}`;
 
-    const everyone = [...followers];
-    for (let at = 0; at < everyone.length; at += 10) {
-      await Promise.all(
-        everyone.slice(at, at + 10).map(async (playerId) => {
-          const id = await record({
-            playerId,
-            kind: "store-post",
-            title,
-            body,
-            url: path,
-            dedupeKey: `store-post:${postId}:${playerId}`,
-            actorId: null,
-          });
+    await forEachInBatches([...followers], async (playerId) => {
+      const id = await record({
+        playerId,
+        kind: "store-post",
+        title,
+        body,
+        url: path,
+        dedupeKey: `store-post:${postId}:${playerId}`,
+        actorId: null,
+      });
 
-          if (id) await deliverByPush(playerId, title, body, path, "store-post");
-        }),
-      );
-    }
+      if (id) await deliverByPush(playerId, title, body, path, "store-post");
+    });
   } catch (error) {
     console.error("Could not tell the followers about the store post", error);
   }

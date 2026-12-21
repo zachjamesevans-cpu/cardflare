@@ -19,6 +19,7 @@ import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { syncBadge } from "../push";
 import { refreshTick } from "../refresh-tick";
 import { setUnread } from "../unread";
+import { NearFilms, useFilmWindow } from "../near-films";
 import { PlayerAvatar } from "../player-avatar";
 import { Button, Card, Loading, Muted, Tap } from "../ui";
 import { colors, gutter, spacing } from "../theme";
@@ -52,6 +53,8 @@ import { useTabBarInset } from "../glass";
 export function InboxScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const tabInset = useTabBarInset();
+  /* Only the faces near the screen draw their live rings (film-window.ts). */
+  const films = useFilmWindow();
   const [items, setItems] = useState<InboxItem[] | null>(null);
   /*
    * Whether `items` is this visit's answer or last visit's paint. The
@@ -170,6 +173,9 @@ export function InboxScreen() {
 
   return (
     <ScrollView
+      onLayout={(event) => films.sized(event.nativeEvent.layout.height)}
+      onScroll={(event) => films.scrolledTo(event.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={100}
       contentContainerStyle={{
         paddingHorizontal: gutter,
         paddingVertical: spacing(4),
@@ -270,16 +276,21 @@ export function InboxScreen() {
            inbox/notification screen doesn't have rounded blocks around
            each notification. not even lines separating them." Unread is
            the accent dot at the right, no tinted block behind the row. */
-        <View style={{ gap: 0 }}>
-          {collapseRuns(items).map(({ item, count, anyUnread }) => {
+        <View
+          style={{ gap: 0 }}
+          onLayout={(event) => films.listAt(event.nativeEvent.layout.y)}
+        >
+          {collapseRuns(items).map(({ item, count, anyUnread }, index) => {
             const unread = fresh && anyUnread;
             const actor = item.actor ?? null;
             const { lead, rest } = splitTitle(item.title, actor?.displayName);
             const open = destination(item);
 
             return (
-              <View
+              <NearFilms
                 key={item.id}
+                films={films}
+                first={index < 12}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
@@ -391,7 +402,7 @@ export function InboxScreen() {
                     }}
                   />
                 )}
-              </View>
+              </NearFilms>
             );
           })}
         </View>

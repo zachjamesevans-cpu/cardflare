@@ -8,6 +8,8 @@
  * binder from quietly rotting.
  */
 
+import type { TradeBinderState } from "./trade-binders";
+
 /** One trade, as the room renders it for one viewer. */
 export interface TradeRecord {
   id: string;
@@ -32,6 +34,11 @@ export interface TradeRecord {
   /** The Flare and the author, carried so the partner's "yes" can tell the author. */
   flareId: string | null;
   requesterSessionId: string | null;
+  /**
+   * What the trade did to the viewer's binders and is still theirs to
+   * answer: Undo, or which binder a card goes in. Null for a guest.
+   */
+  binder?: TradeBinderState | null;
 }
 
 /**

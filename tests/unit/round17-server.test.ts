@@ -123,8 +123,7 @@ describe("addresses that go somewhere", () => {
     expect(signedInHome("admin")).toBe("/store");
     expect(signedInHome("unaffiliated")).toBe("/store");
     const login = read("src/app/login/page.tsx");
-    expect(login).toContain(
-      "redirect(rawNext ? safeNextPath(rawNext) : signedInHome(viewer.kind));",
-    );
+    /* Asked for somewhere, there; else signedInHome (auth-redirect.test.ts). */
+    expect(login).toContain("redirect(await landingPath(next, async () => viewer));");
   });
 });

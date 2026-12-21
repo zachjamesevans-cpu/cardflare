@@ -27,6 +27,7 @@ import {
   proposeThreadTrade,
   readLocalThread,
   sendLocalMessage,
+  serverMessage,
   THREAD_TRADE_QUANTITY_MAX,
   threadTradeFailureMessage,
   type LocalThreadMessage,
@@ -56,10 +57,11 @@ import { RemoteImage } from "../remote-image";
 import { ReportSheet, type ReportTarget } from "../report-sheet";
 import { SharedPostBubble } from "../shared-post-bubble";
 import { Stepper } from "../stepper";
-import { WE_TRADED } from "../thread-trade-copy";
+import { WE_TRADED, WE_TRADED_HINT } from "../thread-trade-copy";
+import { meetAtLine, type MeetAt } from "../trade-meet-copy";
 import { TradeOfferCard } from "../trade-offer-card";
 import { cardList, offerStatusLine } from "../trade-offer-copy";
-import { offerMessageView } from "../offer-message";
+import { carriesOffer, offerMessageView } from "../offer-message";
 import { OfferMessageCard } from "../offer-message-card";
 import { PlusMenu } from "../plus-menu";
 import { beginChatPick, useChatPick } from "../chat-pick";
@@ -87,11 +89,11 @@ import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
  * holds back, src/active-thread.ts), and on a pull down. "Load older"
  * at the top reads the page before the oldest message shown.
  *
- * "We traded" lives here too, since round 8: a pill under the composer
- * and a row in the "⋯" menu. Either side says it, the other side is asked, and the
- * second tap pays both Embers under the room's rules. The website's
- * ThreadView draws the same three states in the same words: the form,
- * "You said you traded", and "<name> says you traded" with Yes and No.
+ * "We traded" lives here too, since round 8: a row in the "⋯" menu, and
+ * a button on an agreed offer and on an "I have it". One tap by either
+ * side and it is done (founder, 2026-12-03): both binders move, the chat
+ * gets the line, no Embers. The website's ThreadView draws the same in
+ * the same words. A trade said the old way still shows its Yes and No.
  *
  * Messages are drawn the way messageRuns says (src/message-runs.ts,
  * the website's twin): their face once per run, beside its last
@@ -102,6 +104,9 @@ type ThreadKind = "flare" | "want" | "direct";
 
 /** How often an open conversation asks for new messages. */
 const THREAD_POLL_MS = 5000;
+
+/** What was typed and not sent, by conversation, while the app is open. */
+const drafts = new Map<string, string>();
 
 /** Older pages and the newest, joined oldest first, each message once. */
 function joinPages(
@@ -147,8 +152,16 @@ export function ThreadScreen() {
   const [trade, setTrade] = useState<ThreadTrade | null>(null);
   /* The newest two-way trade offer here (2026-12-02). */
   const [offer, setOffer] = useState<TradeOfferView | null>(null);
-  /* Words already in the box when a profile asked to start one. */
-  const [draft, setDraft] = useState(route.params.draft ?? "");
+  /* Where they could meet, for an agreed trade (trade-meet-copy.ts). */
+  const [meetAt, setMeetAt] = useState<MeetAt | null>(null);
+  /* What was typed here and not sent last time, or the words a profile
+     asked to start with. Words nobody touched are not kept as typed. */
+  const starter = route.params.draft ?? "";
+  const [draft, setDraft] = useState(drafts.get(threadId) ?? starter);
+  useEffect(() => {
+    if (tidyMessage(draft) && draft !== starter) drafts.set(threadId, draft);
+    else drafts.delete(threadId);
+  }, [draft, starter, threadId]);
   const [error, setError] = useState<string | null>(null);
 
   /* "We traded": the form, open or not, and what it holds. The card
@@ -354,6 +367,7 @@ export function ThreadScreen() {
     setKind(thread.kind ?? (thread.cardName ? "flare" : "direct"));
     setTrade(thread.trade ?? null);
     setOffer(thread.offers?.[0] ?? null);
+    setMeetAt(thread.meet ?? null);
     setClosed(thread.blocked ?? false);
     /* Instagram's header: their face, their name with the @handle
            under it, all of it opening their profile; the conversation
@@ -448,7 +462,8 @@ export function ThreadScreen() {
         setError("Could not send that.");
         return;
       }
-      setDraft("");
+      /* Only what was sent: more may have been typed while it went. */
+      setDraft((now) => (tidyMessage(now) === body ? "" : now));
       await load();
       list.current?.scrollToEnd({ animated: true });
     } catch (caught) {
@@ -460,7 +475,8 @@ export function ThreadScreen() {
         applied.current = null;
         return;
       }
-      setError("Could not send that.");
+      /* A word the filter does not allow says so; the text stays. */
+      setError(serverMessage(caught) ?? "Could not send that. Try again.");
     }
   };
 
@@ -550,6 +566,19 @@ export function ThreadScreen() {
     await load();
   };
 
+  /* "We traded" on an "I have it": its own cards, from whoever said it. */
+  const confirmHave = async (messageId: string) => {
+    setTradeError(null);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    try {
+      await proposeThreadTrade(threadId, { messageId, quantity: 1 });
+    } catch (caught) {
+      setTradeError(threadTradeFailureMessage(caught));
+      return;
+    }
+    await load();
+  };
+
   /* The other side's answer, on a trade said before one tap was enough. */
   const answerTrade = async (yes: boolean) => {
     if (!trade) return;
@@ -577,11 +606,12 @@ export function ThreadScreen() {
   const otherName = withName ?? "They";
   const tradePending = trade?.status === "pending";
   /* A swap started from an agreed offer: the claim came after the offer
-     was agreed, so the line names the whole swap (2026-12-02). */
+     was agreed, so the line names the whole swap (2026-12-02). The
+     offer says so itself; the times are for a server that does not. */
   const swapStarted = Boolean(
     offer?.status === "agreed" &&
-      trade &&
-      Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt),
+      (offer.traded ??
+        (trade && Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt))),
   );
   const swapLabel =
     swapStarted && offer
@@ -643,11 +673,11 @@ export function ThreadScreen() {
 
   const shown = messages === null ? null : joinPages(older, messages);
   const runs = messageRuns(shown ?? []);
-  /* The trade's state rides on the newest trade offer's card. */
+  /* The trade's state rides on the newest trade offer's card. An "I have
+     it" sent with extras is one too: it has an offer behind it. */
   const statusAt = (shown ?? []).reduce((last, message, at) => {
     const count = message.cards?.length ?? (message.card ? 1 : 0);
-    const kind = offerMessageView(message.body, count, message.giveCount ?? null)?.kind;
-    return kind === "trade-offer" || kind === "changed" ? at : last;
+    return carriesOffer(message.body, count, message.giveCount ?? null) ? at : last;
   }, -1);
   /* Line height of the composer's text, and the box's cap: five lines,
      then it scrolls inside rather than climbing up the screen. */
@@ -816,8 +846,15 @@ export function ThreadScreen() {
                         index === statusAt && offer?.status === "agreed"
                           ? swapStarted
                             ? { done: true }
-                            : { confirm: confirmAgreed }
+                            : { confirm: confirmAgreed, meet: meetAtLine(meetAt) }
                           : null
+                      }
+                      have={
+                        item.haveTrade === "done"
+                          ? { done: true }
+                          : item.haveTrade === "open" && !closed && !blocked
+                            ? { confirm: () => confirmHave(item.id) }
+                            : null
                       }
                       status={
                         index === statusAt && offer && offer.status !== "agreed"
@@ -826,6 +863,7 @@ export function ThreadScreen() {
                                 offer.status,
                                 offer.yourTurn,
                                 offer.them.displayName,
+                                offer.withdrawnBy,
                               ),
                               live:
                                 (offer.status === "open" ||
@@ -898,9 +936,15 @@ export function ThreadScreen() {
           <>
             {/* A two-way trade offer: both sides, whose move, the move. */}
             {offer ? (
-              <TradeOfferCard offer={offer} onChanged={setOffer} />
+              <TradeOfferCard
+                offer={offer}
+                onChanged={(next) => {
+                  setOffer(next);
+                  void load();
+                }}
+              />
             ) : null}
-            {offer?.status === "agreed" && !swapStarted ? (
+            {!tradeOpen && !tradePending && !trade?.binder ? (
               <ErrorLine message={tradeError} />
             ) : null}
             {/* "We traded", one line, only while there is something to
@@ -1045,7 +1089,7 @@ export function ThreadScreen() {
                     label="copies"
                   />
                 </View>
-                <Muted>Next you show them a code to scan. That confirms it and pays you both.</Muted>
+                <Muted>{WE_TRADED_HINT}</Muted>
                 <View
                   style={{
                     flexDirection: "row",

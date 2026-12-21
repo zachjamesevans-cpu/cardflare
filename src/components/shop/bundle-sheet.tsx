@@ -23,6 +23,7 @@ import {
   TRY_IT_ON,
   WEAR_SET,
 } from "@/lib/shop/shop-rules";
+import { safeAction } from "@/lib/safe-action";
 import { BuyButtons } from "./buy-buttons";
 import { CosmeticZoom } from "@/components/players/cosmetic-zoom";
 import { LookPreview, ZoomedLook } from "./look-preview";
@@ -103,7 +104,10 @@ function BundleBody({
   const buy = () =>
     startTransition(async () => {
       setNote(null);
-      const outcome = await buyShopBundleAction(bundle.slug);
+      const outcome = await safeAction(
+        () => buyShopBundleAction(bundle.slug),
+        "failed" as const,
+      );
       if (outcome === "bought" || outcome === "owned") {
         setOwnedNow(true);
         setNote({ tone: "good", text: boughtLine(bundle.name) });
@@ -117,7 +121,7 @@ function BundleBody({
   const wearSet = () =>
     startTransition(async () => {
       setNote(null);
-      const done = await wearBundleAction(bundle.slug);
+      const done = await safeAction(() => wearBundleAction(bundle.slug), false);
       if (!done) setNote({ tone: "bad", text: TRY_AGAIN });
       router.refresh();
     });

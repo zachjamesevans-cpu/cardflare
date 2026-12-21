@@ -60,7 +60,8 @@ describe("the Nearby tab is a trade room", () => {
     /* The original order (the "nearby" experiment, src/lab-flags.ts, reorders it). */
     expect(home).toContain(": [...mine, ...plan.items]");
     expect(home).toContain("<NearbyHeader");
-    expect(home).toContain("void setLocalRadius(miles)");
+    expect(home).toContain("onRadius={(miles) => void changeMiles(miles)}");
+    expect(home).toContain("await setLocalRadius(miles);");
     /* Posts near you are drawn by the same branch as Following's, so
        compact or classic carries over. */
     expect(home.match(/view === "compact" \?/g)).toHaveLength(1);

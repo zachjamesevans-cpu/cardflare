@@ -69,6 +69,9 @@ import { VerifiedMark } from "../verified-mark";
  * against answers landing out of order, because shop wifi is slow
  * enough that the third keystroke can beat the first.
  *
+ * When the asking itself failed (no signal), the screen says that, with
+ * Try again: "Nothing matched that." was an answer nobody had given.
+ *
  * When nothing matched, the screen says so and says what to try
  * (src/empty-copy.ts, the website's words): on a kind's tab with other
  * kinds matched it names them, with one button back to Top. Pulling
@@ -87,6 +90,8 @@ interface Results {
   cards: CardHit[];
   players: FoundPlayer[];
   stores: FoundStore[];
+  /** The kinds that could not be asked: not the same as none matching. */
+  failed: TopSection[];
   /** Searches still out. The "nothing matched" lines wait for zero. */
   pending: number;
   /** Which search these answers belong to. */
@@ -97,6 +102,7 @@ const NOTHING_YET: Omit<Results, "text" | "request"> = {
   cards: [],
   players: [],
   stores: [],
+  failed: [],
   pending: 3,
 };
 
@@ -164,8 +170,9 @@ export function SearchScreen() {
 
   /*
    * One search, asked now: the three asks go out at once. Each section
-   * lands as its answer does, ranked as it lands; a failed one is an
-   * empty one. The "nothing" lines wait until all three are in, so a
+   * lands as its answer does, ranked as it lands; a failed one is empty
+   * and marked failed, or, asked again for the same words, keeps the rows
+   * it had. The "nothing" lines wait until all three are in, so a
    * fast empty answer never says nothing while a slow full one is
    * still coming. Until a section's new answer lands, the last
    * search's rows stay up: typing one more letter never blanks the
@@ -173,12 +180,14 @@ export function SearchScreen() {
    * is what a pulled refresh waits for.
    */
   const ask = (trimmed: string, onlyPlayers: boolean, request: number) => {
+    /* The rows on screen answer these same words: a refresh, or Try again. */
+    const again = found !== null && found.pending === 0 && found.text === trimmed;
     const settle = <K extends "cards" | "players" | "stores">(
       key: K,
       rows: Promise<Results[K]>,
     ) =>
       rows
-        .catch(() => [] as Results[K])
+        .catch(() => null)
         .then((value) => {
           if (latest.current !== request) return;
           setFound((current) => {
@@ -197,7 +206,12 @@ export function SearchScreen() {
                     text: trimmed,
                     request,
                   };
-            return { ...base, [key]: value, pending: base.pending - 1 };
+            return {
+              ...base,
+              [key]: value ?? (again ? base[key] : []),
+              failed: value === null ? [...base.failed, key] : base.failed,
+              pending: base.pending - 1,
+            };
           });
         });
     return Promise.all([
@@ -283,10 +297,14 @@ export function SearchScreen() {
     found.text === readQuery(query).text &&
     sections.every(({ kind }) => found[kind].length === 0);
 
+  /* Nothing to show, and one of the kinds here could not be asked. */
+  const unasked =
+    nothing && found !== null && sections.some(({ kind }) => found.failed.includes(kind));
+
   /* What to say when nothing matched: the line, what to try, and the
      way back to Top when another kind has rows (src/empty-copy.ts). */
   const empty =
-    nothing && found
+    nothing && !unasked && found
       ? searchEmpty(shown, {
           players: found.players.length,
           cards: found.cards.length,
@@ -549,6 +567,28 @@ export function SearchScreen() {
               </Pressable>
             );
           })}
+        </View>
+      ) : null}
+
+      {/* It could not be asked: said, never "nothing matched". */}
+      {unasked ? (
+        <View style={{ gap: spacing(1) }}>
+          <Body>Could not search.</Body>
+          <Muted>Check your connection and try again.</Muted>
+          <Tap
+            onPress={() => void refresh()}
+            disabled={refreshing}
+            accessibilityLabel="Try again"
+            style={{
+              alignSelf: "flex-start",
+              minHeight: 44,
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
+              {refreshing ? "Searching…" : "Try again"}
+            </Text>
+          </Tap>
         </View>
       ) : null}
 

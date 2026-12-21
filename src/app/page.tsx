@@ -5,7 +5,15 @@ import { Hero } from "@/components/marketing/hero";
 import { HowItWorks } from "@/components/marketing/how-it-works";
 import { Pricing } from "@/components/marketing/pricing";
 import { UltraBand } from "@/components/marketing/ultra-band";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE, siteUrl } from "@/lib/site";
+
+export const metadata = pageMeta(
+  "/",
+  `${SITE.name} | ${SITE.title}`,
+  SITE.description,
+  { whole: true },
+);
 
 /**
  * Organization + WebSite structured data. Kept minimal and truthful: no

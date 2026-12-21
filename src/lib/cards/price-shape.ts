@@ -236,7 +236,12 @@ export interface PricePoint {
 
 export type PriceHistory =
   /** Near-mint daily prices by Scrydex variant name, oldest first. */
-  | { state: "ok"; series: Record<string, PricePoint[]> }
+  | {
+      state: "ok";
+      series: Record<string, PricePoint[]>;
+      /** Only the last hundred days are here: 6M asks for the rest. */
+      partial?: boolean;
+    }
   | { state: "none" }
   | { state: "unavailable" };
 
@@ -246,6 +251,11 @@ export type PriceHistory =
  * a near-mint raw price is a gap, not a zero.
  */
 export function shapeHistory(pages: readonly unknown[]): PriceHistory {
+  return shapeSeries(historyDays(pages));
+}
+
+/** The pages' days by variant, single days and all: what is stored. */
+export function historyDays(pages: readonly unknown[]): Record<string, PricePoint[]> {
   const byVariant = new Map<string, Map<string, number>>();
   for (const page of pages) {
     const days = record(page)?.data;
@@ -270,12 +280,20 @@ export function shapeHistory(pages: readonly unknown[]): PriceHistory {
   }
   const series: Record<string, PricePoint[]> = {};
   for (const [variant, days] of byVariant) {
-    /* One day is a dot, not a line: worth no chart. */
-    if (days.size < 2) continue;
     series[variant] = [...days]
       .map(([date, market]) => ({ date, market }))
       .sort((a, b) => a.date.localeCompare(b.date));
   }
+  return series;
+}
+
+/** Stored days as a chart. One day is a dot, not a line: worth no chart. */
+export function shapeSeries(
+  days: Readonly<Record<string, PricePoint[]>>,
+): PriceHistory {
+  const series = Object.fromEntries(
+    Object.entries(days).filter(([, points]) => points.length >= 2),
+  );
   return Object.keys(series).length > 0 ? { state: "ok", series } : { state: "none" };
 }
 

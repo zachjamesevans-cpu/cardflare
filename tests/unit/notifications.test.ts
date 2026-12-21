@@ -255,6 +255,8 @@ describe("notifyBoardOpen", () => {
     queue("player_locals", { data: [{ player_id: "p9" }], error: null });
     queue("event_participants", { data: [], error: null });
     queue("player_wants", { count: 5, data: null, error: null });
+    /* Who has been told already is read first, then the new row lands. */
+    queue("notifications", { data: [], error: null });
     queue("notifications", { data: { id: "n1" }, error: null });
     queue("player_devices", { data: [], error: null });
 
@@ -294,6 +296,8 @@ describe("notifyBoardOpen", () => {
     queue("player_locals", { data: [{ player_id: "p9" }], error: null });
     queue("event_participants", { data: [], error: null });
     queue("player_wants", { count: 0, data: null, error: null });
+    /* Who has been told already is read first, then the new row lands. */
+    queue("notifications", { data: [], error: null });
     queue("notifications", { data: { id: "n1" }, error: null });
     queue("player_devices", { data: [], error: null });
 
@@ -301,6 +305,48 @@ describe("notifyBoardOpen", () => {
 
     const inserted = calls.notifications.insert?.[0]?.[0] as Record<string, unknown>;
     expect(String(inserted.body)).toContain("Post what you are looking for");
+  });
+
+  it("does no work for a saver an earlier run already told", async () => {
+    queue("events", EVENT);
+    queue("stores", { data: { name: "Mox Valley Games" }, error: null });
+    queue("player_locals", { data: [{ player_id: "p9" }], error: null });
+    queue("event_participants", { data: [], error: null });
+    queue("notifications", {
+      data: [{ dedupe_key: "board-open:e1:p9" }],
+      error: null,
+    });
+
+    await notifyBoardOpen("e1");
+
+    expect(calls.notifications?.insert).toBeUndefined();
+    expect(calls.player_wants).toBeUndefined();
+  });
+
+  it("says when a board opens that has not yet, in the store's day", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-14T17:00:00Z"));
+    queue("events", {
+      ...EVENT,
+      data: { ...EVENT.data, starts_at: "2026-08-15T14:00:00Z" },
+    });
+    queue("stores", {
+      data: { name: "Mox Valley Games", timezone: "America/New_York" },
+      error: null,
+    });
+    queue("player_locals", { data: [{ player_id: "p9" }], error: null });
+    queue("event_participants", { data: [], error: null });
+    queue("notifications", { data: [], error: null });
+    queue("notifications", { data: { id: "n1" }, error: null });
+    queue("player_devices", { data: [], error: null });
+
+    await notifyBoardOpen("e1", Date.parse("2026-08-15T04:00:00Z"));
+
+    const inserted = calls.notifications.insert?.[0]?.[0] as Record<string, unknown>;
+    expect(inserted.title).toBe(
+      "The board opens tomorrow: Friday Night One Piece at Mox Valley Games",
+    );
+    expect(String(inserted.body)).toContain("coming Saturday");
+    vi.restoreAllMocks();
   });
 
   it("does nothing for an event with no join code", async () => {

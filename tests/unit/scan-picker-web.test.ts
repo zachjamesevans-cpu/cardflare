@@ -36,7 +36,6 @@ vi.mock("@/lib/cards/page-job-actions", () => ({
   placeQueueAction: vi.fn(),
   discardQueueAction: vi.fn(),
 }));
-vi.mock("@/lib/cards/actions", () => ({ searchCardsAction: vi.fn() }));
 
 const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");

@@ -16,6 +16,7 @@ const resetPasswordForEmail = vi.fn();
 const updateUser = vi.fn();
 const signInWithOAuth = vi.fn();
 const getUser = vi.fn();
+const getViewer = vi.fn();
 const claimPendingInvite = vi.fn();
 const redirect = vi.fn((path: string) => {
   // Next's redirect throws to unwind; mirroring that keeps the actions honest.
@@ -73,6 +74,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/auth/session", () => ({
   claimPendingInvite: (...a: unknown[]) => claimPendingInvite(...a),
+  getViewer: () => getViewer(),
 }));
 
 let clientIp = "203.0.113.7";
@@ -141,6 +143,7 @@ beforeEach(() => {
   updateUser.mockResolvedValue({ error: null });
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   claimPendingInvite.mockResolvedValue(undefined);
+  getViewer.mockReset().mockResolvedValue({ kind: "store" });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -153,6 +156,13 @@ describe("signInWithPassword", () => {
       password: "correct horse battery",
     });
     expect(to).toBe("/store");
+  });
+
+  it("lands a player on their Feed when nothing else was asked for", async () => {
+    getViewer.mockResolvedValue({ kind: "player", organizerStoreIds: [] });
+    const to = await redirectsTo(() => action(PASSWORD_SIGN_IN_IDLE, credentials()));
+
+    expect(to).toBe("/feed");
   });
 
   it("honours a safe next path", async () => {

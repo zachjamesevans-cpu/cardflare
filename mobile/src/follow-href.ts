@@ -100,6 +100,10 @@ export async function followHref(
     return;
   }
   /* The notices are a screen behind the Feed's bell, not a tab. */
+  if (href === "/shop") {
+    navigation.navigate("Shop");
+    return;
+  }
   if (href === "/inbox") {
     navigation.navigate("Inbox");
     return;

@@ -17,6 +17,7 @@ import {
   type CreateEventState,
   type CreateEventValues,
 } from "@/lib/events/schema";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * The form's own view of the action: the action reports `idle` on
@@ -43,7 +44,21 @@ export function EditEventForm({
 }) {
   const [state, formAction] = useActionState<EditState, FormData>(
     async (_previous, formData) => {
-      const next = await updateEventAction(CREATE_EVENT_IDLE, formData);
+      const typed = (name: string) => String(formData.get(name) ?? "");
+      const next = await safeAction(
+        () => updateEventAction(CREATE_EVENT_IDLE, formData),
+        {
+          status: "error" as const,
+          message: DROPPED_LINE,
+          fieldErrors: {},
+          values: {
+            ...values,
+            name: typed("name"),
+            startsAt: typed("startsAt"),
+            endsAt: typed("endsAt"),
+          },
+        },
+      );
       return next.status === "idle" ? { status: "saved" } : next;
     },
     CREATE_EVENT_IDLE,

@@ -112,8 +112,8 @@ export async function searchPlayersByName(
 
   const failed = results.find((result) => result.error);
   if (failed?.error) {
-    console.error("Could not search players", failed.error);
-    return [];
+    /* Thrown, not []: "nothing matched" is only said when it is true. */
+    throw new Error(`Could not search players: ${failed.error.message}`);
   }
 
   const needle = trimmed.replace(/^@/, "");

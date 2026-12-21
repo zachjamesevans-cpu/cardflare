@@ -226,7 +226,7 @@ describe("the chrome of a tab-bar page", () => {
     /* The name is ProfileHeader's alone: no console title above it. */
     const profile = read("src/app/p/[playerId]/page.tsx");
     expect(profile).not.toContain("What this player has traded for");
-    expect(profile).toContain("description: `${name} on cardflare`");
+    expect(profile).toContain("previewTitle: `${name} on cardflare`");
   });
 
   it("sends a hunt page's logo to the Feed too", () => {

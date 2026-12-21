@@ -86,8 +86,12 @@ export const config = {
    * would be a real cost for nobody's benefit.
    *
    * A refresh token stays valid across a visit to an unmatched page, so
-   * nothing is lost by skipping them: the next visit to a matched route
-   * renews as normal.
+   * nobody is signed out by skipping them: the next visit to a matched route
+   * renews as normal. The Feed and the other pages that ask who is reading
+   * are skipped too (checked 2026-12-21): a render there renews an hour-old
+   * token and cannot save it, but the auth server hands the same new one
+   * back to the old one's holder, so the cost is a repeated renewal and not
+   * a sign-out. Matching them would put a second auth call on every visit.
    */
   matcher: [
     "/store/:path*",

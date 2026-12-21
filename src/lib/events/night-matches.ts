@@ -29,6 +29,7 @@ import { sessionsForPlayers } from "@/lib/players/accounts";
 import { roomIdentitiesFor } from "@/lib/players/profile";
 import { blockState, blockedSet } from "@/lib/players/safety";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { everyRow, everyRowIn } from "@/lib/supabase/every-row";
 import { instantToLocal } from "@/lib/time/zone";
 
 /**
@@ -92,26 +93,59 @@ export async function afterGoing(eventId: string, playerId: string): Promise<voi
     const playerBySession = await sessionsForPlayers(everyone);
     const sessionIds = [...playerBySession.keys()];
 
-    const [haves, wants] = await Promise.all([
-      sessionIds.length > 0
-        ? admin
-            .from("player_cards")
-            .select("player_session_id, card_id, printing_id")
-            .in("player_session_id", sessionIds)
-            .eq("local_trade", true)
-        : Promise.resolve({ data: [], error: null }),
+    const wants = await everyRow(() =>
       admin
         .from("player_wants")
         .select("player_id, card_id, printing_id")
         .in("player_id", everyone),
+    );
+    if (wants.error) {
+      console.error("Could not read the night's lists", wants.error);
+      return;
+    }
+
+    /* The goer's Have list whole; the roster's narrowed to what the goer
+       wants. Twenty lists of thousands of cards would be eighty pages to
+       find the handful that match. */
+    const goerSessions = sessionIds.filter(
+      (id) => playerBySession.get(id) === playerId,
+    );
+    const otherSessions = sessionIds.filter(
+      (id) => playerBySession.get(id) !== playerId,
+    );
+    const goerWantIds = [
+      ...new Set(
+        wants.data.flatMap((row) => (row.player_id === playerId ? [row.card_id] : [])),
+      ),
+    ];
+    const haveRowsOf = (sessions: string[]) =>
+      admin
+        .from("player_cards")
+        .select("player_session_id, card_id, printing_id")
+        .in("player_session_id", sessions)
+        .eq("local_trade", true);
+    const [goerHaves, otherHaves] = await Promise.all([
+      goerSessions.length > 0
+        ? everyRow(() => haveRowsOf(goerSessions))
+        : { data: [], error: null },
+      otherSessions.length > 0
+        ? everyRowIn(
+            goerWantIds,
+            (cards) => haveRowsOf(otherSessions).in("card_id", cards),
+            CARD_CHUNK,
+          )
+        : { data: [], error: null },
     ]);
-    if (haves.error || wants.error) {
-      console.error("Could not read the night's lists", haves.error ?? wants.error);
+    if (goerHaves.error || otherHaves.error) {
+      console.error(
+        "Could not read the night's lists",
+        goerHaves.error ?? otherHaves.error,
+      );
       return;
     }
 
     const havesByPlayer = new Map<string, Held[]>();
-    for (const row of haves.data ?? []) {
+    for (const row of [...goerHaves.data, ...otherHaves.data]) {
       const owner = playerBySession.get(row.player_session_id);
       if (!owner) continue;
       const list = havesByPlayer.get(owner) ?? [];
@@ -119,7 +153,7 @@ export async function afterGoing(eventId: string, playerId: string): Promise<voi
       havesByPlayer.set(owner, list);
     }
     const wantsByPlayer = new Map<string, Held[]>();
-    for (const row of wants.data ?? []) {
+    for (const row of wants.data) {
       const list = wantsByPlayer.get(row.player_id) ?? [];
       list.push({ cardId: row.card_id, printingId: row.printing_id });
       wantsByPlayer.set(row.player_id, list);
@@ -570,10 +604,16 @@ interface NightLists {
   nameOf: Map<string, string>;
 }
 
-/** Sessions per query: 60 sessions of at most 200 cards each, narrowed by card. */
+/** Sessions per query, narrowed by card. */
 const SESSION_CHUNK = 60;
 /** Card ids per query, so the URL stays inside the envelope the board already uses. */
 const CARD_CHUNK = 120;
+/**
+ * Past this many of the viewer's cards, naming them costs more requests
+ * than reading the roster's wants whole: a want list stops at a hundred
+ * cards, and a Have list can run to thousands.
+ */
+const NARROW_BY_CARD_MAX = CARD_CHUNK * 3;
 
 /**
  * Everyone's lists at a batch of nights, in a fixed number of queries
@@ -654,19 +694,28 @@ async function readLists(
   const viewerSessions = sessionsOf.get(viewerId) ?? [];
 
   const [viewerWants, viewerHaves, flares] = await Promise.all([
-    admin.from("player_wants").select("card_id, printing_id").eq("player_id", viewerId),
+    everyRow(() =>
+      admin
+        .from("player_wants")
+        .select("card_id, printing_id")
+        .eq("player_id", viewerId),
+    ),
     viewerSessions.length > 0
-      ? admin
-          .from("player_cards")
-          .select("card_id, printing_id")
-          .in("player_session_id", viewerSessions)
-          .eq("local_trade", true)
-      : Promise.resolve({ data: [], error: null }),
-    admin
-      .from("flares")
-      .select("event_id, player_session_id, card_id, printing_id, intent")
-      .in("event_id", eventIds)
-      .eq("status", "open"),
+      ? everyRow(() =>
+          admin
+            .from("player_cards")
+            .select("card_id, printing_id")
+            .in("player_session_id", viewerSessions)
+            .eq("local_trade", true),
+        )
+      : { data: [], error: null },
+    everyRow(() =>
+      admin
+        .from("flares")
+        .select("event_id, player_session_id, card_id, printing_id, intent")
+        .in("event_id", eventIds)
+        .eq("status", "open"),
+    ),
   ]);
   for (const read of [viewerWants, viewerHaves, flares]) {
     if (read.error) console.error("Could not read a night's lists", read.error);
@@ -678,7 +727,7 @@ async function readLists(
   type Printings = Map<string, Set<string | null>>;
   const flareWantPrintingsAt = new Map<string, Map<string, Printings>>();
   const flareHavePrintingsAt = new Map<string, Map<string, Printings>>();
-  for (const row of flares.data ?? []) {
+  for (const row of flares.data) {
     if (!row.event_id || !row.player_session_id) continue;
     const playerId = playerBySession.get(row.player_session_id);
     if (!playerId) continue;
@@ -698,14 +747,14 @@ async function readLists(
     printingBucket.set(row.event_id, printingsByPlayer);
   }
 
-  const savedWants = new Set((viewerWants.data ?? []).map((row) => row.card_id));
-  const binderHaves = new Set((viewerHaves.data ?? []).map((row) => row.card_id));
+  const savedWants = new Set(viewerWants.data.map((row) => row.card_id));
+  const binderHaves = new Set(viewerHaves.data.map((row) => row.card_id));
   const viewerWantPrintings: Printings = new Map();
-  for (const row of viewerWants.data ?? []) {
+  for (const row of viewerWants.data) {
     notePrinting(viewerWantPrintings, row.card_id, row.printing_id ?? null);
   }
   const viewerHavePrintings: Printings = new Map();
-  for (const row of viewerHaves.data ?? []) {
+  for (const row of viewerHaves.data) {
     notePrinting(viewerHavePrintings, row.card_id, row.printing_id ?? null);
   }
 
@@ -744,27 +793,32 @@ async function readLists(
     otherSessions.length > 0 && viewerWantsAll.size > 0
       ? chunk(otherSessions, SESSION_CHUNK).flatMap((sessions) =>
           chunk([...viewerWantsAll], CARD_CHUNK).map((cards) =>
-            admin
-              .from("player_cards")
-              .select("player_session_id, card_id, printing_id")
-              .in("player_session_id", sessions)
-              .in("card_id", cards)
-              .eq("local_trade", true),
+            everyRow(() =>
+              admin
+                .from("player_cards")
+                .select("player_session_id, card_id, printing_id")
+                .in("player_session_id", sessions)
+                .in("card_id", cards)
+                .eq("local_trade", true),
+            ),
           ),
         )
       : [];
+  const wantsOf = (players: string[]) =>
+    admin
+      .from("player_wants")
+      .select("player_id, card_id, printing_id")
+      .in("player_id", players);
   const wantReads =
-    others.length > 0 && viewerHavesAll.size > 0
-      ? chunk(others, SESSION_CHUNK).flatMap((players) =>
-          chunk([...viewerHavesAll], CARD_CHUNK).map((cards) =>
-            admin
-              .from("player_wants")
-              .select("player_id, card_id, printing_id")
-              .in("player_id", players)
-              .in("card_id", cards),
-          ),
-        )
-      : [];
+    others.length === 0 || viewerHavesAll.size === 0
+      ? []
+      : chunk(others, SESSION_CHUNK).flatMap((players) =>
+          viewerHavesAll.size > NARROW_BY_CARD_MAX
+            ? [everyRow(() => wantsOf(players))]
+            : chunk([...viewerHavesAll], CARD_CHUNK).map((cards) =>
+                everyRow(() => wantsOf(players).in("card_id", cards)),
+              ),
+        );
   const [haveRows, wantRows] = await Promise.all([
     Promise.all(haveReads),
     Promise.all(wantReads),
@@ -774,7 +828,7 @@ async function readLists(
   const havePrintingsOf = new Map<string, Printings>();
   for (const read of haveRows) {
     if (read.error) console.error("Could not read the roster's Have lists", read.error);
-    for (const row of read.data ?? []) {
+    for (const row of read.data) {
       const playerId = playerBySession.get(row.player_session_id);
       if (!playerId) continue;
       const cards = binderHavesOf.get(playerId) ?? new Set<string>();
@@ -789,7 +843,9 @@ async function readLists(
   const wantPrintingsOf = new Map<string, Printings>();
   for (const read of wantRows) {
     if (read.error) console.error("Could not read the roster's wants", read.error);
-    for (const row of read.data ?? []) {
+    for (const row of read.data) {
+      /* Read whole when the viewer's cards were too many to name. */
+      if (!viewerHavesAll.has(row.card_id)) continue;
       const cards = savedWantsOf.get(row.player_id) ?? new Set<string>();
       cards.add(row.card_id);
       savedWantsOf.set(row.player_id, cards);
@@ -898,8 +954,15 @@ async function matchCards(cardIds: string[]): Promise<Map<string, NamedCard>> {
 
   const admin = getSupabaseAdmin();
   const [cardRows, printingRows] = await Promise.all([
-    admin.from("cards").select("id, exact_name, canonical_card_number").in("id", ids),
-    admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", ids),
+    everyRowIn(ids, (slice) =>
+      admin
+        .from("cards")
+        .select("id, exact_name, canonical_card_number")
+        .in("id", slice),
+    ),
+    everyRowIn(ids, (slice) =>
+      admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", slice),
+    ),
   ]);
   if (cardRows.error || printingRows.error) {
     console.error(
@@ -1216,15 +1279,15 @@ export interface NightPlayerView {
   tradeCards: number;
 }
 
-/** Sessions per Have-list count query: ten full binders stay under the row ceiling. */
+/** Sessions per Have-list count query. */
 const HAVE_COUNT_CHUNK = 5;
 
 /**
  * How many cards each account has up for trade, for a batch. The Have
  * list again, and only the Have list, so a private binder's size is
- * not even hinted at. Read as narrow rows in small runs of sessions,
- * because PostgREST stops a page at a thousand rows and a count that
- * stopped early would be a lie.
+ * not even hinted at. Read as narrow rows in small runs of sessions, every
+ * page of each, because PostgREST stops a page at a thousand rows and a
+ * count that stopped early would be a lie.
  */
 export async function tradeCardCounts(
   playerIds: string[],
@@ -1240,11 +1303,13 @@ export async function tradeCardCounts(
     const admin = getSupabaseAdmin();
     const reads = await Promise.all(
       chunk(sessionIds, HAVE_COUNT_CHUNK).map((sessions) =>
-        admin
-          .from("player_cards")
-          .select("player_session_id")
-          .in("player_session_id", sessions)
-          .eq("local_trade", true),
+        everyRow(() =>
+          admin
+            .from("player_cards")
+            .select("player_session_id")
+            .in("player_session_id", sessions)
+            .eq("local_trade", true),
+        ),
       ),
     );
     for (const read of reads) {

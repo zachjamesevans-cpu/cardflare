@@ -226,12 +226,15 @@ async function sendPage(
   batchId: string,
   page: ShotPage,
 ): Promise<{ status: PageStatus; failure: string | null; left?: number | null }> {
-  const source = page.source;
-  const photo = source ? await pageJpeg(source, PAGE_LONG_EDGE, PAGE_QUALITY) : null;
-  if (!source || !photo) {
-    return { status: "refused", failure: SCAN_REFUSALS["too-big"] };
-  }
+  /* All of it inside the try: a photo the phone could not re-encode used
+     to throw past it, and the queue waited on that page for ever, with
+     Done waiting on the queue. */
   try {
+    const source = page.source;
+    const photo = source ? await pageJpeg(source, PAGE_LONG_EDGE, PAGE_QUALITY) : null;
+    if (!source || !photo) {
+      return { status: "refused", failure: SCAN_REFUSALS["too-big"] };
+    }
     const result = await sendScanPage({
       binderId,
       batchId,

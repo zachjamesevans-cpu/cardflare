@@ -25,8 +25,8 @@ import { setupLinkEmail } from "@/lib/email/setup-link";
 import { generateSetupLink } from "./invite-link";
 import { ensureAuthUser } from "./provision";
 import { isProviderEnabled } from "./providers";
-import { claimPendingInvite } from "./session";
-import { safeNextPath } from "./redirect";
+import { claimPendingInvite, getViewer } from "./session";
+import { askedPath, landingPath, withNext } from "./redirect";
 import {
   fieldErrorsFrom,
   newPasswordSchema,
@@ -71,7 +71,7 @@ const GENERIC_ERROR = "Something went wrong on our end. Please try again in a mo
 /**
  * Only the email is validated here.
  *
- * `next` is deliberately absent: `safeNextPath` is its validator, it already
+ * `next` is deliberately absent: `askedPath` is its validator, it already
  * accepts null and undefined, and putting it in this schema made a missing
  * hidden field fail the whole parse.
  */
@@ -129,7 +129,9 @@ export async function requestSignInLink(
     };
   }
 
-  const nextPath = safeNextPath(text(formData, "next"));
+  /* Left off when there is nowhere in particular, so /auth/callback can send
+     them to their own home once it knows who they are. */
+  const nextPath = askedPath(text(formData, "next"));
 
   /*
    * Provision on demand for an address with an invitation still open.
@@ -147,7 +149,7 @@ export async function requestSignInLink(
     options: {
       // Accounts are created by the admin console, never by signing in.
       shouldCreateUser: false,
-      emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+      emailRedirectTo: withNext(`${siteUrl()}/auth/callback`, nextPath),
     },
   });
 
@@ -304,7 +306,7 @@ export async function signUpWithPassword(
 
   if (error) {
     // The account exists; the sign-in page will take it from here.
-    redirect("/login");
+    redirect(withNext("/login", askedPath(text(formData, "next"))));
   }
 
   /*
@@ -315,8 +317,8 @@ export async function signUpWithPassword(
    * name and handle were the setup, and they were answered at the
    * door — see `signupSchema`.
    */
-  const next = text(formData, "next");
-  if (next) redirect(safeNextPath(next));
+  const next = askedPath(text(formData, "next"));
+  if (next) redirect(next);
   redirect("/welcome/picture");
 }
 
@@ -388,7 +390,7 @@ export async function signInWithPassword(
   // way they came in. Awaited so the destination page sees the membership.
   await claimPendingInvite(data.user);
 
-  redirect(safeNextPath(text(formData, "next")));
+  redirect(await landingPath(text(formData, "next"), getViewer));
 }
 
 /**
@@ -574,29 +576,29 @@ export async function updatePassword(
  */
 export async function signInWithProvider(formData: FormData): Promise<void> {
   const provider = text(formData, "provider");
-  const nextPath = safeNextPath(text(formData, "next"));
+  const nextPath = askedPath(text(formData, "next"));
 
   if (!isProviderEnabled(provider)) {
     console.error(`Rejected a sign-in with an unconfigured provider: ${provider}`);
-    redirect("/login?error=provider-unavailable");
+    redirect(withNext("/login?error=provider-unavailable", nextPath));
   }
 
   if (!isSupabaseConfigured()) {
     console.error("Social sign-in rejected: Supabase is not configured.");
-    redirect("/login?error=unavailable");
+    redirect(withNext("/login?error=unavailable", nextPath));
   }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
     options: {
-      redirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+      redirectTo: withNext(`${siteUrl()}/auth/callback`, nextPath),
     },
   });
 
   if (error || !data.url) {
     console.error("Could not start the social sign-in", error?.message);
-    redirect("/login?error=provider-failed");
+    redirect(withNext("/login?error=provider-failed", nextPath));
   }
 
   redirect(data.url);

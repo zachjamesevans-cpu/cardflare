@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   Clock,
   Flame,
-  HelpCircle,
   Lock,
   PenLine,
   Trash2,
@@ -23,6 +22,7 @@ import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { formatLocalDate, LocalDate, useMounted } from "@/components/ui/local-date";
 import { DotsMenu } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { deleteLoggedTradeAction } from "@/lib/trades/logged-actions";
 import type { FlareHistoryEntry } from "@/lib/flares/history";
 import type { TradeHistoryEntry, TradeHistoryTotals } from "@/lib/trades/history";
@@ -68,9 +68,7 @@ function statusLine(
     case "late":
       return { icon: Clock, text: "Not confirmed in time" };
     case "disputed":
-      return { icon: Undo2, text: "Reversed. Its Embers were taken back." };
-    case "unnamed":
-      return { icon: HelpCircle, text: "Nobody named, so it earned nothing" };
+      return { icon: Undo2, text: "Reversed" };
     case "logged":
       return { icon: PenLine, text: "Logged by you" };
     default:
@@ -100,7 +98,10 @@ export function TradeHistoryRow({
     if (pending) return;
     setError(null);
     start(async () => {
-      const result = await deleteLoggedTradeAction(trade.id);
+      const result = await safeAction(() => deleteLoggedTradeAction(trade.id), {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (!result.ok) {
         setError(result.message);
         setConfirming(false);
@@ -480,8 +481,8 @@ export function TradeHistoryWall({ count }: { count: number }) {
               : `Your ${count} trades are saved`}
         </p>
         <p className="text-sm text-text-secondary">
-          See every card you got and gave, who it was with, and the Embers it earned,
-          with cardflare <ProMark />.
+          See every card you got and gave, and who you traded with, with cardflare{" "}
+          <ProMark />.
         </p>
         <Link href="/pro" className={buttonStyles("primary", "sm")}>
           Get cardflare Pro

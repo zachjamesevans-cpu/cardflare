@@ -4,6 +4,8 @@ import { awardTradeEmbers, reverseTradeEmbers } from "@/lib/players/embers";
 import { recordTradeFound, reverseTradeFound } from "@/lib/players/hunts";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import type { TradeRecord } from "./schema";
+import { settleTradeBinders, tradeBinderState } from "./trade-binders";
+import { undoClosures } from "./trade-closures";
 
 /**
  * Writes and reads for trades, service-role behind a proved session or an
@@ -159,6 +161,15 @@ export async function confirmTrade(
   }
 
   /*
+   * The binders move, as they do for a trade said in a chat. The founder:
+   * "once i log and complete a trade with someone, that card gets removed
+   * from my binder right?" The trade remembers that it moved them, so
+   * this runs on every pass and moves cards on one: a first try that died
+   * before here is finished by the retry, and a guest's side is skipped.
+   */
+  if (tradeId) await settleTradeBinders(tradeId);
+
+  /*
    * Closed only while still open, so of two confirms racing each other
    * exactly one closes the Flare, and only that one counts the copies
    * and settles the trade. The other reads as done.
@@ -205,7 +216,7 @@ export async function confirmTrade(
 
 /**
  * The partner's tap: "yes, we traded". The second hand on the trade,
- * and the moment it pays both sides. Scoped to the holder's own
+ * and the moment it settles. Scoped to the holder's own
  * session so nobody can acknowledge a trade for somebody else.
  */
 export async function acknowledgeTrade(
@@ -237,6 +248,7 @@ export async function acknowledgeTrade(
   if (!data) return { ok: false, reason: "not-found" };
 
   await awardTradeEmbers(tradeId, "acknowledged");
+  await settleTradeBinders(tradeId);
   return {
     ok: true,
     flareId: data.flare_id,
@@ -245,8 +257,9 @@ export async function acknowledgeTrade(
 }
 
 /**
- * Trades whose window closed with no answer from the partner: the
- * author is paid alone, at the unconfirmed rate. Run by the cron.
+ * Trades whose window closed with no answer from the partner: marked
+ * settled with nothing paid, so the sweep never revisits them. Run by
+ * the cron.
  */
 export async function payLateTrades(windowHours: number): Promise<number> {
   if (!isSupabaseConfigured()) return 0;
@@ -286,6 +299,7 @@ export async function disputeTrade(
   /* Only the copies this trade itself counted come off, if it counted
      any: a claim declined before its Flare closed never did. */
   await reverseTradeFound(tradeId);
+  await undoClosures(tradeId, null);
   return reverseTradeEmbers(tradeId, note, disputedBy);
 }
 
@@ -321,6 +335,15 @@ export async function listMyTrades(
   const rows = data ?? [];
   if (rows.length === 0) return [];
 
+  /* The account behind this room name, if there is one: a guest has no
+     binders to say anything about. */
+  const { data: session } = await admin
+    .from("player_sessions")
+    .select("player_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+  const playerId = session?.player_id ?? null;
+
   const cardIds = [...new Set(rows.map((row) => row.card_id))];
   const partnerIds = [
     ...new Set(
@@ -334,7 +357,7 @@ export async function listMyTrades(
     ),
   ];
 
-  const [cards, partners] = await Promise.all([
+  const [cards, partners, binders] = await Promise.all([
     admin
       .from("cards")
       .select("id, exact_name, canonical_card_number")
@@ -342,6 +365,13 @@ export async function listMyTrades(
     partnerIds.length > 0
       ? admin.from("player_sessions").select("id, display_name").in("id", partnerIds)
       : Promise.resolve({ data: [], error: null }),
+    Promise.all(
+      rows.map((row) =>
+        playerId && row.acknowledged_at && !row.disputed_at
+          ? tradeBinderState(row.id, playerId).catch(() => null)
+          : null,
+      ),
+    ),
   ]);
 
   if (cards.error || partners.error) {
@@ -357,7 +387,7 @@ export async function listMyTrades(
   );
   const names = new Map((partners.data ?? []).map((row) => [row.id, row.display_name]));
 
-  return rows.map((row) => {
+  return rows.map((row, index) => {
     const youWere = row.requester_session_id === sessionId ? "requester" : "holder";
     const status: TradeRecord["status"] = row.disputed_at
       ? "disputed"
@@ -385,6 +415,7 @@ export async function listMyTrades(
       awaitingYou: youWere === "holder" && status === "pending",
       flareId: row.flare_id,
       requesterSessionId: row.requester_session_id,
+      binder: binders[index],
     };
   });
 }

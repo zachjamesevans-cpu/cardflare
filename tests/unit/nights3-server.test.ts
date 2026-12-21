@@ -40,11 +40,16 @@ describe("the reminder on the day", () => {
       eventName: "Friday Locals",
       storeName: "Card Cavern",
       when: "Fri 7:00 PM",
+      day: "today",
     };
     expect(nightReminderCopy({ ...base, matches: 3, bring: 2 })).toEqual({
       title: "Friday Locals is today at Card Cavern",
       body: "Fri 7:00 PM. 3 matches on the board, 2 cards to bring.",
     });
+    /* Tomorrow morning's tournament is reminded by the same run. */
+    expect(
+      nightReminderCopy({ ...base, day: "tomorrow", matches: 3, bring: 2 }).title,
+    ).toBe("Friday Locals is tomorrow at Card Cavern");
     expect(nightReminderCopy({ ...base, matches: 1, bring: 0 }).body).toBe(
       "Fri 7:00 PM. 1 match on the board.",
     );
@@ -72,7 +77,9 @@ describe("the reminder on the day", () => {
     const start = notify.indexOf("export async function notifyNightReminder(");
     const body = notify.slice(start, notify.indexOf("\n}\n", start));
     expect(body).toContain('kind: "night-reminder"');
-    expect(body).toContain("dedupeKey: `reminder:${entry.eventId}:${entry.playerId}`");
+    expect(body).toContain(
+      "dedupeKey: reminderKey(entry.eventId, entry.playerId, entry.startsAt)",
+    );
     expect(body).toContain("actorId: null");
     expect(body).toContain('"night-reminder");');
   });
@@ -87,7 +94,7 @@ describe("the reminder on the day", () => {
     expect(route).not.toContain("NOTICE_CAP");
     /* The sent-marker: whoever already has the reminder is skipped. */
     expect(route).toContain(
-      "const reminded = await alreadyReminded(event.id, players);",
+      "const reminded = await alreadyReminded(event.id, event.starts_at, players);",
     );
     expect(route).toContain("if (reminded.has(playerId)) continue;");
     expect(route).toContain("if (!boardReadable(phase)) continue;");

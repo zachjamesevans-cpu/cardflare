@@ -55,6 +55,31 @@ Apple's export-compliance question is answered permanently in app.json
 (`ITSAppUsesNonExemptEncryption: false` - the app uses only standard
 HTTPS), so neither `eas build` nor App Store Connect asks it again.
 
+## Crash reports
+
+The app can tell us when it crashes (Sentry, `src/crash-reports.ts`). It
+stays silent until it is given an address to report to, called a DSN.
+Three steps, once:
+
+1. In Sentry, open the app's project, then Settings, then Client Keys
+   (DSN), and copy the DSN. If there is no project for the app yet,
+   create one and pick React Native.
+2. On expo.dev, open the cardflare project, then Environment variables,
+   and add one: name `EXPO_PUBLIC_SENTRY_DSN`, value the DSN, environment
+   Production, visibility Plain text. (A build made with `--local` cannot
+   read a variable marked Secret.)
+3. Make the next build the usual way. Every production build from then on
+   reports. Builds already on phones do not.
+
+A DSN is not a secret (it can only send reports in, never read them), but
+it does not need to go in a chat or in the repo: it only has to be on that
+page. A report says what crashed and which screen asked the server for
+what, never where the phone was, what was searched or who was signed in
+(`src/crash-scrub.ts`).
+
+Crash reports name lines of the bundled app, not of our source, until the
+source maps are uploaded too. That is not set up.
+
 ## Things that only exist in real builds
 
 - Push notifications. Expo Go cannot receive CardFlare's push token;
@@ -85,4 +110,7 @@ and if it returns, restore the `development` profile in eas.json with
 `eas.json` sets `appVersionSource: remote` with `autoIncrement` on the
 production profile: EAS bumps the build number itself on every build, so
 nobody edits app.json to ship. The human-readable `version` in app.json
-(0.1.0) is changed by hand when it means something.
+(1.0.1) is changed by hand when it means something, and always when a
+native setting changes, a permission sentence included (UPDATES.md says
+why). It is also the version App Store Connect shows, so the version there
+has to be the same number.

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
@@ -19,17 +18,18 @@ import { WelcomeWall } from "@/components/onboarding/welcome-wall";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SignOutForm } from "@/components/auth/sign-out-form";
 import { signOutToSignup } from "@/lib/auth/actions";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { askedPath } from "@/lib/auth/redirect";
 import { getViewer, type Viewer } from "@/lib/auth/session";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE } from "@/lib/site";
 import { LOCAL_ENABLED } from "@/lib/local/enabled";
 import { playersLine } from "@/lib/players/games-catalog";
 
-export const metadata: Metadata = {
-  title: "Create your account",
-  description:
-    "Join cardflare: post the cards you need and get connected with the people nearby who have them, then trade in person.",
-};
+export const metadata = pageMeta(
+  "/signup",
+  "Create your account",
+  "Join cardflare: post the cards you need and get connected with the people nearby who have them, then trade in person.",
+);
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +51,7 @@ export default async function SignupPage(props: {
      the same rule the sign-in page uses, so it is always a local path. */
   const params = await props.searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
-  const next = rawNext ? safeNextPath(rawNext) : undefined;
+  const next = askedPath(rawNext);
 
   const viewer = await getViewer();
   if (viewer.kind === "player") redirect(next ?? "/profile");
@@ -110,7 +110,7 @@ export default async function SignupPage(props: {
             )}
             <li className="flex items-center gap-2.5">
               <Flame className="size-4 shrink-0 text-accent" aria-hidden="true" />
-              Earn Embers for every confirmed trade and spend them on your look.
+              Check in at your game store to earn Embers and spend them on your look.
             </li>
           </ul>
 

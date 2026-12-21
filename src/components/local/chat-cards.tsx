@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import dynamic from "next/dynamic";
 import { Check, ChevronLeft, Library, Plus, Search } from "lucide-react";
 
@@ -25,6 +32,7 @@ import {
   CHAT_CARDS_MAX,
   pickedCount,
 } from "@/lib/local/chat-cards-copy";
+import { safeAction } from "@/lib/safe-action";
 import { catalogueKey } from "@/lib/trades/offer-lines";
 import {
   ADD_TO_SIDE,
@@ -304,16 +312,35 @@ function BinderPick({
   const [binders, setBinders] = useState<PickBinder[] | null>(null);
   const [binder, setBinder] = useState<PickBinder | null>(null);
   const [cards, setCards] = useState<PickCard[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [, start] = useTransition();
 
-  useEffect(() => {
-    start(async () => setBinders(await pickBindersAction(ownerId)));
+  /* A request that never came back is not an empty binder. */
+  const loadBinders = useCallback(() => {
+    setFailed(false);
+    start(async () => {
+      const found = await safeAction(() => pickBindersAction(ownerId), null);
+      if (found) setBinders(found);
+      else setFailed(true);
+    });
   }, [ownerId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadBinders();
+  }, [loadBinders]);
 
   const openBinder = (next: PickBinder) => {
     setBinder(next);
     setCards(null);
-    start(async () => setCards(await pickBinderCardsAction(ownerId, next.id)));
+    setFailed(false);
+    start(async () => {
+      const found = await safeAction(
+        () => pickBinderCardsAction(ownerId, next.id),
+        null,
+      );
+      if (found) setCards(found);
+      else setFailed(true);
+    });
   };
 
   if (binder) {
@@ -327,7 +354,9 @@ function BinderPick({
           <ChevronLeft className="size-4" aria-hidden="true" />
           {binder.name}
         </button>
-        {cards === null ? (
+        {failed ? (
+          <LoadFailed onRetry={() => openBinder(binder)} />
+        ) : cards === null ? (
           <Loading />
         ) : cards.length === 0 ? (
           <p className="text-sm text-text-muted">{CHAT_CARDS_COPY.emptyBinder}</p>
@@ -337,6 +366,7 @@ function BinderPick({
       </div>
     );
   }
+  if (failed) return <LoadFailed onRetry={loadBinders} />;
   if (binders === null) return <Loading />;
   if (binders.length === 0)
     return <p className="text-sm text-text-muted">{CHAT_CARDS_COPY.noBinders}</p>;
@@ -362,6 +392,22 @@ function BinderPick({
   );
 }
 
+/** The list did not come back, and the way to ask again. */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <p role="alert" className="text-sm text-danger">
+      Could not load these.{" "}
+      <button
+        type="button"
+        onClick={onRetry}
+        className="cursor-pointer font-semibold underline underline-offset-2"
+      >
+        Try again
+      </button>
+    </p>
+  );
+}
+
 function FlarePick({
   ownerId,
   picked,
@@ -372,10 +418,21 @@ function FlarePick({
   onToggle: (pick: ChatPick) => void;
 }) {
   const [cards, setCards] = useState<PickCard[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [, start] = useTransition();
-  useEffect(() => {
-    start(async () => setCards(await pickFlaresAction(ownerId)));
+  const load = useCallback(() => {
+    setFailed(false);
+    start(async () => {
+      const found = await safeAction(() => pickFlaresAction(ownerId), null);
+      if (found) setCards(found);
+      else setFailed(true);
+    });
   }, [ownerId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+  if (failed) return <LoadFailed onRetry={load} />;
   if (cards === null) return <Loading />;
   if (cards.length === 0)
     return <p className="text-sm text-text-muted">{CHAT_CARDS_COPY.noBinders}</p>;
@@ -565,12 +622,15 @@ function Loading() {
 export function PickTray({
   count,
   pending,
+  error = null,
   onSend,
   onOffer,
   onClear,
 }: {
   count: number;
   pending: boolean;
+  /** Why the last send did not go; said here, over the chat. */
+  error?: string | null;
   onSend: () => void;
   onOffer: () => void;
   onClear: () => void;
@@ -591,6 +651,11 @@ export function PickTray({
           </button>
         )}
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       <div className="flex gap-2">
         <Button
           type="button"

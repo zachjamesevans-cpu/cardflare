@@ -2,7 +2,9 @@ import {
   type BinderCard,
   type NearbyTrader,
   type ProfileFlare,
+  type TradeMatch,
   getBinder,
+  getTradeMatch,
   getTradersNearYou,
   listBinders,
   peekPlayer,
@@ -85,6 +87,49 @@ export function theyHaveForYou(playerId: string): Promise<BinderCard[]> {
       return true;
     });
   }).catch(() => []);
+}
+
+/**
+ * Both sides of a possible trade with one player, for the bar on their
+ * profile and the compare screen behind it: one request, the website's
+ * same answer, so the two count alike. Never cached and never swallowed:
+ * a read that fails is thrown, because "nothing on your Flares" must only
+ * be said when it is true.
+ */
+export async function readTradeMatch(playerId: string): Promise<TradeMatch> {
+  if (!demoOn()) return getTradeMatch(playerId);
+  const [wants, mine] = await Promise.all([demoTheyWant(playerId), myEntries()]);
+  return {
+    get: demoTheyHave(playerId).map((card) => ({
+      cardId: card.cardId,
+      printingId: null,
+      entryId: card.entryId,
+      quantity: 1,
+      match: "exact" as const,
+      name: card.name,
+      number: card.number,
+      imageUrl: card.imageUrl,
+    })),
+    give: wants.map((want) => ({
+      cardId: want.cardId,
+      printingId: null,
+      entryId: mine.get(want.cardId) ?? null,
+      quantity: 1,
+      match: "exact" as const,
+      name: want.cardName,
+      number: want.cardNumber,
+      imageUrl: want.imageUrl,
+    })),
+  };
+}
+
+/** Demo mode only: the pocket each of your trade binder's cards sits in. */
+async function myEntries(): Promise<Map<string, string>> {
+  const { binders } = await listBinders();
+  const trade = binders.find((binder) => binder.forTrade && binder.count > 0);
+  if (!trade) return new Map();
+  const { binder } = await getBinder(undefined, trade.id);
+  return new Map(binder.cards.map((card) => [card.cardId, card.entryId]));
 }
 
 export interface MutualMatch {

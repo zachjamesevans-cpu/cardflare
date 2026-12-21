@@ -30,10 +30,12 @@ import {
   SHUFFLE,
   SORT_LABEL,
   sortItems,
+  TRY_AGAIN,
   WEAR,
   type ShopKind,
   type ShopSort,
 } from "@/lib/shop/shop-rules";
+import { safeAction } from "@/lib/safe-action";
 import { BundleSheet } from "./bundle-sheet";
 import { Countdown } from "./countdown";
 import { ItemSheet } from "./item-sheet";
@@ -91,6 +93,7 @@ export function ShopFloor({
   /* The hearts, ahead of the server: tapped now, saved behind. */
   const [wishes, setWishes] = useState<Record<string, boolean>>({});
   const [giftsShown, setGiftsShown] = useState(gifts.length > 0);
+  const [giftFailed, setGiftFailed] = useState(false);
 
   const bySlug = useMemo(
     () => new Map(items.map((item) => [item.slug, item])),
@@ -145,7 +148,8 @@ export function ShopFloor({
 
   const dismissGifts = () => {
     setGiftsShown(false);
-    void markGiftsSeenAction();
+    /* Dropped: the note comes back on the next visit, which is right. */
+    markGiftsSeenAction().catch(() => undefined);
   };
 
   const wearGift = (gift: ShopGift) => {
@@ -153,8 +157,17 @@ export function ShopFloor({
       locker.find((entry) => entry.slug === gift.slug) ?? bySlug.get(gift.slug);
     if (!item) return;
     startTransition(async () => {
-      await wearShopItemAction(item.kind, item.slug);
-      await markGiftsSeenAction();
+      /* Not worn: the gift stays on screen, with its button, to press again. */
+      const worn = await safeAction(
+        () => wearShopItemAction(item.kind, item.slug),
+        false,
+      );
+      if (!worn) {
+        setGiftFailed(true);
+        return;
+      }
+      setGiftFailed(false);
+      await safeAction(() => markGiftsSeenAction(), undefined);
       setGiftsShown(false);
       router.refresh();
     });
@@ -247,6 +260,11 @@ export function ShopFloor({
               </Button>
             </div>
           ))}
+          {giftFailed && (
+            <p role="alert" className="text-sm font-semibold text-warning">
+              {TRY_AGAIN}
+            </p>
+          )}
         </section>
       )}
 

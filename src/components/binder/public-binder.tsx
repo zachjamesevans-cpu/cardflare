@@ -22,8 +22,8 @@ import { blockState } from "@/lib/players/safety";
  *
  * Only what they chose to show: `readBinder` answers null for a
  * binder that is not up for trade unless the viewer is its owner,
- * and null here is a 404, the same door a profile that does not
- * exist gets. A visitor sees the pockets, the "On your hunts" chip
+ * and null for anybody on either side of a block with the owner, and
+ * null here is a 404, the same door a profile that does not exist gets. A visitor sees the pockets, the "On your hunts" chip
  * when any card is one they are hunting, and the message door. The
  * owner, arriving by their own public link, gets their tools, the
  * same as /profile/binders/<id>. Nobody needs to be signed in to look;

@@ -35,10 +35,15 @@ Each publish is the founder's decision, the same as a TestFlight build.
 From `mobile/`:
 
 ```
-npx eas-cli@latest update --channel production --message "Fix: ..."
+npx eas-cli@latest update --channel production --environment production --message "Fix: ..."
 ```
 
-Use `--channel preview` to send it only to preview (internal) builds.
+`--environment production` is what carries the crash-report key
+(`EXPO_PUBLIC_SENTRY_DSN`, BUILDING.md) into the update. Left off, the
+phones that take the update stop sending crash reports.
+
+Use `--channel preview --environment preview` to send it only to preview
+(internal) builds.
 A bad update can be undone with
 `npx eas-cli@latest update:rollback` or by publishing the previous
 commit again.
@@ -64,7 +69,7 @@ Cannot (needs a new build and a new App Store review):
 ## Runtime version: why `appVersion`
 
 `runtimeVersion` is `{ "policy": "appVersion" }`, so a build's runtime
-version is its app.json `version` (today `1.0.0`). An update is only
+version is its app.json `version` (today `1.0.1`). An update is only
 delivered to builds with the same runtime version. The rule that keeps
 this safe:
 

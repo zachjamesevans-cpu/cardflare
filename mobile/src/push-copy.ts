@@ -28,12 +28,12 @@ export const PUSH_GROUPS: { key: PushGroup; label: string; line: string }[] = [
   {
     key: "nights",
     label: "Rooms and events",
-    line: "Boards opening, matches, a reminder on the day, and Flares in a room you are in.",
+    line: "Boards opening, matches, reminders, and changes to a night you are going to.",
   },
   {
     key: "social",
     label: "Follows and stores",
-    line: "New followers, comments, and posts from stores you follow.",
+    line: "New followers, comments, gifts, and posts from stores you follow.",
   },
 ];
 

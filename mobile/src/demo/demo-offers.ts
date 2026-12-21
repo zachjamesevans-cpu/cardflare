@@ -625,6 +625,15 @@ export function demoAnswerOffer(
   } else if (answer.action === "decline") {
     entry.view = { ...entry.view, status: "declined", yourTurn: false, updatedAt: now };
     demoSend(entry.view.threadId, offerLine("declined", "You", [], null));
+  } else if (answer.action === "withdraw") {
+    entry.view = {
+      ...entry.view,
+      status: "declined",
+      yourTurn: false,
+      withdrawnBy: "you",
+      updatedAt: now,
+    };
+    demoSend(entry.view.threadId, "You withdrew the offer.");
   } else {
     const known = [
       ...knownCards(entry.view.them.playerId),

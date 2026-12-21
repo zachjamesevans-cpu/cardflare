@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { BlockControls, BlockProvider } from "@/components/players/block-controls";
 import { BlockedProfile } from "@/components/players/blocked-profile";
@@ -17,11 +18,7 @@ import { ProfileMenu } from "@/components/players/profile-menu";
 import { ShareProfileButton } from "@/components/players/share-profile-button";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { TabPageShell } from "@/components/players/tab-page-shell";
-import {
-  TradeBar,
-  TradeBarSpacer,
-  tradeBarFacts,
-} from "@/components/players/trade-bar";
+import { TradeBarFor, tradeBinderOf } from "@/components/players/trade-bar";
 import { buttonStyles } from "@/components/ui/button";
 import { getViewer } from "@/lib/auth/session";
 import { cardImagesEnabled } from "@/lib/cards/images";
@@ -35,6 +32,7 @@ import { huntLimitFor } from "@/lib/players/hunts";
 import { profileName, publicProfile } from "@/lib/players/profile";
 import { blockState } from "@/lib/players/safety";
 import { profileStats } from "@/lib/players/stats";
+import { pageMeta } from "@/lib/page-meta";
 import { siteUrl } from "@/lib/site";
 import { WornSceneLayer } from "@/components/players/worn";
 import { cn } from "@/lib/cn";
@@ -50,16 +48,26 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { playerId } = await params;
   /* The name alone: the page below reads the rest once. */
-  const name = await profileName(playerId);
-  const robots = { index: false, follow: false };
+  const [viewer, name] = await Promise.all([getViewer(), profileName(playerId)]);
+  const nobody: Metadata = { title: "Player", robots: { index: false, follow: false } };
 
-  if (!name) return { title: "Player", robots };
+  if (!name) return nobody;
 
-  return {
-    title: name,
-    description: `${name} on cardflare`,
-    robots,
-  };
+  /* Somebody they blocked gets what a missing player gets, the tab's title
+     included: the page below is a 404 for them. */
+  if (viewer.kind === "player") {
+    const block = await blockState(viewer.playerId, playerId);
+    if (block.blockedBy && !block.blocked) return nobody;
+  }
+
+  /* The name and nothing more: no place, no address. Kept out of search by
+     noindex, which only works because robots.txt lets the page be read. */
+  return pageMeta(
+    `/p/${playerId}`,
+    name,
+    `${name}'s showcase, binders and the cards they're looking for, on cardflare.`,
+    { noindex: true, previewTitle: `${name} on cardflare` },
+  );
 }
 
 export const dynamic = "force-dynamic";
@@ -159,9 +167,6 @@ export default async function PublicProfilePage({
     ]),
   ]);
   const imagesEnabled = cardImagesEnabled();
-  /* Trade with them, pinned (2026-12-18): an account on somebody
-     else's page, and a block already sent both ways off above. */
-  const trade = other ? tradeBarFacts(profile.binders, profile.flares) : null;
 
   /* The Feed's chrome, not the console's: the wordmark with the Feed
      behind it and the tab bar below. The name is drawn once, by
@@ -321,17 +326,17 @@ export default async function PublicProfilePage({
           />
         </div>
       </BlockProvider>
-      {trade?.binderId && (
-        <>
-          <TradeBarSpacer />
-          <TradeBar
+      {/* Trade with them, pinned (2026-12-18): an account on somebody
+          else's page, and a block already sent both ways off above. */}
+      {other && (
+        <Suspense fallback={null}>
+          <TradeBarFor
+            viewerId={me as string}
             playerId={profile.playerId}
             name={profile.displayName}
-            binderId={trade.binderId}
-            have={trade.have}
-            want={trade.want}
+            binderId={tradeBinderOf(profile.binders)}
           />
-        </>
+        </Suspense>
       )}
     </TabPageShell>
   );

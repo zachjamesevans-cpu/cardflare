@@ -157,36 +157,37 @@ export async function cardPage(
   if (!isSupabaseConfigured()) return null;
   const admin = getSupabaseAdmin();
 
-  const [{ data: card }, { data: printingRows }] = await Promise.all([
+  /*
+   * Three trips, not eight. Everything that needs only the card and the
+   * viewer goes at once; then what those answers name; then the people.
+   * Each used to wait for the one above it, and the card opened that much
+   * later. A card that does not exist costs the first trip and no more.
+   */
+  const [
+    { data: card },
+    { data: printingRows },
+    me,
+    sessions,
+    haves,
+    flares,
+    requests,
+    singles,
+    picks,
+    myHunts,
+    myWant,
+  ] = await Promise.all([
     admin
       .from("cards")
       .select("id, exact_name, canonical_card_number, game")
       .eq("id", cardId)
       .maybeSingle(),
     admin.from("card_printings").select(PRINTING_COLUMNS).eq("card_id", cardId),
-  ]);
-  if (!card) return null;
-  const printings = ((printingRows ?? []) as PrintingRow[]).map(toPrinting);
-  const labelOf = (printingId: string | null) => {
-    const printing = printingId
-      ? printings.find((candidate) => candidate.id === printingId)
-      : undefined;
-    return printing ? printingLabel(printing, card.exact_name) : null;
-  };
-
-  /* Where the viewer is, for the distances. */
-  let viewerPoint: Point | null = null;
-  let viewerSessions: string[] = [];
-  if (viewerId) {
-    const [{ data: me }, { data: sessions }] = await Promise.all([
-      admin.from("players").select("postal_code").eq("id", viewerId).maybeSingle(),
-      admin.from("player_sessions").select("id").eq("player_id", viewerId),
-    ]);
-    viewerPoint = pointForPostalCode(me?.postal_code ?? null);
-    viewerSessions = (sessions ?? []).map((row) => row.id);
-  }
-
-  const [haves, flares, requests, singles, picks] = await Promise.all([
+    viewerId
+      ? admin.from("players").select("postal_code").eq("id", viewerId).maybeSingle()
+      : null,
+    viewerId
+      ? admin.from("player_sessions").select("id").eq("player_id", viewerId)
+      : null,
     admin
       .from("player_cards")
       .select("player_session_id, created_at")
@@ -214,41 +215,81 @@ export async function cardPage(
       .limit(200),
     admin.from("store_singles").select("store_id").eq("card_id", cardId).limit(200),
     admin.from("store_case_picks").select("store_id").eq("card_id", cardId).limit(200),
+    viewerId ? admin.from("hunts").select("id, name").eq("player_id", viewerId) : null,
+    viewerId
+      ? admin
+          .from("player_wants")
+          .select("id, printing_id")
+          .eq("player_id", viewerId)
+          .eq("card_id", cardId)
+      : null,
   ]);
+  if (!card) return null;
+  const printings = ((printingRows ?? []) as PrintingRow[]).map(toPrinting);
+  const labelOf = (printingId: string | null) => {
+    const printing = printingId
+      ? printings.find((candidate) => candidate.id === printingId)
+      : undefined;
+    return printing ? printingLabel(printing, card.exact_name) : null;
+  };
 
-  /* Holders: sessions on the Have list, folded to accounts. */
+  /* Where the viewer is, for the distances. */
+  const viewerPoint = pointForPostalCode(me?.data?.postal_code ?? null);
+  const viewerSessions = (sessions?.data ?? []).map((row) => row.id);
+
+  /* The second trip: the accounts, the hunts and the stores those rows
+     name, and whether the viewer's own copy is up for trade. */
   const haveSessions = [
     ...new Set((haves.data ?? []).map((row) => row.player_session_id)),
   ];
-  const { data: haveOwners } =
+  const openRequests = (requests.data ?? []).filter(
+    (row) => row.quantity_found < row.quantity_needed,
+  );
+  const huntIds = [...new Set(openRequests.map((row) => row.hunt_id))];
+  const caseStores = new Set((picks.data ?? []).map((row) => row.store_id));
+  const storeIds = [
+    ...new Set([...caseStores, ...(singles.data ?? []).map((row) => row.store_id)]),
+  ];
+  const [haveOwners, hunts, storeRows, mine] = await Promise.all([
     haveSessions.length > 0
-      ? await admin
-          .from("player_sessions")
-          .select("id, player_id")
-          .in("id", haveSessions)
-      : { data: [] };
+      ? admin.from("player_sessions").select("id, player_id").in("id", haveSessions)
+      : null,
+    huntIds.length > 0
+      ? admin
+          .from("hunts")
+          .select("id, player_id, name, visibility")
+          .in("id", huntIds)
+          .eq("visibility", "public")
+      : null,
+    storeIds.length > 0
+      ? admin
+          .from("stores")
+          .select("id, name, city, region, latitude, longitude, postal_code")
+          .in("id", storeIds)
+          .eq("listing_state", "published")
+      : null,
+    viewerSessions.length > 0
+      ? admin
+          .from("player_cards")
+          .select("id")
+          .eq("card_id", cardId)
+          .eq("local_trade", true)
+          .in("player_session_id", viewerSessions)
+          .limit(1)
+      : null,
+  ]);
+
+  /* Holders: sessions on the Have list, folded to accounts. */
   const holderIds = [
     ...new Set(
-      (haveOwners ?? []).flatMap((row) =>
+      (haveOwners?.data ?? []).flatMap((row) =>
         row.player_id && row.player_id !== viewerId ? [row.player_id] : [],
       ),
     ),
   ];
 
   /* Hunters: an open Flare to the area, or a card on a public hunt. */
-  const openRequests = (requests.data ?? []).filter(
-    (row) => row.quantity_found < row.quantity_needed,
-  );
-  const huntIds = [...new Set(openRequests.map((row) => row.hunt_id))];
-  const { data: hunts } =
-    huntIds.length > 0
-      ? await admin
-          .from("hunts")
-          .select("id, player_id, name, visibility")
-          .in("id", huntIds)
-          .eq("visibility", "public")
-      : { data: [] };
-  const huntById = new Map((hunts ?? []).map((row) => [row.id, row]));
+  const huntById = new Map((hunts?.data ?? []).map((row) => [row.id, row]));
 
   const hunterRows = new Map<
     string,
@@ -318,20 +359,8 @@ export async function cardPage(
     }));
 
   /* Stores: in the case, or on the counter's synced singles. */
-  const caseStores = new Set((picks.data ?? []).map((row) => row.store_id));
-  const storeIds = [
-    ...new Set([...caseStores, ...(singles.data ?? []).map((row) => row.store_id)]),
-  ];
-  const { data: storeRows } =
-    storeIds.length > 0
-      ? await admin
-          .from("stores")
-          .select("id, name, city, region, latitude, longitude, postal_code")
-          .in("id", storeIds)
-          .eq("listing_state", "published")
-      : { data: [] };
   const stores = nearestFirst(
-    (storeRows ?? []).map((row) => {
+    (storeRows?.data ?? []).map((row) => {
       const point: Point | null =
         row.latitude !== null && row.longitude !== null
           ? { latitude: row.latitude, longitude: row.longitude }
@@ -354,35 +383,18 @@ export async function cardPage(
   /* You: the Have list, your open hunts, your saved wants. */
   let you: CardPage["you"] = null;
   if (viewerId) {
-    const [mine, myHunts, myWant] = await Promise.all([
-      viewerSessions.length > 0
-        ? admin
-            .from("player_cards")
-            .select("id")
-            .eq("card_id", cardId)
-            .eq("local_trade", true)
-            .in("player_session_id", viewerSessions)
-            .limit(1)
-        : Promise.resolve({ data: [] }),
-      admin.from("hunts").select("id, name").eq("player_id", viewerId),
-      admin
-        .from("player_wants")
-        .select("id, printing_id")
-        .eq("player_id", viewerId)
-        .eq("card_id", cardId),
-    ]);
-    const myHuntIds = new Set((myHunts.data ?? []).map((row) => row.id));
+    const myHuntIds = new Set((myHunts?.data ?? []).map((row) => row.id));
     const onRequest = openRequests.find((row) => myHuntIds.has(row.hunt_id));
     const onHunt = onRequest
-      ? (myHunts.data ?? []).find((row) => row.id === onRequest.hunt_id)
+      ? (myHunts?.data ?? []).find((row) => row.id === onRequest.hunt_id)
       : undefined;
     you = {
-      inTradeBinder: (mine.data ?? []).length > 0,
+      inTradeBinder: (mine?.data ?? []).length > 0,
       onHunt: onHunt ? { huntId: onHunt.id, name: onHunt.name } : null,
-      wanted: (myWant.data ?? []).length > 0,
+      wanted: (myWant?.data ?? []).length > 0,
       wantedPrintings: [
         ...new Set(
-          ((myWant.data ?? []) as { printing_id: string | null }[]).map(
+          ((myWant?.data ?? []) as { printing_id: string | null }[]).map(
             (row) => row.printing_id ?? null,
           ),
         ),

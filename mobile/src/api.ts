@@ -1849,11 +1849,12 @@ export type CardPrices =
 export const getCardPrices = (cardId: string) =>
   call<{ prices: CardPrices }>("GET", `/api/v1/cards/${encodeURIComponent(cardId)}/prices`);
 
-/** Six months of near-mint prices, for the chart (src/price-chart.tsx). */
-export const getCardPriceHistory = (cardId: string) =>
+/** Near-mint prices by day, for the chart (src/price-chart.tsx): the last
+    hundred days, or six months with `full`. */
+export const getCardPriceHistory = (cardId: string, full = false) =>
   call<{ history: PriceHistory }>(
     "GET",
-    `/api/v1/cards/${encodeURIComponent(cardId)}/price-history`,
+    `/api/v1/cards/${encodeURIComponent(cardId)}/price-history${full ? "?days=180" : ""}`,
   );
 
 export const getCardPage = (cardId: string) =>
@@ -1900,9 +1901,23 @@ export interface TradeRecord {
   awaitingYou?: boolean;
   flareId?: string | null;
   requesterSessionId?: string | null;
+  /** What it did to the viewer's binders. Absent from an older server. */
+  binder?: TradeBinderState | null;
 }
 
-/** The partner's "yes, we traded": the tap that pays both sides. */
+/** A room trade's Undo and "Add to": the chat's answers, from the room. */
+export const answerRoomTradeBinders = (
+  code: string,
+  tradeId: string,
+  answer: TradeBinderAction,
+) =>
+  call<{ ok: boolean }>("POST", `/api/v1/rooms/${encodeURIComponent(code)}/trades`, {
+    action: "binders",
+    tradeId,
+    answer,
+  });
+
+/** The partner's "yes, we traded": the tap that settles it. */
 export const acknowledgeTrade = (
   code: string,
   tradeId: string,
@@ -5238,6 +5253,11 @@ export interface LocalThreadMessage {
    * first, the sender gives; the rest they get. Null or absent otherwise.
    */
   giveCount?: number | null;
+  /**
+   * On a plain "I have it": "open" while "We traded" can hand its cards
+   * over, "done" once it has. Absent from an older server.
+   */
+  haveTrade?: "open" | "done";
 }
 
 export const listLocalThreads = () =>
@@ -5313,6 +5333,8 @@ export interface ThreadTrade {
 export interface TradeBinderState {
   out: { name: string; quantity: number; binderName: string }[];
   in: { name: string; quantity: number }[];
+  /** Cards you were looking for that this trade marked found. Absent from an older server. */
+  found?: { name: string; quantity: number }[];
   binders: { id: string; name: string }[];
   addTo: string | null;
 }
@@ -5406,6 +5428,8 @@ export interface ProposeThreadTradeInput {
   got?: boolean;
   /** "We swapped" on an agreed offer: the swap this trade stands for. */
   offerId?: string | null;
+  /** "We traded" on an "I have it": the message whose cards changed hands. */
+  messageId?: string | null;
 }
 
 export const proposeThreadTrade = (threadId: string, input: ProposeThreadTradeInput) =>
@@ -5415,7 +5439,7 @@ export const proposeThreadTrade = (threadId: string, input: ProposeThreadTradeIn
     input,
   );
 
-/** The other side's answer. Yes pays both; no takes the claim back. */
+/** The other side's answer. Yes settles it; no takes the claim back. */
 export const answerThreadTrade = (
   threadId: string,
   tradeId: string,
@@ -5652,6 +5676,10 @@ export interface TradeOfferView {
   youGive: TradeOfferCard[];
   theirBinders: TradeOfferBinder[];
   yourBinders: TradeOfferBinder[];
+  /** Agreed, and the cards have changed hands. Absent from an older server. */
+  traded?: boolean;
+  /** Taken back by whoever made the last move; null when it was declined. */
+  withdrawnBy?: "you" | "them" | null;
 }
 
 /**
@@ -5726,6 +5754,37 @@ export const answerTradeOffer = (
     "POST",
     `/api/v1/offers/${encodeURIComponent(offerId)}`,
     answer,
+  );
+
+/** One card of a possible trade, and the binder card an offer names. */
+export interface TradeMatchCard {
+  cardId: string;
+  printingId: string | null;
+  /** Null when it is in no binder: it can be talked about, not offered. */
+  entryId: string | null;
+  quantity: number;
+  match: "exact" | "other-printing";
+  name: string;
+  number: string;
+  imageUrl: string | null;
+}
+
+/** Both sides of a possible trade (src/lib/trades/trade-match.ts). */
+export interface TradeMatch {
+  /** Theirs, on your list. */
+  get: TradeMatchCard[];
+  /** Yours, on their list. */
+  give: TradeMatchCard[];
+}
+
+export const getTradeMatch = (playerId: string) =>
+  call<TradeMatch>("GET", `/api/v1/trades/match/${encodeURIComponent(playerId)}`);
+
+/** "Withdraw offer": your own last move, taken back while they decide. */
+export const withdrawTradeOffer = (offerId: string) =>
+  call<{ offer: TradeOfferView }>(
+    "POST",
+    `/api/v1/offers/${encodeURIComponent(offerId)}/withdraw`,
   );
 
 /* ------------------------------------------------------------------ */

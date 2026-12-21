@@ -175,7 +175,7 @@ describe("the Search tab", () => {
     /* The words are src/empty-copy.ts's, by the tab that is open. */
     expect(src.search).toContain('import { searchEmpty } from "../empty-copy";');
     expect(src.search).toMatch(
-      /const empty =\s*nothing && found\s*\? searchEmpty\(shown, \{/,
+      /const empty =\s*nothing && !unasked && found\s*\? searchEmpty\(shown, \{/,
     );
     expect(src.search).toContain("<Body>{empty.line}</Body>");
     expect(src.search).toContain("<Muted>{empty.hint}</Muted>");

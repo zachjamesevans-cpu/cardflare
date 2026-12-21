@@ -16,6 +16,7 @@ import {
   WEARING,
   type ShopKind,
 } from "@/lib/shop/shop-rules";
+import { safeAction } from "@/lib/safe-action";
 
 /** What Stripe sent the buyer back for: one cosmetic or one bundle. */
 export type Bought =
@@ -37,10 +38,13 @@ export function BoughtBanner({ bought }: { bought: Bought }) {
   const wear = () =>
     startTransition(async () => {
       setFailed(false);
-      const done =
-        bought.type === "item"
-          ? await wearShopItemAction(bought.kind, bought.slug)
-          : await wearBundleAction(bought.slug);
+      const done = await safeAction(
+        () =>
+          bought.type === "item"
+            ? wearShopItemAction(bought.kind, bought.slug)
+            : wearBundleAction(bought.slug),
+        false,
+      );
       if (done) setWorn(true);
       else setFailed(true);
       router.refresh();

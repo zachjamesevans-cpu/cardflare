@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import {
   BellRing,
@@ -34,17 +33,18 @@ import { Section } from "@/components/ui/section";
 import { getViewer } from "@/lib/auth/session";
 import { GAME_PROFILES } from "@/lib/event-hub/game-profiles";
 import { roundReadyLine } from "@/lib/event-hub/voice";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE } from "@/lib/site";
 import { ultraIsSellable } from "@/lib/stores/ultra";
 import { startUltraCheckoutAction } from "@/lib/stores/ultra-actions";
 import { ULTRA_PRICE_LABEL, ULTRA_TRIAL_DAYS } from "@/lib/stores/ultra-schema";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = {
-  title: "cardflare Ultra for game stores",
-  description: `Sell more singles, run tournaments on Auto Mode, and put the whole room on your TV. ${ULTRA_TRIAL_DAYS} days free, then ${ULTRA_PRICE_LABEL} a month.`,
-  alternates: { canonical: "/ultra" },
-};
+export const metadata = pageMeta(
+  "/ultra",
+  "cardflare Ultra for game stores",
+  `Sell more singles, run tournaments on Auto Mode, and put the whole room on your TV. ${ULTRA_TRIAL_DAYS} days free, then ${ULTRA_PRICE_LABEL} a month.`,
+);
 
 export const dynamic = "force-dynamic";
 

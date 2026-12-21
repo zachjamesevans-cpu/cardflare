@@ -10,7 +10,9 @@ import {
 } from "@/lib/binder/binder";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { planGave } from "./logged-schema";
+import type { ReceivedCard } from "./closure-plan";
 import { swapMoves } from "./offer-lines";
+import { keepClosures, openClosures, undoClosures } from "./trade-closures";
 
 /**
  * A confirmed trade moves the cards in the binders (2026-12-02). The
@@ -30,6 +32,10 @@ import { swapMoves } from "./offer-lines";
  * claims its rows with a conditional update first, so a double tap
  * cannot move a card twice.
  *
+ * A room's trade moves them the same way (2026-12-21). It names room
+ * sessions rather than accounts, so the account behind each is looked up
+ * here; a guest has no binders, and only the other side's move.
+ *
  * Before the migration (20261202120000) has run, nothing moves and the
  * trade confirms exactly as before: 42P01 / 42703 read as "not yet".
  */
@@ -43,6 +49,8 @@ export interface TradeBinderState {
   out: { name: string; quantity: number; binderName: string }[];
   /** Cards the viewer got, waiting for a binder. */
   in: { name: string; quantity: number }[];
+  /** Cards the trade marked found on the viewer's Flares, still undoable. */
+  found: { name: string; quantity: number }[];
   /** The viewer's binders, when something is waiting to go in one. */
   binders: { id: string; name: string }[];
   /** The binder picked for them: their default trade binder. */
@@ -50,8 +58,9 @@ export interface TradeBinderState {
 }
 
 interface Line {
-  giver: string;
-  receiver: string;
+  /** The account that gave it; null for a guest or somebody not named. */
+  giver: string | null;
+  receiver: string | null;
   cardId: string;
   printingId: string | null;
   quantity: number;
@@ -59,16 +68,48 @@ interface Line {
   binderId: string | null;
 }
 
-/** Who gave what, from the offer "We swapped" named, else the trade row. */
-async function linesOf(trade: {
+interface SettledTrade {
   id: string;
   card_id: string;
   printing_id: string | null;
   quantity: number;
   requester_player_id: string | null;
   holder_player_id: string | null;
+  requester_session_id: string | null;
+  holder_session_id: string | null;
   flare_id: string | null;
-}): Promise<Line[]> {
+}
+
+const TRADE_COLUMNS =
+  "id, card_id, printing_id, quantity, requester_player_id, holder_player_id, requester_session_id, holder_session_id, flare_id";
+
+/** The two accounts of a trade: named on it, or behind its room sessions. */
+async function sidesOf(
+  trade: SettledTrade,
+): Promise<{ requester: string | null; holder: string | null }> {
+  const sessionIds = [
+    !trade.requester_player_id && trade.requester_session_id,
+    !trade.holder_player_id && trade.holder_session_id,
+  ].filter((id): id is string => Boolean(id));
+  const { data: sessions } =
+    sessionIds.length > 0
+      ? await getSupabaseAdmin()
+          .from("player_sessions")
+          .select("id, player_id")
+          .in("id", sessionIds)
+      : { data: [] };
+  const accountOf = (sessionId: string | null) =>
+    (sessionId &&
+      (sessions ?? []).find((session) => session.id === sessionId)?.player_id) ||
+    null;
+  return {
+    requester: trade.requester_player_id ?? accountOf(trade.requester_session_id),
+    holder: trade.holder_player_id ?? accountOf(trade.holder_session_id),
+  };
+}
+
+/** Who gave what, from the offer "We swapped" named, else the trade row. */
+async function linesOf(trade: SettledTrade): Promise<Line[]> {
   const admin = getSupabaseAdmin();
   const { data: offer, error } = await admin
     .from("trade_offers")
@@ -97,7 +138,9 @@ async function linesOf(trade: {
     return swapMoves(offer, byId);
   }
 
-  if (!trade.requester_player_id || !trade.holder_player_id) return [];
+  const { requester, holder } = await sidesOf(trade);
+  /* One person in both chairs (two sessions, one account) moves nothing. */
+  if ((!requester && !holder) || requester === holder) return [];
   /* The requester got the card, except on a showcase, where they let it go. */
   let showcase = false;
   if (trade.flare_id) {
@@ -108,8 +151,8 @@ async function linesOf(trade: {
       .maybeSingle();
     showcase = flare?.intent === "showcase";
   }
-  const receiver = showcase ? trade.holder_player_id : trade.requester_player_id;
-  const giver = showcase ? trade.requester_player_id : trade.holder_player_id;
+  const receiver = showcase ? holder : requester;
+  const giver = showcase ? requester : holder;
   return [
     {
       giver,
@@ -148,9 +191,7 @@ export async function settleTradeBinders(tradeId: string): Promise<void> {
     .eq("id", tradeId)
     .is("binder_settled_at", null)
     .not("acknowledged_at", "is", null)
-    .select(
-      "id, card_id, printing_id, quantity, requester_player_id, holder_player_id, flare_id",
-    )
+    .select(TRADE_COLUMNS)
     .maybeSingle();
   if (error) {
     if (!notYet(error)) console.error("Could not claim the trade's binders", error);
@@ -178,24 +219,28 @@ export async function settleTradeBinders(tradeId: string): Promise<void> {
     }[] = [];
 
     for (const line of lines) {
-      const giverName = await nameFor(line.giver);
-      const plan = line.binderId
-        ? [
-            {
-              binder_id: line.binderId,
-              card_id: line.cardId,
-              printing_id: line.printingId,
-              delta: -line.quantity,
-            },
-          ]
-        : planGave(
-            await tradeHoldings(line.giver, line.cardId),
-            line.cardId,
-            line.printingId,
-            line.quantity,
-          );
+      const giver = line.giver;
+      const giverName = giver ? await nameFor(giver) : "";
+      const plan = !giver
+        ? []
+        : line.binderId
+          ? [
+              {
+                binder_id: line.binderId,
+                card_id: line.cardId,
+                printing_id: line.printingId,
+                delta: -line.quantity,
+              },
+            ]
+          : planGave(
+              await tradeHoldings(giver, line.cardId),
+              line.cardId,
+              line.printingId,
+              line.quantity,
+            );
       for (const change of plan) {
-        const applied = await adjustBinderCard(line.giver, giverName, {
+        if (!giver) continue;
+        const applied = await adjustBinderCard(giver, giverName, {
           binderId: change.binder_id,
           cardId: change.card_id,
           printingId: change.printing_id,
@@ -204,7 +249,7 @@ export async function settleTradeBinders(tradeId: string): Promise<void> {
         if (applied < 0) {
           rows.push({
             trade_id: trade.id,
-            player_id: line.giver,
+            player_id: giver,
             kind: "out",
             card_id: change.card_id,
             printing_id: change.printing_id,
@@ -214,6 +259,7 @@ export async function settleTradeBinders(tradeId: string): Promise<void> {
           });
         }
       }
+      if (!line.receiver) continue;
       rows.push({
         trade_id: trade.id,
         player_id: line.receiver,
@@ -236,6 +282,49 @@ export async function settleTradeBinders(tradeId: string): Promise<void> {
   }
 }
 
+/**
+ * What each account got in a trade, for closing what they were looking
+ * for. Read off the 'in' lines the binders just wrote, because a binder
+ * entry that gave its last copy is gone and the offer can no longer name
+ * it; worked out afresh only when there are none.
+ */
+export async function receivedIn(
+  tradeId: string,
+): Promise<(ReceivedCard & { playerId: string })[]> {
+  const admin = getSupabaseAdmin();
+  const { data: moves } = await admin
+    .from("trade_binder_moves")
+    .select("player_id, card_id, printing_id, quantity")
+    .eq("trade_id", tradeId)
+    .eq("kind", "in");
+  if (moves && moves.length > 0) {
+    return moves.map((move) => ({
+      playerId: move.player_id,
+      cardId: move.card_id,
+      printingId: move.printing_id,
+      copies: move.quantity,
+    }));
+  }
+  const { data: trade } = await admin
+    .from("trades")
+    .select(TRADE_COLUMNS)
+    .eq("id", tradeId)
+    .maybeSingle();
+  if (!trade) return [];
+  return (await linesOf(trade)).flatMap((line) =>
+    line.receiver
+      ? [
+          {
+            playerId: line.receiver,
+            cardId: line.cardId,
+            printingId: line.printingId,
+            copies: line.quantity,
+          },
+        ]
+      : [],
+  );
+}
+
 /** The viewer's open binder lines for one trade, named. */
 export async function tradeBinderState(
   tradeId: string,
@@ -243,19 +332,28 @@ export async function tradeBinderState(
 ): Promise<TradeBinderState | null> {
   if (!isSupabaseConfigured()) return null;
   const admin = getSupabaseAdmin();
-  const { data: moves, error } = await admin
-    .from("trade_binder_moves")
-    .select("kind, card_id, quantity, binder_id")
-    .eq("trade_id", tradeId)
-    .eq("player_id", viewerId)
-    .is("closed_at", null);
+  const [{ data, error }, closures] = await Promise.all([
+    admin
+      .from("trade_binder_moves")
+      .select("kind, card_id, quantity, binder_id")
+      .eq("trade_id", tradeId)
+      .eq("player_id", viewerId)
+      .is("closed_at", null),
+    openClosures(tradeId, viewerId),
+  ]);
   if (error) {
     if (!notYet(error)) console.error("Could not read the trade's binder moves", error);
     return null;
   }
-  if (!moves || moves.length === 0) return null;
+  const moves = data ?? [];
+  if (moves.length === 0 && closures.length === 0) return null;
 
-  const cardIds = [...new Set(moves.map((move) => move.card_id))];
+  const cardIds = [
+    ...new Set([
+      ...moves.map((move) => move.card_id),
+      ...closures.map((closure) => closure.cardId),
+    ]),
+  ];
   const binderIds = [
     ...new Set(moves.flatMap((move) => (move.binder_id ? [move.binder_id] : []))),
   ];
@@ -284,6 +382,10 @@ export async function tradeBinderState(
         name: cardName.get(move.card_id) ?? "Card",
         quantity: move.quantity,
       })),
+    found: closures.map((closure) => ({
+      name: cardName.get(closure.cardId) ?? "Card",
+      quantity: closure.copies,
+    })),
     binders: mine.map((binder) => ({ id: binder.id, name: binder.name })),
     addTo:
       mine.find((binder) => binder.isDefault)?.id ??
@@ -311,7 +413,8 @@ export const tradeBinderAnswer: z.ZodType<TradeBinderAction> = z.discriminatedUn
 
 /**
  * The viewer's answer about their binders:
- *   undo - put back what came out;  ok   - keep it out, hide the line;
+ *   undo - put back what came out, and what the trade took off their
+ *          Flares;  ok - keep it as it is, hide the line;
  *   add  - put what came in into a binder (theirs);  skip - leave it out.
  * Only the viewer's own rows, and each claimed before it is acted on.
  */
@@ -358,6 +461,8 @@ export async function answerTradeBinders(
     if (!notYet(error)) console.error("Could not answer the trade's binders", error);
     return false;
   }
+  if (answer.action === "undo") await undoClosures(tradeId, viewerId);
+  if (answer.action === "ok") await keepClosures(tradeId, viewerId);
   if (answer.action !== "undo" && answer.action !== "add") return true;
 
   const name = await displayName(viewerId);

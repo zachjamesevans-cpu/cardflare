@@ -34,20 +34,14 @@ export const metadata: Metadata = {
   },
   description: SITE.description,
   applicationName: SITE.name,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: SITE.name,
-    url: "/",
-    title: `${SITE.name} | ${SITE.title}`,
-    description: SITE.description,
-    locale: "en_US",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${SITE.name} | ${SITE.title}`,
-    description: SITE.description,
-  },
+  /*
+   * Only what is true of every page. A canonical address or a preview title
+   * here is inherited by every page that does not set its own, which made
+   * each of them claim to be the homepage. With no title given, Next fills
+   * the preview from the page's own; public pages say more (pageMeta).
+   */
+  openGraph: { type: "website", siteName: SITE.name, locale: "en_US" },
+  twitter: { card: "summary_large_image" },
   robots: {
     index: true,
     follow: true,

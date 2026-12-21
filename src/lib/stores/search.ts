@@ -42,8 +42,8 @@ export async function searchStores(query: string): Promise<FoundStore[]> {
     .limit(LIMIT);
 
   if (error) {
-    console.error("Could not search stores", error);
-    return [];
+    /* Thrown, not []: "nothing matched" is only said when it is true. */
+    throw new Error(`Could not search stores: ${error.message}`);
   }
 
   return (data ?? []).map((row) => ({

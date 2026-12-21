@@ -63,12 +63,7 @@ function statusLine(trade: TradeHistoryEntry): { icon: IconName; text: string } 
     case "disputed":
       return {
         icon: "arrow-undo-outline",
-        text: "Reversed. Its Embers were taken back.",
-      };
-    case "unnamed":
-      return {
-        icon: "help-circle-outline",
-        text: "Nobody named, so it earned nothing",
+        text: "Reversed",
       };
     case "logged":
       return { icon: "pencil-outline", text: "Logged by you" };
@@ -355,7 +350,7 @@ export function TradeHistoryWall({
         <Text
           style={{ color: colors.textSecondary, fontSize: 14, textAlign: "center" }}
         >
-          See every card you got and gave, who it was with, and the Embers it earned,
+          See every card you got and gave, and who you traded with,
           with cardflare <ProMark size={14} />.
         </Text>
         <Button label="Get cardflare Pro" onPress={onGetPro} />

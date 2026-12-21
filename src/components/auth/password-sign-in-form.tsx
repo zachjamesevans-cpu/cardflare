@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/controls";
 import { describedBy, Field, fieldIds } from "@/components/ui/field";
 import { signInWithPassword } from "@/lib/auth/actions";
-import { PASSWORD_SIGN_IN_IDLE } from "@/lib/auth/state";
+import { PASSWORD_SIGN_IN_IDLE, type PasswordSignInState } from "@/lib/auth/state";
+import { keepTyped } from "@/lib/forms/keep-typed";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -30,13 +32,24 @@ function SubmitButton() {
  * link, and getting the attribute wrong quietly removes the benefit.
  */
 export function PasswordSignInForm({ next }: { next?: string }) {
-  const [state, formAction] = useActionState(signInWithPassword, PASSWORD_SIGN_IN_IDLE);
+  const [state, formAction] = useActionState<PasswordSignInState, FormData>(
+    (previous, form) =>
+      /* A redirect is how signing in succeeds, and safeAction lets it by. */
+      safeAction(() => signInWithPassword(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+        fieldErrors: {},
+        email: String(form.get("email") ?? ""),
+      }),
+    PASSWORD_SIGN_IN_IDLE,
+  );
 
   const errors = state.status === "error" ? state.fieldErrors : {};
 
   return (
     <form
       action={formAction}
+      onSubmit={keepTyped(formAction)}
       noValidate
       className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border bg-surface p-6 sm:p-8"
     >

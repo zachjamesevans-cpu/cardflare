@@ -13,11 +13,15 @@ import {
   type CardResult,
 } from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
-import { THREAD_TRADE_QUANTITY_MAX, WE_TRADED } from "@/lib/trades/thread-trade-copy";
 import {
+  THREAD_TRADE_QUANTITY_MAX,
+  WE_TRADED,
+  WE_TRADED_HINT,
+} from "@/lib/trades/thread-trade-copy";
+import {
+  doneLine,
   inLine,
   NEW_TRADE_BINDER,
-  outLine,
   UNDO,
 } from "@/lib/trades/trade-binder-copy";
 import type { TradeBinderAction, TradeBinderState } from "@/lib/trades/trade-binders";
@@ -29,7 +33,7 @@ import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
  * The audit: "zero confirmed trades in 30 days suggests confirming is
  * too hard, and confirming is the only way to earn Embers." A trade
  * could only be written in a room. Now either side of a conversation
- * says it here, the other side is asked, and the second tap pays both.
+ * says it here and it is done: one tap, both binders, no Embers.
  *
  * Three states, drawn from the newest trade the thread carries:
  *
@@ -331,9 +335,7 @@ function ProposeForm({
         />
       </div>
 
-      <p className="text-xs text-text-muted">
-        Next you show them a code to scan. That confirms it and pays you both.
-      </p>
+      <p className="text-xs text-text-muted">{WE_TRADED_HINT}</p>
 
       {error && <ErrorLine>{error}</ErrorLine>}
 
@@ -407,9 +409,12 @@ function tradeName(trade: ThreadTrade): string {
 /**
  * What a confirmed trade did to the binders (2026-12-02), one line each:
  * "Took Luffy out of Trades" with Undo, and "Add Charizard to [Trades]"
- * with ✓ and ✕. The app's trade-strip.tsx BinderStrip.
+ * with ✓ and ✕. A card you were looking for says "Marked Charizard
+ * found" on the first line, and the one Undo puts both back. The room's
+ * Traded tonight draws the same lines. The app's trade-strip.tsx
+ * BinderStrip.
  */
-function BinderLines({
+export function BinderLines({
   state,
   pending,
   onAnswer,
@@ -419,13 +424,12 @@ function BinderLines({
   onAnswer: (answer: TradeBinderAction) => void;
 }) {
   const [binderId, setBinderId] = useState<string | null>(state.addTo);
+  const done = doneLine(state);
   return (
     <>
-      {state.out.length > 0 && (
+      {done && (
         <TradeLine waiting={false} icon="binder">
-          <span className="min-w-0 flex-1 text-sm text-text-secondary">
-            {outLine(state.out)}
-          </span>
+          <span className="min-w-0 flex-1 text-sm text-text-secondary">{done}</span>
           <button
             type="button"
             disabled={pending}

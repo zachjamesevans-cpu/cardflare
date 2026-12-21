@@ -8,6 +8,7 @@ import { pointFromCoords } from "@/lib/geo/zip";
 import { getViewer } from "@/lib/auth/session";
 import { playerForUser } from "@/lib/players/accounts";
 import { canStartHunt } from "@/lib/players/hunts";
+import { REFUSED_WORD, sendFailureMessage } from "./message-refusal";
 import { postAreaFlares, withdrawAreaFlare, type AreaFlareInput } from "./area";
 import { localFeed, saveLocalRadius, type LocalFeed } from "./feed";
 import { isLocalRadius } from "./shared";
@@ -137,7 +138,9 @@ async function openAnyThread(
             : "That one is yours."
           : outcome.reason === "closed"
             ? "You can't message this player."
-            : GENERIC;
+            : outcome.reason === "refused"
+              ? REFUSED_WORD
+              : GENERIC;
   return { ok: false, message };
 }
 
@@ -161,7 +164,7 @@ export async function sendMessageAction(
   if (outcome.ok) return { ok: true };
   return {
     ok: false,
-    message: outcome.reason === "closed" ? "You can't message this player." : GENERIC,
+    message: sendFailureMessage(outcome.reason),
   };
 }
 
@@ -211,7 +214,7 @@ export async function shareCardsAction(
   if (outcome.ok) return { ok: true };
   return {
     ok: false,
-    message: outcome.reason === "closed" ? "You can't message this player." : GENERIC,
+    message: sendFailureMessage(outcome.reason),
   };
 }
 
@@ -278,7 +281,7 @@ export async function proposeTradeAction(
     : { ok: false, message: tradeFailureMessage(outcome.reason) };
 }
 
-/** The other side's answer: yes pays both, no takes the claim back. */
+/** The other side's answer: yes settles it, no takes the claim back. */
 export async function answerTradeAction(
   tradeId: string,
   yes: boolean,

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { PublicBinder } from "@/components/binder/public-binder";
 import { binderIdFromLink, binderOwner, readBinder } from "@/lib/binder/binder";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +33,17 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { binder } = shared;
   const title = `${binder.ownerName}'s ${binder.name}`;
   const description = `${binder.count} ${binder.count === 1 ? "card" : "cards"} up for trade on ${SITE.name}. Make an offer on any of them.`;
-  return {
+  /* No picture named: the segment's own opengraph-image.tsx draws it, and
+     naming one here would win over it. */
+  const { openGraph, twitter, ...rest } = pageMeta(
+    `/b/${(await params).binderId}`,
     title,
     description,
-    robots,
-    openGraph: { title, description, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
-  };
+    { noindex: true },
+  );
+  delete openGraph?.images;
+  delete twitter?.images;
+  return { ...rest, openGraph, twitter };
 }
 
 /**

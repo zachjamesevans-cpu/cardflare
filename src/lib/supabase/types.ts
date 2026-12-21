@@ -900,6 +900,8 @@ export type TradeRow = {
   in_person_at?: string | null;
   /** When the confirmed trade moved the binders (trade_binder_moves). */
   binder_settled_at?: string | null;
+  /** When it took the received cards off both sides' Flares (trade_closures). */
+  wants_settled_at?: string | null;
   /** When the payout was decided, whatever the amount. */
   paid_at: string | null;
   disputed_at: string | null;
@@ -975,6 +977,7 @@ export type PlayerCardInsert = Omit<
   | "created_at"
   | "updated_at"
   | "quantity"
+  | "note"
   | "confirmed_at"
   | "local_trade"
   | "position"
@@ -982,6 +985,8 @@ export type PlayerCardInsert = Omit<
   id?: string;
   created_at?: string;
   updated_at?: string;
+  /** Left out, a new row has none and an upserted one keeps its own. */
+  note?: string | null;
   quantity?: number;
   confirmed_at?: string;
   position?: number | null;
@@ -1837,6 +1842,34 @@ export type TradeBinderMoveRow = {
   closed_at: string | null;
 };
 
+/** What one trade changed for a card its receiver was looking for. */
+export type TradeClosureEffects = {
+  /** Copies counted on each hunt line. */
+  requests?: { id: string; copies: number }[];
+  /** Copies counted on each loose Flare. */
+  flares?: { id: string; copies: number }[];
+  /** Flares the trade closed as traded. */
+  closed?: string[];
+  /** Copies taken off a saved want that stays. */
+  want?: { id: string; copies: number };
+  /** A saved want that was cleared, as it stood. */
+  cleared?: { quantity: number; note: string | null; deck_label: string | null };
+};
+
+/** A card a chat trade took off its receiver's Flares. */
+export type TradeClosureRow = {
+  id: string;
+  created_at: string;
+  trade_id: string;
+  player_id: string;
+  card_id: string;
+  printing_id: string | null;
+  copies: number;
+  effects: TradeClosureEffects;
+  undone_at: string | null;
+  closed_at: string | null;
+};
+
 export type SupportThreadRow = {
   id: string;
   player_id: string;
@@ -2329,7 +2362,8 @@ export type NotificationRow = {
     | "pages-ready"
     | "support-reply"
     | "support-new"
-    | "referral-reward";
+    | "referral-reward"
+    | "gift-received";
   title: string;
   body: string | null;
   /** A site-relative path (the room to open), never an absolute URL. */
@@ -2478,6 +2512,28 @@ export type SubscriptionInsert = Omit<
   updated_at?: string;
 };
 
+/* Prices kept from Scrydex (20261221090000_card_prices.sql). */
+export type CardPriceRow = {
+  card_id: string;
+  set_key: string | null;
+  state: "ok" | "none";
+  printings: unknown;
+  market: number | null;
+  fetched_at: string;
+  asked_at: string | null;
+};
+export type CardPriceInsert = Partial<CardPriceRow> &
+  Pick<CardPriceRow, "card_id" | "state">;
+export type CardPriceHistoryRow = {
+  card_id: string;
+  series: unknown;
+  full_length: boolean;
+  fetched_at: string;
+};
+export type CardPriceHistoryInsert = Partial<CardPriceHistoryRow> &
+  Pick<CardPriceHistoryRow, "card_id">;
+export type ScrydexSpendRow = { day: string; kind: string; credits: number };
+
 /** One card's opens on one day: the game hubs' "most searched". */
 export type CardOpensDailyRow = {
   card_id: string;
@@ -2570,6 +2626,12 @@ export type Database = {
           >,
         Partial<TradeBinderMoveRow>
       >;
+      trade_closures: Table<
+        TradeClosureRow,
+        Partial<TradeClosureRow> &
+          Pick<TradeClosureRow, "trade_id" | "player_id" | "card_id" | "copies">,
+        Partial<TradeClosureRow>
+      >;
       support_threads: Table<
         SupportThreadRow,
         Partial<SupportThreadRow> & {
@@ -2647,9 +2709,16 @@ export type Database = {
       card_sync_runs: Table<CardSyncRunRow, CardSyncRunInsert>;
       card_sync_failures: Table<CardSyncFailureRow, CardSyncFailureInsert>;
       card_opens_daily: Table<CardOpensDailyRow, CardOpensDailyInsert>;
+      card_prices: Table<CardPriceRow, CardPriceInsert>;
+      card_price_history: Table<CardPriceHistoryRow, CardPriceHistoryInsert>;
+      scrydex_spend: Table<ScrydexSpendRow, ScrydexSpendRow>;
     };
     Views: Record<string, never>;
     Functions: {
+      count_scrydex: {
+        Args: { p_kind: string; p_credits: number };
+        Returns: undefined;
+      };
       /* Game hubs (20261126090000_game_hubs.sql). */
       bump_card_open: { Args: { p_card: string }; Returns: undefined };
       game_hub_opened: {

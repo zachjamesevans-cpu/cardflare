@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { slabOf, type Slab } from "@/lib/flares/slab";
 
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { everyRow, everyRowIn } from "@/lib/supabase/every-row";
 import { markCardFound } from "@/lib/players/found";
 import { cardArt, printingLabel, type CardPrinting } from "@/lib/cards/schema";
 import { capFor, type Accepts, type AddEntryInput, type ListKind } from "./schema";
@@ -183,17 +184,20 @@ async function lookupsFor(rows: EntryRow[], withNames: boolean): Promise<Lookups
    */
   const openCardIds = cardIds;
 
+  /* In slices: a Have list can be thousands of cards long. */
   const [cardRows, printingRows, openPrintingRows, sessionRows] = await Promise.all([
-    admin
-      .from("cards")
-      .select("id, canonical_card_number, exact_name, game")
-      .in("id", cardIds),
-    printingIds.length > 0
-      ? admin.from("card_printings").select(PRINTING_COLUMNS).in("id", printingIds)
-      : Promise.resolve({ data: [], error: null }),
-    openCardIds.length > 0
-      ? admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", openCardIds)
-      : Promise.resolve({ data: [], error: null }),
+    everyRowIn(cardIds, (slice) =>
+      admin
+        .from("cards")
+        .select("id, canonical_card_number, exact_name, game")
+        .in("id", slice),
+    ),
+    everyRowIn(printingIds, (slice) =>
+      admin.from("card_printings").select(PRINTING_COLUMNS).in("id", slice),
+    ),
+    everyRowIn(openCardIds, (slice) =>
+      admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", slice),
+    ),
     /*
      * Only for the public Flare board. A binder belongs to one player who
      * already knows their own name, and `player_sessions` holds a token hash
@@ -668,22 +672,51 @@ export async function setLocalTrade(
   return true;
 }
 
+/**
+ * What a binder holds and nothing about it: the three columns matching
+ * needs. `listBinder` also looks up every card's name and art, which a
+ * screen that only asks "do I have this?" pays for and never draws.
+ */
+export async function heldCards(
+  playerSessionId: string,
+): Promise<{ cardId: string; printingId: string | null; quantity: number }[]> {
+  if (!isSupabaseConfigured()) return [];
+
+  const { data, error } = await everyRow(() =>
+    getSupabaseAdmin()
+      .from("player_cards")
+      .select("card_id, printing_id, quantity")
+      .eq("player_session_id", playerSessionId),
+  );
+  if (error) {
+    console.error("Could not read what the binder holds", error);
+    return [];
+  }
+  return data.map((row) => ({
+    cardId: row.card_id,
+    printingId: row.printing_id,
+    quantity: row.quantity,
+  }));
+}
+
 /** The player's binder. Follows them between events and stores. */
 export async function listBinder(playerSessionId: string): Promise<ListEntry[]> {
   if (!isSupabaseConfigured()) return [];
 
-  const { data, error } = await getSupabaseAdmin()
-    .from("player_cards")
-    .select(BINDER_COLUMNS)
-    .eq("player_session_id", playerSessionId)
-    .order("created_at", { ascending: false });
+  const { data, error } = await everyRow(() =>
+    getSupabaseAdmin()
+      .from("player_cards")
+      .select(BINDER_COLUMNS)
+      .eq("player_session_id", playerSessionId)
+      .order("created_at", { ascending: false }),
+  );
 
   if (error) {
     console.error("Could not read the binder", error);
     return [];
   }
 
-  const rows = (data ?? []) as EntryRow[];
+  const rows = data as EntryRow[];
   const lookups = await lookupsFor(rows, false);
 
   return rows.map((row) => toEntry(row, lookups));

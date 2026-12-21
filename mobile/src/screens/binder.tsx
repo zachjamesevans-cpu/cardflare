@@ -108,7 +108,7 @@ import {
   type Geometry,
 } from "../pockets";
 import { sameShallow } from "../quiet-refresh";
-import { binderTotal, picksTotal, pocketPrice, totalPrice } from "../binder-value";
+import { picksTotal, pocketPrice, totalLine } from "../binder-value";
 import { useLabFlag } from "../lab-flags";
 import {
   LabBinderContext,
@@ -698,7 +698,11 @@ export function BinderScreen({
    * on prices. Read again when the cards change.
    */
   const [values, setValues] = useState<Record<string, number | null>>({});
-  const valuesKey = binder ? `${binder.id}:${binder.count}` : null;
+  /* The cards themselves, not how many: a card swapped for another keeps
+     the count and needs its own price. */
+  const valuesKey = binder
+    ? `${binder.id}:${binder.cards.map((card) => `${card.entryId}/${card.printingLabel ?? ""}`).sort().join()}`
+    : null;
   useEffect(() => {
     if (!binder || !valuesKey) return;
     let live = true;
@@ -718,8 +722,8 @@ export function BinderScreen({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valuesKey]);
-  const valueTotal = useMemo(
-    () => binderTotal(binder?.cards ?? [], values),
+  const worth = useMemo(
+    () => totalLine(binder?.cards ?? [], values),
     [binder?.cards, values],
   );
 
@@ -1003,7 +1007,7 @@ export function BinderScreen({
                 lab
                   ? labBinderFacts(binder, pagesFor(allCards, false))
                   : `${binder.count} ${binder.count === 1 ? "card" : "cards"}`
-              }${valueTotal > 0 ? ` · ${totalPrice(valueTotal)}` : ""}`}
+              }${worth ? ` · ${worth}` : ""}`}
             </Text>
             <View ref={tourShare} collapsable={false}>
               <RowButton icon="share-outline" label="Share binder" onPress={share} />

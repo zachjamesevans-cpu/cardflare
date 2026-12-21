@@ -127,20 +127,16 @@ describe("the price panel on both platforms", () => {
       'export const PRICE_SOURCE = "Prices from Scrydex";',
     );
     expect(app).toContain('export const PRICE_SOURCE = "Prices from Scrydex";');
-    expect(read("src/app/cards/[cardId]/page.tsx")).toContain("<CardPricesSection");
+    expect(read("src/app/cards/[cardId]/page.tsx")).toContain("<StoredCardPrices");
     expect(read("mobile/src/screens/card.tsx")).toContain(
       "<CardPricesPanel\n        cardId={card.cardId}",
     );
   });
 
-  it("caches each card's prices for twelve hours, never in the database", () => {
+  it("keeps prices in our own database, and twelve hours in Next's cache before it", () => {
     const server = read("src/lib/cards/prices.ts");
     expect(server).toContain("export const PRICE_CACHE_SECONDS = 12 * 60 * 60;");
-    expect(server).toContain("next: { revalidate: PRICE_CACHE_SECONDS");
-    expect(server).not.toContain(".upsert(");
-    expect(read("src/app/api/v1/cards/[cardId]/prices/route.ts")).not.toContain(
-      "export const dynamic",
-    );
+    expect(server).toContain('.from("card_prices")');
   });
 });
 

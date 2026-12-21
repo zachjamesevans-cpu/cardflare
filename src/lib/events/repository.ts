@@ -727,20 +727,32 @@ export async function findStoreById(storeId: string): Promise<StoreRow | null> {
 export async function updateEvent(
   id: string,
   input: { name: string; startsAt: Date; endsAt: Date; repeatWeekly: boolean },
-): Promise<void> {
-  const { error } = await getSupabaseAdmin()
-    .from("events")
-    .update({
-      name: input.name,
-      starts_at: input.startsAt.toISOString(),
-      ends_at: input.endsAt.toISOString(),
-      repeat_weekly: input.repeatWeekly,
-    })
-    .eq("id", id);
+  /** The start being changed, when this save moves the night. */
+  movedFrom: string | null = null,
+): Promise<{ moved: boolean }> {
+  const write = () =>
+    getSupabaseAdmin()
+      .from("events")
+      .update({
+        name: input.name,
+        starts_at: input.startsAt.toISOString(),
+        ends_at: input.endsAt.toISOString(),
+        repeat_weekly: input.repeatWeekly,
+      })
+      .eq("id", id);
 
+  /* The move lands only on the start it was read with, so of two taps on
+     Save exactly one is the move, and people are told once. */
+  if (movedFrom !== null) {
+    const { data, error } = await write().eq("starts_at", movedFrom).select("id");
+    if (!error && data && data.length > 0) return { moved: true };
+  }
+
+  const { error } = await write();
   if (error) {
     throw new Error(`Could not update the event: ${error.message}`, { cause: error });
   }
+  return { moved: false };
 }
 
 /**

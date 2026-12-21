@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/controls";
 import { Field, fieldIds } from "@/components/ui/field";
 import { requestSignInLink } from "@/lib/auth/actions";
-import { SIGN_IN_IDLE } from "@/lib/auth/state";
+import { SIGN_IN_IDLE, type SignInState } from "@/lib/auth/state";
+import { keepTyped } from "@/lib/forms/keep-typed";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -22,7 +24,14 @@ function SubmitButton() {
 }
 
 export function SignInForm({ next }: { next?: string }) {
-  const [state, formAction] = useActionState(requestSignInLink, SIGN_IN_IDLE);
+  const [state, formAction] = useActionState<SignInState, FormData>(
+    (previous, form) =>
+      safeAction(() => requestSignInLink(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+      }),
+    SIGN_IN_IDLE,
+  );
 
   if (state.status === "sent") {
     return (
@@ -45,6 +54,7 @@ export function SignInForm({ next }: { next?: string }) {
   return (
     <form
       action={formAction}
+      onSubmit={keepTyped(formAction)}
       noValidate
       className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border bg-surface p-6 sm:p-8"
     >

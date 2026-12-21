@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Check } from "lucide-react";
 
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -10,15 +9,15 @@ import { MaxMark } from "@/components/stores/ultra-mark";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE } from "@/lib/site";
 import { VENDOR_PILOT_ANCHOR } from "@/lib/waitlist/preselect";
 
-export const metadata: Metadata = {
-  title: "cardflare Max for card show vendors",
-  description:
-    "Your booth on the show floor's map and your inventory matched to every buyer who scans in. Set up with us, show by show.",
-  alternates: { canonical: "/max" },
-};
+export const metadata = pageMeta(
+  "/max",
+  "cardflare Max for card show vendors",
+  "Your booth on the show floor's map and your inventory matched to every buyer who scans in. Set up with us, show by show.",
+);
 
 const INCLUDED = [
   "Your booth on the show floor's map, for everyone who scans that show's code",

@@ -6,6 +6,8 @@ import { GamesFields, HoursFields } from "@/components/stores/hours-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TextInput, Textarea } from "@/components/ui/controls";
 import { Field, fieldIds } from "@/components/ui/field";
+import { keepTyped } from "@/lib/forms/keep-typed";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { updateStorePageAction } from "@/lib/stores/page-actions";
 import {
   STORE_ADDRESS_MAX,
@@ -27,15 +29,22 @@ import {
  * because `useActionState` is how the server's validation message gets
  * back to the person who typed the thing it rejected; the caps on the
  * inputs are a convenience and the schema is the rule.
+ *
+ * A refused save keeps every field as it was typed (keepTyped): one bad
+ * phone number used to put the whole page back to how it was last saved.
  */
 export function StorePageForm({ page }: { page: StorePageFields }) {
   const [state, action] = useActionState<StorePageState, FormData>(
-    updateStorePageAction,
+    (previous, form) =>
+      safeAction(() => updateStorePageAction(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+      }),
     STORE_PAGE_IDLE,
   );
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepTyped(action)} className="flex flex-col gap-4">
       <input type="hidden" name="storeId" value={page.storeId} />
 
       <Field name="name" label="Store name">

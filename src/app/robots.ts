@@ -9,6 +9,11 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       // Signed-in areas. Each already sends `noindex`; this stops crawlers
       // spending time on routes that will only redirect them to sign in.
+      //
+      // Not "/p/", "/s/", "/b/" or "/cards/": those are the links people share, and a
+      // chat app that may not fetch the page cannot draw its preview. They
+      // stay out of search by the `noindex` on the page, which a crawler
+      // has to be let in to read.
       disallow: [
         "/admin",
         "/store",
@@ -18,7 +23,8 @@ export default function robots(): MetadataRoute.Robots {
         "/auth/",
         "/join",
         "/e/",
-        "/p/",
+        // Nothing here is a page.
+        "/api/",
       ],
     },
     sitemap: `${siteUrl()}/sitemap.xml`,

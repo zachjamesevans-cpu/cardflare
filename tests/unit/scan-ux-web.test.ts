@@ -38,7 +38,6 @@ vi.mock("@/lib/cards/page-job-actions", () => ({
   realignPageAction: vi.fn(),
   rescanPocketAction: vi.fn(),
 }));
-vi.mock("@/lib/cards/actions", () => ({ searchCardsAction: vi.fn() }));
 
 const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");
@@ -381,7 +380,10 @@ describe("the PRO mark", () => {
   it("names the tier with ProMark everywhere this round changed it", () => {
     const spots: [string, RegExp][] = [
       ["src/components/cards/scanner.tsx", /\{SCAN_INTRO_PAGES\} <ProMark \/>/],
-      ["src/components/trades/history.tsx", /with cardflare <ProMark \/>\./],
+      [
+        "src/components/trades/history.tsx",
+        /with cardflare(?:\{" "\})?\s*<ProMark \/>\./,
+      ],
       [
         "src/components/trades/history.tsx",
         /bg-accent\/10 px-2\.5 py-1 text-xs">\s*<ProMark \/>/,

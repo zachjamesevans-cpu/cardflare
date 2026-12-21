@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../App";
 import { tradeBarCounts } from "./trade-bar-copy";
-import { theyHaveForYou, theyWantFromYou } from "./lab/match-data";
+import { readTradeMatch } from "./lab/match-data";
 import { colors, gutter, radius, spacing } from "./theme";
+import { firstNameOf } from "./trade-compare-copy";
 import { Tap } from "./ui";
 
 /**
@@ -19,9 +20,9 @@ import { Tap } from "./ui";
  *
  * With a match it opens both sides (screens/trade-compare.tsx); with
  * none it opens their first binder up for trade, where cards are picked
- * into an offer. With no binder up for trade there is nothing to start,
- * and no bar. Counts come from reads the profile already allows
- * (src/lib/players/profile.ts heldByViewer, binders up for trade).
+ * into an offer. With neither there is nothing to start, and no bar. The
+ * counts are the compare screen's own, each card once, and the website's
+ * bar reads the same answer (src/lib/trades/trade-match.ts).
  */
 export function TradeBar({
   playerId,
@@ -39,10 +40,12 @@ export function TradeBar({
 
   useEffect(() => {
     let live = true;
-    void Promise.all([theyHaveForYou(playerId), theyWantFromYou(playerId)]).then(
-      ([have, want]) => {
-        if (live) setCounts({ have: have.length, want: want.length });
+    readTradeMatch(playerId).then(
+      (match) => {
+        if (live) setCounts({ have: match.get.length, want: match.give.length });
       },
+      /* Not read: the bar still opens their binder, and counts nothing. */
+      () => {},
     );
     return () => {
       live = false;
@@ -51,7 +54,7 @@ export function TradeBar({
 
   const matched = counts !== null && counts.have + counts.want > 0;
   if (!matched && !tradeBinderId) return null;
-  const first = name.split(" ")[0];
+  const first = firstNameOf(name);
   const line = counts ? tradeBarCounts(counts.have, counts.want) : null;
 
   return (

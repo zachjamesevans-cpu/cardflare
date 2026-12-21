@@ -3,9 +3,11 @@ import "server-only";
 import { readNightBinder } from "@/lib/events/night-binders";
 import { binderOwner, readBinder } from "@/lib/binder/binder";
 import { sendCardsMessage } from "@/lib/local/threads";
+import { isObjectionable } from "@/lib/moderation/objectionable";
 import { avatarSrc } from "@/lib/players/profile-image";
 import { blockedBetween } from "@/lib/players/safety";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { everyRowIn } from "@/lib/supabase/every-row";
 import { listBinders } from "@/lib/binder/binder";
 import { conversationIdFor, pairThreadId } from "@/lib/local/pairs";
 import { haveItBody } from "@/lib/local/offer-message";
@@ -62,6 +64,8 @@ interface OfferRow {
   receiver_binder_ids: string[];
   note: string | null;
   round: number;
+  /** The trade confirming it wrote. Absent before that column exists. */
+  trade_id?: string | null;
 }
 
 /** One card in an offer or a binder an offer can draw from. */
@@ -103,6 +107,10 @@ export interface OfferView {
   round: number;
   note: string | null;
   updatedAt: string;
+  /** An agreed offer already confirmed as a trade. */
+  traded?: boolean;
+  /** Who took it back, when it ended that way. Its status is "declined". */
+  withdrawnBy?: "you" | "them";
   them: { playerId: string; displayName: string; avatarUrl: string | null };
   /** What you get, from their binders. */
   youGet: OfferCard[];
@@ -111,6 +119,28 @@ export interface OfferView {
   /** The binders you may take from (theirs) and give from (yours). */
   theirBinders: OfferBinder[];
   yourBinders: OfferBinder[];
+}
+
+/**
+ * Who withdrew a finished offer, or null when it was declined.
+ *
+ * Withdrawing writes the status declining does, so a build from before
+ * it existed still reads the offer as over. What tells them apart is
+ * whose turn it was left on. The turn starts with the receiver at round
+ * one and changes hands every round, so the round alone says whose move
+ * it was; a decline leaves it there, and withdrawing hands it to whoever
+ * took the offer back.
+ */
+export function withdrawnBy(row: {
+  status: OfferStatus;
+  round: number;
+  turn_player_id: string;
+  proposer_id: string;
+  receiver_id: string;
+}): string | null {
+  if (row.status !== "declined") return null;
+  const moving = row.round % 2 === 1 ? row.receiver_id : row.proposer_id;
+  return row.turn_player_id === moving ? null : row.turn_player_id;
 }
 
 const missing = (error: { code?: string } | null) => error?.code === "42P01";
@@ -128,52 +158,49 @@ async function loadRow(offerId: string): Promise<OfferRow | null> {
   return (data as OfferRow | null) ?? null;
 }
 
-/** Every card in these binders, with art, as an offer draws them. */
+/**
+ * Every card in these binders, with art, as an offer draws them. Read in
+ * full: a dozen binders of 200 cards each is past the 1000 rows one
+ * request returns, and a card cut off reads as one that left the binder.
+ */
 async function bindersWithCards(binderIds: string[]): Promise<OfferBinder[]> {
   if (binderIds.length === 0) return [];
   const admin = getSupabaseAdmin();
-  const [{ data: binders }, { data: rows }] = await Promise.all([
+  const [{ data: binders }, { data: entries }] = await Promise.all([
     admin.from("binders").select("id, name, cover").in("id", binderIds),
-    admin
-      .from("binder_cards")
-      .select("id, binder_id, card_id, printing_id, quantity, position, created_at")
-      .in("binder_id", binderIds),
+    everyRowIn(binderIds, (slice) =>
+      admin
+        .from("binder_cards")
+        .select("id, binder_id, card_id, printing_id, quantity, position, created_at")
+        .in("binder_id", slice),
+    ),
   ]);
-  const entries = rows ?? [];
   const cardIds = [...new Set(entries.map((row) => row.card_id))];
   const printingIds = [
     ...new Set(entries.flatMap((row) => (row.printing_id ? [row.printing_id] : []))),
   ];
   const [{ data: cards }, { data: printed }, { data: anyArt }] = await Promise.all([
-    cardIds.length
-      ? admin
-          .from("cards")
-          .select("id, exact_name, canonical_card_number")
-          .in("id", cardIds)
-      : Promise.resolve({
-          data: [] as {
-            id: string;
-            exact_name: string;
-            canonical_card_number: string;
-          }[],
-        }),
-    printingIds.length
-      ? admin.from("card_printings").select("id, image_url").in("id", printingIds)
-      : Promise.resolve({ data: [] as { id: string; image_url: string | null }[] }),
-    cardIds.length
-      ? admin
-          .from("card_printings")
-          .select("card_id, image_url")
-          .in("card_id", cardIds)
-          .not("image_url", "is", null)
-      : Promise.resolve({
-          data: [] as { card_id: string; image_url: string | null }[],
-        }),
+    everyRowIn(cardIds, (slice) =>
+      admin
+        .from("cards")
+        .select("id, exact_name, canonical_card_number")
+        .in("id", slice),
+    ),
+    everyRowIn(printingIds, (slice) =>
+      admin.from("card_printings").select("id, image_url").in("id", slice),
+    ),
+    everyRowIn(cardIds, (slice) =>
+      admin
+        .from("card_printings")
+        .select("card_id, image_url")
+        .in("card_id", slice)
+        .not("image_url", "is", null),
+    ),
   ]);
-  const cardOf = new Map((cards ?? []).map((card) => [card.id, card]));
-  const artOfPrinting = new Map((printed ?? []).map((row) => [row.id, row.image_url]));
+  const cardOf = new Map(cards.map((card) => [card.id, card]));
+  const artOfPrinting = new Map(printed.map((row) => [row.id, row.image_url]));
   const artOfCard = new Map<string, string>();
-  for (const row of anyArt ?? []) {
+  for (const row of anyArt) {
     if (row.image_url && !artOfCard.has(row.card_id))
       artOfCard.set(row.card_id, row.image_url);
   }
@@ -330,7 +357,7 @@ async function catalogueCards(lines: OfferLine[]): Promise<Map<string, OfferCard
  * own row, and names its binder only when that binder is one the viewer
  * may see (`shown`); otherwise the card carries no binder at all.
  */
-async function cardsOfLines(
+export async function cardsOfLines(
   lines: OfferLine[],
   shown: ReadonlySet<string> | "all",
 ): Promise<Map<string, OfferCard>> {
@@ -454,7 +481,9 @@ export type OfferFailure =
   | "not-your-turn"
   | "closed"
   /** A card on "You give" that is not in the giver's own binders. */
-  | "not-yours";
+  | "not-yours"
+  /** The note has a word the filter does not let through. */
+  | "refused";
 
 /**
  * Start an offer from a binder of somebody else's: the cards picked in
@@ -518,6 +547,8 @@ export async function createOffer(input: {
 
   const ownerName = theirs[0] ? await nameOf(ownerId) : "them";
   const viewerName = await nameOf(viewerId);
+  if (input.note && isObjectionable(input.note))
+    return { ok: false, reason: "refused" };
   const cards = picked(gets, theirs);
   const giving = picked(give, [], await cardsOfLines(give, "all"));
   const both = [...giving, ...cards];
@@ -583,6 +614,7 @@ export async function readOffer(
 async function viewOf(row: OfferRow, viewerId: string): Promise<OfferView> {
   const proposing = row.proposer_id === viewerId;
   const otherId = proposing ? row.receiver_id : row.proposer_id;
+  const tookBack = withdrawnBy(row);
   /* Attached binders show only while the offer is still being made. */
   const live = row.status === "open" || row.status === "countered";
   const [proposerBinders, receiverBinders, { data: other }] = await Promise.all([
@@ -612,6 +644,10 @@ async function viewOf(row: OfferRow, viewerId: string): Promise<OfferView> {
     round: row.round,
     note: row.note,
     updatedAt: row.updated_at,
+    ...(row.trade_id !== undefined ? { traded: row.trade_id !== null } : {}),
+    ...(tookBack
+      ? { withdrawnBy: tookBack === viewerId ? ("you" as const) : ("them" as const) }
+      : {}),
     them: {
       playerId: otherId,
       displayName: other?.display_name ?? "Someone",
@@ -634,6 +670,9 @@ export async function offersForThread(
     .from("trade_offers")
     .select("*")
     .eq("thread_id", threadId)
+    /* 0 is the list behind a confirmed "I have it", not an offer anybody
+       made (thread-trades.ts). */
+    .gt("round", 0)
     .order("updated_at", { ascending: false })
     .limit(3);
   if (error) {
@@ -786,6 +825,66 @@ export async function answerOffer(
 }
 
 /**
+ * "Withdraw offer": whoever made the last move takes it back while the
+ * other side is still deciding. The write only lands if the offer is
+ * still exactly that, waiting on them, so an Accept that got there first
+ * stands and this says the offer is finished.
+ */
+export async function withdrawOffer(
+  offerId: string,
+  viewerId: string,
+): Promise<{ ok: true; offer: OfferView } | { ok: false; reason: OfferFailure }> {
+  if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
+  const row = await loadRow(offerId);
+  if (!row || (row.proposer_id !== viewerId && row.receiver_id !== viewerId)) {
+    return { ok: false, reason: "not-found" };
+  }
+  if (row.status === "agreed" || row.status === "declined") {
+    /* A second tap on their own withdrawal is a yes, not an error. */
+    return withdrawnBy(row) === viewerId
+      ? { ok: true, offer: await viewOf(row, viewerId) }
+      : { ok: false, reason: "closed" };
+  }
+  /* Their move: the way out is Decline. */
+  if (row.turn_player_id === viewerId) return { ok: false, reason: "not-your-turn" };
+
+  const { data: written, error } = await getSupabaseAdmin()
+    .from("trade_offers")
+    .update({
+      status: "declined",
+      turn_player_id: viewerId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", offerId)
+    .eq("status", row.status)
+    .eq("round", row.round)
+    .eq("turn_player_id", row.turn_player_id)
+    .select("id");
+  if (error) {
+    console.error("Could not withdraw the offer", error);
+    return { ok: false, reason: "unavailable" };
+  }
+  const next = await loadRow(offerId);
+  if (!written || written.length === 0) {
+    if (next && withdrawnBy(next) === viewerId)
+      return { ok: true, offer: await viewOf(next, viewerId) };
+    return { ok: false, reason: "closed" };
+  }
+  /* A block closes the conversation, not the way out of an offer. */
+  if (!(await blockedBetween(viewerId, row.turn_player_id))) {
+    await sendCardsMessage(
+      viewerId,
+      row.turn_player_id,
+      offerLine("withdrawn", await nameOf(viewerId), [], null),
+      [],
+    );
+  }
+  return next
+    ? { ok: true, offer: await viewOf(next, viewerId) }
+    : { ok: false, reason: "unavailable" };
+}
+
+/**
  * Both sides of an offer, checked as a public POST must be:
  *
  *   * "You give": every binder entry must sit in one of the viewer's own
@@ -920,6 +1019,10 @@ export async function createThreadOffer(input: {
   if (!sides.ok) return { ok: false, reason: sides.reason };
   const { give, get } = sides;
   if (give.length === 0 && get.length === 0) return { ok: false, reason: "empty" };
+  /* Before anything is written: the message carrying the offer would be
+     refused, and the offer would sit in the chat with nothing said. */
+  if (input.note && isObjectionable(input.note))
+    return { ok: false, reason: "refused" };
 
   /* What each side trades from: the binders the cards are in, and the
      viewer's binders up for trade, so the other side can pick back. */
@@ -1045,6 +1148,8 @@ export async function createCardsOffer(input: {
   if (!checked.ok) return { ok: false, reason: checked.reason };
   const give = checked.lines.slice(0, OFFER_MAX_CARDS);
   if (give.length === 0) return { ok: false, reason: "empty" };
+  if (input.note && isObjectionable(input.note))
+    return { ok: false, reason: "refused" };
 
   const threadId = await pairThreadId(otherId, viewerId);
   if (!threadId) return { ok: false, reason: "unavailable" };

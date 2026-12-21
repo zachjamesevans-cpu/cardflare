@@ -183,7 +183,7 @@ describe("the Flare stack is unchanged", () => {
     );
     /* The hook's own send is used only when given one. */
     expect(zoom).toContain("if (send) return send(lines, message, give);");
-    expect(zoom).toContain("const result = await offerItemsAction(");
+    expect(zoom).toContain("offerItemsAction(");
   });
 
   it("defaults every new review prop to the Flare's words", () => {

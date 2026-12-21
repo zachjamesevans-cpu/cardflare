@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { joinEventAction } from "@/lib/events/join-event-actions";
 import { JOIN_PLAYER_IDLE, type JoinPlayerState } from "@/lib/players/name-rules";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * No join step for a signed-in player. The founder (2026-11-29): "if
@@ -23,7 +24,14 @@ export function AutoJoin({ code }: { code: string }) {
     const form = new FormData();
     form.set("code", code);
     startTransition(async () => {
-      setState(await joinEventAction(JOIN_PLAYER_IDLE, form));
+      /* A redirect is how this succeeds, and safeAction lets it through. */
+      setState(
+        await safeAction(() => joinEventAction(JOIN_PLAYER_IDLE, form), {
+          status: "error" as const,
+          message: DROPPED_LINE,
+          displayName: "",
+        }),
+      );
     });
   };
 

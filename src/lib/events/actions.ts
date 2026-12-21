@@ -7,7 +7,9 @@ import { getViewer } from "@/lib/auth/session";
 import { text } from "@/lib/form-value";
 import { isSupabaseConfigured } from "@/lib/supabase/admin";
 import { isValidTimeZone } from "@/lib/time/zone";
-import { eventWindowIn } from "./format";
+import { afterResponse } from "@/lib/after-response";
+import { notifyNightChanged } from "@/lib/notifications/notify";
+import { eventWindowIn, formatEventMoment } from "./format";
 import { cancelNoShowFlares } from "@/lib/lists/repository";
 import {
   cancelEvent,
@@ -241,16 +243,41 @@ export async function updateEventAction(
     );
   }
 
+  /* A new start time, to the minute the form deals in. A rename, a later
+     finish or the weekly switch is not worth anybody's phone. */
+  const minute = (at: string | Date) => Math.floor(new Date(at).getTime() / 60_000);
+  const newStart = minute(event.starts_at) !== minute(window.startsAt);
+
+  let moved: boolean;
   try {
-    await updateEvent(event.id, {
-      name: parsed.data.name,
-      startsAt: window.startsAt,
-      endsAt: window.endsAt,
-      repeatWeekly: parsed.data.repeatWeekly,
-    });
+    ({ moved } = await updateEvent(
+      event.id,
+      {
+        name: parsed.data.name,
+        startsAt: window.startsAt,
+        endsAt: window.endsAt,
+        repeatWeekly: parsed.data.repeatWeekly,
+      },
+      newStart ? event.starts_at : null,
+    ));
   } catch (error) {
     console.error("Could not update the event", error);
     return failure(GENERIC_ERROR, {}, values);
+  }
+
+  /* Correcting last week's start time is bookkeeping, not news. */
+  if (moved && nightAhead(event) && window.startsAt.getTime() > Date.now()) {
+    afterResponse(() =>
+      notifyNightChanged({
+        eventId: event.id,
+        eventName: parsed.data.name,
+        storeId: store.id,
+        storeName: store.name,
+        code: event.join_code ?? store.join_code,
+        was: formatEventMoment(event.starts_at, store.timezone),
+        now: formatEventMoment(window.startsAt.toISOString(), store.timezone),
+      }),
+    );
   }
 
   revalidatePath(`/store/events/${event.id}`);
@@ -259,6 +286,20 @@ export async function updateEventAction(
   revalidatePath("/admin");
   revalidatePath(`/s/${event.store_id}`);
   return { status: "idle" };
+}
+
+/** Whether a night is still to come or running, so its people care. */
+function nightAhead(event: {
+  status: EventStatus;
+  cancelled_at: string | null;
+  starts_at: string;
+  ends_at: string | null;
+}): boolean {
+  return (
+    event.status !== "closed" &&
+    !event.cancelled_at &&
+    Date.parse(event.ends_at ?? event.starts_at) > Date.now()
+  );
 }
 
 /**
@@ -290,6 +331,21 @@ export async function cancelEventAction(formData: FormData): Promise<void> {
      cancelled it, and the series resumes from the next one they make. */
   if (outcome === "cancelled") {
     await cancelNoShowFlares(event.id, event.starts_at);
+
+    const store = nightAhead(event) ? await findStoreById(event.store_id) : null;
+    if (store) {
+      afterResponse(() =>
+        notifyNightChanged({
+          eventId: event.id,
+          eventName: event.name,
+          storeId: store.id,
+          storeName: store.name,
+          code: event.join_code ?? store.join_code,
+          was: formatEventMoment(event.starts_at, store.timezone),
+          now: null,
+        }),
+      );
+    }
   }
 
   revalidatePath("/store/events");

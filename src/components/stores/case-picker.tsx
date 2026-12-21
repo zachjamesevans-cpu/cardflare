@@ -5,7 +5,13 @@ import { Search, X } from "lucide-react";
 
 import { buttonStyles } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { CASE_IDLE, CASE_SIZE, type CasePick } from "@/lib/stores/case-schema";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
+import {
+  CASE_IDLE,
+  CASE_SIZE,
+  type CaseFormState,
+  type CasePick,
+} from "@/lib/stores/case-schema";
 import { saveCaseAction, searchCaseSinglesAction } from "@/lib/stores/case-actions";
 
 /**
@@ -26,7 +32,14 @@ export function CasePicker({
   const [picks, setPicks] = useState<CasePick[]>(initial.slice(0, CASE_SIZE));
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<CasePick[] | null>(null);
-  const [state, formAction, pending] = useActionState(saveCaseAction, CASE_IDLE);
+  const [state, formAction, pending] = useActionState(
+    (previous: CaseFormState, form: FormData) =>
+      safeAction(() => saveCaseAction(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+      }),
+    CASE_IDLE,
+  );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(0);
 
@@ -46,7 +59,10 @@ export function CasePicker({
     }
     const ticket = ++latest.current;
     timer.current = setTimeout(async () => {
-      const results = await searchCaseSinglesAction(storeId, trimmed);
+      const results = await safeAction(
+        () => searchCaseSinglesAction(storeId, trimmed),
+        [],
+      );
       if (ticket === latest.current) setFound(results);
     }, 250);
   };

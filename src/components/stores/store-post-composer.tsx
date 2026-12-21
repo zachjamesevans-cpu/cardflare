@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
 
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Select, TextInput, Textarea } from "@/components/ui/controls";
 import { Field, fieldIds } from "@/components/ui/field";
+import { keepTyped } from "@/lib/forms/keep-typed";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { publishStorePostAction } from "@/lib/stores/post-actions";
 import {
   STORE_POST_BODY_MAX,
@@ -13,7 +15,17 @@ import {
   STORE_POST_TITLE_MAX,
   type StorePostState,
 } from "@/lib/stores/post-schema";
-import { STORE_IMAGE_MIME_TYPES } from "@/lib/stores/store-image";
+import {
+  STORE_IMAGE_MAX_BYTES,
+  STORE_IMAGE_MIME_TYPES,
+} from "@/lib/stores/store-image";
+
+/** The server's own line for the same thing (post-actions.ts). */
+const PICTURE_TOO_BIG = "That picture is over 2MB. Pick a smaller one.";
+
+function tooBig(file: FormDataEntryValue | null): boolean {
+  return file instanceof File && file.size > STORE_IMAGE_MAX_BYTES;
+}
 
 /**
  * The compose card: a title, a line or two, a picture if they have one,
@@ -23,7 +35,8 @@ import { STORE_IMAGE_MIME_TYPES } from "@/lib/stores/store-image";
  * validation message gets back to the person who typed the thing it
  * rejected; the caps on the inputs are a convenience and the schema is
  * the rule. The form clears itself on a successful post, so the next
- * announcement does not start as a copy of the last.
+ * announcement does not start as a copy of the last, and only then: a
+ * refused one keeps every word (keepTyped).
  */
 export function StorePostComposer({
   storeId,
@@ -36,15 +49,32 @@ export function StorePostComposer({
   const form = useRef<HTMLFormElement>(null);
   const [state, action] = useActionState<StorePostState, FormData>(
     async (previous, formData) => {
-      const next = await publishStorePostAction(previous, formData);
+      /* Said here, before it is sent: over four megabytes the request
+         itself is refused and no message ever comes back. */
+      if (tooBig(formData.get("image"))) {
+        return { status: "error", message: PICTURE_TOO_BIG };
+      }
+      const next = await safeAction(() => publishStorePostAction(previous, formData), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+      });
       if (next.status === "done") form.current?.reset();
       return next;
     },
     STORE_POST_IDLE,
   );
 
+  /* The picture's size, said the moment it is chosen. */
+  const [pictureNote, setPictureNote] = useState<string | null>(null);
+
   return (
-    <form ref={form} action={action} className="flex flex-col gap-4">
+    <form
+      ref={form}
+      action={action}
+      onSubmit={keepTyped(action)}
+      onReset={() => setPictureNote(null)}
+      className="flex flex-col gap-4"
+    >
       <input type="hidden" name="storeId" value={storeId} />
 
       <Field name="title" label="Title">
@@ -102,12 +132,23 @@ export function StorePostComposer({
             type="file"
             name="image"
             accept={STORE_IMAGE_MIME_TYPES.join(",")}
+            onChange={(event) =>
+              setPictureNote(
+                tooBig(event.target.files?.[0] ?? null) ? PICTURE_TOO_BIG : null,
+              )
+            }
             className="min-w-0 flex-1 text-sm file:mr-3 file:rounded-[var(--radius-control)] file:border file:border-border file:bg-elevated file:px-3 file:py-1 file:text-sm file:font-semibold file:text-text-primary"
           />
         </label>
+        {pictureNote && (
+          <p role="alert" className="text-sm text-danger">
+            {pictureNote}
+          </p>
+        )}
       </Field>
 
-      {state.message && (
+      {/* The picture's own line, above, already says it is too big. */}
+      {state.message && state.message !== PICTURE_TOO_BIG && (
         <p
           role={state.status === "error" ? "alert" : "status"}
           className={

@@ -210,12 +210,9 @@ describe("buying with money", () => {
   it("refuses the whole-set money purchase of a part-owned set, server side", () => {
     /* priceFor reads bundle.money, null once any piece is owned, so a
        stale screen can neither start a Stripe checkout nor confirm an
-       Apple transaction for the whole set. Only a Stripe charge already
-       quoted is honoured with what is left. */
-    expect(purchases).toMatch(
-      /if \(!bundle\.money\) \{[\s\S]*?return quoted \? \{ slugs, cents: 0, name: bundle\.name \} : null;/,
-    );
-    expect(purchases).toContain("entry.paidWasQuoted === true");
+       Apple transaction for the whole set. A charge Stripe has already
+       taken never comes through here (shop-paid-grants.test.ts). */
+    expect(purchases).toContain("if (!bundle.money) return null;");
     expect(read("src/lib/shop/shop.ts")).toContain(
       "(slug) => bySlug.get(slug)?.owned ?? false,\n            ),",
     );

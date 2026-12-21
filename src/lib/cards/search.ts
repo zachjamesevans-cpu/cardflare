@@ -86,8 +86,8 @@ export async function searchCards(
   });
 
   if (error) {
-    console.error("Card search failed", error);
-    return [];
+    /* Thrown, not []: "nothing matched" is only said when it is true. */
+    throw new Error(`Card search failed: ${error.message}`);
   }
 
   const rows = exactNumberOnly(query, (data ?? []) as unknown as SearchRow[]);

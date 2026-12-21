@@ -9,7 +9,7 @@ import { LaunchView } from './src/launch-view';
 // Before the first render, so a module that dies initializing is
 // caught with its real name - see src/boot-errors.ts for the why.
 installBootErrorTrap();
-// Crash reports, once a Sentry key is in app.json (src/crash-reports.ts).
+// Crash reports, once a Sentry key is set (src/crash-reports.ts).
 startCrashReports();
 
 /*

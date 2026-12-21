@@ -19,6 +19,7 @@ import {
   TRADE_AGREED,
   TRADE_CONFIRMED,
 } from "./trade-offer-copy";
+import { WE_TRADED } from "./thread-trade-copy";
 import { AsyncButton, CardImage, type ZoomCard } from "./ui";
 
 /** A card the message carries, as the thread reads it. */
@@ -52,6 +53,7 @@ export function OfferMessageCard({
   theirName,
   status,
   trade,
+  have,
   onOpenCard,
 }: {
   view: OfferMessageView;
@@ -66,7 +68,12 @@ export function OfferMessageCard({
    * itll still be there"): Confirm trade until either side taps it,
    * then Traded. Drawn in place of the status pill.
    */
-  trade?: { confirm: () => Promise<void> } | { done: true } | null;
+  trade?: { confirm: () => Promise<void>; meet?: string | null } | { done: true } | null;
+  /**
+   * A plain "I have it" once you have met: "We traded" hands its cards
+   * over, then Traded. The title stays "I have it", nothing under it.
+   */
+  have?: { confirm: () => Promise<void> } | { done: true } | null;
   onOpenCard: (cardId: string) => void;
 }) {
   const window = useWindowDimensions();
@@ -301,9 +308,19 @@ export function OfferMessageCard({
                 {CONFIRM_TRADE_HINT}
               </Text>
             </View>
+            {trade.meet ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}>
+                <Ionicons name="location-outline" size={16} color={colors.accent} />
+                <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 13, lineHeight: 18 }}>
+                  {trade.meet}
+                </Text>
+              </View>
+            ) : null}
             <AsyncButton label={CONFIRM_TRADE} pendingLabel="Confirming…" onPress={trade.confirm} />
           </View>
-        ) : trade && "done" in trade ? (
+        ) : have && "confirm" in have ? (
+          <AsyncButton label={WE_TRADED} pendingLabel="Confirming…" onPress={have.confirm} />
+        ) : (trade && "done" in trade) || have ? (
           <View
             accessibilityLabel={TRADE_CONFIRMED}
             style={{

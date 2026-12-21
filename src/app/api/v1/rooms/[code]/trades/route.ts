@@ -13,6 +13,7 @@ import {
 import { LIMITS, tooMany } from "@/lib/api/throttle";
 import { clearWantForFlare } from "@/lib/players/wants";
 import { acknowledgeTrade, confirmTrade, listMyTrades } from "@/lib/trades/repository";
+import { answerTradeBinders, tradeBinderAnswer } from "@/lib/trades/trade-binders";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,13 @@ const acknowledgeSchema = z.object({
   /* Accepted from older builds and ignored: the stored trade says. */
   flareId: z.guid().optional(),
   requesterSessionId: z.guid().optional(),
+});
+
+/** Undo, or which binder a card goes in, after a room's trade. */
+const bindersSchema = z.object({
+  action: z.literal("binders"),
+  tradeId: z.guid(),
+  answer: tradeBinderAnswer,
 });
 
 /**
@@ -86,6 +94,22 @@ export async function POST(
   if (!participation) return unauthorized();
 
   const payload = await readJsonPayload(request);
+
+  /* Your own binders, so it works after the night too. The account is the
+     session's own; a guest has no binders to answer about. */
+  const binders = bindersSchema.safeParse(payload);
+  if (binders.success) {
+    const ok = session.player_id
+      ? await answerTradeBinders(
+          binders.data.tradeId,
+          session.player_id,
+          binders.data.answer,
+        )
+      : false;
+    return ok
+      ? Response.json({ ok: true })
+      : Response.json({ error: "not-found" }, { status: 409 });
+  }
 
   /* A night that has ended takes no more trades, either hand. */
   if (roomPhase(resolved.room) === "finished") {

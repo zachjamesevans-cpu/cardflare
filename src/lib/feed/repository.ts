@@ -20,7 +20,7 @@ import {
 } from "@/lib/lists/repository";
 import { printingLabel } from "@/lib/cards/schema";
 import { foundLast } from "@/lib/feed/card-copy";
-import { listBinder } from "@/lib/lists/repository";
+import { heldCards } from "@/lib/lists/repository";
 import { sessionsForPlayers } from "@/lib/players/accounts";
 import { avatarWearFor } from "@/lib/players/equips";
 import { avatarPathFor, avatarSrc } from "@/lib/players/profile-image";
@@ -3112,7 +3112,7 @@ async function buildFeed(
   ] = await Promise.all([
     listLocals(playerId),
     listFollowing(playerId),
-    sessionId ? listBinder(sessionId) : Promise.resolve([]),
+    sessionId ? heldCards(sessionId) : Promise.resolve([]),
     listWants(playerId),
     showingAnnouncements(),
     embersBalance(playerId),

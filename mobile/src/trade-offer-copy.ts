@@ -16,6 +16,10 @@ export const PICK_BACK = "Pick what you'd like";
 export const CHANGE = "Change";
 export const ACCEPT = "Accept";
 export const DECLINE = "Decline";
+/** Taking your own offer back while they are still deciding. */
+export const WITHDRAW = "Withdraw offer";
+/** An answer that never reached us: the offer has not moved. */
+export const OFFER_DROPPED = "That did not go through. Try again.";
 export const SEND_BACK = "Send back";
 export const SEND_OFFER = "Send offer";
 export const OFFERED_TAG = "Offered";
@@ -36,8 +40,11 @@ export function offerStatusLine(
   status: "open" | "countered" | "agreed" | "declined",
   yourTurn: boolean,
   theirName: string,
+  withdrawnBy?: "you" | "them" | null,
 ): string {
   if (status === "agreed") return "Trade agreed. Swap at your next meet-up.";
+  if (withdrawnBy)
+    return withdrawnBy === "you" ? "You withdrew it." : `${theirName} withdrew it.`;
   if (status === "declined") return "Declined.";
   return yourTurn ? "Your move." : `Waiting on ${theirName}.`;
 }
@@ -57,7 +64,7 @@ export function cardList(names: string[]): string {
 
 /** The line each step leaves in the conversation. */
 export function offerLine(
-  step: "sent" | "changed" | "agreed" | "declined",
+  step: "sent" | "changed" | "agreed" | "declined" | "withdrawn",
   who: string,
   cards: string[],
   note: string | null,
@@ -73,6 +80,7 @@ export function offerLine(
   /* Also the inbox's line while the trade waits on its swap. */
   if (step === "agreed")
     return `${who} accepted the trade. Confirm it once you've swapped.`;
+  if (step === "withdrawn") return `${who} withdrew the offer.`;
   return `${who} declined the trade.`;
 }
 
@@ -115,3 +123,23 @@ export const OFFER_NEEDS_A_CARD = "Add a card to either side to send it.";
 export const ASKED_FOR = "On this offer";
 /** A card on "You give" that is not in your binders, refused. */
 export const GIVE_NOT_YOURS = "Only cards in your own binders can go on You give.";
+
+/** Why an answer to an offer did not go, by the server's reason. */
+export function offerProblem(reason: string | null): string {
+  switch (reason) {
+    case "closed":
+      return "This offer is finished.";
+    case "not-your-turn":
+      return "It's their move.";
+    case "blocked":
+      return "You can't trade with this player.";
+    case "not-found":
+      return "That binder or offer isn't there any more.";
+    case "empty":
+      return "Pick a card first.";
+    case "not-yours":
+      return GIVE_NOT_YOURS;
+    default:
+      return OFFER_DROPPED;
+  }
+}

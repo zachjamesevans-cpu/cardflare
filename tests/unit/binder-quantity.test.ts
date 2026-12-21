@@ -33,7 +33,7 @@ describe("a pocket's copies", () => {
     /* A trade-binder count also moves the trade list behind it. */
     const lib = read("src/lib/binder/binder.ts");
     const set = lib.slice(lib.indexOf("export async function setBinderCardQuantity("));
-    expect(set.slice(0, 1400)).toContain("syncTradeCard(");
+    expect(set.slice(0, 1400)).toContain("syncTradeCards(");
   });
 
   it("is edited from your own card's large view on both platforms", () => {

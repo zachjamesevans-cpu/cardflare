@@ -2,7 +2,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../App";
@@ -121,6 +129,11 @@ export function OfferBar({
  * back from (any of them, a PC binder included: "being able to select any
  * binders, even ones u havent marked as tradeable i think is the move"),
  * and a note. Your binders up for trade are ticked to start.
+ *
+ * The note and Send stand under the list, not in it, and the whole sheet
+ * rides above the keyboard: the keyboard used to cover both, with no way
+ * to reach Send but to put it away. The cards and binders scroll in what
+ * is left (share-post-sheet.tsx is laid out the same way).
  */
 export function SendOfferSheet({
   binderId,
@@ -139,6 +152,8 @@ export function SendOfferSheet({
 }) {
   const insets = useSafeAreaInsets();
   const [binders, setBinders] = useState<BinderSummary[] | null>(null);
+  /* The list did not load: said, never "you have no binders". */
+  const [bindersFailed, setBindersFailed] = useState(false);
   const [attached, setAttached] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +167,7 @@ export function SendOfferSheet({
         setBinders(mine);
         setAttached(new Set(mine.filter((binder) => binder.forTrade).map((binder) => binder.id)));
       })
-      .catch(() => setBinders([]));
+      .catch(() => setBindersFailed(true));
   }, []);
 
   const toggle = (id: string) =>
@@ -187,7 +202,10 @@ export function SendOfferSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, justifyContent: "flex-end" }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
         <Pressable
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.35)" }}
           onPress={onClose}
@@ -203,11 +221,8 @@ export function SendOfferSheet({
         >
           <Frosted />
           <ScrollView
-            contentContainerStyle={{
-              padding: gutter,
-              paddingBottom: gutter + insets.bottom,
-              gap: spacing(4),
-            }}
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ padding: gutter, gap: spacing(4) }}
             keyboardShouldPersistTaps="handled"
           >
             <View style={{ alignItems: "center" }}>
@@ -255,7 +270,9 @@ export function SendOfferSheet({
                 {ATTACH_TITLE}
               </Text>
               <Muted>{ATTACH_HINT}</Muted>
-              {binders === null ? null : binders.length === 0 ? (
+              {bindersFailed ? (
+                <Muted>Could not load your binders. They can still answer in the chat.</Muted>
+              ) : binders === null ? null : binders.length === 0 ? (
                 <Muted>You have no binders yet. They can still answer in the chat.</Muted>
               ) : (
                 binders.map((binder) => {
@@ -300,19 +317,31 @@ export function SendOfferSheet({
                 })
               )}
             </View>
+          </ScrollView>
 
+          <View
+            style={{
+              paddingHorizontal: gutter,
+              paddingTop: spacing(3),
+              paddingBottom: gutter + insets.bottom,
+              gap: spacing(3),
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
             <Input
               value={note}
               onChangeText={setNote}
               placeholder="Add a note (optional)"
               maxLength={500}
               multiline
+              style={{ maxHeight: 120 }}
             />
             <ErrorLine message={error} />
             <AsyncButton label={SEND_OFFER} pendingLabel="Sending…" onPress={send} />
-          </ScrollView>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
       <OwnBinderPicker
         visible={picking}
         isPicked={more.isPicked}

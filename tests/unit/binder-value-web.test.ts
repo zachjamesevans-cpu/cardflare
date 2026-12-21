@@ -3,10 +3,9 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { tradeBarFacts } from "@/components/players/trade-bar";
+import { tradeBinderOf } from "@/components/players/trade-bar";
 import type { BinderSummary } from "@/lib/binder/binder";
 import { BINDER_PICK_HINT } from "@/lib/binder/offer-copy";
-import type { ProfileFlare } from "@/lib/players/profile";
 
 /**
  * The website's half of binder prices, picked pockets and the trade
@@ -30,51 +29,30 @@ const binder = (over: Partial<BinderSummary>): BinderSummary =>
     ...over,
   }) as BinderSummary;
 
-const flare = (over: Partial<ProfileFlare>): ProfileFlare => ({
-  id: "f",
-  cardId: "c",
-  cardName: "Pikachu",
-  cardNumber: "1",
-  printingLabel: null,
-  imageUrl: null,
-  quantity: 1,
-  direction: "want",
-  deckLabel: null,
-  match: null,
-  ...over,
-});
-
-describe("the trade bar's counts", () => {
-  it("sums their trade binders' hunt matches and counts the wants you hold", () => {
-    const facts = tradeBarFacts(
-      [
-        binder({ id: "pc", forTrade: false, onYourHunts: 9 }),
-        binder({ id: "t1", onYourHunts: 2 }),
-        binder({ id: "t2", onYourHunts: 1 }),
-      ],
-      [
-        flare({ id: "1", match: "exact" as ProfileFlare["match"] }),
-        flare({ id: "2" }),
-        flare({ id: "3", direction: "offering" }),
-      ],
-    );
-    expect(facts).toEqual({ have: 3, want: 1, binderId: "t1" });
+describe("the trade bar", () => {
+  it("opens the first binder up for trade when nothing matches", () => {
+    expect(
+      tradeBinderOf([binder({ id: "pc", forTrade: false }), binder({ id: "t1" })]),
+    ).toBe("t1");
+    expect(tradeBinderOf([binder({ forTrade: false })])).toBeNull();
   });
 
-  it("has no binder to open when none is up for trade", () => {
-    expect(tradeBarFacts([binder({ forTrade: false })], []).binderId).toBeNull();
-  });
-
-  it("is only on somebody else's profile, above the tab bar, with room left for it", () => {
+  it("is only on somebody else's profile, and never past a block", () => {
     const page = read("src/app/p/[playerId]/page.tsx");
-    expect(page).toContain(
-      "const trade = other ? tradeBarFacts(profile.binders, profile.flares) : null;",
+    expect(page).toMatch(/\{other && \(\s*<Suspense fallback=\{null\}>\s*<TradeBarFor/);
+    expect(page.indexOf("if (block.blocked)")).toBeLessThan(
+      page.indexOf("<TradeBarFor"),
     );
-    expect(page).toContain("<TradeBarSpacer />");
-    expect(page.indexOf("if (block.blocked)")).toBeLessThan(page.indexOf("<TradeBar"));
+  });
+
+  it("opens the compare screen on a match, and counts what that screen shows", () => {
     const bar = read("src/components/players/trade-bar.tsx");
+    expect(bar).toContain("<TradeBarSpacer />");
     expect(bar).toContain("{`Trade with ${first}`}");
     expect(bar).toContain("tradeBarCounts(have, want)");
+    expect(bar).toContain("? `/p/${player}/trade`");
+    expect(bar).toContain("await tradeMatchCounts(viewerId, playerId)");
+    expect(bar).toContain("if (!matched && !binderId) return null;");
   });
 });
 
@@ -84,7 +62,7 @@ describe("the binder page", () => {
   it("reads prices after the binder and never waits on them", () => {
     expect(view).toContain("/values`;");
     expect(view).toContain(".catch(() => {});");
-    expect(view).toContain('valueTotal > 0 ? ` · ${totalPrice(valueTotal)}` : ""');
+    expect(view).toContain('worth ? ` · ${worth}` : ""');
     expect(view).toContain("price={values[card.entryId] ?? null}");
   });
 

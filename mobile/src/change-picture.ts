@@ -1,7 +1,7 @@
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
-import { friendlyError, uploadAvatar } from "./api";
+import { describeError, friendlyError, uploadAvatar } from "./api";
 import { cropInPixels, type CropBox } from "./crop-box";
 
 /**
@@ -71,7 +71,17 @@ export async function pickPicture(
     return null;
   }
 
-  const chosen = await ImagePicker.launchImageLibraryAsync(PICK);
+  /* A library that will not open or a picture that will not load (one
+     still in iCloud, with no signal) throws. Said, not swallowed: the
+     button looked like it did nothing. */
+  let chosen: ImagePicker.ImagePickerResult;
+  try {
+    chosen = await ImagePicker.launchImageLibraryAsync(PICK);
+  } catch (caught) {
+    console.warn("picker failed", describeError(caught));
+    report.say("That picture could not be read. Try a different one.");
+    return null;
+  }
   if (chosen.canceled || chosen.assets.length === 0) return null;
 
   const asset = chosen.assets[0];
@@ -164,7 +174,14 @@ export async function changeAnimatedPicture(report: PictureReporter): Promise<bo
     return false;
   }
 
-  const chosen = await ImagePicker.launchImageLibraryAsync({ ...PICK, base64: true });
+  let chosen: ImagePicker.ImagePickerResult;
+  try {
+    chosen = await ImagePicker.launchImageLibraryAsync({ ...PICK, base64: true });
+  } catch (caught) {
+    console.warn("picker failed", describeError(caught));
+    report.say("That GIF could not be read. Try a different one.");
+    return false;
+  }
   if (chosen.canceled || chosen.assets.length === 0) return false;
 
   const asset = chosen.assets[0];

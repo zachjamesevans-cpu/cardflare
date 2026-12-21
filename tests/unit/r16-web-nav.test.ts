@@ -165,11 +165,8 @@ describe("search", () => {
     expect(web.search).toContain(
       'const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;',
     );
-    expect(web.search).toContain(
-      "onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, inGame))",
-    );
-    expect(web.search).toContain(
-      "onlyPlayers || adding ? none<FoundStore>() : quietly(searchStoresAction(text))",
+    expect(web.search.replace(/\s+/g, " ")).toContain(
+      'adding ? ["cards"] : onlyPlayers ? ["players"] : ["cards", "players", "stores"]',
     );
   });
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { absoluteImageUrls } from "@/lib/api/absolute";
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
+import { REFUSED_WORD } from "@/lib/local/message-refusal";
 import { MESSAGE_MAX_LENGTH } from "@/lib/local/shared";
 import {
   listThreads,
@@ -119,7 +120,9 @@ export async function POST(request: Request): Promise<Response> {
             : "That one is yours."
           : outcome.reason === "closed"
             ? "You can't message this player."
-            : "Could not start the conversation.";
+            : outcome.reason === "refused"
+              ? REFUSED_WORD
+              : "Could not start the conversation.";
     return Response.json({ ok: false, message }, { status: 409 });
   }
 

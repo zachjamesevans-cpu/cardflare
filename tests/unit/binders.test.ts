@@ -84,42 +84,56 @@ describe("the Have list is derived from the binders up for trade", () => {
     expect(migration).toContain("on conflict do nothing");
   });
 
-  it("follows every write that could change it, card by card", () => {
-    expect(lib).toContain("async function syncTradeCard(");
-    /* Every card a batch touched, added or counted up. */
-    const add = lib.slice(lib.indexOf("export async function addBinderCards("));
-    expect(add).toMatch(
-      /if \(row\.for_trade\) \{\s*for \(const item of touched\) \{\s*await syncTradeCard\(playerId, displayName, item\.cardId, item\.printingId\);/,
+  it("follows every write that could change it, as one set", () => {
+    /* What the set does is played out in trade-haves-sync.test.ts; this
+       is that every write asks for it. */
+    expect(lib).toContain("async function syncTradeCards(");
+    const body = (from: string, to: string) =>
+      lib.slice(lib.indexOf(from), lib.indexOf(to));
+    const add = body(
+      "export async function addBinderCards(",
+      "export interface BinderPlacement",
     );
-    const remove = lib.slice(lib.indexOf("export async function removeBinderCard("));
+    expect(add).toMatch(
+      /if \(row\.for_trade\) \{\s*await syncTradeCards\(\s*playerId,\s*displayName,\s*touched\.map/,
+    );
+    const place = body(
+      "export async function placeBinderPages(",
+      "export async function addBinderCard(",
+    );
+    expect(place).toContain(
+      "await syncTradeCards(playerId, displayName, result.touched ?? []);",
+    );
+    const remove = body(
+      "export async function removeBinderCard(",
+      "export async function setBinderCardQuantity(",
+    );
     expect(remove).toMatch(
-      /if \(row\.for_trade\)\s*await syncTradeCard\(\s*playerId,\s*displayName,\s*entry\.card_id,\s*entry\.printing_id,?\s*\)/,
+      /if \(row\.for_trade\)\s*await syncTradeCards\(playerId, displayName, \[entry\]\)/,
     );
     const settings = lib.slice(
       lib.indexOf("export async function saveBinderSettings("),
     );
     expect(settings).toContain("if (forTrade !== before.for_trade) {");
-    expect(settings).toContain("syncTradeBinderCards(");
-    const del = lib.slice(
-      lib.indexOf("export async function deleteBinder("),
-      lib.indexOf("export async function saveBinderSettings("),
+    expect(settings).toContain("syncTradeCards(");
+    const del = body(
+      "export async function deleteBinder(",
+      "export async function saveBinderSettings(",
     );
-    expect(del).toContain("syncTradeBinderCards(playerId, displayName, cards)");
+    expect(del).toContain("syncTradeCards(playerId, displayName, cards)");
   });
 
   it("marks a held card available and looks for matches; takes an unheld one off the list", () => {
     const sync = lib.slice(
-      lib.indexOf("async function syncTradeCard("),
-      lib.indexOf("async function syncTradeBinderCards("),
+      lib.indexOf("async function heldForTrade("),
+      lib.indexOf("export async function repairTradeHaves("),
     );
     expect(sync).toContain('.eq("for_trade", true)');
-    expect(sync).toContain(".update({ local_trade: true, quantity })");
+    expect(sync).toContain("local_trade: true,");
     /* After the response, so the ping is not frozen with the function
        (nearby-real-users.test.ts). */
-    expect(sync).toContain(
-      "afterResponse(() => afterHolderChanged(playerId, cardId));",
-    );
-    expect(sync).toContain("await removeFromBinder(entry.id, session.id);");
+    expect(sync).toContain("afterResponse(() => afterHolderChanged(playerId, nowOn));");
+    expect(sync).toContain('await markCardFound(playerId, cardId, "showcase");');
     /* Never an embed: the hand-kept types declare no relationships. */
     expect(sync).not.toContain("!inner");
   });

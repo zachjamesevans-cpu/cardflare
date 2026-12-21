@@ -1,6 +1,8 @@
 import "server-only";
 
-import { cardPrices } from "@/lib/cards/prices";
+import { unstable_cache } from "next/cache";
+
+import { cardPricesMany } from "@/lib/cards/prices";
 import { pickBasePrinting } from "@/lib/cards/schema";
 import { cardResultsByIds } from "@/lib/cards/search";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -14,8 +16,8 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
  * player. MOST SEARCHED is cards opened over the last thirty days
  * (card_opens_daily), a count and nothing else. PRICE MOVES are the
  * biggest seven-day moves among the cards people here care about (the two
- * lists above), so the price reads stay a few dozen a day, each held for
- * twelve hours (prices.ts). A list with nothing in it is left out, rather
+ * lists above), so the price reads stay a few dozen a day, each kept in
+ * our own database (prices.ts). A list with nothing in it is left out, rather
  * than drawn empty: a new game's hub starts with what it has.
  */
 
@@ -42,9 +44,24 @@ const LIST = 10;
 const MOVER_POOL = 16;
 const SEARCHED_DAYS = 30;
 
+/**
+ * Worked out once an hour per game, whoever is looking. The page draws a
+ * signed-in tab bar, so its own `revalidate` never held, and each visit
+ * did all of this again. An answer that failed is thrown, never kept.
+ */
 export async function gameHub(game: string): Promise<GameHub> {
-  const empty: GameHub = { game, hunted: [], movers: [], searched: [] };
-  if (!isSupabaseConfigured()) return empty;
+  if (!isSupabaseConfigured()) return { game, hunted: [], movers: [], searched: [] };
+  try {
+    return await unstable_cache(() => readHub(game), ["game-hub", game], {
+      revalidate: 3600,
+    })();
+  } catch (error) {
+    console.error("Could not work out a game's hub", error);
+    return { game, hunted: [], movers: [], searched: [] };
+  }
+}
+
+async function readHub(game: string): Promise<GameHub> {
   const admin = getSupabaseAdmin();
 
   const [hunted, opened] = await Promise.all([
@@ -55,6 +72,8 @@ export async function gameHub(game: string): Promise<GameHub> {
       p_limit: MOVER_POOL,
     }),
   ]);
+  if (hunted.error) throw hunted.error;
+  if (opened.error) throw opened.error;
   const huntedRows = (hunted.data ?? []) as { card_id: string; total: number }[];
   const openedRows = (opened.data ?? []) as { card_id: string; total: number }[];
 
@@ -86,18 +105,17 @@ export async function gameHub(game: string): Promise<GameHub> {
     };
   };
 
-  const moves = await Promise.all(
-    pool.map(async (cardId) => {
-      const prices = await cardPrices(cardId);
-      if (prices.state !== "ok") return null;
-      /* The card's lead price: the first printing that has one. */
-      const lead = prices.printings.find(
-        (printing) => printing.market !== null && printing.change7 !== null,
-      );
-      if (!lead || lead.change7 === null || Math.abs(lead.change7) < 0.5) return null;
-      return { cardId, change: lead.change7 };
-    }),
-  );
+  const prices = await cardPricesMany(pool);
+  const moves = pool.map((cardId) => {
+    const answer = prices.get(cardId);
+    if (answer?.state !== "ok") return null;
+    /* The card's lead price: the first printing that has one. */
+    const lead = answer.printings.find(
+      (printing) => printing.market !== null && printing.change7 !== null,
+    );
+    if (!lead || lead.change7 === null || Math.abs(lead.change7) < 0.5) return null;
+    return { cardId, change: lead.change7 };
+  });
 
   return {
     game,
