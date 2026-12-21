@@ -60,6 +60,25 @@ export function binderTotal(
   }, 0);
 }
 
+/**
+ * The header's total: "$1,583", or "$172 · 5 priced" while some cards
+ * have no price, so a partial sum never reads as the whole binder's.
+ * Empty when nothing is priced.
+ */
+export function totalLine(
+  cards: readonly { entryId: string; quantity: number }[],
+  values: Readonly<Record<string, number | null>>,
+): string {
+  const total = binderTotal(cards, values);
+  if (total <= 0) return "";
+  const priced = cards.filter(
+    (card) => typeof values[card.entryId] === "number",
+  ).length;
+  return priced < cards.length
+    ? `${totalPrice(total)} · ${priced} priced`
+    : totalPrice(total);
+}
+
 /** The picks in an offer, copies counted: entryId -> copies. */
 export function picksTotal(
   picks: Readonly<Record<string, number>>,

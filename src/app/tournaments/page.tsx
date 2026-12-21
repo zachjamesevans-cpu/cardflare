@@ -1,9 +1,12 @@
-import type { Metadata } from "next";
 import { ExternalLink } from "lucide-react";
 
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
 import { BackLink } from "@/components/ui/back-link";
 import { Card } from "@/components/ui/card";
+import { getViewer } from "@/lib/auth/session";
 import { GAME_IDS, GAME_PROFILES, NIGHT_BASICS } from "@/lib/event-hub/game-profiles";
+import { pageMeta } from "@/lib/page-meta";
 
 /**
  * A first tournament, explained before anybody has to ask.
@@ -20,11 +23,11 @@ import { GAME_IDS, GAME_PROFILES, NIGHT_BASICS } from "@/lib/event-hub/game-prof
  * same data natively.
  */
 
-export const metadata: Metadata = {
-  title: "New to tournaments?",
-  description:
-    "What a tournament night at your local shop actually looks like, game by game.",
-};
+export const metadata = pageMeta(
+  "/tournaments",
+  "New to tournaments?",
+  "What a tournament night at your local shop actually looks like, game by game.",
+);
 
 /**
  * Where Back goes. A room links here with `?from=/e/CODE`, and Back
@@ -41,12 +44,20 @@ export default async function TournamentsPage({
 }: {
   searchParams: Promise<{ from?: string }>;
 }) {
-  const { from } = await searchParams;
+  const [{ from }, viewer] = await Promise.all([searchParams, getViewer()]);
+  const back = backHref(from);
+  /* A stranger who found this page in a search gets the site around it, a
+     name and a way in. Somebody mid-event keeps the bare page and a Back to
+     their board, signed in or not. */
+  const visitor = viewer.kind === "anonymous" && back === "/feed";
 
-  return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+  const guide = (
+    <main
+      id="main"
+      className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8"
+    >
       <div className="flex flex-col gap-2">
-        <BackLink href={backHref(from)} />
+        {!visitor && <BackLink href={back} />}
         <h1 className="text-3xl font-bold tracking-tight text-text-primary">
           New to tournaments?
         </h1>
@@ -115,5 +126,15 @@ export default async function TournamentsPage({
         and the real end-of-round procedure.
       </p>
     </main>
+  );
+
+  if (!visitor) return guide;
+
+  return (
+    <>
+      <SiteHeader />
+      {guide}
+      <SiteFooter />
+    </>
   );
 }

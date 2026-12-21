@@ -22,10 +22,15 @@ import { cn } from "@/lib/cn";
 
 const asked = new Map<string, Promise<PriceHistory>>();
 
-function loadHistory(cardId: string): Promise<PriceHistory> {
-  const hit = asked.get(cardId);
+/* The last hundred days first; the older ones only when 6M is picked,
+   because each hundred costs as much again (2026-12-21). */
+function loadHistory(cardId: string, full: boolean): Promise<PriceHistory> {
+  const key = full ? `${cardId}:full` : cardId;
+  const hit = asked.get(key);
   if (hit) return hit;
-  const promise = fetch(`/api/v1/cards/${encodeURIComponent(cardId)}/price-history`)
+  const promise = fetch(
+    `/api/v1/cards/${encodeURIComponent(cardId)}/price-history${full ? "?days=180" : ""}`,
+  )
     .then((response) =>
       response.ok
         ? (response.json() as Promise<{ history: PriceHistory }>)
@@ -33,9 +38,9 @@ function loadHistory(cardId: string): Promise<PriceHistory> {
     )
     .then((body) => body.history)
     .catch((): PriceHistory => ({ state: "unavailable" }));
-  asked.set(cardId, promise);
+  asked.set(key, promise);
   void promise.then((history) => {
-    if (history.state === "unavailable") asked.delete(cardId);
+    if (history.state === "unavailable") asked.delete(key);
   });
   return promise;
 }
@@ -69,13 +74,27 @@ export function PriceChart({
 
   useEffect(() => {
     let live = true;
-    void loadHistory(cardId).then((next) => {
+    void loadHistory(cardId, false).then((next) => {
       if (live) setLoaded({ cardId, history: next });
     });
     return () => {
       live = false;
     };
   }, [cardId]);
+
+  /* 6M on a chart holding a hundred days: the rest, drawn when it lands. */
+  const needsOlder =
+    period === "180d" && history?.state === "ok" && history.partial === true;
+  useEffect(() => {
+    if (!needsOlder) return;
+    let live = true;
+    void loadHistory(cardId, true).then((next) => {
+      if (live && next.state === "ok") setLoaded({ cardId, history: next });
+    });
+    return () => {
+      live = false;
+    };
+  }, [cardId, needsOlder]);
 
   const points = useMemo(() => {
     if (history?.state !== "ok") return [];

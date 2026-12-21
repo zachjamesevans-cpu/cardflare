@@ -43,15 +43,13 @@ export type GrantOutcome =
  * (bundleMoneyFor): owning any piece makes the whole-set price null
  * here, so a stale screen cannot start or confirm a $9.99 set somebody
  * already part owns. The website and the app offer "Get the rest"
- * instead, piece by piece. `quoted` is the one exception: a Stripe
- * checkout already charged at a price that was right when it opened
- * (they bought a piece in between), and that money is honoured with
- * what is left rather than kept for nothing.
+ * instead, piece by piece. This prices what is about to be sold; money
+ * Stripe has already taken is settled by `soldOnStripe`, which never
+ * asks what the shop shows today.
  */
 async function priceFor(
   playerId: string,
   target: Target,
-  quoted = false,
 ): Promise<{ slugs: string[]; cents: number; name: string } | null> {
   const front = await shopFront(playerId);
   if ("slug" in target) {
@@ -66,54 +64,77 @@ async function priceFor(
   const bundle = front.bundles.find((entry) => entry.slug === target.bundle);
   if (!bundle) return null;
   if (bundle.owned) return { slugs: [], cents: 0, name: bundle.name };
+  /* Part owned (or no product of its own): refused. */
+  if (!bundle.money) return null;
   const bySlug = new Map(front.items.map((item) => [item.slug, item]));
   const slugs = bundle.items.filter((slug) => !bySlug.get(slug)?.owned);
-  if (!bundle.money) {
-    /* Part owned: refused, unless Stripe already charged a quote. */
-    return quoted ? { slugs, cents: 0, name: bundle.name } : null;
-  }
   return { slugs, cents: bundle.money.cents, name: bundle.name };
 }
 
+/** Puts these cosmetics in the player's locker. Running it twice is free. */
+async function handOver(playerId: string, slugs: string[]): Promise<boolean> {
+  if (slugs.length === 0) return true;
+  const { error } = await getSupabaseAdmin()
+    .from("player_cosmetics")
+    .upsert(
+      slugs.map((slug) => ({ player_id: playerId, cosmetic_slug: slug })),
+      { onConflict: "player_id,cosmetic_slug", ignoreDuplicates: true },
+    );
+  if (error) console.error("Could not hand over the bought cosmetics", error);
+  return !error;
+}
+
 /** Records the purchase once, then hands over the cosmetics. */
-async function grant(entry: {
-  playerId: string;
-  provider: "apple" | "stripe";
-  providerRef: string;
-  target: Target;
-  paidCents: number;
-  currency: string | null;
-  environment: string | null;
-  /** Stripe charged the price shown at checkout: a later price change
-      must not leave a paid buyer empty-handed. */
-  paidWasQuoted?: boolean;
-  /** A set's own App Store product: Apple sold exactly this, so what it
-      holds is handed over whatever the shop shows today (Restore of a
-      set since taken off sale included). */
-  fixed?: { slugs: string[] };
-}): Promise<GrantOutcome> {
+async function grant(
+  entry: {
+    playerId: string;
+    provider: "apple" | "stripe";
+    providerRef: string;
+    target: Target;
+    paidCents: number;
+    currency: string | null;
+    environment: string | null;
+    /** The money is taken and it named exactly this: a set's own App
+        Store product, or a paid Stripe checkout. What it holds is handed
+        over whatever the shop shows today (Restore of a set since taken
+        off sale included). */
+    fixed?: { slugs: string[] };
+  },
+  /** Second look, after losing the race to record this transaction. */
+  again = false,
+): Promise<GrantOutcome> {
   if (!isSupabaseConfigured()) return { kind: "failed" };
   const admin = getSupabaseAdmin();
 
   /* A transaction seen before grants what it granted then, for its own
-     player only. */
-  const { data: seen } = await admin
+     player only. A read that failed is "failed", never "not seen". */
+  const { data: seen, error: seenError } = await admin
     .from("cosmetic_purchases")
-    .select("player_id, granted")
+    .select("player_id, granted, refunded_at")
     .eq("provider_ref", entry.providerRef)
     .maybeSingle();
+  if (seenError) {
+    console.error("Could not check for an earlier cosmetic purchase", seenError);
+    return { kind: "failed" };
+  }
   if (seen) {
-    return seen.player_id === entry.playerId
-      ? { kind: "already", slugs: seen.granted }
-      : { kind: "failed" };
+    if (seen.player_id !== entry.playerId) return { kind: "failed" };
+    /* The row is written before the cosmetics are, so a retry may be
+       here because the second write failed: hand them over again (free
+       when they are already there). Money given back stays given back:
+       a row marked refunded is never handed over a second time. */
+    if (!seen.refunded_at && !(await handOver(entry.playerId, seen.granted))) {
+      return { kind: "failed" };
+    }
+    return { kind: "already", slugs: seen.refunded_at ? [] : seen.granted };
   }
 
   const price = entry.fixed
     ? { slugs: await notYetOwned(entry.playerId, entry.fixed.slugs), cents: 0 }
-    : await priceFor(entry.playerId, entry.target, entry.paidWasQuoted === true);
+    : await priceFor(entry.playerId, entry.target);
   if (!price) return { kind: "not-for-sale" };
   if (price.slugs.length === 0) return { kind: "owned" };
-  if (!entry.fixed && !entry.paidWasQuoted && entry.paidCents < price.cents) {
+  if (!entry.fixed && entry.paidCents < price.cents) {
     return { kind: "wrong-price" };
   }
 
@@ -129,19 +150,14 @@ async function grant(entry: {
     environment: entry.environment,
   });
   if (error) {
-    if (error.code === "23505") return grant(entry);
+    /* Another request recorded this transaction first: read what it
+       wrote, once. */
+    if (error.code === "23505" && !again) return grant(entry, true);
     console.error("Could not record the cosmetic purchase", error);
     return { kind: "failed" };
   }
 
-  const { error: grantError } = await admin.from("player_cosmetics").upsert(
-    price.slugs.map((slug) => ({ player_id: entry.playerId, cosmetic_slug: slug })),
-    { onConflict: "player_id,cosmetic_slug", ignoreDuplicates: true },
-  );
-  if (grantError) {
-    console.error("Could not hand over the bought cosmetics", grantError);
-    return { kind: "failed" };
-  }
+  if (!(await handOver(entry.playerId, price.slugs))) return { kind: "failed" };
   return { kind: "granted", slugs: price.slugs };
 }
 
@@ -282,9 +298,37 @@ export async function startCosmeticCheckout(entry: {
 }
 
 /**
- * Stripe's checkout.session.completed for a cosmetic. Hands it over
- * once. Anything that is not ours is ignored (true) so Stripe stops
- * retrying; a write that failed is false so it retries.
+ * What a paid checkout sold, read straight from its own row at any
+ * status: the set may have been taken off sale, or its price changed,
+ * while the buyer was typing their card number. Null when the row is
+ * gone. Throws when it could not be read.
+ */
+async function soldOnStripe(target: Target): Promise<{ slugs: string[] } | null> {
+  const admin = getSupabaseAdmin();
+  if ("slug" in target) {
+    const { data, error } = await admin
+      .from("cosmetics")
+      .select("slug")
+      .eq("slug", target.slug)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? { slugs: [data.slug] } : null;
+  }
+  const { data, error } = await admin
+    .from("shop_bundles")
+    .select("items")
+    .eq("slug", target.bundle)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { slugs: data.items } : null;
+}
+
+/**
+ * Stripe's paid checkout session for a cosmetic. Hands it over once.
+ * Anything that is not ours is ignored (true) so Stripe stops retrying.
+ * Once the card is charged the goods are owed: whatever stops them being
+ * handed over is false, so Stripe retries and its dashboard shows it,
+ * and is logged with the session so it can be put right by hand.
  */
 export async function creditStripeCosmetic(session: {
   id: string;
@@ -295,23 +339,48 @@ export async function creditStripeCosmetic(session: {
 }): Promise<boolean> {
   if (session.metadata?.kind !== "cosmetic") return true;
   if (session.payment_status && session.payment_status !== "paid") return true;
+  if (!isSupabaseConfigured()) return false;
   const playerId = session.metadata.player_id;
   const target: Target | null = session.metadata.slug
     ? { slug: session.metadata.slug }
     : session.metadata.bundle
       ? { bundle: session.metadata.bundle }
       : null;
-  if (!playerId || !target) return true;
-  const outcome = await grant({
-    playerId,
-    provider: "stripe",
-    providerRef: session.id,
+  if (!playerId || !target) {
+    /* Nothing a retry could change: we never wrote who or what. */
+    console.error("Paid and not granted: a checkout that names no buyer or goods", {
+      session: session.id,
+    });
+    return true;
+  }
+
+  let outcome: GrantOutcome;
+  try {
+    const sold = await soldOnStripe(target);
+    outcome = sold
+      ? await grant({
+          playerId,
+          provider: "stripe",
+          providerRef: session.id,
+          target,
+          paidCents: session.amount_total ?? 0,
+          currency: session.currency ?? null,
+          environment: null,
+          fixed: sold,
+        })
+      : { kind: "not-for-sale" };
+  } catch (error) {
+    console.error("Could not look up what a paid checkout sold", error);
+    outcome = { kind: "failed" };
+  }
+  if (outcome.kind === "granted" || outcome.kind === "already") return true;
+  console.error("Paid and not granted", {
+    session: session.id,
+    player: playerId,
     target,
-    paidCents: session.amount_total ?? 0,
-    currency: session.currency ?? null,
-    environment: null,
-    paidWasQuoted:
-      (session.amount_total ?? 0) >= Number(session.metadata.amount_cents ?? Infinity),
+    outcome: outcome.kind,
   });
-  return outcome.kind !== "failed";
+  /* They already own all of it (two checkouts for one set): a retry
+     would find the same, so this one is a refund, not a retry. */
+  return outcome.kind === "owned";
 }

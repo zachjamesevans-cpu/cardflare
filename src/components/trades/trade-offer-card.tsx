@@ -5,14 +5,20 @@ import { useState, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { answerTradeOfferAction } from "@/lib/trades/trade-offer-actions";
+import { safeAction } from "@/lib/safe-action";
+import {
+  answerTradeOfferAction,
+  withdrawTradeOfferAction,
+} from "@/lib/trades/trade-offer-actions";
 import {
   ACCEPT,
   CHANGE,
   DECLINE,
+  OFFER_DROPPED,
   OFFER_TITLE,
   offerStatusLine,
   PICK_BACK,
+  WITHDRAW,
   YOU_GET,
   YOU_GIVE,
 } from "@/lib/trades/trade-offer-copy";
@@ -40,10 +46,16 @@ export function TradeOfferCard({
      there, Confirm trade and all (founder, 2026-12-03). */
   if (offer.status === "declined" || offer.status === "agreed") return null;
 
-  const answer = (action: "accept" | "decline") =>
+  const answer = (action: "accept" | "decline" | "withdraw") =>
     start(async () => {
       setError(null);
-      const result = await answerTradeOfferAction(offer.id, { action });
+      const result = await safeAction(
+        () =>
+          action === "withdraw"
+            ? withdrawTradeOfferAction(offer.id)
+            : answerTradeOfferAction(offer.id, { action }),
+        { ok: false as const, message: OFFER_DROPPED },
+      );
       if (result.ok) {
         setOffer(result.offer);
         onChanged?.();
@@ -66,12 +78,21 @@ export function TradeOfferCard({
             live && offer.yourTurn ? "text-accent" : "text-text-muted",
           )}
         >
-          {offerStatusLine(offer.status, offer.yourTurn, offer.them.displayName)}
+          {offerStatusLine(
+            offer.status,
+            offer.yourTurn,
+            offer.them.displayName,
+            offer.withdrawnBy,
+          )}
         </span>
       </div>
       <Side title={YOU_GET} cards={offer.youGet} />
       <Side title={YOU_GIVE} cards={offer.youGive} />
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       {live && (
         <div className="flex flex-wrap gap-2">
           <Link
@@ -101,6 +122,16 @@ export function TradeOfferCard({
               className={cn(buttonStyles("ghost", "sm"), "cursor-pointer")}
             >
               {DECLINE}
+            </button>
+          )}
+          {!offer.yourTurn && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => answer("withdraw")}
+              className={cn(buttonStyles("ghost", "sm"), "cursor-pointer")}
+            >
+              {WITHDRAW}
             </button>
           )}
         </div>

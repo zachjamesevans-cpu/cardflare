@@ -256,6 +256,9 @@ export function EditProfileScreen({ initialTab = "profile" }: { initialTab?: Edi
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      /* The bio is the last row: without this the keyboard covered its
+         field and its Save. iOS scrolls the field being typed in up. */
+      automaticallyAdjustKeyboardInsets
       contentContainerStyle={{
         paddingHorizontal: gutter,
         paddingVertical: spacing(4),

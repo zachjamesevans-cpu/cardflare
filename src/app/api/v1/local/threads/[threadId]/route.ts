@@ -3,12 +3,38 @@ import { z } from "zod";
 import { absoluteImageUrls } from "@/lib/api/absolute";
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
+import { getViewer } from "@/lib/auth/session";
+import { sendFailureMessage } from "@/lib/local/message-refusal";
 import { MESSAGE_MAX_LENGTH } from "@/lib/local/shared";
 import { closeThread, readThread, sendThreadMessage } from "@/lib/local/threads";
 import { offersForThread } from "@/lib/trades/trade-offers";
 import { LIMITS, tooMany } from "@/lib/api/throttle";
+import { playerForUser } from "@/lib/players/accounts";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Who is reading: the app by its token, the website by its session
+ * cookie. The website's open chat asks here every few seconds; a Server
+ * Action would queue behind, and hold up, whatever else the page is
+ * doing. Reading only: writing stays with the token.
+ */
+async function reader(
+  request: Request,
+): Promise<{ playerId: string; website: boolean } | null> {
+  const player = await apiPlayer(request);
+  if (player) return { playerId: player.playerId, website: false };
+  /* A token that did not hold up is a no, never a reason to look further. */
+  if (request.headers.has("authorization") || request.headers.has("x-cf-access-token"))
+    return null;
+  const viewer = await getViewer();
+  if (viewer.kind === "anonymous") return null;
+  const playerId =
+    viewer.kind === "player"
+      ? viewer.playerId
+      : ((await playerForUser(viewer.user.id))?.id ?? null);
+  return playerId ? { playerId, website: true } : null;
+}
 
 /**
  * One conversation. Reading it IS the read receipt: the other side's
@@ -19,7 +45,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ threadId: string }> },
 ): Promise<Response> {
-  const player = await apiPlayer(request);
+  const player = await reader(request);
   if (!player) return unauthorized();
 
   const { threadId } = await params;
@@ -36,7 +62,9 @@ export async function GET(
       ? await offersForThread(thread.threadId, player.playerId)
       : [];
 
-  return Response.json(absoluteImageUrls({ ...thread, offers }));
+  const answer = { ...thread, offers };
+  /* The website draws its own paths; a phone needs them whole. */
+  return Response.json(player.website ? answer : absoluteImageUrls(answer));
 }
 
 const sendSchema = z.object({
@@ -64,8 +92,16 @@ export async function POST(
   const outcome = await sendThreadMessage(threadId, player.playerId, parsed.data.body);
 
   if (!outcome.ok) {
-    const status = outcome.reason === "closed" ? 409 : 404;
-    return Response.json({ ok: false, reason: outcome.reason }, { status });
+    const status =
+      outcome.reason === "closed" || outcome.reason === "refused" ? 409 : 404;
+    return Response.json(
+      {
+        ok: false,
+        reason: outcome.reason,
+        message: sendFailureMessage(outcome.reason),
+      },
+      { status },
+    );
   }
 
   return Response.json({ ok: true });

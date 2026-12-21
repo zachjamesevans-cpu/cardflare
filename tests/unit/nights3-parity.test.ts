@@ -43,7 +43,7 @@ const appPush = loadModule(read("mobile/src/push-copy.ts")) as {
 const THEY = "They have another printing";
 const YOU = "You have another printing";
 const NIGHTS_LINE =
-  "Boards opening, matches, a reminder on the day, and Flares in a room you are in.";
+  "Boards opening, matches, reminders, and changes to a night you are going to.";
 
 const web = {
   matches: read("src/lib/events/night-matches.ts"),

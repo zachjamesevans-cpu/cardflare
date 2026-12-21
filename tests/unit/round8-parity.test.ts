@@ -39,14 +39,15 @@ const app = {
 };
 
 describe("We traded, in a conversation", () => {
-  const CONFIRM_LINE =
-    "Next you show them a code to scan. That confirms it and pays you both.";
+  /* No code and no Embers since 2026-12-03: the old line said both. */
+  const OLD_LINE = "show them a code to scan";
 
   it("offers the same words on both platforms", () => {
     for (const source of [web.tradeBlock, app.thread]) {
       expect(source).toContain("Mark as traded");
       expect(source).toContain("Marking…");
-      expect(source).toContain(CONFIRM_LINE);
+      expect(source).toContain("{WE_TRADED_HINT}");
+      expect(source).not.toContain(OLD_LINE);
     }
     /* One line (2026-12-02): ✓ and ✕, and no QR code since 2026-12-03. */
     for (const source of [web.tradeBlock, read("mobile/src/trade-strip.tsx")]) {

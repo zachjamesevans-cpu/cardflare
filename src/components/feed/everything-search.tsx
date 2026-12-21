@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Clock, Search, X } from "lucide-react";
 
@@ -14,13 +14,24 @@ import {
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { TextInput } from "@/components/ui/controls";
-import { searchCardsAction } from "@/lib/cards/actions";
 import { isRenderableImageUrl } from "@/lib/cards/images";
-import { pickBasePrinting, type CardResult } from "@/lib/cards/schema";
+import {
+  MAX_QUERY_LENGTH,
+  pickBasePrinting,
+  type CardResult,
+} from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
 import { searchEmpty } from "@/lib/copy/empty-copy";
 import { gameShortName, TCG_GAMES, type GameSlug } from "@/lib/players/games-catalog";
 import { formatHandle } from "@/lib/players/handle";
+import type { FoundPlayer } from "@/lib/players/search";
+import {
+  askSearch,
+  SEARCH_FAILED,
+  SEARCH_FAILED_HINT,
+  type SearchAnswer,
+  type SearchKind,
+} from "@/lib/search/ask";
 import {
   matchScore,
   rankBy,
@@ -31,7 +42,6 @@ import {
   type SearchTab,
   type TopSection,
 } from "@/lib/search/rank";
-import { searchStoresAction } from "@/lib/stores/search-actions";
 import type { FoundStore } from "@/lib/stores/search";
 
 /**
@@ -51,10 +61,14 @@ import type { FoundStore } from "@/lib/stores/search";
  * or the field is submitted, the way Instagram's is, so half-typed
  * words never fill the list.
  *
- * Searching as you type, after two characters and a short pause, with
- * the asks sent together and the answers landing together, so the tabs
- * never show a card for one word and a player for the last. An ask that
- * fails is an empty section, not a broken page. The profile keeps its
+ * Searching as you type, after two characters and a short pause, in one
+ * request for all three kinds (src/lib/search/ask.ts), so the tabs never
+ * show a card for one word and a player for the last. A newer search calls
+ * off the one before it.
+ *
+ * When the asking itself failed (no signal), the page says that, with
+ * Try again: "Nothing matched that." was an answer nobody had given. A
+ * kind that failed while others have rows stays quiet. The profile keeps its
  * own player search (player-search.tsx); the app's Search screen is
  * this component, drawn the same.
  *
@@ -63,52 +77,18 @@ import type { FoundStore } from "@/lib/stores/search";
  * other kinds matched it names them, with one button back to Top.
  */
 
-/** The player search's row, as the API serves it. */
-interface FoundPlayer {
-  playerId: string;
-  displayName: string;
-  handle: string;
-  avatarUrl: string | null;
-  frame: string | null;
-  ring: string | null;
-  aura: string | null;
-}
-
-/**
- * A card result, with the game it belongs to once the catalogue says
- * so. The row leads with the game's short name; a result without one
- * leaves the line at the number.
- */
-type SearchCard = CardResult & { game?: string | null };
-
 interface Found {
   /** What was asked, without the "@". */
   text: string;
-  cards: SearchCard[];
+  cards: CardResult[];
   players: FoundPlayer[];
   stores: FoundStore[];
+  /** The kinds that could not be asked: not the same as none matching. */
+  failed: SearchKind[];
 }
 
 const DEBOUNCE_MS = 250;
 const MIN_CHARS = 2;
-
-async function findCards(query: string, game: string | null): Promise<SearchCard[]> {
-  const response = await searchCardsAction(query, game ? { game } : {});
-  return response.status === "ok" ? response.results : [];
-}
-
-async function findPlayers(query: string): Promise<FoundPlayer[]> {
-  const response = await fetch(`/api/players/search?q=${encodeURIComponent(query)}`, {
-    cache: "no-store",
-  });
-  if (!response.ok) return [];
-  const body = (await response.json()) as { players: FoundPlayer[] };
-  return body.players;
-}
-
-/** Each ask on its own: one failing must not empty the others. */
-const quietly = <T,>(ask: Promise<T[]>): Promise<T[]> => ask.catch(() => []);
-const none = <T,>(): Promise<T[]> => Promise.resolve([]);
 
 /* How each kind is matched: players by name and handle, stores by
    name, cards by name and number. */
@@ -116,7 +96,7 @@ const playerScore = (text: string) => (person: FoundPlayer) =>
   matchScore(text, [person.displayName, person.handle]);
 const storeScore = (text: string) => (store: FoundStore) =>
   matchScore(text, [store.name]);
-const cardScore = (text: string) => (card: SearchCard) =>
+const cardScore = (text: string) => (card: CardResult) =>
   matchScore(text, [card.exactName, card.canonicalCardNumber]);
 
 const best = <T,>(items: T[], score: (item: T) => number) =>
@@ -180,7 +160,18 @@ export function EverythingSearch({
      Driven from the change handler, not an effect: typing is the event,
      so the event handler is where the work belongs. */
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef(0);
+  const asked = useRef<AbortController | null>(null);
+  /* Try again was pressed, and its answer is still out. */
+  const [retrying, setRetrying] = useState(false);
+
+  /* Nobody is waiting for an answer once this is off the page. */
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      asked.current?.abort();
+    },
+    [],
+  );
 
   const { playersOnly } = readQuery(query);
   /* "@" is a players search, whichever tab was open; adding cards to a
@@ -190,30 +181,56 @@ export function EverythingSearch({
   const search = (value: string, inGame: GameSlug | null = game) => {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
+    asked.current?.abort();
+    setRetrying(false);
 
-    const { text, playersOnly: onlyPlayers } = readQuery(value);
-    if (text.length < MIN_CHARS) {
-      latest.current++;
+    if (readQuery(value).text.length < MIN_CHARS) {
       setFound(null);
       return;
     }
+    timer.current = setTimeout(() => void ask(value, inGame), DEBOUNCE_MS);
+  };
 
-    const request = ++latest.current;
-    timer.current = setTimeout(() => {
-      void Promise.all([
-        onlyPlayers && !adding ? none<SearchCard>() : quietly(findCards(text, inGame)),
-        adding ? none<FoundPlayer>() : quietly(findPlayers(text)),
-        onlyPlayers || adding ? none<FoundStore>() : quietly(searchStoresAction(text)),
-      ]).then(([cards, players, stores]) => {
-        if (latest.current !== request) return;
-        setFound({
-          text,
-          cards: rankBy(cards, cardScore(text)),
-          players: rankBy(players, playerScore(text)),
-          stores: rankBy(stores, storeScore(text)),
-        });
+  /** One search, asked now. */
+  const ask = async (value: string, inGame: GameSlug | null) => {
+    const { text, playersOnly: onlyPlayers } = readQuery(value);
+    const kinds: SearchKind[] = adding
+      ? ["cards"]
+      : onlyPlayers
+        ? ["players"]
+        : ["cards", "players", "stores"];
+    const controller = new AbortController();
+    asked.current = controller;
+
+    let answer: Partial<SearchAnswer>;
+    try {
+      answer = await askSearch(text, kinds, {
+        game: inGame,
+        signal: controller.signal,
       });
-    }, DEBOUNCE_MS);
+    } catch {
+      answer = {};
+    }
+    /* Called off: a newer search is on its way, or the page is gone. */
+    if (controller.signal.aborted) return;
+
+    const cards = answer.cards ?? [];
+    const players = answer.players ?? [];
+    const stores = answer.stores ?? [];
+    setRetrying(false);
+    setFound({
+      text,
+      cards: rankBy(cards, cardScore(text)),
+      players: rankBy(players, playerScore(text)),
+      stores: rankBy(stores, storeScore(text)),
+      failed: kinds.filter((kind) => !answer[kind]),
+    });
+  };
+
+  const retry = () => {
+    if (retrying) return;
+    setRetrying(true);
+    void ask(query, game);
   };
 
   const remember = (value: string) => {
@@ -241,10 +258,16 @@ export function EverythingSearch({
   const nothing =
     found !== null && sections.every(({ kind }) => found[kind].length === 0);
 
+  /* Nothing to show, and one of the kinds here could not be asked. */
+  const unasked =
+    nothing &&
+    found !== null &&
+    sections.some(({ kind }) => found.failed.includes(kind));
+
   /* What to say when nothing matched: the line, what to try, and the
      way back to Top when another kind has rows. */
   const empty =
-    nothing && found
+    nothing && !unasked && found
       ? searchEmpty(shown, {
           players: found.players.length,
           cards: found.cards.length,
@@ -434,6 +457,7 @@ export function EverythingSearch({
             aria-label={adding ? "Search cards" : "Search cards, players and stores"}
             autoFocus
             enterKeyHint="search"
+            maxLength={MAX_QUERY_LENGTH}
             className="w-full pl-9"
           />
         </label>
@@ -595,6 +619,22 @@ export function EverythingSearch({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* It could not be asked: said, never "nothing matched". */}
+      {unasked && (
+        <div role="alert" className="flex flex-col items-start gap-1">
+          <p className="text-text-secondary">{SEARCH_FAILED}</p>
+          <p className="text-sm text-text-muted">{SEARCH_FAILED_HINT}</p>
+          <button
+            type="button"
+            onClick={retry}
+            disabled={retrying}
+            className="min-h-11 text-sm font-semibold text-accent hover:text-accent-hover"
+          >
+            {retrying ? "Searching…" : "Try again"}
+          </button>
         </div>
       )}
 

@@ -313,7 +313,10 @@ describe("where the notes show", () => {
     );
     const app = read("mobile/src/screens/home.tsx");
     expect(app).toContain("hold={founderNoteOwed}");
-    expect(app).toContain('mode === "following" && !guest');
+    /* Only from this visit's own answer: a kept account may be out of date. */
+    expect(app).toMatch(
+      /const founderNoteOwed =\s*mode === "following" &&\s*!guest &&\s*meFresh &&/,
+    );
     expect(app).toContain("focused={focused}");
     expect(read("mobile/src/spotlight.tsx")).toContain(
       "if (!hole || hold) return null;",

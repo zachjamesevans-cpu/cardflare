@@ -7,13 +7,19 @@ import { useState, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { answerTradeOfferAction } from "@/lib/trades/trade-offer-actions";
+import { safeAction } from "@/lib/safe-action";
+import {
+  answerTradeOfferAction,
+  withdrawTradeOfferAction,
+} from "@/lib/trades/trade-offer-actions";
 import {
   ACCEPT,
   ASKED_FOR,
   DECLINE,
+  OFFER_DROPPED,
   offerStatusLine,
   SEND_BACK,
+  WITHDRAW,
   YOU_GET,
   YOU_GIVE,
 } from "@/lib/trades/trade-offer-copy";
@@ -55,6 +61,8 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const editable = offer.yourTurn;
+  const waiting =
+    !offer.yourTurn && (offer.status === "open" || offer.status === "countered");
   const changed =
     !same(get, toPicks(offer.youGet)) || !same(give, toPicks(offer.youGive));
   const back = `/local?thread=${encodeURIComponent(offer.threadId)}`;
@@ -67,11 +75,18 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
           give: OfferLine[];
         }
       | { action: "accept" }
-      | { action: "decline" },
+      | { action: "decline" }
+      | { action: "withdraw" },
   ) =>
     start(async () => {
       setError(null);
-      const result = await answerTradeOfferAction(offer.id, input);
+      const result = await safeAction(
+        () =>
+          input.action === "withdraw"
+            ? withdrawTradeOfferAction(offer.id)
+            : answerTradeOfferAction(offer.id, input),
+        { ok: false as const, message: OFFER_DROPPED },
+      );
       if (result.ok) router.push(back);
       else setError(result.message);
     });
@@ -79,7 +94,12 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
   return (
     <div className="flex flex-col gap-6 pb-28">
       <p className="text-sm text-text-secondary">
-        {offerStatusLine(offer.status, offer.yourTurn, offer.them.displayName)}
+        {offerStatusLine(
+          offer.status,
+          offer.yourTurn,
+          offer.them.displayName,
+          offer.withdrawnBy,
+        )}
       </p>
       {offer.note && <p className="text-sm text-text-secondary">“{offer.note}”</p>}
       <Half
@@ -143,9 +163,26 @@ export function TradeOfferEditor({ offer }: { offer: OfferView }) {
           </div>
         </div>
       ) : (
-        <Link href={back} className={buttonStyles("secondary", "md")}>
-          Back to the chat
-        </Link>
+        <div className="flex flex-col gap-2">
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <Link href={back} className={buttonStyles("secondary", "md")}>
+            Back to the chat
+          </Link>
+          {waiting && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => act({ action: "withdraw" })}
+              className={cn(buttonStyles("ghost", "md"), "cursor-pointer")}
+            >
+              {WITHDRAW}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

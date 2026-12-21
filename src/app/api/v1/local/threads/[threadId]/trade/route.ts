@@ -24,6 +24,8 @@ const proposeSchema = z.object({
   quantity: z.number().int().min(1).max(THREAD_TRADE_QUANTITY_MAX).default(1),
   got: z.boolean().optional(),
   offerId: z.guid().nullish(),
+  /* "We traded" on an "I have it": the message whose cards changed hands. */
+  messageId: z.guid().nullish(),
 });
 
 const answerSchema = z.object({

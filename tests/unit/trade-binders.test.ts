@@ -54,12 +54,13 @@ describe("the server", () => {
     expect(read("src/lib/trades/offer-lines.ts")).toContain(
       "binderId: entry.binder_id",
     );
-    expect(trades).toContain(".update({ trade_id: inserted.id })");
+    /* Claimed before the trade counts, by whoever got there first. */
+    expect(trades).toContain(".update({ trade_id: tradeId })");
   });
 
   it("otherwise takes copies only from binders up for trade, as a logged trade does", () => {
     expect(server).toContain("planGave(");
-    expect(server).toContain("await tradeHoldings(line.giver, line.cardId)");
+    expect(server).toContain("await tradeHoldings(giver, line.cardId)");
   });
 
   it("claims the viewer's own rows before moving anything, so a double tap cannot", () => {

@@ -2,7 +2,8 @@ import { formatEventMoment } from "@/lib/events/format";
 import { nightMatches } from "@/lib/events/night-matches";
 import { listParticipants } from "@/lib/events/participants";
 import { boardReadable, roomPhase } from "@/lib/events/schema";
-import { notifyNightReminder } from "@/lib/notifications/notify";
+import { nightDay } from "@/lib/notifications/night-day";
+import { notifyNightReminder, reminderKey } from "@/lib/notifications/notify";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +18,11 @@ export const maxDuration = 60;
  * 7pm night in Sydney at 2am; this way the reminder lands a couple of
  * hours before doors wherever the store is.
  *
- * Once per player per night. The notification's dedupe key
- * (`reminder:<night>:<player>`) is the sent-marker: players who already
- * have one are skipped before any work is done for them, so a run only
- * spends time on people still owed a reminder.
+ * Once per player per start time. The notification's dedupe key
+ * (`reminderKey`: the night, the player and when it starts) is the
+ * sent-marker: players who already have one are skipped before any work
+ * is done for them, so a run only spends time on people still owed a
+ * reminder, and a night that moves reminds again for its new time.
  *
  * No cap that starves anyone: a run works through every due player,
  * night by night, and stops only when it nears the function's time
@@ -44,27 +46,36 @@ const HORIZON_MS =
   (Number(process.env.NIGHT_REMINDER_HORIZON_HOURS) || 24) * 60 * 60 * 1000;
 /** Stop starting new players this far into the run; maxDuration is 60s. */
 const TIME_BUDGET_MS = 45 * 1000;
-/** Dedupe keys looked up per query. */
-const KEY_PAGE = 200;
+/** Players looked up per query, two keys each. */
+const KEY_PAGE = 40;
 
-const reminderKey = (eventId: string, playerId: string) =>
+/** The key before the start time was part of it. */
+const olderKey = (eventId: string, playerId: string) =>
   `reminder:${eventId}:${playerId}`;
 
 /** The players of one night who already have their reminder. */
 async function alreadyReminded(
   eventId: string,
+  startsAt: string,
   players: string[],
 ): Promise<Set<string>> {
   const admin = getSupabaseAdmin();
   const done = new Set<string>();
+  /* An older key does not say which start it was for. One sent inside
+     this start's own horizon was for this start; an earlier one was for a
+     time the night has since moved from. */
+  const horizonOpened = Date.parse(startsAt) - HORIZON_MS;
   for (let start = 0; start < players.length; start += KEY_PAGE) {
     const page = players.slice(start, start + KEY_PAGE);
     const { data, error } = await admin
       .from("notifications")
-      .select("dedupe_key")
+      .select("dedupe_key, created_at")
       .in(
         "dedupe_key",
-        page.map((playerId) => reminderKey(eventId, playerId)),
+        page.flatMap((playerId) => [
+          reminderKey(eventId, playerId, startsAt),
+          olderKey(eventId, playerId),
+        ]),
       );
     if (error) {
       /* Unknown is not "nobody": the dedupe key still stops a repeat. */
@@ -72,8 +83,9 @@ async function alreadyReminded(
       continue;
     }
     for (const row of data ?? []) {
-      const playerId = row.dedupe_key?.split(":")[2];
-      if (playerId) done.add(playerId);
+      const [, , playerId, minute] = row.dedupe_key?.split(":") ?? [];
+      if (!playerId) continue;
+      if (minute || Date.parse(row.created_at) >= horizonOpened) done.add(playerId);
     }
   }
   return done;
@@ -139,12 +151,13 @@ export async function GET(request: Request): Promise<Response> {
     if (!boardReadable(phase)) continue;
 
     const when = formatEventMoment(event.starts_at, store.timezone);
+    const day = nightDay(event.starts_at, store.timezone, now);
     const code = event.join_code ?? store.join_code;
     const roster = await listParticipants(event.id);
     const players = [
       ...new Set(roster.flatMap((row) => (row.playerId ? [row.playerId] : []))),
     ];
-    const reminded = await alreadyReminded(event.id, players);
+    const reminded = await alreadyReminded(event.id, event.starts_at, players);
     skipped += reminded.size;
 
     for (const playerId of players) {
@@ -161,6 +174,8 @@ export async function GET(request: Request): Promise<Response> {
         eventName: event.name,
         storeName: store.name,
         when,
+        day,
+        startsAt: event.starts_at,
         code,
         matches: matches.summary.total,
         bring: matches.bring.length,

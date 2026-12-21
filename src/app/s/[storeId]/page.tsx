@@ -21,9 +21,11 @@ import { playerForUser } from "@/lib/players/accounts";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "@/lib/copy/empty-copy";
 import { gameShortName } from "@/lib/players/games-catalog";
+import { pageMeta } from "@/lib/page-meta";
 import { hasLocal, storeBoard } from "@/lib/players/locals";
 import { hoursLines, openNow } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
+import { publicStoreName } from "@/lib/stores/store-name";
 import { storePageExtras } from "@/lib/stores/store-page-extras";
 import {
   DIRECTIONS,
@@ -42,10 +44,23 @@ import {
 import { storePeek } from "@/lib/stores/store-peek";
 import { cn } from "@/lib/cn";
 
-export const metadata: Metadata = {
-  title: "Store",
-  robots: { index: false, follow: false },
-};
+/** The shop's name in the tab and the link's preview; the page reads the rest. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ storeId: string }>;
+}): Promise<Metadata> {
+  const { storeId } = await params;
+  const name = await publicStoreName(storeId);
+  if (!name) return { title: "Store", robots: { index: false, follow: false } };
+
+  return pageMeta(
+    `/s/${storeId}`,
+    name,
+    `Events at ${name} and the cards players there are looking for, on cardflare.`,
+    { noindex: true, previewTitle: `${name} on cardflare` },
+  );
+}
 
 export const dynamic = "force-dynamic";
 

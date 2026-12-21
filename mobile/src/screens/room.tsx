@@ -30,6 +30,7 @@ import {
   describeError,
   getTrades,
   type TradeRecord,
+  answerRoomTradeBinders,
   acknowledgeTrade,
   confirmTrade,
   forgetRoom,
@@ -92,6 +93,7 @@ import { TournamentHelpModal } from "../tournament-help";
 import { PlayerAvatar } from "../player-avatar";
 import { PlayerPeekModal } from "../player-peek";
 import { QuantityBadge } from "../quantity-badge";
+import { BinderStrip } from "../trade-strip";
 import { useTabBarInset } from "../glass";
 import { colors, gutter, radius, spacing, accentGlow } from "../theme";
 import { refreshTick } from "../refresh-tick";
@@ -184,13 +186,19 @@ export function RoomTab() {
   const [me, setMe] = useState<Me | null>(null);
   const [rsvping, setRsvping] = useState<string | null>(null);
   const [unfollowing, setUnfollowing] = useState<string | null>(null);
+  /* What a row's button said when it did not work. */
+  const [localError, setLocalError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      void lastRoom().then((value) => {
-        if (live) setCode(value);
-      });
+      void lastRoom()
+        .then((value) => {
+          if (live) setCode(value);
+        })
+        .catch(() => {
+          /* The keychain would not say: the way in is on screen. */
+        });
       void (async () => {
         if (!(await storedAccessToken())) {
           if (live) setMe(null);
@@ -217,6 +225,7 @@ export function RoomTab() {
   const rsvp = async (local: Me["locals"][number]) => {
     if (!me || !local.nextEventCode || rsvping) return;
     setRsvping(local.storeId);
+    setLocalError(null);
     try {
       await joinRoom(local.nextEventCode, me.player.displayName);
       for (const want of me.wants) {
@@ -230,8 +239,14 @@ export function RoomTab() {
       }
       await rememberRoom(local.nextEventCode);
       setCode(local.nextEventCode);
-    } catch {
-      // The room shows the truthful state; nothing to add here.
+    } catch (caught) {
+      /* Still on this list, in no room: the button did nothing, so it is
+         said here. */
+      setLocalError(
+        caught instanceof ApiError && caught.code === "not-open"
+          ? "This room is not open right now."
+          : "Could not join. Try again in a moment.",
+      );
     } finally {
       setRsvping(null);
     }
@@ -241,6 +256,7 @@ export function RoomTab() {
   const unfollow = async (storeId: string) => {
     if (unfollowing) return;
     setUnfollowing(storeId);
+    setLocalError(null);
     try {
       await removeLocal(storeId);
       setMe((current) =>
@@ -252,7 +268,8 @@ export function RoomTab() {
           : current,
       );
     } catch {
-      /* Still followed; the row stays, honestly. */
+      /* Still followed; the row stays, and says why. */
+      setLocalError("Could not unfollow that store. Try again in a moment.");
     } finally {
       setUnfollowing(null);
     }
@@ -408,6 +425,7 @@ export function RoomTab() {
                 </View>
               ))}
             </View>
+            <ErrorLine message={localError} />
           </Card>
         )}
       </ScrollView>
@@ -419,7 +437,7 @@ export function RoomTab() {
       code={code}
       onSwitch={setCode}
       onForget={() => {
-        void forgetRoom();
+        void forgetRoom().catch(() => {});
         setCode(null);
       }}
     />
@@ -867,8 +885,12 @@ function RoomScreen({
     return (
       <View style={{ paddingHorizontal: gutter, paddingVertical: spacing(4) }}>
         <Card>
-          <Title>No room on that code</Title>
-          <ErrorLine message={error} />
+          {/* Only the server can say there is no such room. A phone with
+              no signal used to be told so about a code that was fine. */}
+          <Title>{dead ? "No room on that code" : "Could not reach the room"}</Title>
+          <ErrorLine
+            message={dead ? error : "Check your connection and try again."}
+          />
           {error && (
             <AsyncButton
               label="Try again"
@@ -1883,8 +1905,8 @@ function RoomScreen({
             <View>
               {trades.map((trade) =>
                 trade.awaitingYou ? (
-                  /* The second hand: the partner is asked, and their Yes
-                     is what pays both sides. The website's row, natively. */
+                  /* A trade said the old way, before one tap was enough:
+                     the partner is asked. The website's row, natively. */
                   <View
                     key={trade.id}
                     style={{
@@ -1926,7 +1948,6 @@ function RoomScreen({
                           )
                         }
                       />
-                      <Muted>Your tap pays you both Embers.</Muted>
                     </View>
                   </View>
                 ) : (
@@ -1968,6 +1989,17 @@ function RoomScreen({
                       <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                         {tradeStatusLine(trade)}
                       </Text>
+                    ) : null}
+                    {/* What it did to your binders, the chat's own lines. */}
+                    {trade.binder ? (
+                      <View style={{ gap: spacing(2), paddingTop: spacing(1) }}>
+                        <BinderStrip
+                          state={trade.binder}
+                          onAnswer={(answer) =>
+                            act(() => answerRoomTradeBinders(code, trade.id, answer))
+                          }
+                        />
+                      </View>
                     ) : null}
                   </View>
                 ),
@@ -3058,7 +3090,7 @@ function JoiningAs({ name }: { name: string }) {
   );
 }
 
-/** What a settled trade says under itself about its Embers, or nothing. */
+/** What a trade says under itself about where it stands, or nothing. */
 function tradeStatusLine(trade: TradeRecord): string | null {
   switch (trade.status) {
     case "pending":
@@ -3066,13 +3098,9 @@ function tradeStatusLine(trade: TradeRecord): string | null {
         ? `Waiting for ${trade.partnerName ?? "them"} to confirm`
         : null;
     case "late":
-      return trade.youWere === "requester"
-        ? `${trade.partnerName ?? "They"} never confirmed, so it paid the unconfirmed rate`
-        : "Not confirmed in time, so it paid nothing";
+      return "Not confirmed in time";
     case "disputed":
-      return "Reversed. Its Embers were taken back.";
-    case "unnamed":
-      return "Nobody named, so it earned nothing";
+      return "Reversed";
     default:
       return null;
   }

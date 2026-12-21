@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -15,7 +16,7 @@ type Response = Record<string, unknown>;
 
 function chain(response: Response) {
   const c: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "in", "gt", "lte"]) {
+  for (const method of ["select", "eq", "in", "gt", "lte", "order"]) {
     c[method] = vi.fn(() => c);
   }
   c.maybeSingle = () => Promise.resolve(response);
@@ -107,7 +108,12 @@ describe("GET /api/cron/board-open", () => {
 
     const response = await route.GET(request("cron-secret-1"));
 
-    expect(await response.json()).toEqual({ ok: true, checked: 2, open: 1 });
+    expect(await response.json()).toEqual({
+      ok: true,
+      checked: 2,
+      open: 1,
+      ahead: 0,
+    });
     expect(notifyBoardOpen).toHaveBeenCalledTimes(1);
     expect(notifyBoardOpen).toHaveBeenCalledWith("e-open");
   });
@@ -130,8 +136,49 @@ describe("GET /api/cron/board-open", () => {
 
     const response = await route.GET(request("cron-secret-1"));
 
-    expect(await response.json()).toEqual({ ok: true, checked: 1, open: 1 });
+    expect(await response.json()).toEqual({
+      ok: true,
+      checked: 1,
+      open: 1,
+      ahead: 0,
+    });
     expect(notifyBoardOpen).toHaveBeenCalledWith("e-midnight");
+  });
+
+  it("announces ahead a board no later run would find open", async () => {
+    /* Noon in New York. Tomorrow's 10am tournament opens at midnight and
+       has started by the next run; tomorrow night's locals has not. */
+    const now = Date.parse("2026-08-14T17:00:00Z");
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    queue("events", {
+      data: [
+        { id: "e-morning", starts_at: "2026-08-15T14:00:00.000Z", store_id: "s1" },
+        { id: "e-night", starts_at: "2026-08-15T23:00:00.000Z", store_id: "s1" },
+      ],
+      error: null,
+    });
+    queue("stores", {
+      data: [{ id: "s1", early_board_hours: 2, timezone: "America/New_York" }],
+      error: null,
+    });
+
+    const response = await route.GET(request("cron-secret-1"));
+
+    expect(await response.json()).toEqual({ ok: true, checked: 2, open: 0, ahead: 1 });
+    expect(notifyBoardOpen).toHaveBeenCalledTimes(1);
+    expect(notifyBoardOpen).toHaveBeenCalledWith(
+      "e-morning",
+      Date.parse("2026-08-15T04:00:00Z"),
+    );
+  });
+
+  it("runs in the American day, not at 4am", () => {
+    const { crons } = JSON.parse(readFileSync("vercel.json", "utf8")) as {
+      crons: { path: string; schedule: string }[];
+    };
+    expect(crons.find((cron) => cron.path === "/api/cron/board-open")?.schedule).toBe(
+      "0 17 * * *",
+    );
   });
 
   it("rings nothing for a store with early boards off", async () => {
@@ -154,7 +201,12 @@ describe("GET /api/cron/board-open", () => {
 
     const response = await route.GET(request("cron-secret-1"));
 
-    expect(await response.json()).toEqual({ ok: true, checked: 1, open: 0 });
+    expect(await response.json()).toEqual({
+      ok: true,
+      checked: 1,
+      open: 0,
+      ahead: 0,
+    });
     expect(notifyBoardOpen).not.toHaveBeenCalled();
   });
 });

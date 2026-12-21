@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { wantsLine } from "@/lib/feed/offer-copy";
 import { setFlareFoundAction } from "@/lib/players/hunt-actions";
 import type { FeedCard } from "@/lib/feed/repository";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * "Update progress", behind the menu on your own post in the Feed.
@@ -73,7 +74,10 @@ export function FlareProgressSheet({
       setLastChange(null);
     }
     start(async () => {
-      const result = await setFlareFoundAction(row.flareId, next);
+      const result = await safeAction(() => setFlareFoundAction(row.flareId, next), {
+        ok: false as const,
+        error: DROPPED_LINE,
+      });
       if (!result.ok) {
         setOverrides((current) => ({ ...current, [row.flareId]: previous }));
         setError(result.error);

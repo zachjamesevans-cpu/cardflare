@@ -132,6 +132,25 @@ export function offerMessageView(
   return null;
 }
 
+/**
+ * True on a message a trade offer stands behind, so the offer's state is
+ * drawn on it: a trade offer, a change to one, and an "I have it" sent
+ * with extras from the "+" (it carries a give_count; a plain one has no
+ * offer and none).
+ */
+export function carriesOffer(
+  body: string,
+  cardCount: number,
+  giveCount: number | null,
+): boolean {
+  const kind = offerMessageView(body, cardCount, giveCount)?.kind;
+  return (
+    kind === "trade-offer" ||
+    kind === "changed" ||
+    (kind === "have" && giveCount !== null)
+  );
+}
+
 /** The short line under an emptied review: nothing left to send. */
 export const OFFER_EMPTY_LINE = "Your offer is empty. Add a card to send it.";
 

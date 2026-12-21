@@ -20,6 +20,7 @@ import {
 } from "@/lib/feed/post-actions";
 import { FlareMessage, type MessageTarget } from "@/components/feed/flare-message";
 import { POST_COMMENT_MAX, type ViewerComment } from "@/lib/feed/post-schema";
+import { safeAction } from "@/lib/safe-action";
 
 /* The report sheet is only seen after "Report" is pressed, so its code
    is loaded on that press and not under every post in the Feed. */
@@ -84,8 +85,15 @@ export function PostSocial({
       return;
     }
     startDeleting(async () => {
-      const done = await deletePostCommentAction(postId, commentId);
-      if (!done) return;
+      setError(null);
+      const done = await safeAction(
+        () => deletePostCommentAction(postId, commentId),
+        false,
+      );
+      if (!done) {
+        setError("Couldn't delete that comment. Try again.");
+        return;
+      }
       setThread((current) => (current ?? []).filter((row) => row.id !== commentId));
       setCount((current) => Math.max(0, current - 1));
     });
@@ -104,7 +112,7 @@ export function PostSocial({
     setLiked(next);
     setLikes((current) => Math.max(0, current + (next ? 1 : -1)));
     startLoading(async () => {
-      const done = await togglePostLikeAction(postId, next);
+      const done = await safeAction(() => togglePostLikeAction(postId, next), false);
       if (!done) {
         setLiked(!next);
         setLikes((current) => Math.max(0, current + (next ? -1 : 1)));

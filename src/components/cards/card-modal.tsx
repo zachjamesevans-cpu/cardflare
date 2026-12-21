@@ -2,7 +2,15 @@
 
 import { FlareButton } from "@/components/flares/flare-button";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -30,6 +38,14 @@ const CLOSE_MS = 220;
  * exactly where it was. Escape, the close button and a click on the blur
  * all close it. A card's own URL still opens the full page
  * (src/app/cards/[cardId]).
+ *
+ * The keyboard goes in with it and comes back out: the close button has it
+ * on opening, the page behind is `inert` so Tab cannot wander into what is
+ * blurred, and closing hands it back to whatever opened the card. Done by
+ * hand and not with `<dialog>`, which the other sheets use, because the
+ * Flare button's "Added" line is drawn at the top of the page (its toast in
+ * flare-button.tsx) and a modal `<dialog>` would cover it and switch off its
+ * View Flare link.
  */
 export function CardModal({
   cardId,
@@ -40,6 +56,31 @@ export function CardModal({
 }) {
   const router = useRouter();
   const [closing, setClosing] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    /* What is on the page now. Anything drawn later, the "Added" line, is
+       part of the card and stays reachable. */
+    const behind = [...document.body.children].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        !element.contains(root.current) &&
+        !element.inert &&
+        /* Next's own voice for a screen reader. */
+        element.localName !== "next-route-announcer",
+    );
+    for (const element of behind) element.inert = true;
+    closeButton.current?.focus({ preventScroll: true });
+
+    return () => {
+      for (const element of behind) element.inert = false;
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, []);
 
   const close = useCallback(() => {
     if (closing) return;
@@ -49,7 +90,10 @@ export function CardModal({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      /* A sheet open inside the card has first claim on Escape. */
+      if (event.key === "Escape" && !root.current?.querySelector("dialog[open]")) {
+        close();
+      }
     };
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -62,6 +106,7 @@ export function CardModal({
 
   return (
     <div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label="Card"
@@ -71,6 +116,7 @@ export function CardModal({
           backdrop (card-image-zoom.tsx). A click on it closes. */}
       <button
         type="button"
+        tabIndex={-1}
         aria-label="Close card"
         onClick={close}
         className={cn(
@@ -86,6 +132,7 @@ export function CardModal({
         )}
       >
         <button
+          ref={closeButton}
           type="button"
           onClick={close}
           aria-label="Close"

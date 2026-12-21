@@ -106,6 +106,14 @@ const nextConfig: NextConfig = {
      * be true.
      */
     remotePatterns: [{ protocol: "https", hostname: "images.scrydex.com" }],
+    /**
+     * A resized card picture is kept a month, not Next's four hours: a
+     * printing's picture does not change, and each re-read was a slow
+     * first look for somebody. Pictures cost no Scrydex credits, so this
+     * is for speed; copying them into Supabase would save nothing.
+     * Profile pictures are served as they are and never come through here.
+     */
+    minimumCacheTTL: 31 * 24 * 60 * 60,
   },
 };
 

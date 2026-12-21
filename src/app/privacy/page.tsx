@@ -5,11 +5,11 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: `How ${SITE.name} handles account information, invite requests, messages and basic analytics.`,
+  description: `What ${SITE.name} keeps about you, which companies handle it for us, and how to delete it.`,
   alternates: { canonical: "/privacy" },
 };
 
-const LAST_UPDATED = "9 September 2026";
+const LAST_UPDATED = "21 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -40,6 +40,10 @@ export default function PrivacyPage() {
             (CC BY 4.0).
           </li>
           <li>
+            What you do here: your Flares, comments, offers, trades and binders, who you
+            follow, and the days you check in at a store.
+          </li>
+          <li>
             Messages you send other players about a card, so both sides of the
             conversation can read it.
           </li>
@@ -49,23 +53,26 @@ export default function PrivacyPage() {
             it.
           </li>
           <li>
-            If you subscribe to {SITE.name} Pro in the app, Apple bills it and holds
-            your payment details. We receive the transaction reference and whether the
-            subscription is active, never your card.
+            If you subscribe to {SITE.name} Pro or buy something from the shop in the
+            app, Apple bills it and holds your payment details. We receive the
+            transaction reference, what was bought and whether a subscription is active,
+            never your card.
           </li>
         </ul>
         <p>
-          <strong>Payments and subscriptions.</strong> {SITE.name} Ultra for stores, and
-          {SITE.name} Pro when bought on the website, are billed through Stripe. You
-          enter your card on a page Stripe hosts, and Stripe collects and processes your
-          payment method, billing details, contact details and transaction history under
-          its own privacy policy. {SITE.name} never receives or stores a full card
-          number. What we do keep, so the subscription works, is: your Stripe customer
-          and subscription identifiers, the plan you chose, the subscription&rsquo;s
-          status (trialing, active, past due or cancelled), the date it is paid through,
-          and whether it is set to end at that date. We send Stripe your account email
-          and an internal account reference so it can match the subscription to you.
-          Receipts and invoices live with Stripe, not with us.
+          <strong>Payments and subscriptions.</strong> {SITE.name} Ultra for stores, and{" "}
+          {SITE.name} Pro and shop items when bought on the website, are billed through
+          Stripe. You enter your card on a page Stripe hosts, and Stripe collects and
+          processes your payment method, billing details, contact details and
+          transaction history under its own privacy policy. {SITE.name} never receives
+          or stores a full card number. What we do keep, so the subscription works, is:
+          your Stripe customer and subscription identifiers, the plan you chose, the
+          subscription&rsquo;s status (trialing, active, past due or cancelled), the
+          date it is paid through, and whether it is set to end at that date. For a shop
+          item we keep what you bought, what it cost and Stripe&rsquo;s reference for
+          the payment. We send Stripe your account email and an internal account
+          reference so it can match the subscription to you. Receipts and invoices live
+          with Stripe, not with us.
         </p>
         <p>When a store or vendor requests an invite we store:</p>
         <ul>
@@ -78,6 +85,25 @@ export default function PrivacyPage() {
         <p>
           We do not ask for a mailing address or phone number, and we never see your
           card number.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Photos of your cards">
+        <p>
+          When you scan a card, we send the photo to Scrydex, the card data company we
+          use, so it can tell us which card it is. For a binder page we send the picture
+          of each card cut from it. We send the pictures and not your name, email
+          address or account.
+        </p>
+        <p>
+          We do not keep a photo of a single card once it has been read. A binder page
+          is kept privately, with a picture of each pocket cut from it, while you check
+          it. Those are deleted when you place the cards or throw the page away, and
+          after 7 days if you do neither.
+        </p>
+        <p>
+          We keep Scrydex&rsquo;s answer for about 30 days, so the same photo is not
+          sent twice, and a count of the cards you have scanned.
         </p>
       </LegalSection>
 
@@ -121,28 +147,76 @@ export default function PrivacyPage() {
 
       <LegalSection heading="Cookies">
         <p>
-          {SITE.name} sets one cookie for players, which keeps you signed in to your
-          guest session. It is strictly necessary for that feature and is not used for
-          advertising or cross-site tracking. Stores signing in also get a session
-          cookie from our authentication provider.
+          {SITE.name} uses three kinds of cookie. None of them is used for advertising
+          or to follow you to other sites.
+        </p>
+        <ul>
+          <li>
+            Signing in, for players and stores: keeps you signed in to your account. It
+            comes from Supabase, which runs our sign-in.
+          </li>
+          <li>
+            Playing as a guest: keeps you in your guest session, for up to 30 days.
+          </li>
+          <li>
+            An invite: if you sign up from a friend&rsquo;s invite page, remembers whose
+            it was, so you both get the reward. It goes when you sign up, or after 30
+            days.
+          </li>
+        </ul>
+        <p>
+          Your browser also remembers a few things for itself, like your recent searches
+          and a Flare you have not posted yet. Those stay on your device.
         </p>
       </LegalSection>
 
       <LegalSection heading="Analytics">
         <p>
-          We use privacy-conscious, aggregate analytics to understand how many people
-          visit the site and which sections they read. These measurements are not linked
-          to your account, and the site works normally if you block analytics.
+          We do not use advertising trackers or an outside analytics service. We keep a
+          few counts of our own: the days an account was used, and how many times a card
+          was opened, which does not record who opened it.
+        </p>
+        <p>
+          To stop abuse we count requests by account or by network address. Those counts
+          are kept for about a day.
         </p>
       </LegalSection>
 
-      <LegalSection heading="Where your information is stored">
+      <LegalSection heading="Crash reports">
         <p>
-          Accounts, invite requests and messages are stored in a Supabase (PostgreSQL)
-          database. The site is hosted on Vercel. Card payments are handled by Stripe.
-          All three providers process data on our behalf under their own security and
+          When the website or the app breaks, it can send a report to Sentry, an error
+          tracking company, so we can fix it. The report says what went wrong, which
+          page or screen it was on and what kind of browser or phone it was. It leaves
+          out your name, your email address, what you typed and where you are.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Companies that help us run it">
+        <p>
+          Each one gets what its part needs, and handles it under its own security and
           privacy terms.
         </p>
+        <ul>
+          <li>
+            Supabase stores accounts, messages, pictures and everything else you add,
+            and runs sign-in.
+          </li>
+          <li>Vercel hosts the website and the server the app talks to.</li>
+          <li>
+            Stripe takes payments on the website. Apple takes payments in the app.
+          </li>
+          <li>Resend sends our emails.</li>
+          <li>
+            Expo passes the app&rsquo;s notifications to Apple or Google, which deliver
+            them to your phone.
+          </li>
+          <li>
+            Scrydex reads the card photos you scan. Card pictures can also load straight
+            from its servers, which then see your network address, as any website you
+            visit does.
+          </li>
+          <li>Sentry receives crash reports.</li>
+        </ul>
       </LegalSection>
 
       <LegalSection heading="How long we keep it">

@@ -7,6 +7,7 @@ import { PostalAsk } from "@/components/feed/postal-ask";
 import { Card } from "@/components/ui/card";
 import { setNearbyMatchingAction } from "@/lib/nearby/actions";
 import { cn } from "@/lib/cn";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * The Nearby matching switch, on the Flare tab above the two lists.
@@ -34,7 +35,10 @@ export function NearbyCard({
     setEnabled(next);
     setError(null);
     startTransition(async () => {
-      const result = await setNearbyMatchingAction(next);
+      const result = await safeAction(() => setNearbyMatchingAction(next), {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (!result.ok) {
         setEnabled(!next);
         setError(result.message);

@@ -68,10 +68,9 @@ describe("the chat header: chevron, face, name over @handle, and a ⋯", () => {
     expect(view).toContain('Block {withName ?? "them"}?');
   });
 
-  it("draws the meet suggestion nowhere", () => {
+  it("draws no meet block (an agreed trade has one line: trade-meet-copy.test.ts)", () => {
     expect(local).not.toContain("Meet somewhere public");
     expect(local).not.toContain("suggestText");
-    expect(local).not.toContain("setMeet");
   });
 });
 

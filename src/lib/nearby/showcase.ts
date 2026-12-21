@@ -86,7 +86,7 @@ export async function keepShowcaseAsHave(
       return;
     }
 
-    if (playerId) afterResponse(() => afterHolderChanged(playerId, entry.cardId));
+    if (playerId) afterResponse(() => afterHolderChanged(playerId, [entry.cardId]));
   } catch (error) {
     console.error("Could not keep the showcase as a Have", error);
   }

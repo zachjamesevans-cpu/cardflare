@@ -3,6 +3,7 @@ import { Animated, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { API_BASE } from "./config";
+import { useFilmsLive } from "./near-films";
 import { SHIPPED_SVGS } from "./shipped-art-svgs";
 
 /**
@@ -49,6 +50,13 @@ import { SHIPPED_SVGS } from "./shipped-art-svgs";
  * And nothing old stands in. A film is invisible until its page says it
  * has loaded, then fades in over FADE_MS; whatever is behind it (the
  * picture, the card, nothing) is what shows in the meantime.
+ *
+ * AND A FILM THAT DIES COMES BACK. iOS keeps web pages in a process of
+ * their own and ends it when it wants the memory, usually while the app
+ * is in the background, and the view it leaves behind is blank for good:
+ * a ring gone from every face until the app was killed. So the view is
+ * made again when its process goes, hidden until it has drawn, like the
+ * first time.
  */
 
 export interface ArtFile {
@@ -123,6 +131,11 @@ export function playerUrl(art: ArtFile, fit?: "fill"): string | null {
 /** How quickly a film appears once it has drawn. */
 export const FADE_MS = 150;
 
+/** A page that dies sooner than this after it started died of itself. */
+const QUICK_DEATH_MS = 10_000;
+/** Quick deaths in a row before a film is given up on, not made again. */
+const QUICK_DEATHS = 3;
+
 /**
  * Where an inline film says it lives: a path on our own origin, so the
  * document is not opaque-origin and the load gate can admit it by prefix.
@@ -185,6 +198,13 @@ interface FilmProps {
 function Film({ art, size = 0, width = size, height = size, fit, onReady, onFailed }: FilmProps) {
   const [failed, setFailed] = useState(false);
   const opacity = useRef(new Animated.Value(0)).current;
+  /* Which web view this is: a new key is a new view (see `revive`). */
+  const [life, setLife] = useState(0);
+  const born = useRef(0);
+  const quickDeaths = useRef(0);
+  useEffect(() => {
+    born.current = Date.now();
+  }, [life]);
 
   /* A new drawing starts hidden again. */
   useEffect(() => {
@@ -212,12 +232,26 @@ function Film({ art, size = 0, width = size, height = size, fit, onReady, onFail
     onFailed?.();
   };
 
+  /* Its process has gone. A drawing that keeps taking its page down is
+     left alone after a few goes rather than made again for ever. */
+  const revive = () => {
+    quickDeaths.current =
+      Date.now() - born.current < QUICK_DEATH_MS ? quickDeaths.current + 1 : 0;
+    if (quickDeaths.current >= QUICK_DEATHS) {
+      fail();
+      return;
+    }
+    opacity.setValue(0);
+    setLife((n) => n + 1);
+  };
+
   return (
     <Animated.View
       pointerEvents="none"
       style={{ width, height, backgroundColor: "transparent", opacity }}
     >
       <WebView
+        key={life}
         source={source}
         /*
          * The containment, and its one exception.
@@ -283,6 +317,8 @@ function Film({ art, size = 0, width = size, height = size, fit, onReady, onFail
            a broken profile: the avatar underneath is already drawn. */
         onError={fail}
         onHttpError={fail}
+        onContentProcessDidTerminate={revive}
+        onRenderProcessGone={revive}
         onLoadEnd={(event) => {
           if (event.nativeEvent.loading) return;
           Animated.timing(opacity, {
@@ -301,12 +337,21 @@ function Film({ art, size = 0, width = size, height = size, fit, onReady, onFail
 }
 
 /**
+ * A film in a long list runs only while its row is near (near-films.tsx);
+ * everywhere else it always does. Not running is not there: what shows is
+ * what shows before a film has drawn.
+ */
+function LiveFilm(props: FilmProps) {
+  return useFilmsLive() ? <Film {...props} /> : null;
+}
+
+/**
  * A film is only re-rendered when what it draws or where changes.
  * Callers rebuild the `art` object on every render (`shippedRingArt` is
  * a fresh object each call), and a WebView handed a new render is the
  * expensive kind of cheap, so the comparison is by value.
  */
-export const CosmeticFilm = memo(Film, (was, now) =>
+export const CosmeticFilm = memo(LiveFilm, (was, now) =>
   was.art.url === now.art.url &&
   was.art.kind === now.art.kind &&
   (was.art.artboard ?? null) === (now.art.artboard ?? null) &&
@@ -323,7 +368,8 @@ export const CosmeticFilm = memo(Film, (was, now) =>
  * The first WebView an app opens pays for starting the web content
  * process; every later one shares it. Paying that while the app boots
  * rather than on the first profile is the difference between a ring
- * that is there and one that arrives.
+ * that is there and one that arrives. Made again if its process goes,
+ * for the same reason the films are.
  */
 const WARM_SOURCE = {
   html: filmPage('<svg xmlns="http://www.w3.org/2000/svg"/>'),
@@ -331,13 +377,18 @@ const WARM_SOURCE = {
 };
 
 export function FilmWarmup() {
+  const [life, setLife] = useState(0);
+  const revive = () => setLife((n) => n + 1);
   return (
     <View
       pointerEvents="none"
       style={{ position: "absolute", width: 1, height: 1, opacity: 0, left: -10, top: -10 }}
     >
       <WebView
+        key={life}
         source={WARM_SOURCE}
+        onContentProcessDidTerminate={revive}
+        onRenderProcessGone={revive}
         javaScriptEnabled={false}
         domStorageEnabled={false}
         opaque={false}

@@ -1,105 +1,208 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useEffect, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../../App";
-import { openDirectThread, serverMessage, storedAccessToken } from "../api";
-import { asMatchCard, flareAsMatchCard } from "../lab/mutual-card";
-import { theyHaveForYou, theyWantFromYou } from "../lab/match-data";
-import type { MatchCard } from "../api";
+import {
+  ApiError,
+  createThreadOffer,
+  openDirectThread,
+  serverMessage,
+  storedAccessToken,
+  type TradeMatch,
+  type TradeMatchCard,
+} from "../api";
+import { addPick, beginChatPick, offerSent, type PickedCard } from "../chat-pick";
+import { demoOn } from "../demo/demo-mode";
+import { readTradeMatch } from "../lab/match-data";
+import { QuantityBadge } from "../quantity-badge";
 import { RemoteImage } from "../remote-image";
 import { colors, gutter, spacing } from "../theme";
-import { ErrorLine, Tap } from "../ui";
+import {
+  COMPARE_FAILED,
+  COMPARE_MAX,
+  COMPARE_RETRY,
+  compareCount,
+  compareDraft,
+  firstNameOf,
+  leftOffLine,
+  messageThem,
+  nothingToGet,
+  nothingToGive,
+  youGetFrom,
+  youGive,
+} from "../trade-compare-copy";
+import { offerProblem, SEND_OFFER } from "../trade-offer-copy";
+import { ErrorLine, Muted, Tap } from "../ui";
+
+const chosenAtFirst = (cards: TradeMatchCard[]) =>
+  new Set(cards.slice(0, COMPARE_MAX).map((card) => card.cardId));
+
+const linesOf = (cards: TradeMatchCard[]) =>
+  cards.flatMap((card) =>
+    card.entryId ? [{ entryId: card.entryId, quantity: card.quantity }] : [],
+  );
 
 /**
- * TRADE POSSIBILITIES: both sides of a possible
- * trade with one player, side by side. Tap cards to choose them, then
- * Message: the existing direct conversation opens with a draft naming
- * the cards (nothing is sent until Send is tapped there).
+ * TRADE POSSIBILITIES: both sides of a possible trade with one player.
+ * Everything starts chosen, because the obvious trade is the whole match.
+ * Send offer makes it a real two-sided offer and opens the chat it lands
+ * in; Message opens the same chat with the cards named and nothing sent.
+ * The website's /p/<id>/trade (trade-compare.tsx) is the same screen.
  */
 export function TradeCompareScreen({ playerId, name }: { playerId: string; name: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const insets = useSafeAreaInsets();
-  const first = name.split(" ")[0];
-  const [get, setGet] = useState<MatchCard[] | null>(null);
-  const [give, setGive] = useState<MatchCard[] | null>(null);
+  const first = firstNameOf(name);
+  const [match, setMatch] = useState<TradeMatch | null>(null);
+  const [failed, setFailed] = useState(false);
   const [pickedGet, setPickedGet] = useState<Set<string>>(new Set());
   const [pickedGive, setPickedGive] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"offer" | "message" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const load = useCallback(
+    async (live: () => boolean = () => true) => {
+      try {
+        const both = await readTradeMatch(playerId);
+        if (!live()) return;
+        setMatch(both);
+        setPickedGet(chosenAtFirst(both.get));
+        setPickedGive(chosenAtFirst(both.give));
+      } catch {
+        /* Not the same as having nothing for each other, so it says so. */
+        if (live()) setFailed(true);
+      }
+    },
+    [playerId],
+  );
   useEffect(() => {
     let live = true;
-    void Promise.all([theyHaveForYou(playerId), theyWantFromYou(playerId)]).then(([have, want]) => {
-      if (!live) return;
-      const g = have.map(asMatchCard);
-      const v = want.map(flareAsMatchCard);
-      setGet(g);
-      setGive(v);
-      /* Everything chosen to start: the obvious trade is the whole match. */
-      setPickedGet(new Set(g.map((card) => card.cardId)));
-      setPickedGive(new Set(v.map((card) => card.cardId)));
-    });
+    void load(() => live);
     return () => {
       live = false;
     };
-  }, [playerId]);
+  }, [load]);
 
   const toggle = (set: Set<string>, update: (next: Set<string>) => void, cardId: string) => {
     const next = new Set(set);
     if (next.has(cardId)) next.delete(cardId);
-    else next.add(cardId);
+    else if (next.size < COMPARE_MAX) next.add(cardId);
     update(next);
   };
 
-  const chosenGet = (get ?? []).filter((card) => pickedGet.has(card.cardId));
-  const chosenGive = (give ?? []).filter((card) => pickedGive.has(card.cardId));
-  const total = chosenGet.length + chosenGive.length;
+  const get = match?.get ?? [];
+  const give = match?.give ?? [];
+  const chosenGet = get.filter((card) => pickedGet.has(card.cardId));
+  const chosenGive = give.filter((card) => pickedGive.has(card.cardId));
+  const offerable = linesOf(chosenGet).length + linesOf(chosenGive).length > 0;
+  const leftOff = leftOffLine(
+    chosenGive.filter((card) => !card.entryId).map((card) => card.name),
+  );
 
-  const draft = () => {
-    const names = (cards: MatchCard[]) => cards.map((card) => card.name).join(", ");
-    const parts = [`Hi ${first}, up for a trade?`];
-    if (chosenGet.length) parts.push(`I'm after your ${names(chosenGet)}.`);
-    if (chosenGive.length) parts.push(`I have your ${names(chosenGive)}.`);
-    return parts.join(" ");
+  /** The conversation both buttons land in, or null once it said why not. */
+  const openChat = async (): Promise<string | null> => {
+    if (!(await storedAccessToken())) {
+      navigation.navigate("SignIn");
+      return null;
+    }
+    try {
+      const result = await openDirectThread(playerId);
+      if (result.threadId) return result.threadId;
+      setError(result.message ?? "Could not open the conversation. Try again in a moment.");
+    } catch (caught) {
+      setError(serverMessage(caught) ?? "Could not open the conversation. Try again in a moment.");
+    }
+    return null;
+  };
+
+  const sendOffer = async () => {
+    if (busy || !offerable) return;
+    setBusy("offer");
+    setError(null);
+    try {
+      const threadId = await openChat();
+      if (!threadId) return;
+      if (demoOn()) demoFaces(threadId, chosenGive, chosenGet);
+      const sent = await createThreadOffer({
+        threadId,
+        give: linesOf(chosenGive),
+        get: linesOf(chosenGet),
+        note: null,
+      });
+      if (demoOn()) offerSent();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      /* In this screen's place, so Back does not return to a sent offer. */
+      navigation.replace("LocalThread", { threadId: sent.threadId });
+    } catch (caught) {
+      setError(offerProblem(caught instanceof ApiError ? caught.code : null));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const message = async () => {
-    if (busy || total === 0) return;
-    if (!(await storedAccessToken())) {
-      navigation.navigate("SignIn");
-      return;
-    }
-    setBusy(true);
+    if (busy) return;
+    setBusy("message");
     setError(null);
     try {
-      const result = await openDirectThread(playerId);
-      if (!result.threadId) throw new Error(result.message ?? "Could not open the conversation.");
-      navigation.navigate("LocalThread", { threadId: result.threadId, draft: draft() });
-    } catch (caught) {
-      setError(serverMessage(caught) ?? "Could not open the conversation. Try again in a moment.");
+      const threadId = await openChat();
+      if (!threadId) return;
+      navigation.navigate("LocalThread", {
+        threadId,
+        draft: compareDraft(
+          first,
+          chosenGet.map((card) => card.name),
+          chosenGive.map((card) => card.name),
+        ),
+      });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  if (!get || !give) {
+  if (!match) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.canvas }}>
-        <ActivityIndicator color={colors.accent} />
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing(3),
+          backgroundColor: colors.canvas,
+        }}
+      >
+        {failed ? (
+          <>
+            <Muted>{COMPARE_FAILED}</Muted>
+            <Tap
+              onPress={() => {
+                setFailed(false);
+                void load();
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <Text style={{ color: colors.accent, fontSize: 15, fontWeight: "700" }}>{COMPARE_RETRY}</Text>
+            </Tap>
+          </>
+        ) : (
+          <ActivityIndicator color={colors.accent} />
+        )}
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: spacing(5), paddingBottom: spacing(30) }}>
+      <ScrollView contentContainerStyle={{ padding: gutter, gap: spacing(5), paddingBottom: spacing(36) + insets.bottom }}>
         <Side
-          title={`You get from ${first}`}
-          empty={`${first} has nothing on your Flares right now.`}
+          title={youGetFrom(first)}
+          empty={nothingToGet(first)}
           cards={get}
           picked={pickedGet}
           onToggle={(cardId) => toggle(pickedGet, setPickedGet, cardId)}
@@ -108,8 +211,8 @@ export function TradeCompareScreen({ playerId, name }: { playerId: string; name:
           <Ionicons name="swap-vertical" size={20} color={colors.textMuted} />
         </View>
         <Side
-          title={`You give ${first}`}
-          empty={`You have nothing on ${first}'s Flares right now.`}
+          title={youGive(first)}
+          empty={nothingToGive(first)}
           cards={give}
           picked={pickedGive}
           onToggle={(cardId) => toggle(pickedGive, setPickedGive, cardId)}
@@ -132,20 +235,50 @@ export function TradeCompareScreen({ playerId, name }: { playerId: string; name:
         }}
       >
         <ErrorLine message={error} />
+        {leftOff ? (
+          <Text style={{ color: colors.textMuted, fontSize: 12 }}>{leftOff}</Text>
+        ) : null}
         <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: "center" }}>
-          {`${chosenGet.length} to get · ${chosenGive.length} to give`}
+          {compareCount(
+            chosenGet.filter((card) => card.entryId).length,
+            chosenGive.filter((card) => card.entryId).length,
+          )}
         </Text>
         <View style={{ flexDirection: "row", gap: spacing(2) }}>
-          {/* PROPOSE_SLOT */}
           <FooterButton
-            label={busy ? "Opening…" : `Message ${first}`}
-            disabled={total === 0 || busy}
+            secondary
+            label={busy === "message" ? "Opening…" : messageThem(first)}
+            disabled={busy !== null}
             onPress={() => void message()}
+          />
+          <FooterButton
+            label={busy === "offer" ? "Opening…" : SEND_OFFER}
+            disabled={busy !== null || !offerable}
+            onPress={() => void sendOffer()}
           />
         </View>
       </View>
     </View>
   );
+}
+
+/** Demo mode has no server to read a card's face from: it reads the picks. */
+function demoFaces(threadId: string, give: TradeMatchCard[], get: TradeMatchCard[]) {
+  const face = (card: TradeMatchCard, from: "you" | "them"): PickedCard => ({
+    key: card.entryId ?? card.cardId,
+    cardId: card.cardId,
+    printingId: card.printingId,
+    name: card.name,
+    number: card.number,
+    imageUrl: card.imageUrl,
+    entryId: card.entryId,
+    from,
+    quantity: card.quantity,
+    max: card.quantity,
+  });
+  beginChatPick(threadId, null);
+  for (const card of give) if (card.entryId) addPick(face(card, "you"), "give");
+  for (const card of get) if (card.entryId) addPick(face(card, "them"), "get");
 }
 
 function FooterButton({
@@ -198,7 +331,7 @@ function Side({
 }: {
   title: string;
   empty: string;
-  cards: MatchCard[];
+  cards: TradeMatchCard[];
   picked: ReadonlySet<string>;
   onToggle: (cardId: string) => void;
 }) {
@@ -232,6 +365,7 @@ function Side({
                   }}
                 >
                   <RemoteImage uri={card.imageUrl} style={{ width: "100%", height: "100%" }} contentFit="contain" />
+                  <QuantityBadge quantity={card.quantity} style={{ position: "absolute", right: 4, bottom: 4 }} />
                   {on ? (
                     <View
                       style={{

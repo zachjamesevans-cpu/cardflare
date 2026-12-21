@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   GalleryHorizontal,
   Loader2,
+  MapPin,
   Users,
   XCircle,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   tradedWith,
   type OfferMessageView,
 } from "@/lib/local/offer-message";
+import { WE_TRADED } from "@/lib/trades/thread-trade-copy";
 import {
   CONFIRM_TRADE,
   CONFIRM_TRADE_HINT,
@@ -52,6 +54,7 @@ export function OfferMessageCard({
   theirName,
   status = null,
   trade = null,
+  have = null,
 }: {
   view: OfferMessageView;
   cards: MessageCard[];
@@ -63,7 +66,15 @@ export function OfferMessageCard({
    * The agreed trade's one step (founder, 2026-12-03): Confirm trade
    * until either side clicks it, then Traded. In place of the pill.
    */
-  trade?: { confirm: () => void; pending: boolean } | { done: true } | null;
+  trade?:
+    | { confirm: () => void; pending: boolean; meet?: string | null }
+    | { done: true }
+    | null;
+  /**
+   * A plain "I have it" once you have met: "We traded" hands its cards
+   * over, then Traded. The title stays "I have it", nothing under it.
+   */
+  have?: { confirm: () => void; pending: boolean } | { done: true } | null;
 }) {
   /* "I have it" (2026-12-03): who has what, and the extras from the "+". */
   const haveCount = view.haveCount ?? cards.length;
@@ -182,6 +193,12 @@ export function OfferMessageCard({
               <Users className="size-4 shrink-0 text-accent" aria-hidden="true" />
               {CONFIRM_TRADE_HINT}
             </p>
+            {trade.meet && (
+              <p className="flex items-center gap-1.5 text-[13px] leading-snug text-text-secondary">
+                <MapPin className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                {trade.meet}
+              </p>
+            )}
             <Button
               type="button"
               size="sm"
@@ -199,7 +216,24 @@ export function OfferMessageCard({
               )}
             </Button>
           </div>
-        ) : trade && "done" in trade ? (
+        ) : have && "confirm" in have ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={have.pending}
+            onClick={have.confirm}
+            className="mt-0.5 w-full"
+          >
+            {have.pending ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                Confirming…
+              </>
+            ) : (
+              WE_TRADED
+            )}
+          </Button>
+        ) : (trade && "done" in trade) || have ? (
           <span className="inline-flex items-center gap-1 self-start rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-extrabold text-accent">
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
             {TRADE_CONFIRMED}

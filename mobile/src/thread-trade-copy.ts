@@ -5,6 +5,10 @@
  */
 export const WE_TRADED = "We traded";
 
+/** Under the form: what one tap does. No code, no Embers, no waiting. */
+export const WE_TRADED_HINT =
+  "One tap and it's done. Both binders update and they get a message.";
+
 /** The chat's line once a "We traded" is confirmed (2026-12-02). */
 export function tradeDoneLine(cardName: string, quantity: number): string {
   return `✓ Traded ${cardName}${quantity > 1 ? ` ×${quantity}` : ""}`;

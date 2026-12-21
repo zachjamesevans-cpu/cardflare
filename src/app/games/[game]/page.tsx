@@ -8,6 +8,7 @@ import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar"
 import { gameHub } from "@/lib/cards/game-hub";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import { GAME_SLUGS, gameShortName } from "@/lib/players/games-catalog";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE } from "@/lib/site";
 
 /**
@@ -21,7 +22,16 @@ type Params = { params: Promise<{ game: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { game } = await params;
-  return { title: `${gameShortName(game)} on ${SITE.name}` };
+  const slug = GAME_SLUGS.find((entry) => entry === game);
+  if (!slug) return { title: "Not found", robots: { index: false, follow: false } };
+
+  const name = gameShortName(slug);
+  return pageMeta(
+    `/games/${slug}`,
+    `${name} on ${SITE.name}`,
+    `The ${name} cards players are looking for most, the week's price moves and what people are searching for.`,
+    { whole: true },
+  );
 }
 
 export default async function GameHubPage({ params }: Params) {

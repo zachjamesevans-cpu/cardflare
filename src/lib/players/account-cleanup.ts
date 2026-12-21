@@ -20,6 +20,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 type Admin = ReturnType<typeof getSupabaseAdmin>;
 
 const BUCKET = "avatars";
+/** Scanned binder pages, <playerId>/<batch>/... (cards/page-jobs.ts). Their
+    rows go with the player, so the weekly sweep can no longer find them. */
+const SCANS = "scans";
 const PAGE = 1000;
 
 /**
@@ -38,11 +41,12 @@ export function playerStoragePrefixes(playerId: string): string[] {
     at a time (Storage lists are not recursive). */
 async function objectsUnder(
   admin: Admin,
+  bucket: string,
   prefix: string,
   depth = 0,
 ): Promise<string[]> {
   const { data, error } = await admin.storage
-    .from(BUCKET)
+    .from(bucket)
     .list(prefix, { limit: PAGE });
   if (error) throw error;
 
@@ -52,7 +56,8 @@ async function objectsUnder(
     /* A folder comes back with no id. Two levels covers tmp/'s
        upload folders; deeper than that nothing of ours ever goes. */
     if (entry.id === null) {
-      if (depth < 2) paths.push(...(await objectsUnder(admin, path, depth + 1)));
+      if (depth < 2)
+        paths.push(...(await objectsUnder(admin, bucket, path, depth + 1)));
     } else {
       paths.push(path);
     }
@@ -64,18 +69,22 @@ export async function removePlayerStorage(
   playerId: string,
   admin: Admin,
 ): Promise<void> {
-  for (const prefix of playerStoragePrefixes(playerId)) {
+  const places = [
+    ...playerStoragePrefixes(playerId).map((prefix) => ({ bucket: BUCKET, prefix })),
+    { bucket: SCANS, prefix: playerId },
+  ];
+  for (const { bucket, prefix } of places) {
     try {
-      const paths = await objectsUnder(admin, prefix);
+      const paths = await objectsUnder(admin, bucket, prefix);
       for (let start = 0; start < paths.length; start += PAGE) {
         const { error } = await admin.storage
-          .from(BUCKET)
+          .from(bucket)
           .remove(paths.slice(start, start + PAGE));
         if (error) throw error;
       }
     } catch (error) {
       console.error(
-        `Could not remove ${prefix}/ for deleted player ${playerId}`,
+        `Could not remove ${bucket}/${prefix}/ for deleted player ${playerId}`,
         error,
       );
     }

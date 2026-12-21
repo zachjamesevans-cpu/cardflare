@@ -461,7 +461,13 @@ export async function findScanned(
   }
 
   if (candidates.length === 0 && names.length > 0) {
-    const found = await searchCards(read.englishName || read.name, { game: read.game });
+    /* A search that failed leaves a scan with no guesses, as before. */
+    const found = await searchCards(read.englishName || read.name, {
+      game: read.game,
+    }).catch((failed: unknown) => {
+      console.error("Card scan search failed", failed);
+      return [];
+    });
     candidates = found.map((card) => ({
       id: card.id,
       canonicalCardNumber: card.canonicalCardNumber,

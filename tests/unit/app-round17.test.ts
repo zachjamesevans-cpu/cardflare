@@ -158,7 +158,11 @@ describe("Block sits behind the three dots on somebody else's post", () => {
     const question =
       "You will not see their posts, and neither of you can message the other. They are not told.";
     expect(src.profile).toContain(question);
-    const confirm = between(src.home, "Alert.alert(", ");");
+    const confirm = between(
+      between(src.home, "const block = useCallback(", "[blockNow]"),
+      "Alert.alert(",
+      ");",
+    );
     expect(confirm).toContain("`Block ${name}?`");
     expect(confirm).toContain(question);
     expect(confirm).toContain('text: "Keep", style: "cancel"');

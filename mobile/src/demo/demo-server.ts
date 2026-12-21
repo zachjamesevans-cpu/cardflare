@@ -1011,6 +1011,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       }),
     };
   }
+  if (parts.length === 5 && parts[2] === "offers" && parts[4] === "withdraw") {
+    const offer = demoAnswerOffer(parts[3], { action: "withdraw" });
+    return { value: offer ? { offer } : {} };
+  }
   if (parts.length === 4 && parts[2] === "offers") {
     const offer = demoAnswerOffer(parts[3], input as { action: string });
     return { value: offer ? { offer } : {} };

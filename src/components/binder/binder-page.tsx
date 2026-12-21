@@ -79,7 +79,7 @@ import {
   BINDER_OFFER_NOTE_MAX,
   BINDER_PICK_HINT,
 } from "@/lib/binder/offer-copy";
-import { binderTotal, picksTotal, totalPrice } from "@/lib/binder/binder-value";
+import { picksTotal, totalLine, totalPrice } from "@/lib/binder/binder-value";
 import { inYourOfferLine } from "@/lib/feed/offer-copy";
 import {
   LAST_POCKET,
@@ -314,7 +314,12 @@ export function BinderView({
    */
   const [values, setValues] = useState<Readonly<Record<string, number | null>>>({});
   const valuesUrl = `/api/players/${encodeURIComponent(binder.ownerId)}/binders/${encodeURIComponent(binder.id)}/values`;
-  const valuesKey = `${valuesUrl}:${binder.count}`;
+  /* The cards themselves, not how many: a card swapped for another keeps
+     the count and needs its own price. */
+  const valuesKey = `${valuesUrl}:${cards
+    .map((card) => `${card.entryId}/${card.printingId ?? ""}`)
+    .sort()
+    .join()}`;
   useEffect(() => {
     let live = true;
     fetch(valuesUrl, { credentials: "same-origin" })
@@ -337,7 +342,7 @@ export function BinderView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valuesKey]);
-  const valueTotal = useMemo(() => binderTotal(cards, values), [cards, values]);
+  const worth = useMemo(() => totalLine(cards, values), [cards, values]);
 
   /* The pockets a checked page must not write over. */
   const taken = useMemo(() => new Set(cards.map((card) => card.pocket)), [cards]);
@@ -574,7 +579,7 @@ export function BinderView({
 
   /* "7 cards · $172": the total once any pocket has a price. */
   const countLine = `${binder.count} ${binder.count === 1 ? "card" : "cards"}${
-    valueTotal > 0 ? ` · ${totalPrice(valueTotal)}` : ""
+    worth ? ` · ${worth}` : ""
   }`;
   const picksValue = picksTotal(offers.picks, values);
   const line = binderLine(

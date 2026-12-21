@@ -5,7 +5,7 @@ import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Text, View } from "
 
 import type { TradeBinderAction, TradeBinderState } from "./api";
 import { colors, spacing } from "./theme";
-import { inLine, NEW_TRADE_BINDER, outLine, UNDO } from "./trade-binder-copy";
+import { doneLine, inLine, NEW_TRADE_BINDER, UNDO } from "./trade-binder-copy";
 import { Tap } from "./ui";
 
 /**
@@ -140,7 +140,10 @@ function Round({
 /**
  * What a confirmed trade did to the binders (2026-12-02), one line each:
  * "Took Luffy out of Trades" with Undo, and "Add Charizard to Trades ▾"
- * with ✓ and ✕. The website's BinderLines in thread-trade-block.tsx.
+ * with ✓ and ✕. A card you were looking for says "Marked Charizard
+ * found" on the first line, and the one Undo puts both back. The room's
+ * Traded tonight draws the same lines. The website's BinderLines in
+ * thread-trade-block.tsx.
  */
 export function BinderStrip({
   state,
@@ -153,6 +156,7 @@ export function BinderStrip({
   const [binderId, setBinderId] = useState<string | null>(state.addTo);
   const binderName =
     state.binders.find((binder) => binder.id === binderId)?.name ?? NEW_TRADE_BINDER;
+  const done = doneLine(state);
 
   const run = async (answer: TradeBinderAction) => {
     if (busy) return;
@@ -195,11 +199,11 @@ export function BinderStrip({
 
   return (
     <>
-      {state.out.length > 0 ? (
+      {done ? (
         <View style={line(false)}>
           <Ionicons name="book-outline" size={16} color={colors.textMuted} />
           <Text numberOfLines={2} style={{ flex: 1, color: colors.textSecondary, fontSize: 13, fontWeight: "500" }}>
-            {outLine(state.out)}
+            {done}
           </Text>
           <Tap
             onPress={() => void run({ action: "undo" })}

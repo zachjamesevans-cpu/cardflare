@@ -12,6 +12,8 @@ import { SCAN_GAMES, type ScanGame, type ScanRead } from "@/lib/cards/scan-rules
 import { cardResultsByIds } from "@/lib/cards/search";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 
+import { SCAN_CREDITS } from "./price-store-rules";
+import { countSpend } from "./scrydex-spend";
 import { judgeVision, readVisionBody, type VisionAnswer } from "./vision-rules";
 
 /**
@@ -117,6 +119,7 @@ async function identify(
     );
     return "failed";
   }
+  countSpend("scan", SCAN_CREDITS);
   const answer = readVisionBody(body);
   if (!answer) return "failed";
 

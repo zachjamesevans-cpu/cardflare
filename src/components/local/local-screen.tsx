@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { Tour } from "@/components/onboarding/tour";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useState, useTransition } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   Ban,
   Check,
@@ -19,6 +26,7 @@ import {
 
 import { CardImageZoom } from "@/components/cards/card-image-zoom";
 import { PostalAsk } from "@/components/feed/postal-ask";
+import { draftFor, keepDraft } from "@/components/local/drafts";
 import { MessageComposer } from "@/components/local/message-composer";
 import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
 import type { TradeBinderAction } from "@/lib/trades/trade-binders";
@@ -42,7 +50,7 @@ import {
 import { shareCardsAction } from "@/lib/local/actions";
 import { createThreadOfferAction } from "@/lib/trades/trade-offer-actions";
 import { CHAT_CARDS_COPY } from "@/lib/local/chat-cards-copy";
-import { offerMessageView } from "@/lib/local/offer-message";
+import { carriesOffer, offerMessageView } from "@/lib/local/offer-message";
 import { threadTimeLabel } from "@/components/local/thread-time";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { ReportSheet } from "@/components/players/report-sheet";
@@ -72,13 +80,21 @@ import {
   agoLabel,
   milesLabel,
 } from "@/lib/local/shared";
+import { meetAtLine } from "@/lib/trades/trade-meet-copy";
 import type { ThreadMessage, ThreadRead, ThreadSummary } from "@/lib/local/threads";
 import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
 import { cn } from "@/lib/cn";
 import { previewWithoutPostLink, splitSharedPost } from "@/lib/notifications/preview";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /** One bit in the browser: "they chose device location here before". */
 const DEVICE_CHOICE_KEY = "cf-local-device";
+
+/** How often an open conversation asks for anything new: the app's pace. */
+const THREAD_POLL_MS = 5000;
+
+/** A send that never came back, as the answer the failure path expects. */
+const DROPPED = { ok: false as const, message: DROPPED_LINE };
 
 /**
  * The Local tab: the room's question, asked across your whole area.
@@ -142,9 +158,10 @@ export function LocalScreen({
     navigator.geolocation.getCurrentPosition(
       (position) => {
         void (async () => {
-          const found = await localFeedAtAction(
-            position.coords.latitude,
-            position.coords.longitude,
+          const found = await safeAction(
+            () =>
+              localFeedAtAction(position.coords.latitude, position.coords.longitude),
+            null,
           );
           setLocating(false);
           if (found) {
@@ -397,12 +414,19 @@ function RadiusRow({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [choosing, setChoosing] = useState(current);
+  const [failed, setFailed] = useState<string | null>(null);
 
   function choose(radius: number) {
+    const before = choosing;
     setChoosing(radius);
+    setFailed(null);
     startTransition(async () => {
-      const result = await setLocalRadiusAction(radius);
-      if (!result.ok) return;
+      const result = await safeAction(() => setLocalRadiusAction(radius), DROPPED);
+      if (!result.ok) {
+        setChoosing(before);
+        setFailed(result.message);
+        return;
+      }
       if (onSaved) onSaved();
       else router.refresh();
     });
@@ -434,6 +458,11 @@ function RadiusRow({
         <span className="inline-flex items-center gap-1 text-xs text-text-muted">
           <MapPin className="size-3" aria-hidden="true" />
           your location
+        </span>
+      )}
+      {failed && (
+        <span role="alert" className="text-xs text-danger">
+          {failed}
         </span>
       )}
     </div>
@@ -590,7 +619,10 @@ function OpenThreadComposer({
   function send() {
     setMessage(null);
     startTransition(async () => {
-      const result = await openThreadAction(flare.flareId, body);
+      const result = await safeAction(
+        () => openThreadAction(flare.flareId, body),
+        DROPPED,
+      );
       if (result.ok) onOpened(result.threadId);
       else setMessage(result.message);
     });
@@ -623,9 +655,12 @@ function OpenThreadComposer({
 }
 
 /**
- * One conversation. Loaded fresh on open (reading is the receipt) and
- * refreshed after every send. No live socket in v1; the refresh button
- * in the header is the honest version of one, the app's pull-to-refresh.
+ * One conversation. Loaded fresh on open (reading is the receipt),
+ * refreshed after every send, and asked again every few seconds while the
+ * tab is in front of somebody, and at once when they come back to it, so
+ * an answer turns up without a tap. The app's chat does the same. The
+ * asking is quiet: nothing moves unless something changed. The refresh
+ * button in the header is still there for a dropped connection.
  *
  * Instagram's chat, on both platforms. The header is a plain chevron,
  * their face, their name with the @handle under it (face and name open
@@ -653,6 +688,8 @@ function ThreadView({
   const [trade, setTrade] = useState<ThreadTrade | null>(null);
   /* The newest two-way trade offer here (2026-12-02). */
   const [offer, setOffer] = useState<OfferView | null>(null);
+  /* Where they could meet, for an agreed trade (trade-meet-copy.ts). */
+  const [meetAt, setMeetAt] = useState<ThreadRead["meet"]>(null);
   const [withPlayerId, setWithPlayerId] = useState<string | null>(null);
   const [withAvatarUrl, setWithAvatarUrl] = useState<string | null>(null);
   const [withHandle, setWithHandle] = useState<string | null>(null);
@@ -662,7 +699,7 @@ function ThreadView({
   /* The server's word that a block stands between the two, either
      way round: the composer gives way to one plain line. */
   const [closed, setClosed] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => draftFor(threadId));
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -674,28 +711,95 @@ function ThreadView({
   const [tradeError, setTradeError] = useState<string | null>(null);
   const [tradePending, startTrade] = useTransition();
 
+  /* What was typed waits for you when you come back to the chat. */
+  useEffect(() => keepDraft(threadId, draft), [draft, threadId]);
+
+  /*
+   * What is on screen, as it was answered, and which read is the newest.
+   * A quiet read that was already on its way when something was sent is
+   * older than what the send brings back, so it is dropped.
+   */
+  const shown = useRef<string | null>(null);
+  const reads = useRef(0);
+
+  const apply = useCallback((thread: ThreadRead & { offers?: OfferView[] }) => {
+    const answer = JSON.stringify(thread);
+    if (answer === shown.current) return;
+    shown.current = answer;
+    setMessages(thread.messages);
+    setCardName(thread.cardName);
+    setWithName(thread.withName);
+    setKind(thread.kind);
+    setTrade(thread.trade);
+    setOffer(thread.offers?.[0] ?? null);
+    setMeetAt(thread.meet ?? null);
+    setWithPlayerId(thread.withPlayerId ?? null);
+    setWithAvatarUrl(thread.withAvatarUrl ?? null);
+    setWithHandle(thread.withHandle ?? null);
+    setClosed(thread.blocked ?? false);
+  }, []);
+
   const load = useCallback(() => {
+    reads.current += 1;
+    const turn = reads.current;
     startTransition(async () => {
-      const thread = await readThreadAction(threadId);
+      const thread = await safeAction(() => readThreadAction(threadId), null);
+      if (turn !== reads.current) return;
+      if (!thread) {
+        setError(DROPPED_LINE);
+        return;
+      }
       if (!thread.ok) {
         onBack();
         return;
       }
-      setMessages(thread.messages);
-      setCardName(thread.cardName);
-      setWithName(thread.withName);
-      setKind(thread.kind);
-      setTrade(thread.trade);
-      setOffer(thread.offers?.[0] ?? null);
-      setWithPlayerId(thread.withPlayerId ?? null);
-      setWithAvatarUrl(thread.withAvatarUrl ?? null);
-      setWithHandle(thread.withHandle ?? null);
-      setClosed(thread.blocked ?? false);
+      setError((said) => (said === DROPPED_LINE ? null : said));
+      apply(thread);
     });
     /* onBack is stable enough for a mount effect; re-running on its
        identity would reload the thread on every parent render. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId]);
+  }, [threadId, apply]);
+
+  /*
+   * The quiet read. A plain GET rather than a Server Action: actions run
+   * one at a time and would hold up a tap on Send behind them. A failure
+   * says nothing here, because the next one is seconds away.
+   */
+  useEffect(() => {
+    let live = true;
+    let asking = false;
+    const ask = async () => {
+      if (asking || document.visibilityState !== "visible") return;
+      asking = true;
+      const turn = reads.current;
+      try {
+        const response = await fetch(
+          `/api/v1/local/threads/${encodeURIComponent(threadId)}`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) return;
+        const thread = (await response.json()) as ThreadRead & {
+          offers?: OfferView[];
+        };
+        if (live && thread.ok && turn === reads.current) apply(thread);
+      } catch {
+        /* Offline, or the tab went away mid-read. */
+      } finally {
+        asking = false;
+      }
+    };
+    const timer = window.setInterval(() => void ask(), THREAD_POLL_MS);
+    const back = () => void ask();
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [threadId, apply]);
 
   /*
    * The "+" (2026-12-03): the tray of picked cards, the picker and which
@@ -742,21 +846,26 @@ function ThreadView({
   function shareTray() {
     if (tray.length === 0) return;
     setError(null);
+    const note = tidyMessage(draft) || null;
     startSharing(async () => {
-      const result = await shareCardsAction(threadId, {
-        cards: tray.map((pick) => ({
-          cardId: pick.cardId,
-          printingId: pick.printingId,
-        })),
-        note: tidyMessage(draft) || null,
-      });
+      const result = await safeAction(
+        () =>
+          shareCardsAction(threadId, {
+            cards: tray.map((pick) => ({
+              cardId: pick.cardId,
+              printingId: pick.printingId,
+            })),
+            note,
+          }),
+        DROPPED,
+      );
       if (!result.ok) {
         setError(result.message);
         return;
       }
       setTray([]);
       setPicker(null);
-      setDraft("");
+      setDraft((now) => ((tidyMessage(now) || null) === note ? "" : now));
       load();
     });
   }
@@ -774,21 +883,25 @@ function ThreadView({
 
   async function sendOffer(note: string): Promise<string | null> {
     if (!building) return null;
-    const result = await createThreadOfferAction(threadId, {
-      give: building.give.flatMap((pick) =>
-        pick.entryId ? [{ entryId: pick.entryId, quantity: pick.quantity }] : [],
-      ),
-      get: building.get.map((pick) =>
-        pick.entryId
-          ? { entryId: pick.entryId, quantity: pick.quantity }
-          : {
-              cardId: pick.cardId,
-              printingId: pick.printingId,
-              quantity: pick.quantity,
-            },
-      ),
-      note: note.trim() || null,
-    });
+    const result = await safeAction(
+      () =>
+        createThreadOfferAction(threadId, {
+          give: building.give.flatMap((pick) =>
+            pick.entryId ? [{ entryId: pick.entryId, quantity: pick.quantity }] : [],
+          ),
+          get: building.get.map((pick) =>
+            pick.entryId
+              ? { entryId: pick.entryId, quantity: pick.quantity }
+              : {
+                  cardId: pick.cardId,
+                  printingId: pick.printingId,
+                  quantity: pick.quantity,
+                },
+          ),
+          note: note.trim() || null,
+        }),
+      DROPPED,
+    );
     if (!result.ok) return result.message;
     setBuilding(null);
     setReviewing(false);
@@ -797,11 +910,12 @@ function ThreadView({
   }
 
   /* A swap started from an agreed offer: the claim came after the offer
-     was agreed, so the line names the whole swap (2026-12-02). */
+     was agreed, so the line names the whole swap (2026-12-02). The offer
+     itself says so now; the times are for one read before it could. */
   const swapStarted = Boolean(
     offer?.status === "agreed" &&
-    trade &&
-    Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt),
+    (offer.traded ??
+      (trade && Date.parse(trade.proposedAt) >= Date.parse(offer.updatedAt))),
   );
   const swapLabel =
     swapStarted && offer
@@ -825,10 +939,18 @@ function ThreadView({
     });
   }
 
+  /* "We traded" on an "I have it": its own cards, from whoever said it. */
+  function confirmHave(messageId: string) {
+    propose({ messageId, quantity: 1 });
+  }
+
   function propose(input: ProposeInput) {
     setTradeError(null);
     startTrade(async () => {
-      const result = await proposeTradeAction(threadId, input);
+      const result = await safeAction(
+        () => proposeTradeAction(threadId, input),
+        DROPPED,
+      );
       if (!result.ok) {
         setTradeError(result.message);
         return;
@@ -841,7 +963,7 @@ function ThreadView({
   function answer(tradeId: string, yes: boolean) {
     setTradeError(null);
     startTrade(async () => {
-      const result = await answerTradeAction(tradeId, yes);
+      const result = await safeAction(() => answerTradeAction(tradeId, yes), DROPPED);
       if (!result.ok) {
         setTradeError(result.message);
         return;
@@ -853,7 +975,10 @@ function ThreadView({
   function answerBinders(tradeId: string, binderAnswer: TradeBinderAction) {
     setTradeError(null);
     startTrade(async () => {
-      const result = await answerTradeBindersAction(tradeId, binderAnswer);
+      const result = await safeAction(
+        () => answerTradeBindersAction(tradeId, binderAnswer),
+        DROPPED,
+      );
       if (!result.ok) {
         setTradeError(result.message);
         return;
@@ -872,14 +997,17 @@ function ThreadView({
     if (!body) return;
     setError(null);
     startTransition(async () => {
-      const result = await sendMessageAction(threadId, body);
+      const result = await safeAction(() => sendMessageAction(threadId, body), DROPPED);
       if (!result.ok) {
         setError(result.message);
         return;
       }
-      setDraft("");
-      const thread = await readThreadAction(threadId);
-      if (thread.ok) setMessages(thread.messages);
+      /* Only what was sent: more may have been typed while it went. */
+      setDraft((now) => (tidyMessage(now) === body ? "" : now));
+      reads.current += 1;
+      const turn = reads.current;
+      const thread = await safeAction(() => readThreadAction(threadId), null);
+      if (thread?.ok && turn === reads.current) apply(thread);
     });
   }
 
@@ -891,7 +1019,7 @@ function ThreadView({
   function block() {
     if (!withPlayerId) return;
     startTransition(async () => {
-      const result = await blockPlayerAction(withPlayerId);
+      const result = await safeAction(() => blockPlayerAction(withPlayerId), DROPPED);
       if (result.ok) {
         setBlocked(true);
         setAsking(false);
@@ -954,15 +1082,15 @@ function ThreadView({
 
   const name = withName ?? "Conversation";
   const runs = messages ? messageRuns(messages) : [];
-  /* The trade's state rides on the newest trade offer's card. */
-  const statusAt = (messages ?? []).reduce((last, message, at) => {
-    const kind = offerMessageView(
-      message.body,
-      cardsOf(message).length,
-      message.giveCount ?? null,
-    )?.kind;
-    return kind === "trade-offer" || kind === "changed" ? at : last;
-  }, -1);
+  /* The trade's state rides on the newest trade offer's card. An "I have
+     it" sent with extras is one too: it has an offer behind it. */
+  const statusAt = (messages ?? []).reduce(
+    (last, message, at) =>
+      carriesOffer(message.body, cardsOf(message).length, message.giveCount ?? null)
+        ? at
+        : last,
+    -1,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -1025,7 +1153,19 @@ function ThreadView({
       )}
 
       <Card className="flex min-h-64 flex-col">
-        {messages === null ? (
+        {messages === null && error ? (
+          <p role="alert" className="py-8 text-center text-text-muted">
+            Could not load the messages.{" "}
+            <button
+              type="button"
+              onClick={load}
+              disabled={pending}
+              className="cursor-pointer font-semibold text-accent hover:underline"
+            >
+              Try again
+            </button>
+          </p>
+        ) : messages === null ? (
           <p role="status" className="flex justify-center py-8">
             <Spinner />
             <span className="sr-only">Loading messages</span>
@@ -1093,8 +1233,22 @@ function ThreadView({
                           index === statusAt && offer?.status === "agreed"
                             ? swapStarted
                               ? { done: true }
-                              : { confirm: confirmAgreed, pending: tradePending }
+                              : {
+                                  confirm: confirmAgreed,
+                                  pending: tradePending,
+                                  meet: meetAtLine(meetAt),
+                                }
                             : null
+                        }
+                        have={
+                          message.haveTrade === "done"
+                            ? { done: true }
+                            : message.haveTrade === "open" && !closed && !blocked
+                              ? {
+                                  confirm: () => confirmHave(message.id),
+                                  pending: tradePending,
+                                }
+                              : null
                         }
                         status={
                           index === statusAt && offer && offer.status !== "agreed"
@@ -1103,6 +1257,7 @@ function ThreadView({
                                   offer.status,
                                   offer.yourTurn,
                                   offer.them.displayName,
+                                  offer.withdrawnBy,
                                 ),
                                 live:
                                   (offer.status === "open" ||
@@ -1226,7 +1381,11 @@ function ThreadView({
               />
             }
           />
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && messages !== null && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
         </div>
       )}
       {/* The "+": the picker, then the tray's Send to chat or Offer, and
@@ -1265,6 +1424,7 @@ function ThreadView({
             <PickTray
               count={tray.length}
               pending={sharing}
+              error={error}
               onSend={shareTray}
               onOffer={offerTray}
               onClear={() => setTray([])}

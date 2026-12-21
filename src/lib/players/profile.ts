@@ -5,6 +5,7 @@ import { organizerStoresFor, type OrganizerStore } from "@/lib/stores/staff";
 
 import { cardArt, type CardPrinting } from "@/lib/cards/schema";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { everyRow } from "@/lib/supabase/every-row";
 import {
   freeSlugFor,
   ownedCosmetics,
@@ -322,10 +323,13 @@ async function heldByViewer(
   const sessionIds = [...(await sessionsForPlayers([viewerId])).keys()];
   if (sessionIds.length === 0) return null;
 
-  const { data, error } = await getSupabaseAdmin()
-    .from("player_cards")
-    .select("card_id, printing_id")
-    .in("player_session_id", sessionIds);
+  /* Paged: a Have list can pass the thousand rows one read answers. */
+  const { data, error } = await everyRow(() =>
+    getSupabaseAdmin()
+      .from("player_cards")
+      .select("card_id, printing_id")
+      .in("player_session_id", sessionIds),
+  );
 
   if (error) {
     console.error("Could not read the viewer's binder for a profile", error);
@@ -333,7 +337,7 @@ async function heldByViewer(
   }
 
   return heldByCard(
-    (data ?? []).map((row) => ({ cardId: row.card_id, printingId: row.printing_id })),
+    data.map((row) => ({ cardId: row.card_id, printingId: row.printing_id })),
   );
 }
 

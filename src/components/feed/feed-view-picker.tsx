@@ -10,6 +10,7 @@ import {
   FEED_VIEW_TITLES,
   type FeedView,
 } from "@/lib/feed/views";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * Choosing how the Feed is drawn, in profile settings.
@@ -64,7 +65,10 @@ export function FeedViewPicker({ current }: { current: FeedView }) {
                   start(async () => {
                     setView(option);
                     setError(null);
-                    const result = await setFeedViewAction(option);
+                    const result = await safeAction(() => setFeedViewAction(option), {
+                      ok: false,
+                      error: DROPPED_LINE,
+                    });
                     if (!result.ok) setError(result.error ?? "Could not save that.");
                   })
                 }

@@ -461,7 +461,7 @@ export const FIND_YOUR_STYLE_INFO =
 export const NOTHING_HERE = "Nothing here yet.";
 export const FIND_ONE = "Find one in the shop";
 export const NOT_ENOUGH =
-  "Not enough Embers for that yet. Buy it outright, or earn more trading.";
+  "Not enough Embers for that yet. Buy it outright, or earn more by checking in at your store.";
 export const TRY_AGAIN = "That did not go through. Try again in a moment.";
 export const NOT_FOR_SALE = "That is not for sale any more.";
 export const ADD_WISH = "Add to wishlist";

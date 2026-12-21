@@ -32,7 +32,12 @@ export interface PricePoint {
 
 export type PriceHistory =
   /** Near-mint daily prices by Scrydex variant name, oldest first. */
-  | { state: "ok"; series: Record<string, PricePoint[]> }
+  | {
+      state: "ok";
+      series: Record<string, PricePoint[]>;
+      /** Only the last hundred days are here: 6M asks for the rest. */
+      partial?: boolean;
+    }
   | { state: "none" }
   | { state: "unavailable" };
 

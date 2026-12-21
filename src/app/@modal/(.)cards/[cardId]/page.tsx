@@ -3,7 +3,6 @@ import { countCardOpen } from "@/lib/cards/game-hub";
 import { after } from "next/server";
 import { Suspense } from "react";
 
-import { CardModal } from "@/components/cards/card-modal";
 import { CardPageView } from "@/components/cards/card-page";
 import { CardPricesSkeleton } from "@/components/cards/card-prices";
 import { CardPricesSection } from "@/components/cards/card-prices-section";
@@ -16,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * A card clicked inside the site opens over the page it was clicked on
- * (card-modal.tsx): this intercepts /cards/[cardId] on a client-side
+ * (card-modal.tsx, put up by this folder's layout): this intercepts /cards/[cardId] on a client-side
  * navigation. The same card page as src/app/cards/[cardId]/page.tsx,
  * which still answers a typed URL, a refresh or a shared link.
  */
@@ -43,19 +42,17 @@ export default async function CardOverPage({
   after(() => countCardOpen(page.card.cardId));
 
   return (
-    <CardModal cardId={page.card.cardId}>
-      <CardPageView
-        page={page}
-        viewerId={viewerId}
-        imagesEnabled={cardImagesEnabled()}
-        showcaseReturn={showcaseReturn}
-        prices={
-          <Suspense fallback={<CardPricesSkeleton />}>
-            <CardPricesSection cardId={page.card.cardId} />
-          </Suspense>
-        }
-      />
-    </CardModal>
+    <CardPageView
+      page={page}
+      viewerId={viewerId}
+      imagesEnabled={cardImagesEnabled()}
+      showcaseReturn={showcaseReturn}
+      prices={
+        <Suspense fallback={<CardPricesSkeleton />}>
+          <CardPricesSection cardId={page.card.cardId} />
+        </Suspense>
+      }
+    />
   );
 }
 

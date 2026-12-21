@@ -77,7 +77,8 @@ describe("Block where End used to be, on both platforms", () => {
     expect(web).toContain(
       "You will not see their posts, and neither of you can message the other.",
     );
-    expect(web).toContain("await blockPlayerAction(withPlayerId)");
+    /* Through safeAction, so a dropped request says so. */
+    expect(web).toContain("safeAction(() => blockPlayerAction(withPlayerId), DROPPED)");
     expect(app).toContain("`Block ${name}?`");
     expect(app).toContain(
       "You will not see their posts, and neither of you can message the other. They are not told.",

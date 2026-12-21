@@ -14,7 +14,7 @@ import { cardArt, printingLabel, type CardPrinting } from "@/lib/cards/schema";
 import { foundLast } from "@/lib/feed/card-copy";
 import { binderSessionFor } from "@/lib/lists/haves";
 import {
-  listBinder,
+  heldCards,
   PRINTING_COLUMNS,
   toPrinting,
   type PrintingRow,
@@ -361,10 +361,21 @@ async function postContext(postId: string): Promise<PostContext | null> {
   };
 }
 
-/** A heart. Already-liked is a no-op, not an error. */
+/**
+ * A heart. Already-liked is a no-op, not an error. Not across a block,
+ * the comment box's rule: the post is not there for them.
+ */
 export async function likePost(postId: string, playerId: string): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
-  if (!(await postContext(postId))) return false;
+  const context = await postContext(postId);
+  if (!context) return false;
+  if (
+    context.ownerPlayerId &&
+    context.ownerPlayerId !== playerId &&
+    (await blockedBetween(context.ownerPlayerId, playerId))
+  ) {
+    return false;
+  }
 
   const { error } = await getSupabaseAdmin()
     .from("flare_post_likes")
@@ -764,7 +775,7 @@ export async function postDetail(
     socialForPosts([postId], viewerId),
     listComments(postId, viewerId),
     context.ownerPlayerId ? facesFor([context.ownerPlayerId]) : new Map(),
-    ownSession ? listBinder(ownSession) : Promise.resolve([]),
+    ownSession ? heldCards(ownSession) : Promise.resolve([]),
     /* The room, then its store, chained so neither waits on the rest. */
     (async () => {
       const event = context.eventId

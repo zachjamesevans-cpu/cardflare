@@ -24,6 +24,27 @@ export function outLine(cards: (Named & { binderName: string })[]): string {
   return `Took ${named(cards)} out of ${binders.join(" and ")}`;
 }
 
+/** "Marked Luffy ×2 found": what the trade did to your Flares. */
+export function foundLine(cards: Named[]): string {
+  return `Marked ${named(cards)} found`;
+}
+
+/**
+ * Everything one Undo puts back, on one line: "Took Luffy out of Trades.
+ * Marked Zoro found." Null when the trade changed nothing of yours.
+ */
+export function doneLine(state: {
+  out: (Named & { binderName: string })[];
+  /** Absent from an older server. */
+  found?: Named[];
+}): string | null {
+  const parts = [
+    ...(state.out.length > 0 ? [outLine(state.out)] : []),
+    ...(state.found && state.found.length > 0 ? [foundLine(state.found)] : []),
+  ];
+  return parts.length > 1 ? `${parts.join(". ")}.` : (parts[0] ?? null);
+}
+
 /** "Add Charizard to" — the binder picker follows it. */
 export function inLine(cards: Named[]): string {
   return `Add ${named(cards)} to`;

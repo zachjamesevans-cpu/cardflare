@@ -8,6 +8,7 @@ import { hasAuraArt, hasRingArt } from "./cosmetic-art-data";
 import { WornAura, WornRing } from "./cosmetic-worn";
 
 import { CosmeticFilm, type ArtFile } from "./cosmetic-film";
+import { useFilmsLive } from "./near-films";
 import { shippedRingArt, wrapsPicture } from "./wrap-rings";
 import { getFoilKit, travellingFrame } from "./foil";
 import { avatarHues, colors } from "./theme";
@@ -181,6 +182,9 @@ export function PlayerAvatar({
   dimmed?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
+  /* False only in a row of a long list nobody is near (near-films.tsx):
+     the drawn rings and auras are left out there, as the film is. */
+  const live = useFilmsLive();
 
   /*
    * The ring's drawing, when it has one. A wrap ring's (Inferno,
@@ -336,7 +340,7 @@ export function PlayerAvatar({
         )}
         {/* A catalogue aura rides with a drawn ring too: the Fire & Ice
             sets pair Inferno with Sparks and Frozen with Snow. */}
-        {!auraArt && hasAuraArt(aura) && <WornAura aura={aura} size={size} />}
+        {live && !auraArt && hasAuraArt(aura) && <WornAura aura={aura} size={size} />}
       </View>
     );
   }
@@ -374,9 +378,9 @@ export function PlayerAvatar({
           opacity: dimmed ? 0.5 : 1,
         }}
       >
-        <WornRing ring={hasRingArt(ring) ? ring : null} size={size} />
+        <WornRing ring={live && hasRingArt(ring) ? ring : null} size={size} />
         {face}
-        <WornAura aura={hasAuraArt(aura) ? aura : null} size={size} />
+        <WornAura aura={live && hasAuraArt(aura) ? aura : null} size={size} />
       </View>
     );
   }
@@ -404,7 +408,7 @@ export function PlayerAvatar({
       }}
     >
       {face}
-      {kit !== null && frame !== null && (
+      {live && kit !== null && frame !== null && (
         <View
           pointerEvents="none"
           /* Absolute children measure from inside the 2px border; the

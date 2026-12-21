@@ -55,8 +55,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: { absolute: title },
     description,
     robots: { index: false, follow: false },
-    openGraph: { title, description, type: "website", siteName: SITE.name, url },
-    twitter: { card: "summary_large_image", title, description },
+    /* The picture is named: a page with its own openGraph loses the site's. */
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      siteName: SITE.name,
+      url,
+      images: ["/opengraph-image"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/opengraph-image"],
+    },
   };
 }
 

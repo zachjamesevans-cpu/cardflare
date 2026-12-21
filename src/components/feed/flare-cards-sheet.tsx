@@ -18,6 +18,7 @@ import { cardCountLabel } from "@/lib/feed/card-copy";
 import { reviewLabel, selectionSummary } from "@/lib/feed/offer-copy";
 import { loadPostCardsAction, offerItemsAction } from "@/lib/feed/post-actions";
 import type { FeedCard } from "@/lib/feed/repository";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * Every card of a post, in one list, and the way to say which you have.
@@ -296,11 +297,15 @@ export function FlareCardsSheet({
           onQuantity={selection.setQuantity}
           onRemove={selection.remove}
           onSubmit={async (message, give) => {
-            const result = await offerItemsAction(
-              postId,
-              lines.map((line) => ({ flareId: line.key, quantity: line.quantity })),
-              message,
-              give,
+            const result = await safeAction(
+              () =>
+                offerItemsAction(
+                  postId,
+                  lines.map((line) => ({ flareId: line.key, quantity: line.quantity })),
+                  message,
+                  give,
+                ),
+              { ok: false as const, message: DROPPED_LINE, refused: [] },
             );
             if (result.ok) {
               /* The same word the zoom sends, so the carousel behind

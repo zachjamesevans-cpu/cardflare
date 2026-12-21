@@ -142,15 +142,23 @@ describe("what a deleted account leaves outside the cascade", () => {
       "tmp/p1": [{ name: "up-1", id: null }],
       "tmp/p1/up-1": [{ name: "000", id: "d" }],
     };
+    /* A scanned binder page: its row goes with the player, not its file. */
+    const scans: Record<string, { name: string; id: string | null }[]> = {
+      p1: [{ name: "batch", id: null }],
+      "p1/batch": [{ name: "1", id: null }],
+      "p1/batch/1": [{ name: "page.jpg", id: "s" }],
+    };
     const removed: string[][] = [];
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const admin = {
       storage: {
-        from: () => ({
+        from: (bucket: string) => ({
           list: async (prefix: string) =>
-            prefix === "covers/p1"
-              ? { data: null, error: { message: "storage down" } }
-              : { data: tree[prefix] ?? [], error: null },
+            bucket === "scans"
+              ? { data: scans[prefix] ?? [], error: null }
+              : prefix === "covers/p1"
+                ? { data: null, error: { message: "storage down" } }
+                : { data: tree[prefix] ?? [], error: null },
           remove: async (paths: string[]) => {
             removed.push(paths);
             return { error: null };
@@ -161,7 +169,11 @@ describe("what a deleted account leaves outside the cascade", () => {
 
     await cleanup.removePlayerStorage("p1", admin);
 
-    expect(removed).toEqual([["p1/1.jpg", "p1/2.gif"], ["tmp/p1/up-1/000"]]);
+    expect(removed).toEqual([
+      ["p1/1.jpg", "p1/2.gif"],
+      ["tmp/p1/up-1/000"],
+      ["p1/batch/1/page.jpg"],
+    ]);
     expect(errors).toHaveBeenCalledTimes(1);
     errors.mockRestore();
   });

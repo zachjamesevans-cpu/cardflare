@@ -5,7 +5,13 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../App";
-import { answerTradeOffer, type TradeOfferCard as Card, type TradeOfferView } from "./api";
+import {
+  answerTradeOffer,
+  ApiError,
+  type TradeOfferCard as Card,
+  type TradeOfferView,
+  withdrawTradeOffer,
+} from "./api";
 import { RemoteImage } from "./remote-image";
 import { colors, radius, spacing } from "./theme";
 import {
@@ -13,12 +19,14 @@ import {
   CHANGE,
   DECLINE,
   OFFER_TITLE,
+  offerProblem,
   offerStatusLine,
   PICK_BACK,
+  WITHDRAW,
   YOU_GET,
   YOU_GIVE,
 } from "./trade-offer-copy";
-import { Tap } from "./ui";
+import { ErrorLine, Tap } from "./ui";
 
 /**
  * A trade offer in the chat, above the box you type in (2026-12-02):
@@ -34,6 +42,7 @@ export function TradeOfferCard({
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const live = offer.status === "open" || offer.status === "countered";
   const firstPick = offer.youGet.length === 0 && offer.yourTurn;
 
@@ -42,14 +51,21 @@ export function TradeOfferCard({
      when you leave and come back. */
   if (offer.status === "declined" || offer.status === "agreed") return null;
 
-  const answer = async (action: "accept" | "decline") => {
+  const answer = async (action: "accept" | "decline" | "withdraw") => {
     if (busy) return;
     setBusy(true);
+    setError(null);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     try {
-      const result = await answerTradeOffer(offer.id, { action });
+      const result =
+        action === "withdraw"
+          ? await withdrawTradeOffer(offer.id)
+          : await answerTradeOffer(offer.id, { action });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      onChanged(result.offer);
+      if (result.offer) onChanged(result.offer);
+    } catch (caught) {
+      /* The card stays as it was, and says why under itself. */
+      setError(offerProblem(caught instanceof ApiError ? caught.code : null));
     } finally {
       setBusy(false);
     }
@@ -79,7 +95,7 @@ export function TradeOfferCard({
             fontWeight: "700",
           }}
         >
-          {offerStatusLine(offer.status, offer.yourTurn, offer.them.displayName)}
+          {offerStatusLine(offer.status, offer.yourTurn, offer.them.displayName, offer.withdrawnBy)}
         </Text>
       </View>
 
@@ -105,10 +121,21 @@ export function TradeOfferCard({
           </Tap>
         </View>
       ) : live ? (
-        <Tap onPress={() => navigation.navigate("TradeOffer", { offerId: offer.id })} accessibilityRole="button">
-          <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>See the binders ›</Text>
-        </Tap>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing(2) }}>
+          <Tap onPress={() => navigation.navigate("TradeOffer", { offerId: offer.id })} accessibilityRole="button">
+            <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>See the binders ›</Text>
+          </Tap>
+          <Tap
+            onPress={() => void answer("withdraw")}
+            disabled={busy}
+            accessibilityRole="button"
+            style={{ ...pill(false), flex: 0, paddingHorizontal: spacing(4) }}
+          >
+            <Text style={pillText(false)}>{WITHDRAW}</Text>
+          </Tap>
+        </View>
       ) : null}
+      <ErrorLine message={error} />
     </View>
   );
 }

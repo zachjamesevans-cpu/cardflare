@@ -620,7 +620,7 @@ printed code is wrong is worse than admitting the outage.
 
 ```
 CardSearch (client)
-  └─ searchCardsAction         Server Action — src/lib/cards/actions.ts
+  └─ GET /api/search           Route — src/app/api/search/route.ts
        ├─ cardQuerySchema         collapse, bound to 2–60 characters
        ├─ checkRateLimit          60 per IP per 5 minutes
        └─ searchCards             search_cards() RPC, then printings in one query
@@ -962,12 +962,13 @@ store. The nudge asks; it never edits the binder itself.
 a store reads after a night. Totals only, never who traded what with whom:
 the store hosts the room, it does not read it.
 
-**A confirmed trade is what mostly earns Embers.** See below.
+**A trade earns no Embers since 2026-12-03.** Checking in at a store does. See
+below.
 
 ## Profiles and Embers
 
-A confirmed trade is the main thing that earns, and the only one that earns
-week after week. Three smaller sources sit beside it, each capped by
+Until 2026-12-03 a confirmed trade was the main thing that earned; now it pays
+nothing and store check-ins are the steady source. Three smaller sources sit beside it, each capped by
 construction: checking in at a game store (below), 40 for a pack pull you
 already own, and the milestones below, each of which pays once ever.
 
@@ -1252,6 +1253,10 @@ column reads as the free default for the same reason — nothing to backfill,
 nothing to drift.
 
 ### Anti-farming, and that it is a proposal
+
+**History: trades have paid nothing since 2026-12-03**, when one tap became
+enough to confirm one. This is how they paid before, and why amounts still
+show on older trades.
 
 Per 90-day season, a pair's trades pay 10, then 4, then 2, then nothing; the
 first five paid trades in a room are full rate and the next five half; a

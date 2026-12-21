@@ -10,7 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { StackActions, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -56,6 +56,7 @@ import { HUNTS_ENABLED } from "../hunts-enabled";
 import { LOCAL_ENABLED } from "../local-enabled";
 import { NearbyCard } from "../nearby";
 import type { PostRef } from "../post-social";
+import { leftovers } from "../post-leftovers";
 import { postSummary } from "../post-summary";
 import { PlayerAvatar } from "../player-avatar";
 import { pingLine, whoHasItLine } from "../who-has-it-copy";
@@ -235,6 +236,9 @@ export function FlareComposer({
   ).current;
 
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  /* The draft as it now is, for a post that has been in the air a while. */
+  const draftNow = useRef(draft);
+  draftNow.current = draft;
   const [previewing, setPreviewing] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   /* For the flame on a card already on your Flares (my-flares.ts). */
@@ -342,18 +346,26 @@ export function FlareComposer({
   }, [draftKey]);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /* What is waiting on the timer, so closing writes it, not drops it. */
+  const unsaved = useRef<{ key: string; draft: Draft } | null>(null);
+  const saveNow = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    const held = unsaved.current;
+    unsaved.current = null;
+    if (!held) return;
+    void writeCache("composer", held.key, held.draft);
+    /* The cart's count is the draft's (flare-cart.ts). */
+    cartSaved(held.draft.items);
+  }, []);
   useEffect(() => {
     if (!restored || !draftKey) return;
+    unsaved.current = { key: draftKey, draft };
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      void writeCache("composer", draftKey, draft);
-      /* The cart's count is the draft's (flare-cart.ts). */
-      cartSaved(draft.items);
-    }, 400);
-    return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-    };
-  }, [draft, restored, draftKey]);
+    saveTimer.current = setTimeout(saveNow, 400);
+  }, [draft, restored, draftKey, saveNow]);
+  /* Closed inside the wait: the last change is written on the way out.
+     It used to be cancelled, so the card or word just added was gone. */
+  useEffect(() => saveNow, [saveNow]);
 
   /*
    * "Add cards" is the Search screen, the same one as the tab: the art
@@ -365,6 +377,7 @@ export function FlareComposer({
   const addCards = async () => {
     if (draftKey) {
       if (saveTimer.current) clearTimeout(saveTimer.current);
+      unsaved.current = null;
       await writeCache("composer", draftKey, draft);
       cartSaved(draft.items);
     }
@@ -606,11 +619,29 @@ export function FlareComposer({
               })
             : null,
       });
-      setDraft(EMPTY);
+      /*
+       * What did not go up stays (post-leftovers.ts), with the post's
+       * words and hunt, ready to send again: "Posted 7 of 10" used to
+       * empty the other three out with the rest. A card added while the
+       * post was in the air stays too.
+       */
+      const kept = new Set(
+        leftovers(draft.items, result, (item) =>
+          artFlared(item.cardId, [item.printingId]),
+        ).map(keyOf),
+      );
+      const sent = new Set(draft.items.map(keyOf));
+      const items = draftNow.current.items.filter(
+        (item) => !sent.has(keyOf(item)) || kept.has(keyOf(item)),
+      );
+      const next: Draft =
+        kept.size > 0 ? { ...draftNow.current, items } : { ...EMPTY, items };
+      setDraft(next);
       setPreviewing(false);
       setEditing(null);
-      if (draftKey) void writeCache("composer", draftKey, EMPTY);
-      cartSaved([]);
+      unsaved.current = null;
+      if (draftKey) void writeCache("composer", draftKey, next);
+      cartSaved(next.items);
     } catch (caught) {
       const code = caught instanceof ApiError ? caught.code : "";
       setError(

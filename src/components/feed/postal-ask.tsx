@@ -5,8 +5,10 @@ import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/controls";
+import { keepTyped } from "@/lib/forms/keep-typed";
 import { savePostalCodeAction } from "@/lib/players/location-actions";
 import { POSTAL_IDLE, type PostalState } from "@/lib/players/location-schema";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * Asking a player roughly where they are, in five digits.
@@ -54,10 +56,17 @@ export function PostalAsk({
   submitLabel?: string;
   save?: (previous: PostalState, formData: FormData) => Promise<PostalState>;
 }) {
-  const [state, action] = useActionState<PostalState, FormData>(save, POSTAL_IDLE);
+  const [state, action] = useActionState<PostalState, FormData>(
+    (previous, form) =>
+      safeAction(() => save(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+      }),
+    POSTAL_IDLE,
+  );
 
   return (
-    <form action={action} className="flex flex-col gap-2">
+    <form action={action} onSubmit={keepTyped(action)} className="flex flex-col gap-2">
       <div className="flex items-end gap-2">
         <label className="flex flex-col gap-1 text-sm">
           <span className="sr-only">ZIP code</span>

@@ -38,6 +38,7 @@ import {
   WEAR,
   WEARING,
 } from "@/lib/shop/shop-rules";
+import { safeAction } from "@/lib/safe-action";
 import { BuyButtons } from "./buy-buttons";
 import { GiftPicker, type GiftPerson } from "./gift-picker";
 import { CosmeticZoom } from "@/components/players/cosmetic-zoom";
@@ -159,7 +160,10 @@ function ItemBody({
   const buy = () =>
     startTransition(async () => {
       setNote(null);
-      const outcome = await buyShopItemAction(item.slug);
+      const outcome = await safeAction(
+        () => buyShopItemAction(item.slug),
+        "failed" as const,
+      );
       setNote(buyNote(outcome, item));
       if (outcome === "bought" || outcome === "owned") setOwnedNow(true);
       router.refresh();
@@ -168,7 +172,10 @@ function ItemBody({
   const wear = (on: boolean) =>
     startTransition(async () => {
       setNote(null);
-      const done = await wearShopItemAction(item.kind, on ? item.slug : null);
+      const done = await safeAction(
+        () => wearShopItemAction(item.kind, on ? item.slug : null),
+        false,
+      );
       if (done) setWornNow(on);
       else setNote({ tone: "bad", text: TRY_AGAIN });
       router.refresh();
@@ -178,10 +185,9 @@ function ItemBody({
     if (!to) return;
     startTransition(async () => {
       setNote(null);
-      const outcome = await giftShopItemAction(
-        item.slug,
-        to.playerId,
-        giftNote.trim() || null,
+      const outcome = await safeAction(
+        () => giftShopItemAction(item.slug, to.playerId, giftNote.trim() || null),
+        "failed" as const,
       );
       if (outcome === "sent") {
         setNote({ tone: "good", text: giftSentLine(to.displayName, item.name) });

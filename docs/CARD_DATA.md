@@ -35,8 +35,47 @@ cards.
   `<card id>:<variant>`, with the variant's own image when it has one. An alt
   art is a printing of its card, never a second card. The label reads
   `<SET> · <rarity> · <Variant>`, leaving out plain variants.
-- **Not stored:** prices, rulings, legalities, marketplace links and
-  population reports are dropped from `raw_metadata`.
+- **Not stored on the card:** prices, rulings, legalities, marketplace links
+  and population reports are dropped from `raw_metadata`. Prices have their own
+  table, below.
+
+## Prices, and what they cost
+
+Scrydex charges by the request, not by the card. Its
+[pricing](https://scrydex.com/docs/getting-started/api-credits):
+
+| Request                                       | Credits |
+| --------------------------------------------- | ------- |
+| One card with its prices                      | 1       |
+| A page of a set (100 cards) with their prices | 1       |
+| A page of price history (100 days)            | 3       |
+| A photo recognised by Vision                  | 5       |
+| Any card picture                              | 0       |
+
+So answers are kept in our own database (`20261221090000_card_prices.sql`):
+
+- **`card_prices`** holds a card's latest prices for everybody. A card under $1
+  is asked about again after 7 days, under $10 after 3, dearer ones after 1
+  (`src/lib/cards/price-store-rules.ts`). A price past its age is shown at once
+  and re-read after the response.
+- **Several cards of one set are bought as the set**, when that costs no more
+  than buying them one by one. Every card on the page is stored, so the next
+  person's binder is usually free.
+- **`card_price_history`** holds a chart's days. The first look buys the last
+  hundred days; 6M buys the older ones when somebody picks it; after that only
+  the missing days, at most once a week.
+- **A page a crawler can open never spends a credit.** `/cards/[cardId]` draws
+  the price we hold, and a missing one is asked for by the visitor's browser.
+- **A daily ceiling** on prices and charts together, 300 credits unless
+  `SCRYDEX_DAILY_PRICE_CREDITS` says otherwise. Past it stored prices keep
+  showing. Card scans and imports are outside it.
+- **`scrydex_spend`** counts credits by day and kind; `/admin` shows today's
+  beside the balance Scrydex reports.
+
+**Pictures are not copied into Supabase.** They cost no credits, and a copy of
+the catalogue would only add storage and bandwidth to pay for. The website
+keeps each resized picture for 31 days (`images.minimumCacheTTL`) and the app
+keeps them on the phone.
 
 ## Importing
 

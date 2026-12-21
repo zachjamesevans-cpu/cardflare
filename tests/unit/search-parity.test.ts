@@ -91,7 +91,7 @@ describe("search, from the Feed", () => {
     }
   });
 
-  it("the website's Search tab is the combined search, built on the three actions", () => {
+  it("the website's Search tab is the combined search, asked for in one request", () => {
     expect(web.searchPage).toMatch(/<SearchPanel\s+account=\{playerId\}/);
     /* "Add cards" from the composer: the same page, cards only. */
     expect(web.searchPage).toContain("adding={adding}");
@@ -106,11 +106,27 @@ describe("search, from the Feed", () => {
     /* The profile keeps its own player search. */
     expect(web.playerSearch).toContain("export function PlayerSearch");
     expect(web.search).toContain('"use client"');
-    expect(web.search).toContain("searchCardsAction(");
-    expect(web.search).toContain("/api/players/search?q=");
-    expect(web.search).toContain("searchStoresAction(");
-    /* Each ask on its own, together, so the sections land together. */
-    expect(web.search).toContain("Promise.all([");
+    /* One GET for all three, so the sections land together. Never a
+       Server Action: a browser sends those one at a time. */
+    expect(web.search).toContain("askSearch(text, kinds, {");
+    expect(web.search).toContain('["cards", "players", "stores"]');
+    expect(web.search).not.toMatch(/search\w*Action\(/);
+  });
+
+  it("a search that could not be asked says so, in the same words on both", () => {
+    const words = read("src/lib/search/ask.ts");
+    for (const line of ["Could not search.", "Check your connection and try again."]) {
+      expect(words).toContain(`"${line}"`);
+      expect(app.search).toContain(line);
+    }
+    for (const source of [web.search, app.search]) {
+      /* Only when nothing is on show and a kind that would be, failed. */
+      expect(source).toContain(
+        "sections.some(({ kind }) => found.failed.includes(kind))",
+      );
+      expect(source).toContain("nothing && !unasked && found");
+      expect(source).toContain('"Searching…" : "Try again"');
+    }
   });
 
   it("every website row is a door to its page, drawn as asked", () => {

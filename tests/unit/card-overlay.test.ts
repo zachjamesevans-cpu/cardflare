@@ -45,6 +45,29 @@ describe("a card opens over the page", () => {
       true,
     );
   });
+
+  /* A press used to show nothing until the whole card had been read. The
+     blur is the slot's layout, so it is up before the card is. */
+  it("on the website: a press answers at once, with the blur and the card's shape", () => {
+    const slot = "src/app/@modal/(.)cards/[cardId]";
+    expect(read(`${slot}/layout.tsx`)).toContain("<CardModal cardId={cardId}>");
+    expect(read(`${slot}/page.tsx`)).not.toContain("<CardModal");
+    expect(read(`${slot}/loading.tsx`)).toContain("<CardLoading />");
+    expect(read("src/app/cards/[cardId]/loading.tsx")).toContain("<CardLoading />");
+    /* The placeholder is the first art's own size. */
+    const box = "h-[20.5rem] w-60";
+    expect(read("src/components/cards/card-loading.tsx")).toContain(box);
+    expect(read("src/components/cards/card-art-carousel.tsx")).toContain(box);
+  });
+
+  it("on the website: takes the keyboard in with it and gives it back", () => {
+    const modal = read("src/components/cards/card-modal.tsx");
+    expect(modal).toContain("const opener = document.activeElement;");
+    expect(modal).toContain("element.inert = true");
+    expect(modal).toContain("element.inert = false");
+    expect(modal).toContain("closeButton.current?.focus(");
+    expect(modal).toContain("opener.focus(");
+  });
 });
 
 describe("sheets stand on frosted glass", () => {

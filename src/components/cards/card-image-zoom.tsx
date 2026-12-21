@@ -39,6 +39,7 @@ import { useOpened } from "@/components/ui/use-opened";
 import { CardThumbnail } from "./card-thumbnail";
 import { cardImageAlt, isRenderableImageUrl } from "@/lib/cards/images";
 import { cn } from "@/lib/cn";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { openCommentsOf } from "@/lib/feed/open-comments";
 import { openDirectThreadAction } from "@/lib/local/actions";
 import { listOf, offerFailureMessage, reviewLabel } from "@/lib/feed/offer-copy";
@@ -54,6 +55,9 @@ import { Stepper } from "@/components/ui/stepper";
 import type { CardState } from "@/lib/feed/post-schema";
 import { offerTradeAction, withdrawOfferAction } from "@/lib/matching/actions";
 import { MAX_OFFER_MESSAGE, youHaveLabel, type MatchKind } from "@/lib/matching/schema";
+
+/** A save whose request never came back: the saver says so and stays open. */
+const DROPPED = { ok: false as const, message: DROPPED_LINE };
 
 /*
  * The review is only seen once "Review" is pressed, and every card
@@ -519,11 +523,15 @@ export function useOfferBuild(
       return { ok: false, message: offerFailureMessage("unknown"), refused: [] };
     }
     const flareIds = lines.map((line) => line.key);
-    const result = await offerItemsAction(
-      postId,
-      lines.map((line) => ({ flareId: line.key, quantity: line.quantity })),
-      message,
-      give,
+    const result = await safeAction(
+      () =>
+        offerItemsAction(
+          postId,
+          lines.map((line) => ({ flareId: line.key, quantity: line.quantity })),
+          message,
+          give,
+        ),
+      { ok: false as const, message: DROPPED_LINE, refused: [] },
     );
     if (!result.ok) return result;
     const refused = new Set(result.refused);
@@ -1766,7 +1774,10 @@ function ZoomNoteEditor({
   const saveNote = async () => {
     setPending(true);
     setError(null);
-    const result = await setCardNoteAction(flareId, text.trim() || null);
+    const result = await safeAction(
+      () => setCardNoteAction(flareId, text.trim() || null),
+      DROPPED,
+    );
     setPending(false);
     if (!result.ok) {
       setError(result.message);
@@ -1841,7 +1852,7 @@ function ZoomSlabEditor({ flareId, slab }: { flareId: string; slab: Slab | null 
   const save = async (next: Slab | null) => {
     setPending(true);
     setError(null);
-    const result = await setCardSlabAction(flareId, next);
+    const result = await safeAction(() => setCardSlabAction(flareId, next), DROPPED);
     setPending(false);
     if (!result.ok) {
       setError(result.message);
@@ -1984,7 +1995,10 @@ function ZoomCopiesEditor({
     const before = value;
     setValue(next);
     setError(null);
-    const result = await setBinderCardQuantityAction(entryId, binderId, next);
+    const result = await safeAction(
+      () => setBinderCardQuantityAction(entryId, binderId, next),
+      DROPPED,
+    );
     if (!result.ok) {
       setValue(before);
       setError(result.message);

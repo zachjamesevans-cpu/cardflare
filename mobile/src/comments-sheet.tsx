@@ -158,14 +158,22 @@ function Sheet({
     markFeedStale();
   };
 
+  /* The thread as last read or changed, not as it was at the tap: a fresh
+     read may have landed while the server answered (comment-cache.ts). */
+  const latest = () => peekComments(postId) ?? thread ?? [];
+
   const send = async () => {
     const body = draft.trim();
     if (!body) return;
     setError(null);
     try {
       const { comment } = await commentOnPost(postId, body);
-      setDraft("");
-      change([...(thread ?? []), { ...comment, mine: true, deletable: true }]);
+      /* Only what was sent is cleared: words typed while it went stay. */
+      setDraft((now) => (now === draft ? "" : now));
+      change([
+        ...latest().filter((row) => row.id !== comment.id),
+        { ...comment, mine: true, deletable: true },
+      ]);
     } catch (caught) {
       setError(`That did not post. ${friendlyError(caught)}`);
     }
@@ -180,7 +188,7 @@ function Sheet({
         onPress: () => {
           setError(null);
           void deletePostComment(postId, comment.id)
-            .then(() => change((thread ?? []).filter((row) => row.id !== comment.id)))
+            .then(() => change(latest().filter((row) => row.id !== comment.id)))
             .catch(() => setError("Could not delete that. Try again in a moment."));
         },
       },

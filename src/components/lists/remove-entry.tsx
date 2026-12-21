@@ -4,12 +4,13 @@ import { useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { Loader2, MoreHorizontal } from "lucide-react";
 
-import { useTakeDown } from "@/components/feed/undo-toast";
+import { showUndoToast, useTakeDown } from "@/components/feed/undo-toast";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { takeDownRoomFlareAction } from "@/lib/flares/withdraw-actions";
 import { removeListEntryAction } from "@/lib/lists/actions";
 import type { ListKind } from "@/lib/lists/schema";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * A Flare's two exits, on the board, with the tap acknowledged.
@@ -19,7 +20,7 @@ import type { ListKind } from "@/lib/lists/schema";
  * Feed told your followers. The audit of 2026-10-01 found the gap in
  * that: a card posted by mistake had no way out that was not an
  * announcement. So there are two controls now, and they say what they
- * do. "Found it" is the old action, a plain form posting to the Server
+ * do. "Found it" is the old action, a plain form around the Server
  * Action. "Take down" withdraws the card and tells nobody, with a
  * minute's Undo in the toast beside the tab bar. The app's room draws
  * the same pair (mobile/src/screens/room.tsx).
@@ -40,6 +41,18 @@ import type { ListKind } from "@/lib/lists/schema";
  * Server Component and a board of forty cards still ships one copy of
  * this, not forty.
  */
+
+/**
+ * "Found it", surviving a dropped request: the veil lifts off a card that
+ * is still there, and the toast that says a take-down failed says this too.
+ */
+async function markFound(form: FormData): Promise<void> {
+  const sent = await safeAction(async () => {
+    await removeListEntryAction(form);
+    return true;
+  }, false);
+  if (!sent) showUndoToast({ message: DROPPED_LINE, flareIds: [] });
+}
 
 /**
  * The card's box at the top-left of the entry, measured by the caller.
@@ -221,7 +234,7 @@ export function RemoveEntry({
   className?: string;
 }) {
   const found = (
-    <form action={removeListEntryAction}>
+    <form action={markFound}>
       <input type="hidden" name="code" value={code} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="entryId" value={entryId} />
@@ -279,7 +292,7 @@ export function ZoomManageMenu({
       form.set("code", code);
       form.set("kind", "flare");
       form.set("entryId", flareId);
-      await removeListEntryAction(form);
+      await markFound(form);
       onDone();
     });
 

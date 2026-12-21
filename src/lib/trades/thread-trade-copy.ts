@@ -7,6 +7,10 @@ export const THREAD_TRADE_QUANTITY_MAX = 99;
 /** The button above the composer, and the row in the ⋯. One name for it. */
 export const WE_TRADED = "We traded";
 
+/** Under the form: what one tap does. No code, no Embers, no waiting. */
+export const WE_TRADED_HINT =
+  "One tap and it's done. Both binders update and they get a message.";
+
 /**
  * What a refused "We traded" says, in words for the person. Free of
  * server-only imports (a type import carries nothing), so the website's

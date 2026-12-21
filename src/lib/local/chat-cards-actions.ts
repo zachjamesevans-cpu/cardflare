@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getViewer } from "@/lib/auth/session";
 import { listBinders, readBinder } from "@/lib/binder/binder";
 import { accountIdentity } from "@/lib/players/account-identity";
+import { blockedBetween } from "@/lib/players/safety";
 import { listOfferings } from "@/lib/players/wants";
 
 /**
@@ -80,6 +81,8 @@ export async function pickFlaresAction(ownerId: string): Promise<PickCard[]> {
   const me = await viewer();
   const owner = z.guid().safeParse(ownerId);
   if (!me || !owner.success || owner.data === me) return [];
+  /* The binders above check this inside the read; Flares do not. */
+  if (await blockedBetween(me, owner.data)) return [];
   const offered = await listOfferings(owner.data);
   return offered.map((row) => ({
     entryId: null,

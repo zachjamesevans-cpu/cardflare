@@ -43,6 +43,8 @@ export async function publishPostAction(input: {
       failed: number;
       huntId: string | null;
       atCap: boolean;
+      /** One id for each line that went up (post-leftovers.ts). */
+      postedCardIds: string[];
     }
   | { ok: false; message: string }
 > {
@@ -144,5 +146,6 @@ export async function publishPostAction(input: {
     failed: result.failed,
     huntId: result.huntId,
     atCap: result.atCap,
+    postedCardIds: result.postedCardIds,
   };
 }

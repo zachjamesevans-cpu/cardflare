@@ -7,6 +7,7 @@ import { Send } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { openThreadAction } from "@/lib/local/actions";
 import { MESSAGE_MAX_LENGTH } from "@/lib/local/shared";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * The paper plane on a Flare: the first message to its poster.
@@ -41,7 +42,10 @@ export function FlareMessage({
     if (!text || pending) return;
     setError(null);
     startTransition(async () => {
-      const result = await openThreadAction(target.flareId, text);
+      const result = await safeAction(() => openThreadAction(target.flareId, text), {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (!result.ok) {
         setError(result.message);
         return;

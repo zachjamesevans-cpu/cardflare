@@ -3,7 +3,7 @@
     "name": "cardflare",
     "slug": "cardflare",
     "scheme": "cardflare",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -53,7 +53,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "cardflare uses your photo library only when you choose a new profile picture.",
+          "photosPermission": "cardflare uses your photos only when you choose one: for your profile picture, your cover, or to read cards into a binder.",
           "microphonePermission": false
         }
       ],

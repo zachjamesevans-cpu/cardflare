@@ -22,9 +22,11 @@ export type ListKind = "flare" | "have";
  * Flares are capped per player per event: the board is public and shared, so
  * one person listing hundreds of cards ruins the room for everyone in it.
  *
- * The binder is capped per player outright, because it is no longer scoped to
- * an event. Higher, because it is private and closer to an inventory —
- * somebody emptying a binder into it is using the feature, not abusing it.
+ * The Have list is capped per player outright, because it is not scoped to
+ * an event. It is derived from the binders up for trade now, so its cap is
+ * everything those can hold: twenty binders of two hundred (MAX_BINDERS and
+ * MAX_BINDER_CARDS in src/lib/binder/binder.ts). It was 200, which quietly
+ * left every trade card past the two hundredth out of matching.
  */
 /*
  * A hundred, up from thirty. Thirty was set when a board was typed by
@@ -33,7 +35,7 @@ export type ListKind = "flare" | "have";
  * list, and the join says what it skipped rather than going quiet.
  */
 export const MAX_FLARES = 100;
-export const MAX_HAVES = 200;
+export const MAX_HAVES = 20 * 200;
 
 export const MAX_QUANTITY = 99;
 export const MAX_NOTE = 140;

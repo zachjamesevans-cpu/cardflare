@@ -3,15 +3,14 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { binderSessionFor } from "@/lib/lists/haves";
-import {
-  addToBinder,
-  listBinder,
-  PRINTING_COLUMNS,
-  removeFromBinder,
-} from "@/lib/lists/repository";
+import { PRINTING_COLUMNS } from "@/lib/lists/repository";
 import type { AddEntryInput } from "@/lib/lists/schema";
 import { afterResponse } from "@/lib/after-response";
 import { afterHolderChanged } from "@/lib/nearby/matching";
+import { sessionForPlayer } from "@/lib/players/accounts";
+import { markCardFound } from "@/lib/players/found";
+import { blockedBetween } from "@/lib/players/safety";
+import { everyRow, everyRowIn } from "@/lib/supabase/every-row";
 import { cardArt, printingLabel, type CardPrinting } from "@/lib/cards/schema";
 import type { BinderCardRow, BinderRow } from "@/lib/supabase/types";
 import { LAST_POCKET, nextFreePocket } from "./pocket-math";
@@ -308,15 +307,20 @@ async function factsFor(rows: BinderCardRow[]): Promise<Map<string, Facts>> {
   const printingIds = [
     ...new Set(rows.flatMap((row) => (row.printing_id ? [row.printing_id] : []))),
   ];
+  /* Two hundred cards have more printings than one request returns. */
   const [cards, printings, base] = await Promise.all([
-    admin
-      .from("cards")
-      .select("id, exact_name, canonical_card_number")
-      .in("id", cardIds),
-    printingIds.length > 0
-      ? admin.from("card_printings").select(PRINTING_COLUMNS).in("id", printingIds)
-      : Promise.resolve({ data: [] as unknown[] }),
-    admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", cardIds),
+    everyRowIn(cardIds, (slice) =>
+      admin
+        .from("cards")
+        .select("id, exact_name, canonical_card_number")
+        .in("id", slice),
+    ),
+    everyRowIn(printingIds, (slice) =>
+      admin.from("card_printings").select(PRINTING_COLUMNS).in("id", slice),
+    ),
+    everyRowIn(cardIds, (slice) =>
+      admin.from("card_printings").select(PRINTING_COLUMNS).in("card_id", slice),
+    ),
   ]);
   const toPrinting = (row: Record<string, unknown>): CardPrinting => ({
     id: row.id as string,
@@ -459,21 +463,37 @@ async function assemble(
   };
 }
 
+/** Whether a block stands between the owner and a signed-in viewer. */
+async function hiddenByBlock(
+  ownerId: string,
+  viewerId: string | null,
+): Promise<boolean> {
+  return viewerId !== null && viewerId !== ownerId
+    ? blockedBetween(viewerId, ownerId)
+    : false;
+}
+
 /**
  * A binder, for whoever is looking. Null when the owner has no
  * account, the binder does not exist, or it is private and the viewer
  * is not the owner.
+ *
+ * Null across a block too, either way round, the way the profile it
+ * hangs off is gone: asked here so every door (the app's routes, the
+ * website's page, the pickers) gives the same answer. Somebody signed
+ * out has nobody to be blocked by, so a share link still opens.
  */
 export async function readBinder(
   ownerId: string,
   viewerId: string | null,
   binderId: string,
 ): Promise<Binder | null> {
-  const [name, row] = await Promise.all([
+  const [name, row, hidden] = await Promise.all([
     ownerName(ownerId),
     binderRow(ownerId, binderId),
+    hiddenByBlock(ownerId, viewerId),
   ]);
-  if (!name || !row) return null;
+  if (!name || !row || hidden) return null;
   const binder = await assemble(row, name, viewerId);
   if (!binder || !row.for_trade) return binder;
   return {
@@ -551,14 +571,19 @@ export async function binderOwner(binderId: string): Promise<string | null> {
 
 /**
  * Every binder the viewer may open, in the owner's order. A visitor
- * sees only the ones up for trade; the owner sees all of theirs.
+ * sees only the ones up for trade; the owner sees all of theirs; and
+ * nobody sees any across a block (`readBinder`).
  */
 export async function listBinders(
   ownerId: string,
   viewerId: string | null,
 ): Promise<BinderSummary[]> {
-  const [name, read] = await Promise.all([ownerName(ownerId), binderRows(ownerId)]);
-  if (!name) return [];
+  const [name, read, hidden] = await Promise.all([
+    ownerName(ownerId),
+    binderRows(ownerId),
+    hiddenByBlock(ownerId, viewerId),
+  ]);
+  if (!name || hidden) return [];
   const yours = viewerId === ownerId;
   const rows = yours ? await withTradeBinder(ownerId, read) : read;
   const visible = rows.filter((row) => yours || shownToOthers(row));
@@ -574,6 +599,10 @@ export async function listBinders(
     binderCardIds(visible.map((row) => row.id)),
     yours ? Promise.resolve(new Set<string>()) : wantedCardIds(viewerId),
   ]);
+  /* The owner's own visit is when a list cut short before is put right. */
+  if (yours && visible.some((row) => row.for_trade) && cards.length > 0) {
+    repairSoon(ownerId);
+  }
   const defaultId = defaultTradeBinderId(rows);
   const summaries = summarizeBinders(visible, cards, wanted).map((summary) => ({
     ...summary,
@@ -649,78 +678,282 @@ export async function firstTradeBinderId(ownerId: string): Promise<string | null
 /* The Have list, derived                                              */
 /* ------------------------------------------------------------------ */
 
+/** One card and printing: what a Have list row is about. */
+type TradeKey = Pick<BinderCardRow, "card_id" | "printing_id">;
+
+const tradeKeyOf = (row: TradeKey) => `${row.card_id}:${row.printing_id ?? ""}`;
+
+/** Rows per write: a statement's worth, well inside the request limits. */
+const SYNC_WRITE = 500;
+
+/** What the binders up for trade hold of a card: the row the Have list should carry. */
+interface TradeHeld {
+  card_id: string;
+  printing_id: string | null;
+  quantity: number;
+  /** When it first went into a binder, so the list tells its age truly. */
+  created_at: string;
+}
+
 /**
- * Brings one card's Have list row in step with the binders: on the
- * list, marked available, when any binder up for trade holds it; off
- * the list otherwise. Called after every write that could change the
- * answer, for exactly the cards it could change.
+ * What the player's binders up for trade hold, by card and printing: of
+ * these cards, or of everything. A binder's copies are every pocket
+ * holding the card, added up; across binders, the most any one holds, as
+ * before pockets could repeat a card. Null when it could not be read,
+ * which must never be mistaken for "holds nothing".
  */
-async function syncTradeCard(
+async function heldForTrade(
   playerId: string,
-  displayName: string,
-  cardId: string,
-  printingId: string | null,
-): Promise<void> {
-  if (!isSupabaseConfigured()) return;
+  cardIds: string[] | null,
+): Promise<Map<string, TradeHeld> | null> {
   const admin = getSupabaseAdmin();
   /* Two reads rather than an embed: the hand-kept types declare no
      relationships, so an embed would type as never. */
-  const { data: up } = await admin
+  const { data: up, error: upError } = await admin
     .from("binders")
     .select("id")
     .eq("player_id", playerId)
     .eq("for_trade", true);
+  if (upError) {
+    console.error("Could not read the binders up for trade", upError);
+    return null;
+  }
   const upIds = (up ?? []).map((row) => row.id);
-  let quantity = 0;
-  if (upIds.length > 0) {
-    let held = admin
+  const held = new Map<string, TradeHeld>();
+  if (upIds.length === 0) return held;
+
+  const pockets = () =>
+    admin
       .from("binder_cards")
-      .select("binder_id, quantity")
-      .in("binder_id", upIds)
-      .eq("card_id", cardId);
-    held = printingId
-      ? held.eq("printing_id", printingId)
-      : held.is("printing_id", null);
-    const { data } = await held;
-    /* A binder's copies are every pocket holding the card, added up; across
-       binders up for trade, the most any one holds, as before pockets could
-       repeat a card. */
-    const byBinder = new Map<string, number>();
-    for (const row of data ?? []) {
-      byBinder.set(row.binder_id, (byBinder.get(row.binder_id) ?? 0) + row.quantity);
-    }
-    quantity = Math.min(99, Math.max(0, ...byBinder.values()));
+      .select("binder_id, card_id, printing_id, quantity, created_at")
+      .in("binder_id", upIds);
+  const { data, error } = cardIds
+    ? await everyRowIn(cardIds, (slice) => pockets().in("card_id", slice))
+    : await everyRow(pockets);
+  if (error) {
+    console.error("Could not read the cards up for trade", error);
+    return null;
   }
 
-  if (quantity > 0) {
-    const session = await binderSessionFor(playerId, displayName, true);
-    if (!session) return;
-    await addToBinder(session.id, {
-      cardId,
-      printingId,
-      quantity,
-      note: null,
-      deckLabel: null,
+  const byBinder = new Map<string, number>();
+  for (const row of data) {
+    const key = tradeKeyOf(row);
+    const inBinder = (byBinder.get(`${row.binder_id}:${key}`) ?? 0) + row.quantity;
+    byBinder.set(`${row.binder_id}:${key}`, inBinder);
+    const before = held.get(key);
+    held.set(key, {
+      card_id: row.card_id,
+      printing_id: row.printing_id,
+      quantity: Math.min(99, Math.max(before?.quantity ?? 1, inBinder)),
+      created_at:
+        before && before.created_at < row.created_at
+          ? before.created_at
+          : row.created_at,
     });
-    let mark = admin
+  }
+  return held;
+}
+
+/** The Have list rows as they are now, of these cards or all of them; null unread. */
+async function haveRows(sessionId: string, cardIds: string[] | null) {
+  const read = () =>
+    getSupabaseAdmin()
       .from("player_cards")
-      .update({ local_trade: true, quantity })
-      .eq("player_session_id", session.id)
-      .eq("card_id", cardId);
-    mark = printingId
-      ? mark.eq("printing_id", printingId)
-      : mark.is("printing_id", null);
-    await mark;
-    afterResponse(() => afterHolderChanged(playerId, cardId));
-    return;
+      .select("id, card_id, printing_id")
+      .eq("player_session_id", sessionId);
+  const { data, error } = cardIds
+    ? await everyRowIn(cardIds, (slice) => read().in("card_id", slice))
+    : await everyRow(read);
+  if (error) {
+    console.error("Could not read the Have list", error);
+    return null;
+  }
+  return data;
+}
+
+/** Writes Have list rows in one go per 500. False when any of it failed. */
+async function writeHaves(
+  sessionId: string,
+  rows: (TradeHeld | Omit<TradeHeld, "created_at">)[],
+  /** Rows somebody else wrote first are left as they are. */
+  onlyMissing = false,
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  let ok = true;
+  for (let at = 0; at < rows.length; at += SYNC_WRITE) {
+    const { error } = await getSupabaseAdmin()
+      .from("player_cards")
+      .upsert(
+        rows.slice(at, at + SYNC_WRITE).map((row) => ({
+          ...row,
+          player_session_id: sessionId,
+          local_trade: true,
+          updated_at: now,
+          confirmed_at: now,
+        })),
+        {
+          onConflict: "player_session_id,card_id,printing_id",
+          ignoreDuplicates: onlyMissing,
+        },
+      );
+    if (error) {
+      console.error("Could not write the Have list", error);
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/**
+ * Brings these cards' Have list rows in step with the binders: on the
+ * list, marked available, when any binder up for trade holds them; off
+ * the list otherwise. Called after every write that could change the
+ * answer, for exactly the cards it could change, as a SET: the same few
+ * requests whether that is one card or a binder of two hundred.
+ */
+async function syncTradeCards(
+  playerId: string,
+  displayName: string,
+  changed: TradeKey[],
+): Promise<void> {
+  if (!isSupabaseConfigured() || changed.length === 0) return;
+  const keys = new Map(changed.map((row) => [tradeKeyOf(row), row]));
+  const cardIds = [...new Set(changed.map((row) => row.card_id))];
+
+  const held = await heldForTrade(playerId, cardIds);
+  if (!held) return;
+  const on = [...keys.keys()].flatMap((key) => held.get(key) ?? []);
+  const session = await binderSessionFor(playerId, displayName, on.length > 0);
+  if (!session) return;
+  const before = await haveRows(session.id, cardIds);
+  if (!before) return;
+
+  if (on.length > 0) {
+    /* A row that is there keeps its age and its note; a new one takes the
+       day the card went into the binder. */
+    const there = new Set(before.map(tradeKeyOf));
+    const wrote = await Promise.all([
+      writeHaves(
+        session.id,
+        on.filter((row) => !there.has(tradeKeyOf(row))),
+      ),
+      writeHaves(
+        session.id,
+        on
+          .filter((row) => there.has(tradeKeyOf(row)))
+          .map(({ card_id, printing_id, quantity }) => ({
+            card_id,
+            printing_id,
+            quantity,
+          })),
+      ),
+    ]);
+    /* One look for everybody nearby, whatever the number of cards. */
+    if (wrote.some(Boolean)) {
+      const nowOn = [...new Set(on.map((row) => row.card_id))];
+      afterResponse(() => afterHolderChanged(playerId, nowOn));
+    }
   }
 
-  const session = await binderSessionFor(playerId, displayName, false);
-  if (!session) return;
-  const entries = (await listBinder(session.id)).filter(
-    (entry) => entry.cardId === cardId && entry.printingId === printingId,
+  const off = before.filter((row) => {
+    const key = tradeKeyOf(row);
+    return keys.has(key) && !held.has(key);
+  });
+  if (off.length > 0) await dropHaves(playerId, session.id, off);
+}
+
+/**
+ * Takes rows off the Have list. A card off it is gone from every offer of
+ * it too: the post stays up and the card reads "Gone" (found.ts), looked
+ * up in one read so only the cards actually offered cost anything more.
+ */
+async function dropHaves(
+  playerId: string,
+  sessionId: string,
+  rows: { id: string; card_id: string }[],
+): Promise<void> {
+  const admin = getSupabaseAdmin();
+  const gone = new Set<string>();
+  for (let at = 0; at < rows.length; at += 150) {
+    const slice = rows.slice(at, at + 150);
+    const { error } = await admin
+      .from("player_cards")
+      .delete()
+      .eq("player_session_id", sessionId)
+      .in(
+        "id",
+        slice.map((row) => row.id),
+      );
+    if (error) console.error("Could not take cards off the Have list", error);
+    else for (const row of slice) gone.add(row.card_id);
+  }
+  if (gone.size === 0) return;
+
+  const { data: offered, error } = await everyRowIn([...gone], (slice) =>
+    admin
+      .from("flares")
+      .select("card_id")
+      .eq("status", "open")
+      .eq("intent", "showcase")
+      .or(`player_id.eq.${playerId},player_session_id.eq.${sessionId}`)
+      .in("card_id", slice),
   );
-  for (const entry of entries) await removeFromBinder(entry.id, session.id);
+  if (error) console.error("Could not look for offers of the cards", error);
+  for (const cardId of new Set(offered.map((row) => row.card_id))) {
+    await markCardFound(playerId, cardId, "showcase");
+  }
+}
+
+/** Accounts whose Have list this server has already checked, and when. */
+const checkedAt = new Map<string, number>();
+const RECHECK_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Puts back trade cards the Have list never got. It used to stop at 200
+ * cards, so a bigger collection's later cards matched nobody, and nothing
+ * would ever have added them: the list only follows changes. Run after
+ * the response when the owner opens or changes a binder, at most twice a
+ * day per server, and free to repeat.
+ *
+ * It only ever ADDS what is missing. A card that is there and switched
+ * off ("Not trading this anymore") stays off, and one on the list for
+ * another reason (a card posted as an offer) stays on. Quiet: nobody's
+ * phone rings for a card that has been up for months, and "Wanted near
+ * you" reads the list as it now is.
+ */
+export async function repairTradeHaves(playerId: string): Promise<number> {
+  if (!isSupabaseConfigured()) return 0;
+  const last = checkedAt.get(playerId);
+  if (last !== undefined && Date.now() - last < RECHECK_MS) return 0;
+  checkedAt.set(playerId, Date.now());
+
+  const held = await heldForTrade(playerId, null);
+  let added = 0;
+  if (held && held.size > 0) {
+    /* No session yet means nothing was ever synced: the next change to a
+       binder makes one, and the check after it finds the list. */
+    const session = await sessionForPlayer(playerId);
+    const before = session ? await haveRows(session.id, null) : null;
+    if (session && before) {
+      const there = new Set(before.map(tradeKeyOf));
+      const missing = [...held.values()].filter((row) => !there.has(tradeKeyOf(row)));
+      if (missing.length === 0) return 0;
+      if (await writeHaves(session.id, missing, true)) added = missing.length;
+    }
+  }
+  /* Could not read or could not write: look again next time, not in
+     twelve hours. */
+  if (added === 0 && held?.size !== 0) checkedAt.delete(playerId);
+  return added;
+}
+
+/** `repairTradeHaves`, after the page has gone out, and never its problem. */
+function repairSoon(playerId: string): void {
+  afterResponse(() =>
+    repairTradeHaves(playerId).catch((error: unknown) => {
+      console.error("Could not check the Have list against the binders", error);
+    }),
+  );
 }
 
 /**
@@ -804,7 +1037,9 @@ export async function adjustBinderCard(
   }
   const applied = typeof data === "number" ? data : 0;
   if (applied !== 0 && row.for_trade) {
-    await syncTradeCard(playerId, displayName, change.cardId, change.printingId);
+    await syncTradeCards(playerId, displayName, [
+      { card_id: change.cardId, printing_id: change.printingId },
+    ]);
   }
   return applied;
 }
@@ -821,21 +1056,6 @@ export async function tradeBinderFor(playerId: string): Promise<string | null> {
     forTrade: true,
   });
   return made.ok ? made.id : null;
-}
-
-/** Every card of one binder, brought in step: after a toggle or a delete. */
-async function syncTradeBinderCards(
-  playerId: string,
-  displayName: string,
-  rows: Pick<BinderCardRow, "card_id" | "printing_id">[],
-): Promise<void> {
-  const seen = new Set<string>();
-  for (const row of rows) {
-    const key = `${row.card_id}:${row.printing_id ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    await syncTradeCard(playerId, displayName, row.card_id, row.printing_id);
-  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -921,7 +1141,7 @@ export async function deleteBinder(
     console.error("Could not delete the binder", error);
     return { ok: false, reason: "unavailable" };
   }
-  await syncTradeBinderCards(playerId, displayName, cards);
+  await syncTradeCards(playerId, displayName, cards);
   return { ok: true };
 }
 
@@ -968,7 +1188,7 @@ export async function saveBinderSettings(
     return { ok: false, reason: "unavailable" };
   }
   if (forTrade !== before.for_trade) {
-    await syncTradeBinderCards(playerId, displayName, await cardRows(binderId));
+    await syncTradeCards(playerId, displayName, await cardRows(binderId));
   }
   return { ok: true };
 }
@@ -1084,9 +1304,12 @@ export async function addBinderCards(
   }
 
   if (row.for_trade) {
-    for (const item of touched) {
-      await syncTradeCard(playerId, displayName, item.cardId, item.printingId);
-    }
+    await syncTradeCards(
+      playerId,
+      displayName,
+      touched.map((item) => ({ card_id: item.cardId, printing_id: item.printingId })),
+    );
+    repairSoon(playerId);
   }
 
   if (inserts.length === 0 && merged === 0 && skipped > 0) {
@@ -1206,13 +1429,8 @@ export async function placeBinderPages(
   /* The Have list follows a binder up for trade: derived, and safe to
      run again, so it stays outside the transaction. Not on a replay. */
   if (row.for_trade && !result.replayed) {
-    const done = new Set<string>();
-    for (const item of result.touched ?? []) {
-      const key = `${item.card_id}:${item.printing_id ?? ""}`;
-      if (done.has(key)) continue;
-      done.add(key);
-      await syncTradeCard(playerId, displayName, item.card_id, item.printing_id);
-    }
+    await syncTradeCards(playerId, displayName, result.touched ?? []);
+    repairSoon(playerId);
   }
 
   return {
@@ -1300,8 +1518,7 @@ export async function removeBinderCard(
     console.error("Could not remove a card from the binder", error);
     return { ok: false, reason: "unavailable" };
   }
-  if (row.for_trade)
-    await syncTradeCard(playerId, displayName, entry.card_id, entry.printing_id);
+  if (row.for_trade) await syncTradeCards(playerId, displayName, [entry]);
   return { ok: true };
 }
 
@@ -1337,8 +1554,7 @@ export async function setBinderCardQuantity(
     return { ok: false, reason: "unavailable" };
   }
   if (!data) return { ok: false, reason: "not-yours" };
-  if (row.for_trade)
-    await syncTradeCard(playerId, displayName, data.card_id, data.printing_id);
+  if (row.for_trade) await syncTradeCards(playerId, displayName, [data]);
   return { ok: true, quantity: copies };
 }
 

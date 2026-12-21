@@ -26,6 +26,7 @@ import { inYourOfferLine } from "@/lib/feed/offer-copy";
 import type { FeedCard } from "@/lib/feed/repository";
 import { takeDownPostAction } from "@/lib/flares/withdraw-actions";
 import { blockPlayerAction } from "@/lib/players/safety-actions";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /*
  * Sheets nobody sees until they ask: the review of an offer, the
@@ -237,7 +238,10 @@ function BlockPostSheet({
     if (pending) return;
     setError(null);
     start(async () => {
-      const result = await blockPlayerAction(playerId);
+      const result = await safeAction(() => blockPlayerAction(playerId), {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (!result.ok) {
         setError(result.message);
         return;

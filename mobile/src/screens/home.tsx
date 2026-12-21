@@ -107,6 +107,8 @@ import { FeedPerson } from "../feed-person";
 import { agoFrom } from "../ago";
 import { cachedPlayerId, readCache, rememberAccount, writeCache } from "../cache";
 import { feedKeys } from "../feed-keys";
+import { FILM_STEP } from "../film-window";
+import { NearFilms, useFilmWindow } from "../near-films";
 import { postSubject } from "../flare-copy";
 import { prefetchComments } from "../comment-cache";
 import { CommentsSheet } from "../comments-sheet";
@@ -656,6 +658,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     if (arrival) toTop(false);
   }, [arrival]);
   const [me, setMe] = useState<Me | null>(null);
+  /* /me has answered since this screen opened. `me` can be last visit's,
+     painted or kept through a refresh that failed: good enough for how
+     the Feed is drawn, not for saying something once (the note, the
+     invite card), which may have been said since. */
+  const [meFresh, setMeFresh] = useState(false);
   /* The founder's note (welcome-notes.tsx): /me says it is owed; closed
      here, it stays closed whatever a refresh of /me says after. */
   const focused = useIsFocused();
@@ -675,6 +682,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   const tab: FeedTab = mode;
   /* Nearby's reach in miles, from the server; null until it says. */
   const [nearbyMiles, setNearbyMiles] = useState<number | null>(null);
+  /* The last distance the server said it has, to go back to when a new
+     one does not save, and what the screen says then. */
+  const savedMiles = useRef<number | null>(null);
+  const [milesError, setMilesError] = useState<string | null>(null);
+  const milesAsk = useRef(0);
   const labNearby = useLabFlag("nearby");
   const labFeed = useLabFlag("feed");
   const [labFilter, setLabFilter] = useState<LabFeedFilter>("all");
@@ -701,7 +713,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   const [guest, setGuest] = useState(false);
   /* The Feed tab only, never Nearby, and never for a guest. */
   const founderNoteOwed =
-    mode === "following" && !guest && Boolean(me?.player.founderNote) && !founderNoteDone;
+    mode === "following" &&
+    !guest &&
+    meFresh &&
+    Boolean(me?.player.founderNote) &&
+    !founderNoteDone;
   /*
    * "Know other collectors?" (referrals.tsx), once, after 3 active days.
    * Queued like the spotlight: it waits while the founder's note or the
@@ -711,6 +727,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   const referralOwed =
     mode === "following" &&
     !guest &&
+    meFresh &&
     Boolean(me?.player.referralPopup) &&
     !founderNoteOwed &&
     !spotlightUp;
@@ -891,6 +908,13 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     void refresh();
   }, []);
 
+  /* Which posts are near enough to draw their live rings
+     (film-window.ts): told in steps, not every frame, because that half
+     runs in JavaScript and the scroll does not. */
+  const films = useFilmWindow();
+  const filmStep = useSharedValue(0);
+  const filmsScrolledTo = films.scrolledTo;
+
   /* Whether the pull has crossed the trigger on this drag, so the tick
      fires once at the crossing and not on every frame past it. */
   const armed = useSharedValue(false);
@@ -898,6 +922,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       onHeaderScroll(header, event.contentOffset.y);
+      const step = Math.round(event.contentOffset.y / FILM_STEP);
+      if (step !== filmStep.value) {
+        filmStep.value = step;
+        runOnJS(filmsScrolledTo)(event.contentOffset.y);
+      }
       /* Past the top is a negative offset, and the inset puts the top at
          `-headerRoom` rather than at zero. */
       pull.value = Math.max(0, -(event.contentOffset.y + headerRoom));
@@ -981,14 +1010,20 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       if (alive()) {
         setGuest(true);
         setMe(null);
+        setMeFresh(false);
       }
       /* The public sample, never cached: it is nobody's feed, and the
          cache is keyed to an account a guest does not have. */
       try {
         const fresh = await getFeed((await feedPlace()).coords);
-        if (alive()) setFeed(fresh.items);
+        if (alive()) {
+          setFeed(fresh.items);
+          setFeedFailed(false);
+        }
       } catch {
-        if (alive()) setFeed([]);
+        /* The same as an account's: what is up stays, and a screen with
+           nothing on it says it could not load. */
+        if (alive()) setFeedFailed(feedRef.current.length === 0);
       }
       return;
     }
@@ -1023,16 +1058,19 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
         const fresh = await meRequest;
         if (alive()) {
           setMe(fresh);
+          setMeFresh(true);
         }
         /* The signed-in account's own id: the one place the cache's
            pointer is set (cache.ts). */
         void rememberAccount(fresh.player.id);
         return fresh;
       } catch {
-        /* Offline or mid-refresh. The cache still knows who it belongs
-           to, so a feed can be painted from it even when `me` failed —
-           which is the case where painting matters most. */
-        if (alive()) setMe(null);
+        /* Offline or mid-refresh. The account on screen stays, the way
+           the feed does: dropping it redrew every post in the other view
+           for somebody who had picked Compact, over one bad request. The
+           cache still knows who it belongs to, so a feed can be painted
+           from it even when `me` failed - which is the case where
+           painting matters most. */
         return null;
       }
     })();
@@ -1052,7 +1090,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
            from, so only what changed draws again (see FeedPost). */
         setFeed((current) => keepSame(current, fresh.items, feedRowKey));
         setFeedFailed(false);
-        if (typeof fresh.radius === "number") setNearbyMiles(fresh.radius);
+        if (typeof fresh.radius === "number") {
+          savedMiles.current = fresh.radius;
+          setNearbyMiles(fresh.radius);
+        }
       }
 
       /* Written after a load that worked, so the cache can only ever
@@ -1078,7 +1119,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
             const again = await getFeed(fix);
             if (!alive()) return;
             setFeed((current) => keepSame(current, again.items, feedRowKey));
-            if (typeof again.radius === "number") setNearbyMiles(again.radius);
+            if (typeof again.radius === "number") {
+              savedMiles.current = again.radius;
+              setNearbyMiles(again.radius);
+            }
             if (mine)
               void writeCache("feed", mine.player.id, {
                 me: mine,
@@ -1116,6 +1160,31 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       }
     },
     [loadOnce],
+  );
+
+  /*
+   * How far Nearby looks. The chip changes at once; a distance that did
+   * not save goes back to the one that did, and says so. It used to stay
+   * on the new one over a list still drawn to the old.
+   */
+  const changeMiles = useCallback(
+    async (miles: number) => {
+      const ask = ++milesAsk.current;
+      setMilesError(null);
+      setNearbyMiles(miles);
+      try {
+        await setLocalRadius(miles);
+        savedMiles.current = miles;
+      } catch {
+        /* A later tap is the one that counts now. */
+        if (ask !== milesAsk.current) return;
+        setNearbyMiles(savedMiles.current);
+        setMilesError("Could not change the distance. Try again in a moment.");
+        return;
+      }
+      await load(() => true);
+    },
+    [load],
   );
 
   /*
@@ -1280,7 +1349,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     async (postId: string) => {
       try {
         const result = await takeDownPost(postId);
-        if (!result.ok) return;
+        if (!result.ok) throw new Error("refused");
         setHidden((current) => new Set(current).add(postId));
         setFeed((current) =>
           current.filter(
@@ -1298,12 +1367,16 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
               next.delete(postId);
               return next;
             });
-            await restorePost(postId, result.flareIds).catch(() => undefined);
+            await restorePost(postId, result.flareIds).catch(() =>
+              Alert.alert("Could not put that back"),
+            );
             await load(() => true);
           },
         });
       } catch {
-        /* The next load shows the honest state either way. */
+        /* The post is still up, so it is said: the menu had closed and
+           nothing else on screen would. */
+        Alert.alert("Could not take that down", "Try again in a moment.");
       }
     },
     [load],
@@ -1331,12 +1404,19 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           key: `block:${playerId}:${Date.now()}`,
           message: BLOCKED_LINE,
           onUndo: async () => {
-            await unblockPlayer(playerId).catch(() => undefined);
+            await unblockPlayer(playerId).catch(() =>
+              Alert.alert(
+                "Could not unblock them",
+                "Unblock is also in Settings, under Privacy & safety.",
+              ),
+            );
             await load(() => true);
           },
         });
       } catch {
-        /* The next load shows the honest state either way. */
+        /* A block that did not happen must never look like one that did.
+           The words the chat screen uses (thread.tsx). */
+        Alert.alert("Could not block them", "Try again in a moment.");
       }
     },
     [load],
@@ -1433,7 +1513,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
     /* Rows keyed by what they are, not where they sit: see feed-keys.ts. */
     const shownKeys = feedKeys(shown);
     return (
-      <View style={{ gap: spacing(4) }}>
+      <View
+        style={{ gap: spacing(4) }}
+        onLayout={(event) => films.listAt(event.nativeEvent.layout.y)}
+      >
         {/*
          * Where, then who, then what: the distance first, as the tab's one
          * filter; traders near you under it (the UI experiment,
@@ -1450,12 +1533,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
         {plan ? (
           <NearbyHeader
             miles={nearbyMiles}
-            onRadius={(miles) => {
-              setNearbyMiles(miles);
-              void setLocalRadius(miles).then(() => load(() => true));
-            }}
+            onRadius={(miles) => void changeMiles(miles)}
           />
         ) : null}
+        {plan && milesError ? <ErrorLine message={milesError} /> : null}
         {plan && !plan.ask ? <LabNearbyMutual radius={nearbyMiles} /> : null}
         {plan && UI_EXPERIMENT && !plan.ask ? <TradersStrip onCount={setTradersCount} /> : null}
         {/* Nothing here works without a place, so the ask comes first. */}
@@ -2153,7 +2234,12 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                 (index === 0 || shown[index - 1].section !== item.section);
 
               return (
-                <View key={shownKeys[index]} style={{ gap: spacing(2) }}>
+                <NearFilms
+                  key={shownKeys[index]}
+                  films={films}
+                  first={index < 6}
+                  style={{ gap: spacing(2) }}
+                >
                   {opensSection ? (
                     <Text
                       style={{
@@ -2178,7 +2264,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                   ) : null}
                   {body}
                   {labFeed && item.kind === "hunt" ? <LabPostMatch item={item} /> : null}
-                </View>
+                </NearFilms>
               );
             })}
 
@@ -2234,10 +2320,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                 })()}
                 onWider={
                   (nearbyMiles ?? 50) < 100
-                    ? () => {
-                        setNearbyMiles(100);
-                        void setLocalRadius(100).then(() => load(() => true));
-                      }
+                    ? () => void changeMiles(100)
                     : undefined
                 }
               />
@@ -2325,6 +2408,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
          * something else is going to handle jumps the queue.
          */
         keyboardShouldPersistTaps="handled"
+        onLayout={(event) => films.sized(event.nativeEvent.layout.height)}
         onScroll={onScroll}
         onScrollEndDrag={settle}
         onMomentumScrollEnd={settle}

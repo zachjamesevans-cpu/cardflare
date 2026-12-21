@@ -131,12 +131,12 @@ describe("the switches", () => {
       [
         "nights",
         "Rooms and events",
-        "Boards opening, matches, a reminder on the day, and Flares in a room you are in.",
+        "Boards opening, matches, reminders, and changes to a night you are going to.",
       ],
       [
         "social",
         "Follows and stores",
-        "New followers, comments, and posts from stores you follow.",
+        "New followers, comments, gifts, and posts from stores you follow.",
       ],
     ]) {
       expect(copy).toContain(`key: "${key}"`);

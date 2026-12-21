@@ -39,6 +39,7 @@ import type { CardResult } from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
 import { MAX_COPIES, mergeItems } from "@/lib/flares/draft-rules";
 import { publishPostAction } from "@/lib/flares/publish-actions";
+import { leftovers } from "@/lib/flares/post-leftovers";
 import { postSummary } from "@/lib/flares/post-summary";
 import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 
@@ -265,8 +266,25 @@ function ComposerBody({
         setError(result.message);
         return;
       }
-      clearDraft();
-      setDraft(EMPTY_DRAFT);
+      /* What did not go up stays in the composer, with the post's words,
+         ready to send again (post-leftovers.ts; the app does the same). */
+      const kept = leftovers(
+        draft.cards.map((item) => ({
+          item,
+          cardId: item.card.id,
+          printingId: item.printingId,
+        })),
+        result,
+        () => false,
+      ).map((line) => line.item);
+      if (kept.length > 0) {
+        const next = { ...draft, cards: kept };
+        saveDraft(next);
+        setDraft(next);
+      } else {
+        clearDraft();
+        setDraft(EMPTY_DRAFT);
+      }
       setEditing(null);
       /*
        * Straight to the Feed, the Flare at its top: the founder

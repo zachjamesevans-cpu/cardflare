@@ -9,11 +9,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { StackParams } from "../../App";
 import {
   answerTradeOffer,
+  ApiError,
   getTradeOffer,
   type TradeOfferBinder,
   type TradeOfferCard,
   type TradeOfferLine,
   type TradeOfferView,
+  withdrawTradeOffer,
 } from "../api";
 import { RemoteImage } from "../remote-image";
 import { colors, gutter, radius, spacing } from "../theme";
@@ -21,8 +23,10 @@ import {
   ACCEPT,
   ASKED_FOR,
   DECLINE,
+  offerProblem,
   offerStatusLine,
   SEND_BACK,
+  WITHDRAW,
   YOU_GET,
   YOU_GIVE,
 } from "../trade-offer-copy";
@@ -100,17 +104,23 @@ export function TradeOfferScreen({ offerId }: { offerId: string }) {
   const tile = Math.floor((width - gutter * 2 - spacing(2) * 3) / 4);
 
   const act = async (
-    answer: { action: "change"; get: TradeOfferLine[]; give: TradeOfferLine[] } | { action: "accept" } | { action: "decline" },
+    answer:
+      | { action: "change"; get: TradeOfferLine[]; give: TradeOfferLine[] }
+      | { action: "accept" }
+      | { action: "decline" }
+      | { action: "withdraw" },
   ) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await answerTradeOffer(offer.id, answer);
+      await (answer.action === "withdraw"
+        ? withdrawTradeOffer(offer.id)
+        : answerTradeOffer(offer.id, answer));
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       navigation.goBack();
-    } catch {
-      setError("Could not send that. Try again in a moment.");
+    } catch (caught) {
+      setError(offerProblem(caught instanceof ApiError ? caught.code : null));
     } finally {
       setBusy(false);
     }
@@ -125,7 +135,9 @@ export function TradeOfferScreen({ offerId }: { offerId: string }) {
           paddingBottom: spacing(30) + insets.bottom,
         }}
       >
-        <Muted>{offerStatusLine(offer.status, offer.yourTurn, offer.them.displayName)}</Muted>
+        <Muted>
+          {offerStatusLine(offer.status, offer.yourTurn, offer.them.displayName, offer.withdrawnBy)}
+        </Muted>
         {offer.note ? (
           <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{`“${offer.note}”`}</Text>
         ) : null}
@@ -192,6 +204,27 @@ export function TradeOfferScreen({ offerId }: { offerId: string }) {
               <Text style={buttonText(false)}>{DECLINE}</Text>
             </Tap>
           </View>
+        </View>
+      ) : offer.status === "open" || offer.status === "countered" ? (
+        /* Their move: the one thing left to do is take it back. */
+        <View
+          style={{
+            gap: spacing(2),
+            padding: gutter,
+            paddingBottom: gutter + insets.bottom,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+          }}
+        >
+          <ErrorLine message={error} />
+          <Tap
+            disabled={busy}
+            onPress={() => void act({ action: "withdraw" })}
+            accessibilityRole="button"
+            style={{ ...button(false), flex: 0 }}
+          >
+            <Text style={buttonText(false)}>{WITHDRAW}</Text>
+          </Tap>
         </View>
       ) : null}
     </View>

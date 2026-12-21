@@ -10,7 +10,9 @@ import { TextInput } from "@/components/ui/controls";
 import { describedBy, Field, fieldIds } from "@/components/ui/field";
 import { updatePassword } from "@/lib/auth/actions";
 import { PASSWORD_MIN } from "@/lib/auth/password-rules";
-import { NEW_PASSWORD_IDLE } from "@/lib/auth/state";
+import { NEW_PASSWORD_IDLE, type NewPasswordState } from "@/lib/auth/state";
+import { keepTyped } from "@/lib/forms/keep-typed";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -57,7 +59,15 @@ export function NewPasswordForm({
   /** Where "continue" goes — a store's dashboard or a player's account. */
   continueHref?: string;
 }) {
-  const [state, formAction] = useActionState(updatePassword, NEW_PASSWORD_IDLE);
+  const [state, formAction] = useActionState<NewPasswordState, FormData>(
+    (previous, form) =>
+      safeAction(() => updatePassword(previous, form), {
+        status: "error" as const,
+        message: DROPPED_LINE,
+        fieldErrors: {},
+      }),
+    NEW_PASSWORD_IDLE,
+  );
 
   const errors = state.status === "error" ? state.fieldErrors : {};
 
@@ -88,6 +98,7 @@ export function NewPasswordForm({
   return (
     <form
       action={formAction}
+      onSubmit={keepTyped(formAction)}
       noValidate
       className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border bg-surface p-6 sm:p-8"
     >

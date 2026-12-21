@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { claimPendingInvite } from "@/lib/auth/session";
-import { safeNextPath } from "@/lib/auth/redirect";
+import { claimPendingInvite, getViewer } from "@/lib/auth/session";
+import { landingPath } from "@/lib/auth/redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -23,7 +23,6 @@ const EXPIRED = "/login/reset?expired=1";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const next = safeNextPath(searchParams.get("next"));
 
   /*
    * Supabase appends its own error rather than a code when a link has been
@@ -58,5 +57,8 @@ export async function GET(request: NextRequest) {
   // rather than deferred so the destination page sees the membership.
   await claimPendingInvite(data.user);
 
+  /* A link asked for from nowhere in particular lands on their own home: a
+     player's Feed, a store's console. */
+  const next = await landingPath(searchParams.get("next"), getViewer);
   return NextResponse.redirect(`${origin}${next}`);
 }

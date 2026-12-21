@@ -16,6 +16,7 @@ import {
   restoreFlaresAction,
   type TakeDownResult,
 } from "@/lib/flares/withdraw-actions";
+import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 /**
  * "Taken down. Undo", for a minute.
@@ -105,7 +106,10 @@ export function useTakeDown(code?: string): {
   const takeDown = (run: () => Promise<TakeDownResult>, postId?: string) => {
     if (pending) return;
     start(async () => {
-      const result = await run();
+      const result = await safeAction(run, {
+        ok: false as const,
+        message: DROPPED_LINE,
+      });
       if (!result.ok) {
         showUndoToast({ message: result.message, flareIds: [] });
         return;
@@ -149,7 +153,10 @@ function UndoToast({ state }: { state: UndoState }) {
   const undo = () => {
     if (pending) return;
     start(async () => {
-      const result = await restoreFlaresAction(state.flareIds, state.code);
+      const result = await safeAction(
+        () => restoreFlaresAction(state.flareIds, state.code),
+        { ok: false as const },
+      );
       if (!result.ok || result.restored === 0) {
         setFailed(true);
         return;

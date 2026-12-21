@@ -4,6 +4,7 @@ import { listLocals } from "@/lib/players/locals";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { notifyMessageReceived } from "@/lib/notifications/notify";
 import { blockedBetween, blockedSet, blockState } from "@/lib/players/safety";
+import { haveTradeStates, type HaveTradeState } from "@/lib/trades/have-trades";
 import { latestThreadTrade, type ThreadTrade } from "@/lib/trades/thread-trades";
 import { conversationIdFor, pairThreadId } from "./pairs";
 import { MESSAGE_MAX_LENGTH } from "./shared";
@@ -47,6 +48,9 @@ export type ThreadFailure =
   | "closed"
   | "not-yours"
   | "empty"
+  /* A word the filter does not let through: said as itself, because
+     "something went wrong" had people sending it again and again. */
+  | "refused"
   /* The caller's `mayCreate` said no: too many NEW conversations. */
   | "rate-limited";
 
@@ -112,6 +116,12 @@ export interface ThreadMessage {
    * first, the sender gives; the rest they get. Null on everything else.
    */
   giveCount: number | null;
+  /**
+   * On a plain "I have it": "open" while either side may still say "We
+   * traded" on it, "done" once its cards have changed hands. Absent on
+   * everything else, and while a block stands between the two.
+   */
+  haveTrade?: HaveTradeState;
 }
 
 function trimmedBody(raw: string): string | null {
@@ -235,9 +245,9 @@ export async function openFlareThread(
     },
   );
 
-  return sent
+  return sent === "sent"
     ? { ok: true, threadId: conversation }
-    : { ok: false, reason: "unavailable" };
+    : { ok: false, reason: sent };
 }
 
 /**
@@ -327,9 +337,9 @@ export async function openWantThread(
     },
   );
 
-  return sent
+  return sent === "sent"
     ? { ok: true, threadId: conversation }
-    : { ok: false, reason: "unavailable" };
+    : { ok: false, reason: sent };
 }
 
 /**
@@ -459,6 +469,9 @@ async function threadForViewer(
   };
 }
 
+/** How a send went: the one refusal worth naming is the word filter's. */
+type Sent = "sent" | "refused" | "unavailable";
+
 async function appendMessage(
   threadId: string,
   senderId: string,
@@ -474,10 +487,10 @@ async function appendMessage(
     /** A two-sided offer: how many of cardIds the sender gives. */
     giveCount?: number | null;
   },
-): Promise<boolean> {
+): Promise<Sent> {
   /* Every message passes here: slurs and explicit words are refused
-     (moderation/objectionable.ts), as a failed send. */
-  if (isObjectionable(body)) return false;
+     (moderation/objectionable.ts), and the sender is told why. */
+  if (isObjectionable(body)) return "refused";
   const admin = getSupabaseAdmin();
   const now = new Date().toISOString();
 
@@ -518,7 +531,7 @@ async function appendMessage(
 
   if (error) {
     console.error("Could not send the message", error);
-    return false;
+    return "unavailable";
   }
 
   await admin.from("flare_threads").update({ last_message_at: now }).eq("id", threadId);
@@ -527,7 +540,7 @@ async function appendMessage(
     flareCardId: cardIds[0],
   });
 
-  return true;
+  return "sent";
 }
 
 /**
@@ -552,7 +565,7 @@ export async function sendCardsMessage(
     printingIds,
     giveCount,
   });
-  return sent ? conversation : null;
+  return sent === "sent" ? conversation : null;
 }
 
 /** A column a migration adds, read or written before it has run. */
@@ -564,7 +577,8 @@ function missingColumn(error: { code?: string; message?: string }): boolean {
   );
 }
 
-export type ShareCardsFailure = "unavailable" | "not-found" | "closed" | "empty";
+export type ShareCardsFailure =
+  "unavailable" | "not-found" | "closed" | "empty" | "refused";
 
 /**
  * "Send to chat" from the message box's "+" (2026-12-03): cards from
@@ -616,9 +630,9 @@ export async function shareCardsInThread(
         : null,
     ),
   });
-  return sent
+  return sent === "sent"
     ? { ok: true, threadId: conversation }
-    : { ok: false, reason: "unavailable" };
+    : { ok: false, reason: sent };
 }
 
 export async function sendThreadMessage(
@@ -640,7 +654,7 @@ export async function sendThreadMessage(
   /* An anchor id from an old link writes to the pair's conversation. */
   const conversation = (await conversationIdFor(threadId)) ?? threadId;
   const sent = await appendMessage(conversation, senderId, recipient, body);
-  return sent ? { ok: true } : { ok: false, reason: "unavailable" };
+  return sent === "sent" ? { ok: true } : { ok: false, reason: sent };
 }
 
 /**
@@ -1148,6 +1162,14 @@ export async function readThread(
     }
   }
 
+  /* Which "I have it" can still be confirmed as a trade. Nothing can
+     across a block, so then nothing is offered. */
+  const haveTrades = blocked
+    ? new Map<string, HaveTradeState>()
+    : await haveTradeStates(conversationId, [viewerId, otherId], ordered).catch(
+        () => new Map<string, HaveTradeState>(),
+      );
+
   /* The read receipts, and the notification reset. Failures here are
      logged, never surfaced: the messages were already read. A notice
      rung on an old anchor id belongs to this chat too. */
@@ -1188,6 +1210,7 @@ export async function readThread(
         const imageUrl = (printing && artByPrinting.get(printing)) || card.imageUrl;
         return [{ cardId, ...card, imageUrl }];
       });
+      const haveTrade = haveTrades.get(message.id);
       return {
         id: message.id,
         body: message.body,
@@ -1202,6 +1225,7 @@ export async function readThread(
           cards.length === carried(message).length
             ? message.give_count
             : null,
+        ...(haveTrade ? { haveTrade } : {}),
       };
     }),
     meet,

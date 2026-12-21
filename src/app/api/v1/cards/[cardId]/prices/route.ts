@@ -6,8 +6,7 @@ import { clientKey } from "@/lib/request-context";
 
 /**
  * A card's market prices (src/lib/cards/prices.ts): public, like the
- * card page, and throttled like search. Not `force-dynamic`, so the
- * twelve-hour cache on the Scrydex request holds.
+ * card page, and throttled like search.
  */
 type Params = { params: Promise<{ cardId: string }> };
 
@@ -28,9 +27,9 @@ export async function GET(_request: Request, { params }: Params): Promise<Respon
   return Response.json(
     { prices },
     {
-      /* The edge keeps an answer for the same twelve hours the server's
-         Scrydex cache does, so a card anyone has opened answers from the
-         nearest edge at once. A failed read is not kept. */
+      /* The edge keeps an answer twelve hours, so a card anyone has
+         opened answers from the nearest edge at once. A failed read is
+         not kept. */
       headers:
         prices.state === "unavailable"
           ? { "cache-control": "no-store" }

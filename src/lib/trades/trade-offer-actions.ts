@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { getViewer } from "@/lib/auth/session";
 import { listBinders } from "@/lib/binder/binder";
+import { REFUSED_WORD } from "@/lib/local/message-refusal";
 import { accountIdentity } from "@/lib/players/account-identity";
 import { GIVE_NOT_YOURS } from "@/lib/trades/trade-offer-copy";
 import { offerLineInput } from "@/lib/trades/offer-lines";
@@ -12,6 +13,7 @@ import {
   answerOffer,
   createOffer,
   createThreadOffer,
+  withdrawOffer,
   type OfferFailure,
   type OfferView,
 } from "@/lib/trades/trade-offers";
@@ -34,6 +36,7 @@ const MESSAGES: Record<OfferFailure, string> = {
   "not-your-turn": "It's their move.",
   closed: "This offer is finished.",
   "not-yours": GIVE_NOT_YOURS,
+  refused: REFUSED_WORD,
 };
 
 /** Your binders, to attach to an offer: every one, private included. */
@@ -118,6 +121,21 @@ export async function answerTradeOfferAction(
   if (!id.success || !parsed.success)
     return { ok: false, message: MESSAGES["not-found"] };
   const result = await answerOffer(id.data, account.playerId, parsed.data);
+  if (!result.ok) return { ok: false, message: MESSAGES[result.reason] };
+  revalidatePath("/local");
+  revalidatePath(`/offers/${id.data}`);
+  return { ok: true, offer: result.offer };
+}
+
+/** "Withdraw offer": the last mover takes it back. */
+export async function withdrawTradeOfferAction(
+  offerId: string,
+): Promise<{ ok: true; offer: OfferView } | { ok: false; message: string }> {
+  const account = await accountIdentity(await getViewer());
+  if (!account) return { ok: false, message: "Sign in first." };
+  const id = z.guid().safeParse(offerId);
+  if (!id.success) return { ok: false, message: MESSAGES["not-found"] };
+  const result = await withdrawOffer(id.data, account.playerId);
   if (!result.ok) return { ok: false, message: MESSAGES[result.reason] };
   revalidatePath("/local");
   revalidatePath(`/offers/${id.data}`);

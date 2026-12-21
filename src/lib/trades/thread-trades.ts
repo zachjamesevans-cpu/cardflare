@@ -6,10 +6,15 @@ import { recordTradeFound } from "@/lib/players/hunts";
 import { blockedBetween } from "@/lib/players/safety";
 import { conversationIdFor } from "@/lib/local/pairs";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import type { TradeRow } from "@/lib/supabase/types";
 import { disputeTrade } from "./repository";
 import { THREAD_TRADE_QUANTITY_MAX, tradeDoneLine } from "./thread-trade-copy";
 import { cardList } from "./trade-offer-copy";
+import { haveTradeOf, haveTradeStates, type HaveTrade } from "./have-trades";
+import { closeReceivedWants } from "./trade-closures";
+import { tradeIdFor } from "./trade-ids";
 import {
+  receivedIn,
   settleTradeBinders,
   tradeBinderState,
   type TradeBinderState,
@@ -23,10 +28,8 @@ import {
  * Embers." A trade could only be written in a room, by a Flare's
  * author. Most trades are arranged in a conversation and happen
  * wherever the two people met, so the conversation is now a place a
- * trade can be confirmed: either side says it, the other side is asked
- * "did you?", and the second tap pays both under the same rules a room
- * trade pays by (the pair ladder, the weekly ceiling, the late rate
- * when nobody answers).
+ * trade can be confirmed. Since 2026-12-03 one tap from either side
+ * does it, both binders move, and no trade pays Embers.
  *
  * The card is the conversation's own when it has one: a thread on a
  * Flare or a saved want is about exactly one card, so nobody retypes
@@ -36,6 +39,11 @@ import {
  * Every pair has one conversation now (`src/lib/local/pairs.ts`), so a
  * trade is written on the pair's chat even when it was said from an
  * old link to a thread on a Flare; that anchor still names the card.
+ *
+ * AN OFFER OR AN "I HAVE IT" IS CONFIRMED ONCE. Both people tap at the
+ * same moment, and a retry follows a dropped answer, so the trade's id is
+ * worked out from what it confirms (trade-ids.ts): the second write is
+ * refused by the database and the tap is handed the trade that stands.
  *
  * ONE PENDING TRADE PER CONVERSATION. Until the other side has
  * answered, or the window has closed, a second "We traded" is refused:
@@ -80,6 +88,34 @@ export { THREAD_TRADE_QUANTITY_MAX } from "./thread-trade-copy";
 
 /** The partial unique index that allows one pending trade per conversation. */
 const ONE_PENDING_INDEX = "trades_one_pending_per_thread_idx";
+
+/** How long a confirmed trade is given before a retry finishes it off. */
+const SETTLE_GRACE_MS = 15_000;
+/** And how long a retry may still finish it. Older is history: the Flares
+    up now are for the next copy. */
+const SETTLE_RETRY_MS = 60 * 60_000;
+
+/** How old a Flare's last trade must be before the Flare may trade again. */
+const SAME_TAP_MS = 60_000;
+
+const TRADE_COLUMNS =
+  "id, thread_id, card_id, quantity, requester_player_id, holder_player_id, proposed_by, confirmed_at, acknowledged_at, paid_at, disputed_at, flare_id";
+
+type StoredTrade = Pick<
+  TradeRow,
+  | "id"
+  | "thread_id"
+  | "card_id"
+  | "quantity"
+  | "requester_player_id"
+  | "holder_player_id"
+  | "proposed_by"
+  | "confirmed_at"
+  | "acknowledged_at"
+  | "paid_at"
+  | "disputed_at"
+  | "flare_id"
+>;
 
 interface ThreadRow {
   id: string;
@@ -131,15 +167,26 @@ export async function latestThreadTrade(
 
   const { data: row } = await admin
     .from("trades")
-    .select(
-      "id, card_id, quantity, requester_player_id, holder_player_id, proposed_by, confirmed_at, acknowledged_at, paid_at, disputed_at, flare_id",
-    )
+    .select(TRADE_COLUMNS)
     .eq("thread_id", conversationId)
     .order("confirmed_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!row) return null;
+  return row ? tradeView(row, viewerId) : null;
+}
 
+async function storedTrade(tradeId: string): Promise<StoredTrade | null> {
+  const { data } = await getSupabaseAdmin()
+    .from("trades")
+    .select(TRADE_COLUMNS)
+    .eq("id", tradeId)
+    .maybeSingle();
+  return data ?? null;
+}
+
+/** One trade, as one side of the conversation sees it. */
+async function tradeView(row: StoredTrade, viewerId: string): Promise<ThreadTrade> {
+  const admin = getSupabaseAdmin();
   const [{ data: card }, showcase] = await Promise.all([
     admin
       .from("cards")
@@ -202,6 +249,141 @@ export interface ProposeInput {
   got?: boolean;
   /** "We swapped" on an agreed offer: the swap this trade stands for. */
   offerId?: string | null;
+  /**
+   * "We traded" on an "I have it": the message whose cards changed hands.
+   * The server reads the cards and who gave them off the message itself.
+   */
+  messageId?: string | null;
+}
+
+type Proposed =
+  { ok: true; trade: ThreadTrade } | { ok: false; reason: ThreadTradeFailure };
+
+/**
+ * The trade that already stands, handed back so the button simply turns
+ * into Traded: no second trade, no cards moved, no message sent. If the
+ * first try stopped part way it is finished here, and every step that
+ * moves something is claimed on the trade, so finishing twice is safe.
+ */
+async function standingTrade(tradeId: string, viewerId: string): Promise<Proposed> {
+  const row = await storedTrade(tradeId);
+  if (!row || !row.thread_id) return { ok: false, reason: "not-found" };
+  /* Taken back by an admin: it does not come back by tapping again. */
+  if (row.disputed_at) return { ok: false, reason: "answered" };
+  if (!row.acknowledged_at) {
+    const done = await acknowledge(
+      { ...row, thread_id: row.thread_id },
+      viewerId,
+      false,
+    );
+    if (!done) return { ok: false, reason: "unavailable" };
+  } else {
+    const age = Date.now() - Date.parse(row.acknowledged_at);
+    if (age > SETTLE_GRACE_MS && age < SETTLE_RETRY_MS) {
+      await settleTradeBinders(row.id);
+      await closeReceivedWants(row.id, () => receivedIn(row.id));
+    }
+  }
+  const now = await storedTrade(tradeId);
+  return now
+    ? { ok: true, trade: await tradeView(now, viewerId) }
+    : { ok: false, reason: "unavailable" };
+}
+
+/** The agreed offer being confirmed, as far as confirming needs it. */
+async function agreedOffer(
+  offerId: string,
+  conversationId: string,
+  viewerId: string,
+): Promise<{ tradeId: string | null } | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("trade_offers")
+    .select("*")
+    .eq("id", offerId)
+    .eq("thread_id", conversationId)
+    .maybeSingle();
+  if (error) console.error("Could not read the offer to confirm", error);
+  if (!data || data.status !== "agreed") return null;
+  if (data.proposer_id !== viewerId && data.receiver_id !== viewerId) return null;
+  return { tradeId: data.trade_id ?? null };
+}
+
+/**
+ * Ties the trade to its offer, only while the offer has none. Answers the
+ * trade the offer ends up with: ours, or the one that got there first.
+ */
+async function claimOffer(
+  offerId: string,
+  tradeId: string,
+  conversationId: string,
+): Promise<string | null> {
+  const admin = getSupabaseAdmin();
+  const { data: claimed, error } = await admin
+    .from("trade_offers")
+    .update({ trade_id: tradeId })
+    .eq("id", offerId)
+    .eq("thread_id", conversationId)
+    .eq("status", "agreed")
+    .is("trade_id", null)
+    .select("id");
+  if (error) {
+    /* No such column yet: nothing to tie, the trade stands alone. */
+    if (error.code === "42703" || error.code === "PGRST204") return tradeId;
+    console.error("Could not tie the swap to its offer", error);
+    return null;
+  }
+  if (claimed && claimed.length > 0) return tradeId;
+  const { data: offer } = await admin
+    .from("trade_offers")
+    .select("trade_id")
+    .eq("id", offerId)
+    .maybeSingle();
+  return offer?.trade_id ?? null;
+}
+
+/** Takes back a trade row nobody confirmed, written by a tap that lost. */
+async function dropUnconfirmed(tradeId: string): Promise<void> {
+  const { error } = await getSupabaseAdmin()
+    .from("trades")
+    .delete()
+    .eq("id", tradeId)
+    .is("acknowledged_at", null);
+  if (error) console.error("Could not drop a trade that lost its race", error);
+}
+
+/**
+ * An "I have it" about several cards is one trade, and one trade row names
+ * one card. The rest go where a swap's cards go: an agreed offer behind
+ * the trade, so the binders, the receipt and Undo all see every card. Its
+ * round is 0, which no offer two people made ever is, so it never shows
+ * up in the chat as an offer (offersForThread).
+ */
+async function writeHaveLines(
+  have: HaveTrade,
+  tradeId: string,
+  conversationId: string,
+  receiverId: string,
+): Promise<boolean> {
+  const { error } = await getSupabaseAdmin()
+    .from("trade_offers")
+    .insert({
+      id: tradeIdFor("have-offer", have.message.id),
+      thread_id: conversationId,
+      proposer_id: have.giverId,
+      receiver_id: receiverId,
+      turn_player_id: receiverId,
+      status: "agreed",
+      proposer_gets: [],
+      receiver_gets: have.lines,
+      proposer_binder_ids: [],
+      receiver_binder_ids: [],
+      note: null,
+      round: 0,
+      trade_id: tradeId,
+    });
+  if (!error || error.code === "23505") return true;
+  console.error("Could not write the cards of a trade", error);
+  return false;
 }
 
 /**
@@ -216,9 +398,7 @@ export async function proposeThreadTrade(
   threadId: string,
   viewerId: string,
   input: ProposeInput,
-): Promise<
-  { ok: true; trade: ThreadTrade } | { ok: false; reason: ThreadTradeFailure }
-> {
+): Promise<Proposed> {
   if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
 
   const thread = await threadRow(threadId);
@@ -234,6 +414,50 @@ export async function proposeThreadTrade(
   const admin = getSupabaseAdmin();
   const conversationId = (await conversationIdFor(threadId)) ?? threadId;
 
+  /*
+   * What is being confirmed, when it is something that can only be
+   * confirmed once, and the trade that already stands for it.
+   */
+  let tradeId: string | null = null;
+  let have: HaveTrade | null = null;
+  if (input.offerId) {
+    const offer = await agreedOffer(input.offerId, conversationId, viewerId);
+    if (!offer) return { ok: false, reason: "not-found" };
+    if (offer.tradeId) return standingTrade(offer.tradeId, viewerId);
+    tradeId = tradeIdFor("offer", input.offerId);
+  } else if (input.messageId) {
+    const pair = [viewerId, otherId] as const;
+    have = await haveTradeOf(input.messageId, conversationId, pair);
+    if (!have || have.lines.length === 0) return { ok: false, reason: "not-found" };
+    tradeId = tradeIdFor("have", have.message.id);
+  }
+  if (tradeId && (await storedTrade(tradeId))) {
+    if (input.offerId) await claimOffer(input.offerId, tradeId, conversationId);
+    if (have && have.lines.length > 1) {
+      await writeHaveLines(
+        have,
+        tradeId,
+        conversationId,
+        otherOf(have, viewerId, otherId),
+      );
+    }
+    return standingTrade(tradeId, viewerId);
+  }
+  /* The same cards already went across in another trade since. */
+  if (have) {
+    const states = await haveTradeStates(
+      conversationId,
+      [viewerId, otherId],
+      [have.message],
+    );
+    if (states.get(have.message.id) !== "open") {
+      /* Unless it was the other person's tap on this very one, just now. */
+      if (tradeId && (await storedTrade(tradeId)))
+        return proposeThreadTrade(threadId, viewerId, input);
+      return { ok: false, reason: "answered" };
+    }
+  }
+
   /* The friendly early answer; the unique index on the table is what
      actually holds the rule when two taps race (see the insert). */
   const { data: open } = await admin
@@ -245,6 +469,8 @@ export async function proposeThreadTrade(
     .is("disputed_at", null)
     .limit(1)
     .maybeSingle();
+  /* Their tap on the same offer, written a moment ago: join it. */
+  if (open && open.id === tradeId) return proposeThreadTrade(threadId, viewerId, input);
   if (open) return { ok: false, reason: "pending" };
 
   const quantity = Math.min(
@@ -270,7 +496,13 @@ export async function proposeThreadTrade(
 
   /* The conversation screen always offers the card picker now; a card
      picked there wins over an old anchor's own. */
-  if (thread.flare_id && !input.cardId) {
+  if (have) {
+    /* Off the message, never the request: who said it gave the cards. */
+    cardId = have.lines[0].cardId;
+    printingId = have.lines[0].printingId;
+    holderId = have.giverId;
+    requesterId = otherOf(have, viewerId, otherId);
+  } else if (thread.flare_id && !input.cardId) {
     const { data: flare } = await admin
       .from("flares")
       .select("id, card_id, printing_id")
@@ -315,26 +547,44 @@ export async function proposeThreadTrade(
     holderId = got ? otherId : viewerId;
   }
 
-  const { data: inserted, error } = await admin
-    .from("trades")
-    .insert({
-      event_id: null,
-      thread_id: conversationId,
-      flare_id: flareId,
-      requester_session_id: null,
-      holder_session_id: null,
-      requester_player_id: requesterId,
-      holder_player_id: holderId,
-      proposed_by: viewerId,
-      card_id: cardId,
-      printing_id: printingId,
-      quantity,
-    })
-    .select("id")
-    .maybeSingle();
+  const write = () =>
+    admin
+      .from("trades")
+      .insert({
+        ...(tradeId ? { id: tradeId } : {}),
+        event_id: null,
+        thread_id: conversationId,
+        flare_id: flareId,
+        requester_session_id: null,
+        holder_session_id: null,
+        requester_player_id: requesterId,
+        holder_player_id: holderId,
+        proposed_by: viewerId,
+        card_id: cardId,
+        printing_id: printingId,
+        quantity: !have
+          ? quantity
+          : have.lines.length > 1
+            ? have.lines.length
+            : have.lines[0].quantity,
+      })
+      .select("id")
+      .maybeSingle();
+  let { data: inserted, error } = await write();
+  /* A trade carries one Flare and a Flare one trade. When this Flare has
+     an older trade and is up again, the new one is just as real, so it is
+     written without the Flare rather than refused. */
+  if (error?.code === "23505" && flareId && (await tradedBefore(flareId))) {
+    flareId = null;
+    ({ data: inserted, error } = await write());
+  }
 
   if (error || !inserted) {
     if (error?.code === "23505") {
+      /* The other person's tap, or our own retry, got here first. */
+      if (tradeId && (await storedTrade(tradeId))) {
+        return proposeThreadTrade(threadId, viewerId, input);
+      }
       /* Two "We traded" racing in one conversation: the database holds
          the one-pending rule, and the loser reads as the pending one. */
       if (`${error.message ?? ""} ${error.details ?? ""}`.includes(ONE_PENDING_INDEX)) {
@@ -347,17 +597,29 @@ export async function proposeThreadTrade(
     return { ok: false, reason: "unavailable" };
   }
 
-  /* "We swapped": the offer names every card, so confirming moves them all. */
+  /* "We swapped": the offer names every card, so confirming moves them
+     all. Tied before anything is confirmed: a tap that finds the offer
+     already has a trade takes its own row back and moves nothing. */
   if (input.offerId) {
-    const { error: linkError } = await admin
-      .from("trade_offers")
-      .update({ trade_id: inserted.id })
-      .eq("id", input.offerId)
-      .eq("thread_id", conversationId)
-      .eq("status", "agreed")
-      .or(`proposer_id.eq.${viewerId},receiver_id.eq.${viewerId}`);
-    if (linkError && linkError.code !== "42703")
-      console.error("Could not tie the swap to its offer", linkError);
+    const holds = await claimOffer(input.offerId, inserted.id, conversationId);
+    if (holds !== inserted.id) {
+      await dropUnconfirmed(inserted.id);
+      return holds
+        ? standingTrade(holds, viewerId)
+        : { ok: false, reason: "unavailable" };
+    }
+  }
+  if (have && have.lines.length > 1) {
+    const written = await writeHaveLines(
+      have,
+      inserted.id,
+      conversationId,
+      requesterId,
+    );
+    if (!written) {
+      await dropUnconfirmed(inserted.id);
+      return { ok: false, reason: "unavailable" };
+    }
   }
 
   /* Done at once: acknowledge closes the Flare when its author said
@@ -376,13 +638,37 @@ export async function proposeThreadTrade(
   );
   if (!done) return { ok: false, reason: "unavailable" };
 
-  const trade = await latestThreadTrade(conversationId, viewerId);
-  return trade ? { ok: true, trade } : { ok: false, reason: "unavailable" };
+  const row = await storedTrade(inserted.id);
+  return row
+    ? { ok: true, trade: await tradeView(row, viewerId) }
+    : { ok: false, reason: "unavailable" };
+}
+
+/** Who was looking for the cards on an "I have it". */
+function otherOf(have: HaveTrade, viewerId: string, otherId: string): string {
+  return have.giverId === viewerId ? otherId : viewerId;
+}
+
+/** This Flare has a finished trade already, and is up again regardless. */
+async function tradedBefore(flareId: string): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  const [{ data: flare }, { data: trade }] = await Promise.all([
+    admin.from("flares").select("status").eq("id", flareId).maybeSingle(),
+    admin
+      .from("trades")
+      .select("acknowledged_at, paid_at, disputed_at, confirmed_at")
+      .eq("flare_id", flareId)
+      .maybeSingle(),
+  ]);
+  if (!trade || flare?.status !== "open") return false;
+  if (!trade.acknowledged_at && !trade.paid_at && !trade.disputed_at) return false;
+  /* Seconds old is a second tap on the same trade, not a second trade. */
+  return Date.now() - Date.parse(trade.confirmed_at) > SAME_TAP_MS;
 }
 
 /**
  * The other side's answer. Yes is the second hand on the trade, and the
- * moment it pays both. No takes the claim back: the trade stops
+ * moment it settles. No takes the claim back: the trade stops
  * counting, and the person who said it is told.
  */
 export async function answerThreadTrade(
@@ -454,7 +740,7 @@ async function acknowledge(
   },
   viewerId: string,
   inPerson: boolean,
-): Promise<boolean> {
+): Promise<"confirmed" | "already" | null> {
   const admin = getSupabaseAdmin();
   /* The other person: whoever said it first, or, when the one tap is
      yours (2026-12-03), the other chair. */
@@ -483,13 +769,20 @@ async function acknowledge(
   if (result.error && inPerson && result.error.code === "42703") {
     result = await write({ acknowledged_at: at });
   }
-  if (result.error || !result.data) {
+  if (result.error) {
     console.error("Could not confirm the conversation's trade", result.error);
-    return false;
+    return null;
+  }
+  if (!result.data) {
+    /* The other tap confirmed it. It does the moving and the telling. */
+    const row = await storedTrade(trade.id);
+    return row?.acknowledged_at && !row.disputed_at ? "already" : null;
   }
 
   await awardTradeEmbers(trade.id, "acknowledged");
   await settleTradeBinders(trade.id);
+  /* And off the Flares of whoever got them, both sides, both ways. */
+  const closed = await closeReceivedWants(trade.id, () => receivedIn(trade.id));
 
   /* The box goes once it is settled; the chat keeps the record
      (2026-12-02): "✓ Traded Luffy". Loaded here, not at the top: the
@@ -561,9 +854,13 @@ async function acknowledge(
     }
   }
 
-  /* The Flare's author just agreed: their Flare is done. */
+  /* The Flare's author just agreed: their Flare is done. Only a card they
+     were offering up is left to close here, unless the closing above has
+     no table yet. */
   if (trade.flare_id && trade.requester_player_id === viewerId) {
-    await closeFlareAsTraded(trade.flare_id, trade.id);
+    if (!closed || (await isShowcase(trade.flare_id))) {
+      await closeFlareAsTraded(trade.flare_id, trade.id);
+    }
   }
 
   if (otherSide) {
@@ -575,5 +872,14 @@ async function acknowledge(
       "confirmed",
     );
   }
-  return true;
+  return "confirmed";
+}
+
+async function isShowcase(flareId: string): Promise<boolean> {
+  const { data } = await getSupabaseAdmin()
+    .from("flares")
+    .select("intent")
+    .eq("id", flareId)
+    .maybeSingle();
+  return data?.intent === "showcase";
 }

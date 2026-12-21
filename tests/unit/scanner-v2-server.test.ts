@@ -371,7 +371,7 @@ describe("the migrations keep every binder as it was", () => {
   it("counts the Have list over every pocket of a binder", () => {
     const binder = read("src/lib/binder/binder.ts");
     expect(binder).toContain(
-      "byBinder.set(row.binder_id, (byBinder.get(row.binder_id) ?? 0) + row.quantity);",
+      "const inBinder = (byBinder.get(`${row.binder_id}:${key}`) ?? 0) + row.quantity;",
     );
   });
 });

@@ -59,7 +59,7 @@ describe("the filter", () => {
 describe("where it stands", () => {
   it("guards every message and comment at the one place each is written", () => {
     expect(read("src/lib/local/threads.ts")).toContain(
-      "if (isObjectionable(body)) return false;",
+      'if (isObjectionable(body)) return "refused";',
     );
     expect(read("src/lib/feed/posts.ts")).toContain(
       "if (isObjectionable(clean)) return null;",

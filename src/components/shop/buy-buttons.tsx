@@ -13,8 +13,10 @@ import {
   NOT_ENOUGH,
   OR,
   restPieceLabel,
+  TRY_AGAIN,
   type PricePoint,
 } from "@/lib/shop/shop-rules";
+import { safeAction } from "@/lib/safe-action";
 
 /**
  * A set owned in part (2026-12-02): its money half is "Get the rest",
@@ -76,7 +78,10 @@ export function BuyButtons({
     startCheckout(async () => {
       setMessage(null);
       setGoing("slug" in what ? what.slug : what.bundle);
-      const result = await startCosmeticCheckoutAction(what);
+      const result = await safeAction(() => startCosmeticCheckoutAction(what), {
+        ok: false as const,
+        message: TRY_AGAIN,
+      });
       if (result.ok) {
         window.location.assign(result.url);
         return;
