@@ -222,3 +222,74 @@ describe("demo mode looks activated", () => {
     expect(top.cards?.[0].cardName).toBe("Nami");
   });
 });
+
+describe("a Flare posted in demo mode (2026-12-22)", () => {
+  /*
+   * The founder: a demo post "just says card and card", and demo mode
+   * "should just show on my account and the feed ... if i close the
+   * app, it deletes the temporary flares".
+   */
+  const DEMO = "../../mobile/src/demo/demo-server";
+  it("names cards the demo never read, keeps the terms, and shows on your list and profile", async () => {
+    const server = (await import(/* @vite-ignore */ DEMO)) as {
+      demoAnswer: DemoAnswerFn;
+      demoSaw: DemoSawFn;
+      demoRememberCards: (cards: unknown[]) => void;
+    };
+    server.demoRememberCards([
+      {
+        cardId: "card-unseen",
+        printingId: null,
+        name: "Yamato",
+        cardNumber: "OP01-121",
+        imageUrl: "https://x/yamato.jpg",
+      },
+    ]);
+    server.demoAnswer("POST", "/api/v1/flares/publish", {
+      intent: "showcase",
+      items: [{ cardId: "card-unseen", printingId: null, quantity: 1 }],
+      acceptsTrade: true,
+      acceptsCash: true,
+    });
+    const top = (server.demoAnswer("GET", "/api/v1/feed", undefined)?.value as Feed)
+      .items[0] as {
+      yours?: boolean;
+      direction?: string;
+      acceptsCash?: boolean;
+      cards?: { cardName: string; imageUrl: string | null }[];
+    };
+    expect(top).toMatchObject({
+      yours: true,
+      direction: "showcase",
+      acceptsCash: true,
+    });
+    expect(top.cards?.[0]).toMatchObject({
+      cardName: "Yamato",
+      imageUrl: "https://x/yamato.jpg",
+    });
+
+    const me = server.demoSaw("GET", "/api/v1/me", {
+      wants: [],
+      player: { id: "p", displayName: "Zach" },
+    }) as {
+      wants: { cardName: string; direction: string }[];
+    };
+    expect(me.wants[0]).toMatchObject({ cardName: "Yamato", direction: "offering" });
+
+    const profile = server.demoSaw("GET", "/api/v1/profile", {
+      profile: { flares: [] },
+    }) as {
+      profile: { flares: { cardName: string }[] };
+    };
+    expect(profile.profile.flares[0]).toMatchObject({ cardName: "Yamato" });
+  });
+
+  it("never writes a demo post to the phone's disk, so closing the app clears it", () => {
+    const whole = read("mobile/src/cache.ts");
+    const cache = whole.slice(whole.indexOf("export async function writeCache"));
+    expect(cache).toContain('text.includes("demo-post-mine")');
+    expect(cache.indexOf("if (demoOn())")).toBeLessThan(
+      cache.indexOf("await AsyncStorage.setItem("),
+    );
+  });
+});

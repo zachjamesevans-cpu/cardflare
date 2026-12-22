@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cleanMentions, type CardMention } from "@/lib/cards/card-mentions";
 import { cardFacts } from "./repository";
 
 import { slabOf, type Slab } from "@/lib/flares/slab";
@@ -464,15 +465,31 @@ export async function listComments(
   if (!isSupabaseConfigured()) return [];
 
   const admin = getSupabaseAdmin();
-  const [{ data: raw, error }, blocked] = await Promise.all([
+  const readThread = (columns: string) =>
     admin
       .from("flare_post_comments")
-      .select("id, created_at, player_id, flare_id, kind, body")
+      .select(columns)
       .eq("post_id", postId)
       .order("created_at")
-      .limit(200),
+      .limit(200);
+  type CommentRow = {
+    id: string;
+    created_at: string;
+    player_id: string;
+    flare_id: string | null;
+    kind: "comment" | "offer";
+    body: string;
+    mentions?: unknown;
+  };
+  const BASE = "id, created_at, player_id, flare_id, kind, body";
+  const [first, blocked] = await Promise.all([
+    readThread(`${BASE}, mentions`),
     viewerId ? blockedSet(viewerId) : Promise.resolve(new Set<string>()),
   ]);
+  /* Before migration 20261222090000: the same read without mentions. */
+  const { data: rawRows, error } =
+    first.error && mentionsColumnMissing(first.error) ? await readThread(BASE) : first;
+  const raw = (rawRows ?? []) as unknown as CommentRow[];
   const data = (raw ?? []).filter((row) => !blocked.has(row.player_id));
 
   if (error) {
@@ -515,8 +532,24 @@ export async function listComments(
       kind: row.kind,
       body: row.body,
       cardName: row.flare_id ? (cardByFlare.get(row.flare_id) ?? null) : null,
+      ...mentionsOf(row.body, row.mentions),
     };
   });
+}
+
+/** Mentions read back, cleaned again; nothing at all when there are none. */
+function mentionsOf(body: string, raw: unknown): { mentions?: CardMention[] } {
+  const kept = cleanMentions(body, raw);
+  return kept.length > 0 ? { mentions: kept } : {};
+}
+
+/** The mentions column, read or written before its migration has run. */
+function mentionsColumnMissing(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /mentions/.test(error.message ?? "")
+  );
 }
 
 /** The same hygiene a Flare note gets: one line of ordinary characters. */
@@ -534,6 +567,8 @@ export async function addComment(
   displayName: string,
   body: string,
   answer: { kind: "offer"; flareId: string } | null = null,
+  /** Cards mentioned in it, as the client sent them (cleaned before kept). */
+  mentions: unknown = null,
 ): Promise<PostComment | null> {
   if (!isSupabaseConfigured()) return null;
 
@@ -549,7 +584,7 @@ export async function addComment(
     return null;
   }
 
-  const id = await writeComment(postId, playerId, body, answer);
+  const id = await writeComment(postId, playerId, body, answer, mentions);
   if (!id) return null;
 
   /* An offer already tells the author through the room's own notice;
@@ -651,23 +686,32 @@ async function writeComment(
   playerId: string,
   body: string,
   answer: { kind: "offer"; flareId: string } | null,
+  mentions: unknown = null,
 ): Promise<string | null> {
   const clean = cleanBody(body, POST_COMMENT_MAX);
   if (clean.length === 0) return null;
   /* Slurs and explicit words are refused (moderation/objectionable.ts). */
   if (isObjectionable(clean)) return null;
 
-  const { data, error } = await getSupabaseAdmin()
-    .from("flare_post_comments")
-    .insert({
-      post_id: postId,
-      player_id: playerId,
-      body: clean,
-      kind: answer ? "offer" : "comment",
-      flare_id: answer?.flareId ?? null,
-    })
-    .select("id")
-    .single();
+  const row = {
+    post_id: postId,
+    player_id: playerId,
+    body: clean,
+    kind: (answer ? "offer" : "comment") as "offer" | "comment",
+    flare_id: answer?.flareId ?? null,
+  };
+  /* Card mentions (card-mentions.ts): only what the text holds. */
+  const kept = cleanMentions(clean, mentions);
+  const insert = (values: typeof row & { mentions?: CardMention[] }) =>
+    getSupabaseAdmin().from("flare_post_comments").insert(values).select("id").single();
+  let { data, error } = await insert(
+    kept.length > 0 ? { ...row, mentions: kept } : row,
+  );
+  /* Before migration 20261222090000 the column is not there: the
+     comment still goes, its mentions read as plain words. */
+  if (error && kept.length > 0 && mentionsColumnMissing(error)) {
+    ({ data, error } = await insert(row));
+  }
 
   if (error || !data) {
     console.error("Could not add the comment", error);

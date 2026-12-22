@@ -1,4 +1,6 @@
 import { HeaderButton } from "../header";
+import { MentionInput, MentionText } from "../card-mention-input";
+import { liveMentions, type CardMention } from "../card-mentions";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -451,19 +453,22 @@ export function ThreadScreen() {
     }, [load, threadId]),
   );
 
+  /* Cards mentioned in the draft (card-mentions.ts), in text order. */
+  const [draftMentions, setDraftMentions] = useState<CardMention[]>([]);
   const send = async () => {
     /* Blank lines piled at either end go; nothing left, nothing sent. */
     const body = tidyMessage(draft);
     if (!body) return;
     setError(null);
     try {
-      const result = await sendLocalMessage(threadId, body);
+      const result = await sendLocalMessage(threadId, body, liveMentions(body, draftMentions));
       if (!result.ok) {
         setError("Could not send that.");
         return;
       }
       /* Only what was sent: more may have been typed while it went. */
       setDraft((now) => (tidyMessage(now) === body ? "" : now));
+      setDraftMentions([]);
       await load();
       list.current?.scrollToEnd({ animated: true });
     } catch (caught) {
@@ -900,16 +905,17 @@ export function ThreadScreen() {
                         paddingVertical: spacing(2),
                       }}
                     >
-                      <Text
+                      <MentionText
+                        text={shared.text}
+                        mentions={item.mentions}
+                        onAccent={item.yours}
                         style={{
                           color: item.yours
                             ? colors.accentContrast
                             : colors.textPrimary,
                           fontSize: 15,
                         }}
-                      >
-                        {shared.text}
-                      </Text>
+                      />
                     </View>
                   ) : null}
                 </View>
@@ -1005,9 +1011,11 @@ export function ThreadScreen() {
               <View style={{ flex: 1 }}>
                 {/* Grows with what is typed up to five lines, then scrolls
                     inside: it used to climb the screen with every Return. */}
-                <Input
+                <MentionInput
                   value={draft}
                   onChangeText={setDraft}
+                  mentions={draftMentions}
+                  onMentions={setDraftMentions}
                   multiline
                   scrollEnabled
                   maxLength={MESSAGE_MAX_LENGTH}

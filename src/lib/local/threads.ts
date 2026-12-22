@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cleanMentions, type CardMention } from "@/lib/cards/card-mentions";
 import { listLocals } from "@/lib/players/locals";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { notifyMessageReceived } from "@/lib/notifications/notify";
@@ -96,6 +97,8 @@ export interface ThreadSummary {
 export interface ThreadMessage {
   id: string;
   body: string;
+  /** Cards mentioned in the body (card-mentions.ts); absent when none. */
+  mentions?: CardMention[];
   sentAt: string;
   /** True when the viewer sent it. */
   yours: boolean;
@@ -486,6 +489,8 @@ async function appendMessage(
     printingIds?: (string | null)[];
     /** A two-sided offer: how many of cardIds the sender gives. */
     giveCount?: number | null;
+    /** Cards mentioned in the body, already cleaned (card-mentions.ts). */
+    mentions?: CardMention[];
   },
 ): Promise<Sent> {
   /* Every message passes here: slurs and explicit words are refused
@@ -520,12 +525,17 @@ async function appendMessage(
     printing_ids: printingIds,
   };
   const giveCount = context?.giveCount ?? null;
-  const sided: FlareMessageInsert =
-    giveCount === null ? row : { ...row, give_count: giveCount };
+  const mentions = context?.mentions ?? [];
+  const sided: FlareMessageInsert = {
+    ...row,
+    ...(giveCount === null ? {} : { give_count: giveCount }),
+    ...(mentions.length > 0 ? { mentions } : {}),
+  };
   let { error } = await admin.from("flare_messages").insert(sided);
-  /* Before migration 20261209090000 the column is not there: the
-     message still goes, drawn as a one-sided offer. */
-  if (error && giveCount !== null && missingColumn(error)) {
+  /* Before migrations 20261209090000 (give_count) or 20261222090000
+     (mentions) a column is not there: the message still goes, drawn as
+     a one-sided offer, its mentions as plain words. */
+  if (error && (giveCount !== null || mentions.length > 0) && missingColumn(error)) {
     ({ error } = await admin.from("flare_messages").insert(row));
   }
 
@@ -573,7 +583,7 @@ function missingColumn(error: { code?: string; message?: string }): boolean {
   return (
     error.code === "42703" ||
     error.code === "PGRST204" ||
-    /give_count/.test(error.message ?? "")
+    /give_count|mentions/.test(error.message ?? "")
   );
 }
 
@@ -639,6 +649,8 @@ export async function sendThreadMessage(
   threadId: string,
   senderId: string,
   rawBody: string,
+  /** Cards mentioned, as the client sent them (cleaned before kept). */
+  mentions: unknown = null,
 ): Promise<{ ok: true } | { ok: false; reason: ThreadFailure }> {
   if (!isSupabaseConfigured()) return { ok: false, reason: "unavailable" };
 
@@ -653,7 +665,9 @@ export async function sendThreadMessage(
 
   /* An anchor id from an old link writes to the pair's conversation. */
   const conversation = (await conversationIdFor(threadId)) ?? threadId;
-  const sent = await appendMessage(conversation, senderId, recipient, body);
+  const sent = await appendMessage(conversation, senderId, recipient, body, {
+    mentions: cleanMentions(body, mentions),
+  });
   return sent === "sent" ? { ok: true } : { ok: false, reason: sent };
 }
 
@@ -1016,7 +1030,7 @@ type ThreadMessageRow = Pick<
   | "card_id"
   | "card_ids"
   | "printing_ids"
-> & { give_count?: number | null };
+> & { give_count?: number | null; mentions?: unknown };
 
 export async function readThread(
   threadId: string,
@@ -1073,6 +1087,10 @@ export async function readThread(
   const readMessages = async (): Promise<{ data: ThreadMessageRow[] | null }> => {
     const base =
       "id, sender_player_id, body, created_at, card_id, card_ids, printing_ids";
+    /* With mentions (migration 20261222090000), then without. */
+    const mentioned = await readPage(`${base}, give_count, mentions`);
+    if (!mentioned.error)
+      return { data: mentioned.data as unknown as ThreadMessageRow[] };
     const sided = await readPage(`${base}, give_count`);
     if (!sided.error) return { data: sided.data as unknown as ThreadMessageRow[] };
     if (!missingColumn(sided.error))
@@ -1211,9 +1229,11 @@ export async function readThread(
         return [{ cardId, ...card, imageUrl }];
       });
       const haveTrade = haveTrades.get(message.id);
+      const mentions = cleanMentions(message.body, message.mentions);
       return {
         id: message.id,
         body: message.body,
+        ...(mentions.length > 0 ? { mentions } : {}),
         sentAt: message.created_at,
         yours: message.sender_player_id === viewerId,
         card: cards[0] ?? null,

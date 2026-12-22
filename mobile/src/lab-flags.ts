@@ -23,7 +23,8 @@ import { useSyncExternalStore } from "react";
  */
 
 export const LAB_FLAGS = [
-  { key: "composer", label: "Send a Flare v2", line: "The redesigned composer: intent, add cards, one lime button" },
+  { key: "cardMentionsEnabled", label: "Card mentions", line: "Type @ in a comment or message to mention a card" },
+  { key: "originalComposer", label: "Original Flare composer", line: "Show the composer as it was before Send a Flare" },
   { key: "binders", label: "Enhanced binders", line: "Header, search, matches only, multi-select, grid view" },
   { key: "feed", label: "Enhanced feed", line: "Match actions under Flares, live room strip, post labels" },
   { key: "mutual", label: "Mutual matching", line: "Who has what you want and wants what you have" },

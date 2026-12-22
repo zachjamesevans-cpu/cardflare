@@ -576,6 +576,7 @@ export function demoComment(
   id: string,
   body: string,
   me: { playerId: string; displayName: string; avatarUrl: string | null },
+  mentions: PostComment["mentions"] = [],
 ): PostComment {
   const comment: PostComment = {
     id: `demo-c-mine-${Date.now()}`,
@@ -588,6 +589,7 @@ export function demoComment(
     kind: "comment",
     body,
     cardName: null,
+    mentions,
   };
   posts.get(id)?.thread.push(comment);
   return comment;
@@ -599,6 +601,7 @@ export function demoPublish(
   direction: "want" | "showcase",
   hunt: { id: string; name: string; started?: boolean } | null,
   note: string | null,
+  terms: { acceptsTrade: boolean; acceptsCash: boolean } = { acceptsTrade: true, acceptsCash: false },
 ): string {
   const id = `demo-post-mine-${Date.now()}`;
   yourPosts.unshift({
@@ -620,8 +623,8 @@ export function demoPublish(
     postedAt: new Date().toISOString(),
     milesAway: null,
     storeId: null,
-    acceptsTrade: true,
-    acceptsCash: false,
+    acceptsTrade: terms.acceptsTrade,
+    acceptsCash: terms.acceptsCash,
     note,
     offers: 0,
     hunt,
@@ -635,6 +638,32 @@ export function demoPublish(
     tab: "following",
   });
   return id;
+}
+
+/**
+ * The cards of the Flares you posted in demo mode, newest first: for
+ * your Flares list (/me wants) and your profile's Flares tab, so a demo
+ * post shows on your account as well as the Feed. In memory only, like
+ * the posts themselves: closing the app forgets them.
+ */
+export function demoYourFlareCards(): {
+  flareId: string;
+  postedAt: string;
+  direction: "want" | "showcase";
+  deckLabel: string | null;
+  card: FeedCard;
+}[] {
+  return yourPosts.flatMap((post) =>
+    post.kind === "hunt"
+      ? post.cards.map((card) => ({
+          flareId: card.flareId ?? `${post.postId}-${card.cardId}`,
+          postedAt: post.postedAt ?? new Date().toISOString(),
+          direction: post.direction === "showcase" ? ("showcase" as const) : ("want" as const),
+          deckLabel: post.deckLabel ?? null,
+          card,
+        }))
+      : [],
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -1015,12 +1044,14 @@ export function demoSend(
   body: string,
   cards: DemoMessageCard[] = [],
   giveCount: number | null = null,
+  mentions: LocalThreadMessage["mentions"] = [],
 ) {
   const t = threads.get(id);
   if (!t) return;
   const sent: LocalThreadMessage = {
     id: `demo-m-${Date.now()}`,
     body,
+    mentions,
     sentAt: new Date().toISOString(),
     yours: true,
     card: cards[0] ?? null,

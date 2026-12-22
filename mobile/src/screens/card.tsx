@@ -74,8 +74,11 @@ export function CardScreen({
   cardId,
   showcase = false,
   chatPick = false,
+  printingId,
 }: {
   cardId: string;
+  /** Open on the art of this printing: a card mention's exact printing. */
+  printingId?: string | null;
   /** Opened from a conversation's "+" search: "Add to your picks" for
       the art on show, then back to the search (chat-pick.ts). */
   chatPick?: boolean;
@@ -95,6 +98,15 @@ export function CardScreen({
   /* Which art the carousel shows; back to the first on another card. */
   const [artAt, setArtAt] = useState(0);
   useEffect(() => setArtAt(0), [cardId]);
+  /* A mention names one printing: open on its art once the page says
+     which art holds it (the card-mentions experiment). */
+  useEffect(() => {
+    if (!printingId || !page) return;
+    const at = (page.card.arts ?? []).findIndex((art) =>
+      (art.printingIds ?? []).includes(printingId),
+    );
+    if (at > 0) setArtAt(at);
+  }, [printingId, page]);
   /* Re-render when your Flares arrive, for "On your Flares". */
   useMyFlares();
   /* The cart (flare-cart.ts), and what the + just added, for its toast. */

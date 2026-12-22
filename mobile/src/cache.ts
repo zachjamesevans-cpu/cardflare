@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { demoOn } from "./demo/demo-mode";
+
 /**
  * What the last visit looked like, painted before this one has loaded.
  *
@@ -188,6 +190,22 @@ export async function writeCache<T>(
   value: T,
   suffix?: string,
 ): Promise<void> {
+  /*
+   * Demo mode's own posts never reach the phone's disk (2026-12-22, the
+   * founder: "if i close the app, it deletes the temporary flares"). A
+   * write that carries one is skipped, so the last real copy stays and a
+   * relaunch paints nothing from the demo.
+   */
+  if (demoOn()) {
+    try {
+      const text = JSON.stringify(value);
+      if (text.includes("demo-post-mine") || text.includes("demo-f-mine") || text.includes("just-posted:")) {
+        return;
+      }
+    } catch {
+      return;
+    }
+  }
   try {
     /*
      * Only the entry. The account pointer is NOT moved here: callers

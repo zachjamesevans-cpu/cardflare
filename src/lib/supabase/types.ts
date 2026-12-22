@@ -854,6 +854,8 @@ export type FlarePostCommentRow = {
   flare_id: string | null;
   kind: "comment" | "offer";
   body: string;
+  /** Cards mentioned in body (migration 20261222090000); null when none. */
+  mentions?: { label: string; cardId: string; printingId: string | null }[] | null;
 };
 
 export type FlarePostCommentInsert = Omit<
@@ -1194,6 +1196,8 @@ export type FlareMessageRow = {
    * sender gives (migration 20261209090000). Null on everything else.
    */
   give_count?: number | null;
+  /** Cards mentioned in body (migration 20261222090000); null when none. */
+  mentions?: { label: string; cardId: string; printingId: string | null }[] | null;
 };
 
 export type FlareMessageInsert = Omit<

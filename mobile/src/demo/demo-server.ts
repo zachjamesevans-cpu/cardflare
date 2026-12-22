@@ -1,4 +1,5 @@
 import type { FeedCard } from "../api";
+import { cleanMentions } from "../card-mentions";
 import type { WantedSort } from "../nearby-shared";
 import {
   DEMO_STORE,
@@ -79,6 +80,7 @@ import {
   demoShopWish,
 } from "./demo-shop";
 import {
+  demoYourFlareCards,
   demoAnswerTrade,
   demoAnswerBinders,
   demoConfirmSwap,
@@ -137,6 +139,36 @@ let me: { playerId: string; displayName: string; avatarUrl: string | null; handl
   handle: "you",
 };
 const cardsSeen = new Map<string, Omit<FeedCard, "match">>();
+
+/**
+ * The composer's cards, named, just before a demo post: a card added in
+ * a way the demo layer never read (a cart restored from the phone, a
+ * card handed in from elsewhere) was posted as "Card" with no art - the
+ * founder, posting in demo mode: it "just says card and card".
+ */
+export function demoRememberCards(
+  cards: {
+    cardId: string;
+    printingId: string | null;
+    name: string;
+    cardNumber: string;
+    imageUrl: string | null;
+    printingLabel?: string | null;
+  }[],
+): void {
+  for (const card of cards) {
+    const entry = {
+      cardId: card.cardId,
+      cardName: card.name,
+      cardNumber: card.cardNumber,
+      imageUrl: card.imageUrl,
+      printingId: card.printingId,
+      printingLabel: card.printingLabel ?? null,
+    };
+    if (card.printingId) cardsSeen.set(`${card.cardId}:${card.printingId}`, entry);
+    cardsSeen.set(card.cardId, entry);
+  }
+}
 const huntsSeen = new Map<string, string>();
 /*
  * Cards deleted from the Flare tab's list in demo mode. The delete never
@@ -361,6 +393,26 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
   }
 
   if (route === "/api/v1/me") {
+    /* Your demo Flares on your own list too, newest first, until the
+       app closes (demoYourFlareCards). */
+    if (Array.isArray(body.wants)) {
+      const mine = demoYourFlareCards().map(({ flareId, postedAt, direction, deckLabel, card }) => ({
+        id: flareId,
+        cardId: card.cardId,
+        direction: direction === "showcase" ? "offering" : "want",
+        cardName: card.cardName,
+        cardNumber: card.cardNumber,
+        printingId: card.printingId ?? null,
+        printingLabel: card.printingLabel ?? null,
+        quantity: card.quantity ?? 1,
+        note: null,
+        deckLabel,
+        imageUrl: card.imageUrl,
+        postedAt,
+        postedBoards: [],
+      }));
+      body.wants = [...mine, ...(body.wants as unknown[])];
+    }
     if (Array.isArray(body.wants)) {
       body.wants = (body.wants as { id: string; cardId: string; direction?: string }[]).filter(
         (want) =>
@@ -488,6 +540,22 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
      followers and following demo mode lists when they are opened, and
      it wears what you put on here. */
   if (route === "/api/v1/profile" && body.profile && typeof body.profile === "object") {
+    /* Your demo Flares on your profile's Flares tab, until the app closes. */
+    const withFlares = body.profile as { flares?: unknown[] };
+    if (Array.isArray(withFlares.flares)) {
+      const mine = demoYourFlareCards().map(({ flareId, direction, deckLabel, card }) => ({
+        id: flareId,
+        cardId: card.cardId,
+        cardName: card.cardName,
+        cardNumber: card.cardNumber,
+        printingLabel: card.printingLabel ?? null,
+        imageUrl: card.imageUrl,
+        quantity: card.quantity ?? 1,
+        direction: direction === "showcase" ? "offering" : "want",
+        deckLabel,
+      }));
+      withFlares.flares = [...mine, ...withFlares.flares];
+    }
     const profile = body.profile as {
       stats?: Record<string, number>;
       equips?: Record<string, string | null> | null;
@@ -1106,7 +1174,8 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       return ok();
     }
     if (input.action === "comment") {
-      return ok({ comment: demoPickupComment(String(input.body ?? ""), me) });
+      const body = String(input.body ?? "");
+      return ok({ comment: demoPickupComment(body, me, cleanMentions(body, input.mentions)) });
     }
     return ok();
   }
@@ -1119,7 +1188,14 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         demoLike(id, input.action === "like");
         return ok();
       case "comment":
-        return ok({ comment: demoComment(id, String(input.body ?? ""), me) });
+        return ok({
+          comment: demoComment(
+            id,
+            String(input.body ?? ""),
+            me,
+            cleanMentions(String(input.body ?? ""), input.mentions),
+          ),
+        });
       case "offer-items": {
         const items = Array.isArray(input.items) ? input.items : [];
         return ok({ offered: items.length, refused: [] });
@@ -1202,7 +1278,8 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       );
       return ok({ threadId: id });
     }
-    demoSend(id, String(input.body ?? ""));
+    const said = String(input.body ?? "");
+    demoSend(id, said, [], null, cleanMentions(said, input.mentions));
     return ok();
   }
 
@@ -1246,6 +1323,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
       input.intent === "showcase" ? "showcase" : "want",
       hunt,
       typeof input.caption === "string" ? input.caption : null,
+      {
+        acceptsTrade: input.acceptsTrade !== false,
+        acceptsCash: input.acceptsCash === true,
+      },
     );
     return ok({
       postId,

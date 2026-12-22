@@ -1,3 +1,5 @@
+import type { CardMention } from "@/lib/cards/card-mentions";
+
 /**
  * What both clients know about a post's thread, free of server imports
  * so a client component can carry the type and the limit.
@@ -20,6 +22,8 @@ export interface PostComment {
   kind: "comment" | "offer";
   body: string;
   cardName: string | null;
+  /** Cards mentioned in the body (card-mentions.ts); absent when none. */
+  mentions?: CardMention[];
 }
 
 /**
