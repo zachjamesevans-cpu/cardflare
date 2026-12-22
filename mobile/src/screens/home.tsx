@@ -643,6 +643,25 @@ const FeedPost = memo(function FeedPost({
   );
 });
 
+
+/*
+ * The Feed's other posts drawn the way a Flare post is (FEED_LOOK
+ * "open"): no panel and no line, edge to edge, only space between
+ * posts (2026-12-22, the founder: "the posts should be
+ * borderless to allow for more horizontal space").
+ */
+const OPEN_POST =
+  FEED_LOOK === "open"
+    ? {
+        backgroundColor: "transparent",
+        borderWidth: 0,
+        borderRadius: 0,
+        paddingHorizontal: 0,
+        paddingTop: spacing(1),
+        paddingBottom: spacing(4),
+      }
+    : undefined;
+
 export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearby" }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   /* Tapping Feed (or Nearby) again: back to the top (tab-reset.ts). */
@@ -1695,7 +1714,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                   /* A night a store you follow just changed: back up in
                      the stream, saying what is true now. The website's
                      card, natively. */
-                  <Card key={`event-update-${item.eventId}-${item.postedAt}`}>
+                  <Card key={`event-update-${item.eventId}-${item.postedAt}`} style={OPEN_POST}>
                     <Tap
                       onPress={() =>
                         navigation.navigate("StoreProfile", { storeId: item.storeId })
@@ -1729,7 +1748,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     ) : null}
                   </Card>
                 ) : item.kind === "announcement" ? (
-                  <Card key={`announcement-${index}`}>
+                  <Card key={`announcement-${index}`} style={OPEN_POST}>
                     <View
                       style={{
                         flexDirection: "row",
@@ -1827,7 +1846,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     />
                   </Card>
                 ) : item.kind === "traded" ? (
-                  <Card key={`traded-${index}`}>
+                  <Card key={`traded-${index}`} style={OPEN_POST}>
                     <Body>
                       {`${item.requester} traded for ${item.cardName}${
                         item.holder ? ` with ${item.holder}` : ""
@@ -1835,7 +1854,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     </Body>
                   </Card>
                 ) : item.kind === "added" ? (
-                  <Card key={`added-${index}`}>
+                  <Card key={`added-${index}`} style={OPEN_POST}>
                     <View
                       style={{
                         flexDirection: "row",
@@ -1885,7 +1904,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     />
                   </Card>
                 ) : item.kind === "suggest" ? (
-                  <Card key={`suggest-${index}`}>
+                  <Card key={`suggest-${index}`} style={OPEN_POST}>
                     <Title>Worth following</Title>
                     <Muted>Their binders answer what you&rsquo;re looking for.</Muted>
                     {item.players.map((person) => (

@@ -433,12 +433,10 @@ export function FlareFeedCard({
         FEED_LOOK === "open"
           ? {
               /* No panel: the post sits on the Feed's own green, a
-                 hairline under it as the only line between posts. */
+                 space between posts, no line (2026-12-22). */
               paddingTop: spacing(1),
               paddingBottom: spacing(4),
               gap: spacing(2.5),
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: colors.borderStrong,
             }
           : {
               backgroundColor: colors.surface,
