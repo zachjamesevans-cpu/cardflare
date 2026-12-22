@@ -5,7 +5,7 @@ import { readJsonPayload } from "@/lib/api/payload";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientKey } from "@/lib/request-context";
 import { grantRefusal } from "@/lib/auth/grant-refusal";
-import { openSignup } from "@/lib/auth/signup";
+import { ensureProviderPlayer, openSignup } from "@/lib/auth/signup";
 import { starterNameFromEmail } from "@/lib/auth/signup-schema";
 import { handleSeedFrom } from "@/lib/players/handle";
 import { handleAvailability } from "@/lib/players/handle-availability";
@@ -52,6 +52,15 @@ const schema = z.discriminatedUnion("action", [
     /* "Invited by a friend?": the inviter's @handle, optional
        (referrals.ts). Checked before the account is made. */
     inviter: z.string().trim().max(40).optional(),
+  }),
+  /* Sign in with Apple (2026-12-22): the identity token Apple handed
+     the phone, the raw nonce whose hash the phone gave Apple, and the
+     name Apple shares only on the very first sign-in. */
+  z.object({
+    action: z.literal("apple"),
+    idToken: z.string().min(20).max(5000),
+    nonce: z.string().min(8).max(200),
+    displayName: z.string().trim().max(40).optional(),
   }),
   z.object({
     action: z.literal("refresh"),
@@ -148,6 +157,54 @@ export async function POST(request: Request): Promise<Response> {
         : outcome.reason === "handle-taken"
           ? Response.json({ error: "handle-taken" }, { status: 409 })
           : Response.json({ error: "signup-failed" }, { status: 500 });
+    }
+  }
+
+  /*
+   * SIGN IN WITH APPLE. Supabase checks Apple's token (signature,
+   * audience, the nonce's hash) and answers a session; a first sign-in
+   * makes the account there, and the players row here
+   * (ensureProviderPlayer). One call, signed in, like sign-up.
+   */
+  if (body.action === "apple") {
+    const rate = checkRateLimit(
+      `app-apple:${await clientKey()}`,
+      SIGN_IN_MAX,
+      SIGN_IN_WINDOW_MS,
+    );
+    if (!rate.allowed) {
+      return Response.json({ error: "rate-limited" }, { status: 429 });
+    }
+    try {
+      const upstream = await fetch(`${url}/auth/v1/token?grant_type=id_token`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: anonKey },
+        body: JSON.stringify({
+          provider: "apple",
+          id_token: body.idToken,
+          nonce: body.nonce,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const result = (await upstream.json().catch(() => ({}))) as {
+        access_token?: string;
+        refresh_token?: string;
+        user?: { id: string; email?: string | null };
+      };
+      if (!upstream.ok || !result.access_token || !result.user) {
+        /* Apple is not switched on in Supabase yet, or the token was
+           refused: the phone says it could not sign in, nothing more. */
+        return Response.json({ error: "apple-refused" }, { status: 401 });
+      }
+      const player = await ensureProviderPlayer(result.user, body.displayName ?? null);
+      if (!player.ok) return Response.json({ error: "signup-failed" }, { status: 500 });
+      return Response.json({
+        accessToken: result.access_token,
+        refreshToken: result.refresh_token ?? "",
+        created: player.created,
+      });
+    } catch {
+      return Response.json({ error: "unavailable" }, { status: 503 });
     }
   }
 

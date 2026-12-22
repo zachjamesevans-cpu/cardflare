@@ -96,7 +96,12 @@ describe("the composer sheet is only as tall as what is in it", () => {
     /* Our own sheet (2026-12-01): iOS floated the form sheet above the
        bottom edge, which read as cut off. */
     expect(compose).toContain('presentation: "transparentModal"');
-    expect(compose).toContain('animation: "slide_from_bottom"');
+    /* The sheet slides itself up and down, and the screen behind fades
+       with it, so the route adds no animation of its own (2026-12-22). */
+    expect(compose).toContain('animation: "none"');
+    expect(read("mobile/src/screens/flare-composer.tsx")).toContain(
+      "transform: [{ translateY: slide }]",
+    );
     expect(read("mobile/src/screens/flare-composer.tsx")).toContain('maxHeight: "92%"');
     expect(read("mobile/src/screens/flare-composer.tsx")).toContain(
       "paddingBottom: spacing(4) + (inSheet ? insets.bottom : tabInset)",

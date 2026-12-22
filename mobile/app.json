@@ -19,6 +19,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "gg.cardflare.app",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "cardflare uses the camera only to scan the QR code on a store's counter and to read the cards you add to a binder.",
         "ITSAppUsesNonExemptEncryption": false,
@@ -42,6 +43,7 @@
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
+      "expo-apple-authentication",
       [
         "expo-build-properties",
         {

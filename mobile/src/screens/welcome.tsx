@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { AppleSignInButton } from "../apple-sign-in";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -16,6 +17,7 @@ import {
   checkHandle,
   friendlyError,
   getInvite,
+  getMe,
   type HandleAvailability,
   type ReferralPerson,
   setGames,
@@ -582,6 +584,20 @@ function AccountStep({
 
   return (
     <Card>
+      {/* One tap with Apple (2026-12-22), the email form under it. A new
+          Apple account carries the name Apple shared and a handle made
+          from it, both changeable in Edit profile; the welcome goes on
+          to games either way. */}
+      {preview ? null : (
+        <AppleSignInButton
+          kind="sign-up"
+          onSignedIn={() => {
+            void getMe()
+              .then((me) => onDone(me.player.handle ?? ""))
+              .catch(() => onDone(""));
+          }}
+        />
+      )}
       <Body>
         Your email and a password, then who you are to other players. After this, which
         games you play and roughly where.

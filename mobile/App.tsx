@@ -1584,7 +1584,9 @@ function AppGates() {
               title: "Post a Flare",
               headerShown: false,
               presentation: "transparentModal",
-              animation: "slide_from_bottom",
+              /* The sheet slides itself and the screen behind fades with
+                 it (flare-composer.tsx): no route animation on top. */
+              animation: "none",
               contentStyle: { backgroundColor: "transparent" },
               gestureEnabled: false,
             }}

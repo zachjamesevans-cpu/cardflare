@@ -198,6 +198,13 @@ export const avatarHues = [
 ] as const;
 
 export const radius = { control: 10, card: 16, panel: 20 } as const;
+/**
+ * A field's height, and so the height of a button that stands beside
+ * one (the up arrow by a comment or a Flare's note). One number, so the
+ * two cannot drift apart (2026-12-22, the founder: "make them the same
+ * height and the angles of the curves need to match").
+ */
+export const CONTROL_HEIGHT = 48;
 
 export const spacing = (n: number) => n * 4;
 

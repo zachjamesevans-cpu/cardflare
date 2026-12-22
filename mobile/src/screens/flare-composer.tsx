@@ -12,6 +12,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  Animated,
+  Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -82,8 +85,6 @@ import { demoOn } from "../demo/demo-mode";
 import { demoRememberCards } from "../demo/demo-server";
 import {
   AddCardsArea,
-  DetailsRow,
-  DetailsSheet,
   IntentSwitch,
   MatchBanner,
   RoomLine,
@@ -238,11 +239,45 @@ export function FlareComposer({
   const insets = useSafeAreaInsets();
   const tabInset = useTabBarInset();
   /* A drag down on the sheet's grabber closes it. */
+  /*
+   * The sheet slides itself, up on opening and back down on closing,
+   * and the blurred, dimmed screen behind fades with it rather than
+   * sliding away attached to the sheet (2026-12-22, the founder: "it
+   * like rolls down the opacity screen in one go ... it is like
+   * attached to it"). App.tsx gives the route no animation of its own.
+   */
+  const { height: windowHeight } = useWindowDimensions();
+  const slide = useRef(new Animated.Value(inSheet ? windowHeight : 0)).current;
+  useEffect(() => {
+    if (!inSheet) return;
+    Animated.spring(slide, {
+      toValue: 0,
+      damping: 24,
+      stiffness: 220,
+      mass: 0.9,
+      useNativeDriver: true,
+    }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const leaving = useRef(false);
+  const closeSheet = () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    Keyboard.dismiss();
+    Animated.timing(slide, {
+      toValue: windowHeight,
+      duration: 240,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => navigation.goBack());
+  };
+  const closeRef = useRef(closeSheet);
+  closeRef.current = closeSheet;
   const grabber = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderRelease: (_, g) => {
-        if (g.dy > 60 || g.vy > 0.6) navigation.goBack();
+        if (g.dy > 60 || g.vy > 0.6) closeRef.current();
       },
     }),
   ).current;
@@ -253,8 +288,6 @@ export function FlareComposer({
      Experiments -> "Original Flare composer" (src/lab-flags.ts). */
   const v2 = !useLabFlag("originalComposer");
   const v2Ref = useRef(v2);
-  /* v2: Trade / Cash / Either and the note, a tap under Send. */
-  const [detailsOpen, setDetailsOpen] = useState(false);
   v2Ref.current = v2;
   const [draft, setDraft] = useState<Draft>(EMPTY);
   /* The draft as it now is, for a post that has been in the air a while. */
@@ -582,8 +615,10 @@ export function FlareComposer({
         /* Trade, Cash or Either, from the chips (2026-12-01). The founder
            had taken the choice out to free space ("people can type that on
            their own"); it came back as three small chips. */
-        acceptsTrade: draft.acceptsTrade,
-        acceptsCash: draft.acceptsCash,
+        /* Send a Flare asks no terms (2026-12-22): the plain Trade it
+           always defaulted to, whatever an older draft had saved. */
+        acceptsTrade: v2 ? true : draft.acceptsTrade,
+        acceptsCash: v2 ? false : draft.acceptsCash,
         latitude: at?.latitude,
         longitude: at?.longitude,
       });
@@ -950,7 +985,30 @@ export function FlareComposer({
               {/* Post, the one thing this screen is for. No Preview
                   (2026-12-01): "nobody needs to preview their flare". */}
               {v2 ? (
-                <SendButton disabled={draft.items.length === 0 || posting} onPress={post} />
+                <>
+                  {/* The note, typed in place (2026-12-22): the comments
+                      field's look, see-through on the sheet with a grey
+                      outline, growing as it is written, and the same up
+                      arrow beside it to send. */}
+                  <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing(2) }}>
+                    <View style={{ flex: 1 }}>
+                      <Input
+                        value={draft.caption}
+                        onChangeText={(caption) => patch({ caption })}
+                        placeholder="Add a note"
+                        maxLength={CAPTION_MAX}
+                        multiline
+                        style={{
+                          backgroundColor: "transparent",
+                          borderColor: colors.borderStrong,
+                          maxHeight: 120,
+                          textAlignVertical: "top",
+                        }}
+                      />
+                    </View>
+                    <SendButton disabled={draft.items.length === 0 || posting} onPress={post} />
+                  </View>
+                </>
               ) : (
               <AsyncButton
                 label="Post flare"
@@ -959,27 +1017,7 @@ export function FlareComposer({
                 onPress={post}
               />
               )}
-              {v2 ? (
-                <>
-                  <DetailsRow
-                    trade={draft.acceptsTrade}
-                    cash={draft.acceptsCash}
-                    caption={draft.caption}
-                    onPress={() => setDetailsOpen(true)}
-                  />
-                  <DetailsSheet
-                    visible={detailsOpen}
-                    intent={draft.intent}
-                    trade={draft.acceptsTrade}
-                    cash={draft.acceptsCash}
-                    caption={draft.caption}
-                    captionMax={CAPTION_MAX}
-                    onTerms={(trade, cash) => patch({ acceptsTrade: trade, acceptsCash: cash })}
-                    onCaption={(caption) => patch({ caption })}
-                    onClose={() => setDetailsOpen(false)}
-                  />
-                </>
-              ) : null}
+
             </>
           )}
         </Card>
@@ -1023,22 +1061,36 @@ export function FlareComposer({
       {/* v2: the screen behind blurred and dimmed (float-backdrop.tsx),
           so the Feed and its store banner fall back and the sheet reads
           as the one thing on screen. */}
-      {v2 ? <FloatBackdrop /> : null}
-      <Pressable
+      <Animated.View
         style={[
           StyleSheet.absoluteFill,
-          { backgroundColor: v2 ? "rgba(0,0,0,0.25)" : "rgba(0,0,0,0.35)" },
+          {
+            opacity: slide.interpolate({
+              inputRange: [0, windowHeight * 0.6],
+              outputRange: [1, 0],
+              extrapolate: "clamp",
+            }),
+          },
         ]}
-        onPress={() => navigation.goBack()}
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-      />
-      <View
+      >
+        {v2 ? <FloatBackdrop /> : null}
+        <Pressable
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: v2 ? "rgba(0,0,0,0.25)" : "rgba(0,0,0,0.35)" },
+          ]}
+          onPress={closeSheet}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+      </Animated.View>
+      <Animated.View
         style={{
           maxHeight: "92%",
           borderTopLeftRadius: 22,
           borderTopRightRadius: 22,
           overflow: "hidden",
+          transform: [{ translateY: slide }],
         }}
       >
         <Frosted />
@@ -1049,16 +1101,22 @@ export function FlareComposer({
           <View
             style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.textMuted }}
           />
-          <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}>
-            {v2 ? "Send a Flare" : "Post a Flare"}
-          </Text>
-          {v2 && target.kind === "room" ? <RoomLine code={target.code} /> : null}
+          {/* v2: no title and no store line (2026-12-22, the founder:
+              "i dont think the 'send a flare' text is needed and also the
+              'dragons lair' store icon"): the cards, the switch and the
+              arrow say what this is, and a Flare goes to the room you are
+              in by itself. */}
+          {v2 ? null : (
+            <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}>
+              Post a Flare
+            </Text>
+          )}
           {v2 ? null : (
             <View style={{ alignSelf: "stretch", height: 1, backgroundColor: colors.border }} />
           )}
         </View>
         {body}
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }

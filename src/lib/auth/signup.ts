@@ -3,7 +3,9 @@ import "server-only";
 import { followWelcomeAccount } from "@/lib/players/welcome-follow";
 import { grantWelcomeGift } from "@/lib/players/welcome-gift";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
-import { createPlayerWithFreeName } from "@/lib/players/accounts";
+import { createPlayerWithFreeName, playerForUser } from "@/lib/players/accounts";
+import { handleSeedFrom } from "@/lib/players/handle";
+import { starterNameFromEmail } from "@/lib/auth/signup-schema";
 import { inviterAtSignup, playerByHandle } from "@/lib/players/referrals";
 
 /**
@@ -115,4 +117,60 @@ function isAlreadyRegistered(
     error.status === 422 ||
     /already (been )?registered|already exists|email_exists/i.test(error.message)
   );
+}
+
+/**
+ * SIGNING UP WITH APPLE (or another provider), 2026-12-22.
+ *
+ * Supabase makes the auth account when somebody first signs in with
+ * Apple; nothing makes their players row, so they would be signed in
+ * and profileless (the website read them as "unaffiliated"). This runs
+ * after every provider sign-in, on the app's Apple action and the
+ * website's /auth/callback, and makes the row only the first time:
+ * the name Apple gave (only on the first sign-in, and only if they
+ * shared it), else one off the address, else "Collector"; a handle
+ * seeded from it; then the same welcome follow and gift as a password
+ * sign-up. A store owner's login is left alone (no player is made for
+ * a store account), and so is anybody who already has a player.
+ *
+ * Returns whether a player was made, so the app can say "welcome".
+ */
+export async function ensureProviderPlayer(
+  user: { id: string; email?: string | null },
+  givenName?: string | null,
+): Promise<{ created: boolean; ok: boolean }> {
+  if (!isSupabaseConfigured()) return { created: false, ok: false };
+  const admin = getSupabaseAdmin();
+  const [existing, owner] = await Promise.all([
+    playerForUser(user.id),
+    admin
+      .from("store_members")
+      .select("store_id")
+      .eq("user_id", user.id)
+      .eq("role", "owner")
+      .limit(1),
+  ]);
+  if (existing) return { created: false, ok: true };
+  if ((owner.data ?? []).length > 0) return { created: false, ok: true };
+
+  /* Apple's relay addresses (…@privaterelay.appleid.com) make a poor
+     name: the person's own name when they shared it, else a plain one. */
+  const relay = /privaterelay\.appleid\.com$/i.test(user.email ?? "");
+  const name =
+    givenName?.trim().slice(0, 40) ||
+    (user.email && !relay ? starterNameFromEmail(user.email) : "") ||
+    "Collector";
+  const playerError = await createPlayerWithFreeName(
+    admin,
+    user.id,
+    name,
+    handleSeedFrom(name),
+  );
+  if (playerError) {
+    console.error("Could not create the player after a provider sign-in", playerError);
+    return { created: false, ok: false };
+  }
+  await followWelcomeAccount(user.id);
+  await grantWelcomeGift(user.id);
+  return { created: true, ok: true };
 }
