@@ -1,12 +1,12 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import type { FeedEntry } from "./api";
 import { NightGoing } from "./night-going";
 import { agoFrom } from "./flare-feed-card";
 import { PostSocialRow } from "./post-social";
 import { RemoteImage } from "./remote-image";
-import { colors, radius, spacing } from "./theme";
+import { colors, FEED_LOOK, radius, spacing } from "./theme";
 import { Tap } from "./ui";
 import { VerifiedMark } from "./verified-mark";
 
@@ -217,14 +217,24 @@ export function StorePostCard({
 }) {
   return (
     <View
-      style={{
-        backgroundColor: colors.surface,
-        borderColor: colors.border,
-        borderWidth: 1,
-        borderRadius: radius.panel,
-        padding: spacing(3),
-        gap: spacing(2.5),
-      }}
+      style={
+        FEED_LOOK === "open"
+          ? {
+              /* No panel, as a Flare post (2026-12-22): edge to edge, a
+                 hairline under it as the line between posts. */
+              paddingTop: spacing(1),
+              paddingBottom: spacing(4),
+              gap: spacing(2.5),
+            }
+          : {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: radius.panel,
+              padding: spacing(3),
+              gap: spacing(2.5),
+            }
+      }
     >
       <StorePostHeader
         name={item.storeName}
