@@ -52,7 +52,7 @@ import {
   CARD_NOTE_MAX,
   CARD_NOTE_PLACEHOLDER,
 } from "./card-note";
-import { colors, radius, spacing } from "./theme";
+import { colors, CONTROL_HEIGHT, radius, spacing } from "./theme";
 import { SLAB_GRADERS, SLAB_GRADES, slabTag, type Slab } from "./slab";
 
 /** The handful of primitives every screen shares, in the site's skin. */
@@ -2291,7 +2291,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingVertical: spacing(3),
     paddingHorizontal: spacing(3.5),
-    minHeight: 48,
+    minHeight: CONTROL_HEIGHT,
   },
   /* Room for the at-sign, which is drawn over this padding. */
   handleInput: { paddingLeft: spacing(7) },

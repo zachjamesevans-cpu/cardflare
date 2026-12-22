@@ -1,9 +1,13 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { MentionInput, MentionPreview, type MentionPick } from "./card-mention-input";
 import { liveMentions, type CardMention } from "./card-mentions";
 import {
   Alert,
   Animated,
+  Easing,
+  Keyboard,
+  LayoutAnimation,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -29,8 +33,8 @@ import { keepComments, loadComments, peekComments } from "./comment-cache";
 import { markFeedStale } from "./feed-refresh";
 import { Frosted } from "./frosted";
 import { ReportSheet, type ReportTarget } from "./report-sheet";
-import { colors, gutter, spacing } from "./theme";
-import { AsyncButton, Button, ErrorLine, Input, Loading, Muted } from "./ui";
+import { colors, CONTROL_HEIGHT, gutter, radius, spacing } from "./theme";
+import { Button, ErrorLine, Loading, Muted, Tap } from "./ui";
 
 /**
  * A post's comments, in a sheet that slides up over the Feed, the way
@@ -51,6 +55,9 @@ import { AsyncButton, Button, ErrorLine, Input, Loading, Muted } from "./ui";
 
 /** How much of the screen the sheet takes. */
 export const COMMENTS_SHEET = 0.75;
+/* The sheet's height while the @ card list shows: four 58pt rows and
+   their padding, the field and its bar, and the grabber. */
+const MENTION_ROOM = 4 * 58 + 8 + 16 + 84 + 32 + 58;
 
 export function CommentsSheet({
   postId,
@@ -73,9 +80,11 @@ export function CommentsSheet({
     <Modal
       visible={postId !== null}
       transparent
-      /* Faded in, with the panel sliding up on its own (below), so the
-         keyboard avoider measures a screen that is standing still. */
-      animationType="fade"
+      /* No fade of its own: the dim and the panel both follow the
+         panel's slide (below), in and out, so nothing snaps at the end
+         (2026-12-22). The keyboard avoider still measures a screen that
+         is standing still. */
+      animationType="none"
       onRequestClose={onClose}
     >
       {postId ? (
@@ -123,6 +132,20 @@ function Sheet({
      its height or on a quick flick, springs back otherwise. */
   const pull = useRef(new Animated.Value(0)).current;
   const sheetHeight = Math.round(screenHeight * COMMENTS_SHEET);
+  /* The @ card list is open: the sheet makes room for it. */
+  const [mentionOpen, setMentionOpen] = useState(false);
+  /* How tall the keyboard stands, so the sheet fits above it. */
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardWillShow", (event) =>
+      setKeyboardHeight(event.endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener("keyboardWillHide", () => setKeyboardHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   /* Slides up as it opens. */
   const enter = useRef(new Animated.Value(sheetHeight)).current;
   useEffect(() => {
@@ -134,6 +157,23 @@ function Sheet({
       useNativeDriver: true,
     }).start();
   }, [enter]);
+  /*
+   * Closing rolls it back down the way it came up (2026-12-22, the
+   * founder: "it just instantly disappears when i want it to roll down
+   * same way it rolled up"), then the comments close. Once only.
+   */
+  const closing = useRef(false);
+  const closeDown = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Keyboard.dismiss();
+    Animated.timing(enter, {
+      toValue: sheetHeight + 40,
+      duration: 240,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => onClose());
+  };
   const grab = useRef(
     PanResponder.create({
       /* The top of the sheet is only a handle: it takes the touch at once. */
@@ -141,7 +181,7 @@ function Sheet({
       onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_e, g) => pull.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_e, g) => {
-        if (g.dy > sheetHeight / 3 || g.vy > 1.2) onClose();
+        if (g.dy > sheetHeight / 3 || g.vy > 1.2) closeDown();
         else Animated.spring(pull, { toValue: 0, useNativeDriver: true }).start();
       },
       onPanResponderTerminate: () =>
@@ -259,13 +299,39 @@ function Sheet({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close comments"
-        onPress={onClose}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.35)" }}
-      />
+        /* With the keyboard up, the first tap above only puts it away;
+           with it down, a tap above closes the comments. */
+        onPress={() => (keyboardHeight > 0 ? Keyboard.dismiss() : closeDown())}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      >
+        {/* The dim, as deep as the sheet is up: it darkens as the sheet
+            rises and lifts as it rolls down or is pulled away. */}
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.35)",
+            opacity: Animated.add(enter, pull).interpolate({
+              inputRange: [0, sheetHeight],
+              outputRange: [1, 0],
+              extrapolate: "clamp",
+            }),
+          }}
+        />
+      </Pressable>
       <Animated.View
         style={{
-          height: sheetHeight,
-          maxHeight: "100%",
+          /* Fitted to the thread (2026-12-22, the founder: "a lot of dead
+             space ... needs to be like 30%"): at least a third of the
+             screen, at most three quarters, and above the keyboard it
+             keeps that size instead of stretching to the top. */
+          /* Taller while the card list is open: about four rows of
+             cards above the field, never past the room there is. */
+          minHeight: Math.min(
+            mentionOpen ? MENTION_ROOM : Math.round(screenHeight * 0.3),
+            screenHeight - insets.top - spacing(2) - keyboardHeight,
+          ),
+          maxHeight: Math.min(sheetHeight, screenHeight - insets.top - spacing(2) - keyboardHeight),
           borderTopLeftRadius: 22,
           borderTopRightRadius: 22,
           overflow: "hidden",
@@ -274,31 +340,36 @@ function Sheet({
       >
       <Frosted />
       {/* The grabber and the title: the part that pulls the sheet down. */}
-      <View {...grab.panHandlers} style={{ alignItems: "center", paddingTop: spacing(2) }}>
-        <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.textMuted, opacity: 0.6 }} />
-      <Text
-        accessibilityRole="header"
-        style={{
-          color: colors.textPrimary,
-          fontSize: 16,
-          fontWeight: "700",
-          textAlign: "center",
-          paddingTop: spacing(3),
-          paddingBottom: spacing(3),
+      {/* No "Comments" title (2026-12-22, the founder: "ppl know what it
+          is"): the grabber alone, named for VoiceOver. */}
+      <View
+        {...grab.panHandlers}
+        onTouchStart={() => {
+          if (keyboardHeight > 0) Keyboard.dismiss();
         }}
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel="Comments"
+        style={{ alignItems: "center", paddingTop: spacing(2), paddingBottom: spacing(3) }}
       >
-        Comments
-      </Text>
+        <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.textMuted, opacity: 0.6 }} />
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flexGrow: 0, flexShrink: 1 }}
         contentContainerStyle={{
           paddingHorizontal: gutter,
           paddingBottom: spacing(4),
           gap: spacing(2),
         }}
         keyboardShouldPersistTaps="handled"
+        /* A touch on the thread, or a drag of it, puts the keyboard away
+           and the sheet settles back down (2026-12-22, the founder: it
+           "doesn't roll back down when u tap out of it"). */
+        keyboardDismissMode="on-drag"
+        onTouchStart={() => {
+          if (keyboardHeight > 0) Keyboard.dismiss();
+        }}
       >
         {thread === null ? (
           loadError ? (
@@ -336,7 +407,8 @@ function Sheet({
         style={{
           paddingHorizontal: gutter,
           paddingTop: spacing(3),
-          paddingBottom: spacing(3) + insets.bottom,
+          /* The keyboard covers the home indicator: no gap over it. */
+          paddingBottom: spacing(3) + (keyboardHeight > 0 ? 0 : insets.bottom),
           gap: spacing(2),
           borderTopWidth: 1,
           borderTopColor: colors.border,
@@ -350,12 +422,25 @@ function Sheet({
               mentions={draftMentions}
               onMentions={setDraftMentions}
               context={postCards}
+              onMenu={(open) => {
+                /* The sheet grows for the card list and settles back
+                   once it closes (2026-12-22): a smooth change of size. */
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                setMentionOpen(open);
+              }}
               multiline
               maxLength={POST_COMMENT_MAX}
               placeholder="Add a comment"
+              /* On the sheet's own frosted green, a grey outline
+                 (2026-12-22): no black box of its own. */
+              style={{ backgroundColor: "transparent", borderColor: colors.borderStrong }}
             />
           </View>
-          <AsyncButton label="Post" pendingLabel="Posting…" onPress={send} />
+          {/* The send arrow, only once there is something to send
+              (2026-12-22, the founder: "on instagram when u type the
+              comment, that's when the post button pops up ... just an
+              upwards arrow"). */}
+          {draft.trim().length > 0 ? <SendArrow onPress={send} /> : null}
         </View>
         <ErrorLine message={error} />
       </View>
@@ -373,5 +458,43 @@ function Sheet({
       <ActionSheet items={menu ? actions(menu) : null} onClose={() => setMenu(null)} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
     </KeyboardAvoidingView>
+  );
+}
+
+/** A lime up-arrow that sends; dimmed while it does, never twice. */
+function SendArrow({ onPress }: { onPress: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Animated.View>
+      <Tap
+        onPress={async () => {
+          if (busy) return;
+          setBusy(true);
+          try {
+            await onPress();
+          } finally {
+            setBusy(false);
+          }
+        }}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel="Post comment"
+        hitSlop={6}
+        style={{
+          /* The field's own height and corners (ui.tsx `input`: 48pt,
+             radius.control), bottom-aligned with it, so the two read
+             as one bar (2026-12-22). */
+          width: CONTROL_HEIGHT,
+          height: CONTROL_HEIGHT,
+          borderRadius: radius.control,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.accent,
+          opacity: busy ? 0.5 : 1,
+        }}
+      >
+        <Ionicons name="arrow-up" size={22} color={colors.accentContrast} />
+      </Tap>
+    </Animated.View>
   );
 }

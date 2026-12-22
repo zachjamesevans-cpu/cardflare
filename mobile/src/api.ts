@@ -261,6 +261,8 @@ async function authRequest(payload: unknown): Promise<{
      Absent on the grants that only carry tokens. */
   errorCode: string | null;
   availability: string | null;
+  /** Sign in with Apple: a new account was made. */
+  created?: boolean;
 }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
@@ -277,6 +279,7 @@ async function authRequest(payload: unknown): Promise<{
       refreshToken?: string;
       error?: string;
       availability?: string;
+      created?: boolean;
     };
 
     return {
@@ -285,6 +288,7 @@ async function authRequest(payload: unknown): Promise<{
       refreshToken: body.refreshToken ?? "",
       errorCode: body.error ?? null,
       availability: body.availability ?? null,
+      created: body.created === true,
     };
   } catch {
     return {
@@ -383,6 +387,33 @@ export async function checkHandle(handle: string): Promise<HandleAvailability> {
     result.availability === "invalid"
     ? result.availability
     : "unknown";
+}
+
+/**
+ * Sign in with Apple (2026-12-22): the identity token Apple handed the
+ * phone and the raw nonce, sent to cardflare's own auth route, which
+ * has Supabase check them and makes the player the first time. One
+ * call, signed in, like sign-up. `created`: this was a new account.
+ */
+export async function signInWithApple(input: {
+  idToken: string;
+  nonce: string;
+  displayName?: string;
+}): Promise<AuthResult & { created?: boolean }> {
+  const result = (await authRequest({
+    action: "apple",
+    idToken: input.idToken,
+    nonce: input.nonce,
+    ...(input.displayName ? { displayName: input.displayName } : {}),
+  }));
+  if (result.accessToken) {
+    await storeAuth(result.accessToken, result.refreshToken);
+    return { ok: true, created: Boolean(result.created) };
+  }
+  if (result.status === 429) {
+    return { ok: false, message: "That is a lot of attempts. Try again in a little while." };
+  }
+  return { ok: false, message: "Could not sign in with Apple. Try again, or use your email." };
 }
 
 export async function signIn(email: string, password: string): Promise<AuthResult> {

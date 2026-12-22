@@ -1,17 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Text, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeInRight,
@@ -26,9 +16,8 @@ import Animated, {
 import { type CardPagePlayer, getCardPage, getRoom } from "../api";
 import { PlayerAvatar } from "../player-avatar";
 import { matchHaptic, matchLine } from "./match-copy";
-import { colors, radius, spacing } from "../theme";
-import { Input, Tap } from "../ui";
-import { SwipeToClose } from "../sheet-swipe";
+import { colors, CONTROL_HEIGHT, radius, spacing } from "../theme";
+import { Tap } from "../ui";
 
 /**
  * SEND A FLARE, v2 (experiment "composer", src/lab-flags.ts).
@@ -337,6 +326,11 @@ export function SendButton({
     }
   };
 
+  /* The comments' up arrow, beside the note (2026-12-22, the founder:
+     "just make it the same up arrow as we have in the comments. unified
+     design language"). Like there, it shows once there is something to
+     send, and stays through sending and the check that follows. */
+  if (disabled && state === "idle") return null;
   return (
     <Animated.View style={popStyle}>
       <Tap
@@ -345,29 +339,27 @@ export function SendButton({
         accessibilityRole="button"
         accessibilityState={{ disabled: off, busy: state === "sending" }}
         accessibilityLabel={state === "sending" ? "Sending" : state === "sent" ? "Sent" : "Send Flare"}
+        hitSlop={6}
         style={{
-          minHeight: 54,
-          flexDirection: "row",
+          /* The field's height and corners (ui.tsx `input`), as in
+             comments-sheet.tsx `SendArrow`. */
+          width: CONTROL_HEIGHT,
+          height: CONTROL_HEIGHT,
+          borderRadius: radius.control,
           alignItems: "center",
           justifyContent: "center",
-          gap: spacing(2),
-          borderRadius: 16,
           backgroundColor: colors.accent,
-          opacity: disabled && state === "idle" ? 0.4 : 1,
         }}
       >
         {state === "sending" ? (
           <ActivityIndicator color={colors.accentContrast} />
         ) : (
           <Ionicons
-            name={state === "sent" ? "checkmark-circle" : "flame"}
-            size={19}
+            name={state === "sent" ? "checkmark" : "arrow-up"}
+            size={22}
             color={colors.accentContrast}
           />
         )}
-        <Text style={{ color: colors.accentContrast, fontSize: 17, fontWeight: "800" }}>
-          {state === "sending" ? "Sending…" : state === "sent" ? "Sent" : "Send Flare"}
-        </Text>
       </Tap>
     </Animated.View>
   );
@@ -558,123 +550,3 @@ export function MatchBanner({ cardIds, intent }: { cardIds: string[]; intent: In
 /* Details, off the main screen (round three, 2026-12-22)              */
 /* ------------------------------------------------------------------ */
 
-/** "Trade", "Cash", "Either": what the row says the terms are. */
-export function termsWord(trade: boolean, cash: boolean): string {
-  return trade && cash ? "Either" : cash ? "Cash" : "Trade";
-}
-
-/**
- * Under Send Flare, one quiet line: what is set and the way to change
- * it. "Trade · Add details ›" until something is written; then the
- * note itself, "Either · NM only ›". The founder (2026-12-22): "so
- * much text" on the composer, so terms and the note live a tap away
- * and Send stays one tap.
- */
-export function DetailsRow({
-  trade,
-  cash,
-  caption,
-  onPress,
-}: {
-  trade: boolean;
-  cash: boolean;
-  caption: string;
-  onPress: () => void;
-}) {
-  const note = caption.trim();
-  return (
-    <Tap
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${termsWord(trade, cash)}. ${note ? `Note: ${note}` : "Add details"}`}
-      style={{
-        minHeight: 44,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: spacing(1),
-        paddingHorizontal: spacing(2),
-      }}
-    >
-      <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.textSecondary, fontSize: 14, fontWeight: "500" }}>
-        <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>{termsWord(trade, cash)}</Text>
-        {` · ${note ? note : "Add details"}`}
-      </Text>
-      <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
-    </Tap>
-  );
-}
-
-/**
- * The details sheet: Trade / Cash / Either and the note, over the
- * composer. A tap off it, a pull down or a swipe from the left edge
- * closes it (sheet-swipe.tsx), the app's one way to close a sheet; what
- * was chosen is already saved to the draft as it changes.
- */
-export function DetailsSheet({
-  visible,
-  intent,
-  trade,
-  cash,
-  caption,
-  captionMax,
-  onTerms,
-  onCaption,
-  onClose,
-}: {
-  visible: boolean;
-  intent: Intent;
-  trade: boolean;
-  cash: boolean;
-  caption: string;
-  captionMax: number;
-  onTerms: (trade: boolean, cash: boolean) => void;
-  onCaption: (next: string) => void;
-  onClose: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1, justifyContent: "flex-end" }}
-      >
-        <Pressable
-          onPress={onClose}
-          accessible={false}
-          style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.35)" }]}
-        />
-        <SwipeToClose
-          onClose={onClose}
-          pullZone={spacing(8)}
-          style={{
-            backgroundColor: colors.surface,
-            borderTopLeftRadius: radius.panel,
-            borderTopRightRadius: radius.panel,
-            borderWidth: 1,
-            borderColor: colors.border,
-            paddingTop: spacing(2),
-            paddingHorizontal: spacing(4),
-            paddingBottom: spacing(4) + insets.bottom,
-            gap: spacing(4),
-          }}
-        >
-          <View
-            accessible
-            accessibilityLabel="Details"
-            style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong }}
-          />
-          <TermsSegment intent={intent} trade={trade} cash={cash} onChange={onTerms} />
-          <Input
-            value={caption}
-            onChangeText={onCaption}
-            placeholder="Condition, price, or trade details…"
-            maxLength={captionMax}
-            multiline
-            style={{ minHeight: 44, maxHeight: 120, textAlignVertical: "top" }}
-          />
-        </SwipeToClose>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}

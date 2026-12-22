@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { ProviderButtons } from "@/components/auth/provider-buttons";
 import Link from "next/link";
 
 import {
@@ -120,6 +121,9 @@ export default async function SignupPage(props: {
             </p>
           )}
 
+          {/* Continue with Apple first, then the form (2026-12-22). Nothing
+              unless the provider is configured (src/lib/auth/providers.ts). */}
+          <ProviderButtons next={next} />
           <SignupForm next={next} inviter={invitedBy?.handle ?? ""} />
 
           {/* The same promise the app's welcome screen makes. */}

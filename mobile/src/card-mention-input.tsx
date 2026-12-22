@@ -313,8 +313,11 @@ export function MentionInput({
   mentions,
   onMentions,
   context = [],
+  onMenu,
   ...rest
 }: Omit<TextInputProps, "value" | "onChangeText"> & {
+  /** Told when the card list opens and closes: a sheet can make room. */
+  onMenu?: (open: boolean) => void;
   value: string;
   onChangeText: (next: string) => void;
   mentions: CardMention[];
@@ -332,6 +335,11 @@ export function MentionInput({
   const query = raw && !mentionStarts(value, mentions).has(raw.start) ? raw : null;
   const open = query && query.start !== dismissedAt ? query : null;
   const picks = useSuggestions(open ? open.query : null, context);
+  const menuShown = on && picks.length > 0;
+  useEffect(() => {
+    onMenu?.(menuShown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuShown]);
   /*
    * A field drawn from styled children does not shrink back on iOS when
    * it is emptied: after a send the box kept its tall height and pushed

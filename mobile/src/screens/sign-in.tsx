@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Linking, Text, View } from "react-native";
 
 import { friendlyError, signIn } from "../api";
+import { AppleSignInButton } from "../apple-sign-in";
 import { API_BASE, authConfigured } from "../config";
 import { startProSync } from "../pro";
 import { registerForPush } from "../push";
@@ -68,6 +69,8 @@ export function SignInScreen({
     >
       <Card>
         <Title>Sign in</Title>
+        {/* One tap with Apple (2026-12-22), the email form under it. */}
+        <AppleSignInButton kind="sign-in" onSignedIn={() => onSignedIn()} />
         <Body>
           The same account you use on cardflare.gg. No account? You can still scan into
           any room as a guest; accounts are for keeping your Flares and collection
