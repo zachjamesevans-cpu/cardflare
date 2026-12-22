@@ -51,9 +51,10 @@ const read = (path: string) =>
   readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
 
 describe("the experiment switches", () => {
-  it("has eight independent switches, all off to begin with", () => {
+  it("has nine independent switches, all off to begin with", () => {
     expect(flags.LAB_FLAGS.map((f) => f.key)).toEqual([
-      "composer",
+      "cardMentionsEnabled",
+      "originalComposer",
       "binders",
       "feed",
       "mutual",
@@ -89,7 +90,8 @@ describe("the experiment switches", () => {
   it("is asked by every screen it changes", () => {
     const asks: [string, string][] = [
       ["src/screens/binder.tsx", 'useLabFlag("binders")'],
-      ["src/screens/flare-composer.tsx", 'useLabFlag("composer")'],
+      ["src/screens/flare-composer.tsx", 'useLabFlag("originalComposer")'],
+      ["src/card-mention-input.tsx", 'useLabFlag("cardMentionsEnabled")'],
       ["src/screens/home.tsx", 'useLabFlag("feed")'],
       ["src/screens/home.tsx", 'useLabFlag("nearby")'],
       ["src/lab/mutual-card.tsx", 'useLabFlag("mutual")'],
@@ -214,5 +216,59 @@ describe("Who's going for a 500-person night", () => {
     expect(groups[3].people.map((p) => p.playerId)).toEqual(["p3", "p5"]);
     const haves = groups[2].people.map((p) => p.has);
     expect([...haves].sort((a, b) => b - a)).toEqual(haves);
+  });
+});
+
+const MATCH_COPY = "../../mobile/src/lab/match-copy";
+const copy = (await import(/* @vite-ignore */ MATCH_COPY)) as {
+  matchLine: (
+    count: number,
+    intent: string,
+    near: boolean,
+  ) => { count: string; rest: string };
+  matchHaptic: (
+    best: Record<string, number>,
+    intent: string,
+    count: number,
+  ) => string | null;
+};
+
+describe("Send a Flare's match banner (2026-12-22)", () => {
+  const say = (count: number, intent: string, near = true) => {
+    const line = copy.matchLine(count, intent, near);
+    return `${line.count}${line.rest}`;
+  };
+
+  it("says how many collectors, in the right grammar, for each intent", () => {
+    expect(say(3, "want")).toBe("3 nearby collectors have cards you want");
+    expect(say(1, "want")).toBe("1 nearby collector has cards you want");
+    expect(say(2, "showcase")).toBe("2 nearby collectors want your cards");
+    expect(say(1, "showcase")).toBe("1 nearby collector wants your cards");
+  });
+
+  it("only says nearby when the server narrowed the lists to the viewer's area", () => {
+    expect(say(2, "want", false)).toBe("2 collectors have cards you want");
+  });
+
+  it("buzzes once for the first find, lightly for a new best, never for a drop or a repeat", () => {
+    expect(copy.matchHaptic({}, "want", 3)).toBe("success");
+    expect(copy.matchHaptic({ want: 3 }, "want", 5)).toBe("light");
+    expect(copy.matchHaptic({ want: 5 }, "want", 5)).toBeNull();
+    expect(copy.matchHaptic({ want: 5 }, "want", 2)).toBeNull();
+    /* Switching back to an intent already seen does not buzz again. */
+    expect(copy.matchHaptic({ want: 3, showcase: 2 }, "want", 3)).toBeNull();
+    expect(copy.matchHaptic({ want: 3 }, "showcase", 1)).toBe("success");
+  });
+
+  it("counts each collector once and drops a stale answer", () => {
+    const source = read("src/lab/composer-v2.tsx");
+    expect(source).toContain("seen.set(entry.player.playerId, entry.player)");
+    expect(source).toContain("if (mine !== generation.current) return;");
+    expect(source).toContain("if (count === 0) return null;");
+  });
+
+  it("is every build's composer, the original a development switch away", () => {
+    const composer = read("src/screens/flare-composer.tsx");
+    expect(composer).toContain('const v2 = !useLabFlag("originalComposer");');
   });
 });

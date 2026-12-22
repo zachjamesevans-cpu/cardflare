@@ -110,10 +110,8 @@ describe("the board section", () => {
     expect(room).not.toContain("Still looking for these?");
   });
 
-  it("keeps the open-to-trades toggle for guests only", () => {
-    expect(board).toMatch(
-      /\{guest && \(\s*<AsyncButton\s+label=\{youOpen \? "Open to trades ✓" : "I'm open to trades"\}/,
-    );
+  it("has the open-to-trades toggle on the board, for everyone in the room (2026-12-22)", () => {
+    expect(board).toContain("<OpenTradesChip");
     expect(board).toContain("setOpenToTrades(code, !youOpen)");
   });
 });
@@ -224,8 +222,8 @@ describe("the one button", () => {
     expect(flareButton).toContain('position: "absolute"');
     /* The undo rides above the floating button. */
     expect(joined).toContain("bottom={FAB_HEIGHT + bottomClear + spacing(6)}");
-    /* One mention of the toggle on the whole screen: the guest row. */
-    expect(joined.split("I'm open to trades")).toHaveLength(2);
+    /* One toggle on the whole screen: the chip on the board. */
+    expect(joined.split("<OpenTradesChip")).toHaveLength(2);
   });
 
   it("has the toggle in the composer's foot, from a route param", () => {

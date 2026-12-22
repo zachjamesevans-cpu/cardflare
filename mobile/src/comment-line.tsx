@@ -1,4 +1,6 @@
 import * as Haptics from "expo-haptics";
+import { MentionText } from "./card-mention-input";
+import type { CardMention } from "./card-mentions";
 import { Pressable, Text, View } from "react-native";
 
 import { DotsButton } from "./action-menu";
@@ -19,7 +21,10 @@ export function CommentLine({
   comment,
   onOpenProfile,
   onMenu,
+  onOpenCard,
 }: {
+  /** A card mention tapped (card-mentions experiment). */
+  onOpenCard?: (mention: CardMention) => void;
   comment: PostComment;
   onOpenProfile: () => void;
   /** Null when there is nothing to offer. */
@@ -97,7 +102,12 @@ export function CommentLine({
             </View>
           ) : null}
         </View>
-        <Text style={{ color: colors.textPrimary, fontSize: 15 }}>{comment.body}</Text>
+        <MentionText
+          text={comment.body}
+          mentions={comment.mentions}
+          onOpenCard={onOpenCard}
+          style={{ color: colors.textPrimary, fontSize: 15 }}
+        />
       </View>
       <DotsButton onPress={onMenu} label="More about this comment" />
     </Pressable>

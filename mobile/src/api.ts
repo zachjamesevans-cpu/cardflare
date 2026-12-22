@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
+import type { CardMention } from "./card-mentions";
 import type { PriceHistory, PricePeriod } from "./price-history";
 import type { Slab } from "./slab";
 import { EXPERIMENT_API_BASE, experimentPath, UI_EXPERIMENT } from "./ui-experiment";
@@ -3715,6 +3716,8 @@ export interface PostComment {
   kind: "comment" | "offer";
   body: string;
   cardName: string | null;
+  /** Cards mentioned in the body (card-mentions.ts). Absent from an older server. */
+  mentions?: CardMention[];
 }
 
 /** A thread line with what the viewer may do to it, from the comments route. */
@@ -4210,11 +4213,12 @@ export const restorePost = async (
   return { ok: result.ok, restored: result.restored ?? 0 };
 };
 
-export const commentOnPost = (postId: string, body: string) =>
+export const commentOnPost = (postId: string, body: string, mentions: CardMention[] = []) =>
   call<{ ok: true; comment: PostComment }>(
     "POST",
     `/api/v1/posts/${encodeURIComponent(postId)}`,
-    { action: "comment", body },
+    /* Mentions only when there are some: an older server never sees the key. */
+    mentions.length > 0 ? { action: "comment", body, mentions } : { action: "comment", body },
   );
 
 /**
@@ -5228,6 +5232,8 @@ export interface LocalThread {
 export interface LocalThreadMessage {
   id: string;
   body: string;
+  /** Cards mentioned in the body (card-mentions.ts). Absent from an older server. */
+  mentions?: CardMention[];
   sentAt: string;
   yours: boolean;
   /** The card this message offered ("I have this", a nearby match), or null. */
@@ -5497,11 +5503,11 @@ export function threadTradeFailureMessage(caught: unknown): string {
   }
 }
 
-export const sendLocalMessage = (threadId: string, body: string) =>
+export const sendLocalMessage = (threadId: string, body: string, mentions: CardMention[] = []) =>
   call<{ ok: boolean }>(
     "POST",
     `/api/v1/local/threads/${encodeURIComponent(threadId)}`,
-    { body },
+    mentions.length > 0 ? { body, mentions } : { body },
   );
 
 /**

@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { OpenTradesChip } from "../open-trades-chip";
 import { HAVE_IT_COPY } from "../offer-message";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -1303,6 +1304,13 @@ function RoomScreen({
             />
             {joined ? (
               <>
+                {/* Open to trades, here for everyone in the room
+                    (2026-12-22): it left the composer's foot, where it
+                    read as a second way to post. */}
+                <OpenTradesChip
+                  open={youOpen}
+                  onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
+                />
                 {groups.size === 0 && allFlares.length === 0 && (
                   <Body>
                     Nothing posted yet. Yours would be the first one on the board tonight.
@@ -1848,17 +1856,6 @@ function RoomScreen({
                   );
                 })}
 
-                {/* A guest has no composer, so the toggle that moved into the
-                  composer's foot would vanish for them. One quiet row here
-                  keeps it; a signed-in player finds it under Post a Flare. */}
-                {guest && (
-                  <AsyncButton
-                    label={youOpen ? "Open to trades ✓" : "I'm open to trades"}
-                    pendingLabel={youOpen ? "Closing…" : "Opening…"}
-                    variant="secondary"
-                    onPress={() => act(() => setOpenToTrades(code, !youOpen))}
-                  />
-                )}
               </>
             ) : (
               <ReadOnlyBoard flares={flares} />

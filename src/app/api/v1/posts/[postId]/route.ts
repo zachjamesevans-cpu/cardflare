@@ -183,6 +183,9 @@ export async function POST(
       player.playerId,
       player.displayName,
       body.body,
+      null,
+      /* Card mentions: cleaned against the text before anything is kept. */
+      (body as { mentions?: unknown }).mentions ?? null,
     );
     return comment
       ? Response.json({ ok: true, comment: absoluteAvatars(comment) })

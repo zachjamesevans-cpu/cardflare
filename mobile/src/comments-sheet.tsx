@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { MentionInput, MentionPreview, type MentionPick } from "./card-mention-input";
+import { liveMentions, type CardMention } from "./card-mentions";
 import {
   Alert,
   Animated,
@@ -54,7 +56,13 @@ export function CommentsSheet({
   postId,
   onClose,
   onOpenProfile,
+  cards = [],
+  onOpenCard,
 }: {
+  /** The post's cards: first when "@" is typed with nothing after it. */
+  cards?: MentionPick[];
+  /** A mention's View card: the sheet closes, then the card page opens. */
+  onOpenCard?: (cardId: string, printingId: string | null) => void;
   /** Null: closed. */
   postId: string | null;
   onClose: () => void;
@@ -79,6 +87,15 @@ export function CommentsSheet({
             onClose();
             onOpenProfile(playerId);
           }}
+          postCards={cards}
+          onOpenCard={
+            onOpenCard
+              ? (cardId, printingId) => {
+                  onClose();
+                  onOpenCard(cardId, printingId);
+                }
+              : undefined
+          }
         />
       ) : null}
     </Modal>
@@ -89,11 +106,17 @@ function Sheet({
   postId,
   onClose,
   onOpenProfile,
+  postCards,
+  onOpenCard,
 }: {
   postId: string;
   onClose: () => void;
   onOpenProfile: (playerId: string) => void;
+  postCards: MentionPick[];
+  onOpenCard?: (cardId: string, printingId: string | null) => void;
 }) {
+  /* A mention tapped: its card over the comments, the draft kept. */
+  const [peek, setPeek] = useState<CardMention | null>(null);
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   /* Pulled down by its top: follows the finger, closes past a third of
@@ -162,14 +185,17 @@ function Sheet({
      read may have landed while the server answered (comment-cache.ts). */
   const latest = () => peekComments(postId) ?? thread ?? [];
 
+  /* Cards mentioned in the draft (card-mentions.ts), in text order. */
+  const [draftMentions, setDraftMentions] = useState<CardMention[]>([]);
   const send = async () => {
     const body = draft.trim();
     if (!body) return;
     setError(null);
     try {
-      const { comment } = await commentOnPost(postId, body);
+      const { comment } = await commentOnPost(postId, body, liveMentions(body, draftMentions));
       /* Only what was sent is cleared: words typed while it went stay. */
       setDraft((now) => (now === draft ? "" : now));
+      setDraftMentions([]);
       change([
         ...latest().filter((row) => row.id !== comment.id),
         { ...comment, mine: true, deletable: true },
@@ -298,6 +324,7 @@ function Sheet({
             <CommentLine
               key={comment.id}
               comment={comment}
+              onOpenCard={setPeek}
               onOpenProfile={() => onOpenProfile(comment.playerId)}
               onMenu={actions(comment) ? () => setMenu(comment) : null}
             />
@@ -317,9 +344,12 @@ function Sheet({
       >
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing(2) }}>
           <View style={{ flex: 1 }}>
-            <Input
+            <MentionInput
               value={draft}
               onChangeText={setDraft}
+              mentions={draftMentions}
+              onMentions={setDraftMentions}
+              context={postCards}
               multiline
               maxLength={POST_COMMENT_MAX}
               placeholder="Add a comment"
@@ -332,6 +362,14 @@ function Sheet({
 
       </Animated.View>
 
+      <MentionPreview
+        mention={peek}
+        onClose={() => setPeek(null)}
+        onOpenCard={(mention) => {
+          setPeek(null);
+          onOpenCard?.(mention.cardId, mention.printingId);
+        }}
+      />
       <ActionSheet items={menu ? actions(menu) : null} onClose={() => setMenu(null)} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
     </KeyboardAvoidingView>

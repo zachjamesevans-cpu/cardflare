@@ -78,13 +78,16 @@ import {
 } from "../ui";
 import { Pill, type PostTarget } from "../flare-bits";
 import { useLabFlag } from "../lab-flags";
+import { demoOn } from "../demo/demo-mode";
+import { demoRememberCards } from "../demo/demo-server";
 import {
   AddCardsArea,
+  DetailsRow,
+  DetailsSheet,
   IntentSwitch,
-  OpenToTradesLink,
+  MatchBanner,
   RoomLine,
   SendButton,
-  TermsSegment,
 } from "../lab/composer-v2";
 
 /**
@@ -244,9 +247,14 @@ export function FlareComposer({
     }),
   ).current;
 
-  /* Experiment "composer" (src/lab-flags.ts): Send a Flare, v2. */
-  const v2 = useLabFlag("composer");
+  /* Send a Flare, v2: every build's composer since 2026-12-22 (the
+     founder: "make new composer the default ... across all builds").
+     A development build can still show the original from Settings ->
+     Experiments -> "Original Flare composer" (src/lab-flags.ts). */
+  const v2 = !useLabFlag("originalComposer");
   const v2Ref = useRef(v2);
+  /* v2: Trade / Cash / Either and the note, a tap under Send. */
+  const [detailsOpen, setDetailsOpen] = useState(false);
   v2Ref.current = v2;
   const [draft, setDraft] = useState<Draft>(EMPTY);
   /* The draft as it now is, for a post that has been in the air a while. */
@@ -544,6 +552,21 @@ export function FlareComposer({
       if (!where) {
         setError("Could not post the Flare. Try again.");
         return false;
+      }
+      /* Demo mode posts on the phone (demo-server.ts): it needs the
+         cards' names and art, which it may never have read. */
+      if (demoOn()) {
+        demoRememberCards(
+          draft.items.map((item) => ({
+            cardId: item.cardId,
+            printingId: item.printingId,
+            name: item.name,
+            cardNumber: item.cardNumber,
+            imageUrl: artFor(item),
+            printingLabel:
+              item.printings.find((printing) => printing.id === item.printingId)?.label ?? null,
+          })),
+        );
       }
       const result = await publishFlare({
         code: where.kind === "room" ? where.code : undefined,
@@ -882,7 +905,12 @@ export function FlareComposer({
 
               {/* Who answers this, by face (2026-12-01): the payoff of
                   posting, before it is posted. */}
-              {draft.items.length > 0 ? (
+              {v2 ? (
+                <MatchBanner
+                  cardIds={draft.items.map((item) => item.cardId)}
+                  intent={draft.intent}
+                />
+              ) : draft.items.length > 0 ? (
                 <WhoHasIt
                   cardIds={draft.items.map((item) => item.cardId)}
                   firstName={draft.items[0]?.name ?? ""}
@@ -892,14 +920,9 @@ export function FlareComposer({
 
               {/* Trade, Cash or Either, one tap (2026-12-01), the caption
                   for anything more. */}
-              {v2 ? (
-                <TermsSegment
-                  intent={draft.intent}
-                  trade={draft.acceptsTrade}
-                  cash={draft.acceptsCash}
-                  onChange={(trade, cash) => patch({ acceptsTrade: trade, acceptsCash: cash })}
-                />
-              ) : (
+              {/* v2: the terms and the note live in the details sheet,
+                  behind the line under Send (round three). */}
+              {v2 ? null : (
               <TermsChips
                 trade={draft.acceptsTrade}
                 cash={draft.acceptsCash}
@@ -907,20 +930,16 @@ export function FlareComposer({
               />
               )}
 
+              {v2 ? null : (
               <Input
                 value={draft.caption}
                 onChangeText={(caption) => patch({ caption })}
-                placeholder={
-                  v2 ? "Add a note, preferred condition, or trade details…" : "Caption (optional)"
-                }
+                placeholder="Caption (optional)"
                 maxLength={CAPTION_MAX}
                 multiline
-                style={
-                  v2
-                    ? { minHeight: 44, maxHeight: 120, textAlignVertical: "top" }
-                    : { minHeight: 64, textAlignVertical: "top" }
-                }
+                style={{ minHeight: 64, textAlignVertical: "top" }}
               />
+              )}
 
               {/* Nearby matching rides with Local: off the screen entirely
                   while Local is off, the same rule the website's form
@@ -940,14 +959,26 @@ export function FlareComposer({
                 onPress={post}
               />
               )}
-              {v2 && target.kind === "room" ? (
-                <OpenToTradesLink
-                  open={open}
-                  onToggle={async () => {
-                    await setOpenToTrades(target.code, !open);
-                    setOpen(!open);
-                  }}
-                />
+              {v2 ? (
+                <>
+                  <DetailsRow
+                    trade={draft.acceptsTrade}
+                    cash={draft.acceptsCash}
+                    caption={draft.caption}
+                    onPress={() => setDetailsOpen(true)}
+                  />
+                  <DetailsSheet
+                    visible={detailsOpen}
+                    intent={draft.intent}
+                    trade={draft.acceptsTrade}
+                    cash={draft.acceptsCash}
+                    caption={draft.caption}
+                    captionMax={CAPTION_MAX}
+                    onTerms={(trade, cash) => patch({ acceptsTrade: trade, acceptsCash: cash })}
+                    onCaption={(caption) => patch({ caption })}
+                    onClose={() => setDetailsOpen(false)}
+                  />
+                </>
               ) : null}
             </>
           )}
@@ -989,8 +1020,15 @@ export function FlareComposer({
       behavior={v2 && Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1, justifyContent: "flex-end" }}
     >
+      {/* v2: the screen behind blurred and dimmed (float-backdrop.tsx),
+          so the Feed and its store banner fall back and the sheet reads
+          as the one thing on screen. */}
+      {v2 ? <FloatBackdrop /> : null}
       <Pressable
-        style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.35)" }]}
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: v2 ? "rgba(0,0,0,0.25)" : "rgba(0,0,0,0.35)" },
+        ]}
         onPress={() => navigation.goBack()}
         accessibilityRole="button"
         accessibilityLabel="Close"

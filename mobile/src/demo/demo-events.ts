@@ -291,6 +291,7 @@ export function demoPickupLike(liked: boolean): void {
 export function demoPickupComment(
   body: string,
   me: { playerId: string; displayName: string; avatarUrl: string | null },
+  mentions: PostComment["mentions"] = [],
 ): PostComment {
   const line: PostComment = {
     id: `demo-c-pickup-mine-${Date.now()}`,
@@ -303,6 +304,7 @@ export function demoPickupComment(
     kind: "comment",
     body,
     cardName: null,
+    mentions,
   };
   pickup.thread.push(line);
   return line;

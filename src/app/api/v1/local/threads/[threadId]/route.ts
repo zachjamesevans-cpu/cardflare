@@ -69,6 +69,8 @@ export async function GET(
 
 const sendSchema = z.object({
   body: z.string().trim().min(1).max(MESSAGE_MAX_LENGTH),
+  /* Card mentions: any shape here, cleaned against the text in the lib. */
+  mentions: z.unknown().optional(),
 });
 
 export async function POST(
@@ -89,7 +91,12 @@ export async function POST(
   if (!parsed.success) return badRequest("a message is needed");
 
   const { threadId } = await params;
-  const outcome = await sendThreadMessage(threadId, player.playerId, parsed.data.body);
+  const outcome = await sendThreadMessage(
+    threadId,
+    player.playerId,
+    parsed.data.body,
+    parsed.data.mentions ?? null,
+  );
 
   if (!outcome.ok) {
     const status =

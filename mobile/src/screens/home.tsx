@@ -1,4 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { mentionCardsOf } from "../card-mention-input";
 import { openOfferThread } from "../view-offer";
 import { toTab } from "../to-tab";
 import { useTabReset } from "../tab-reset";
@@ -2517,6 +2518,8 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           postId={commentsFor}
           onClose={() => setCommentsFor(null)}
           onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
+          cards={mentionCardsOf(feed, commentsFor)}
+          onOpenCard={(cardId, printingId) => navigation.navigate("Card", { cardId, printingId })}
         />
 
         {!guest && feedReady && feed.length < 3 && (

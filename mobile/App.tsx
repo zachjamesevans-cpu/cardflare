@@ -348,7 +348,7 @@ export type StackParams = {
       offers "Add to showcase" for the art on show (showcase-pick.ts). */
   /** `chatPick`: opened from a conversation's "+" search, so the card
       offers "Add to your picks" for the art on show (chat-pick.ts). */
-  Card: { cardId: string; showcase?: boolean; chatPick?: boolean };
+  Card: { cardId: string; showcase?: boolean; chatPick?: boolean; printingId?: string | null };
   /**
    * A conversation's "+" (2026-12-03): Binders or Search for a card,
    * with one tray (screens/chat-pick.tsx). `target` is the pile filled:
@@ -1562,6 +1562,7 @@ function AppGates() {
                 cardId={route.params.cardId}
                 showcase={route.params.showcase}
                 chatPick={route.params.chatPick}
+                printingId={route.params.printingId}
               />
             )}
           </Stack.Screen>
@@ -1606,7 +1607,7 @@ function AppGates() {
             component={GameHubScreen}
             options={({ route }) => ({ title: gameShortName(route.params.game) })}
           />
-          <Stack.Screen name="PostFlare" options={{ title: "Post a Flare" }}>
+          <Stack.Screen name="PostFlare" options={{ title: "Send a Flare" }}>
             {({ route }) => (
               <FlareComposer
                 target={{ kind: "room", code: route.params.code }}
