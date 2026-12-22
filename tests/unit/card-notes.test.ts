@@ -142,16 +142,15 @@ describe("changing a note later", () => {
     );
   });
 
-  it("is offered under your own card only, on both platforms", () => {
-    expect(read("mobile/src/flare-deck-pager.tsx")).toMatch(
-      /post\?\.yours && card\.flareId/,
-    );
-    expect(read("src/components/feed/flare-feed-card.tsx")).toMatch(
-      /item\.yours && card\.flareId \? \{ flareId: card\.flareId \}/,
-    );
-    expect(read("mobile/src/ui.tsx")).toContain("<ZoomNoteEditor");
-    expect(read("src/components/cards/card-image-zoom.tsx")).toContain(
-      "<ZoomNoteEditor",
-    );
+  it("is no longer offered on any card, but a saved one still shows (2026-12-22)", () => {
+    for (const path of [
+      "mobile/src/flare-deck-pager.tsx",
+      "src/components/feed/flare-feed-card.tsx",
+      "src/components/feed/flare-feed-card-compact.tsx",
+      "src/components/feed/feed-tile.tsx",
+    ]) {
+      expect(read(path), path).not.toContain("noteEdit:");
+      expect(read(path), path).toContain("note: card.cardNote ?? null");
+    }
   });
 });

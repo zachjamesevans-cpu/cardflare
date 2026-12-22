@@ -404,7 +404,6 @@ describe("the binder draws from the shared pockets and behaves as before", () =>
       "export function Pocket(",
       "export function EmptyPocket(",
       "export function AddPocket(",
-      "export function SleeveLip(",
       "export function Copies(",
       "export function PageDots(",
     ]) {
@@ -417,9 +416,6 @@ describe("the binder draws from the shared pockets and behaves as before", () =>
       "<PageFrame geometry={geometry}>",
       "<Pocket",
       "<AddPocket",
-      "<EmptyPocket",
-      "<PageDots at={at} of={pageCount} />",
-      "<SleeveLip />",
       "<Copies quantity={card.quantity} />",
       "cellOf(",
       "geometryFor(",

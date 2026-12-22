@@ -341,10 +341,12 @@ describe("the panes' contents, own and theirs", () => {
     expect(app.playerProfile).toContain("<HuntsPanel");
   });
 
-  it("Binders: the rows, with New binder above them for the owner", () => {
-    expect(web.ownProfile).toContain('<CreateBinder trigger="button" />');
+  it("Binders: the tiles, with New binder the last of them for the owner", () => {
+    expect(web.ownProfile).toContain('newTile={<CreateBinder trigger="grid" />}');
     expect(web.ownProfile).toContain("<BinderList");
-    expect(web.playerProfile).toContain("{yours && (");
+    expect(web.playerProfile).toContain(
+      'newTile={yours ? <CreateBinder trigger="grid" /> : undefined}',
+    );
     expect(web.playerProfile).toContain("No binders to open.");
     expect(app.ownProfile).toContain("<BinderList");
     expect(app.playerProfile).toContain("<BinderList");

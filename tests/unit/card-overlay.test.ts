@@ -12,14 +12,23 @@ describe("a card opens over the page", () => {
   /* "notice how when you click on a card in the feed, it blurs the
      background and stuff. thats what i thought you were building for the
      other elements, such as when you search a card." No sheet: the card
-     floats on the blurred screen, closed by the X or a pull down. */
-  it("in the app: the Card route floats on a blur, closed by the X or a pull down", () => {
+     floats on the blurred screen, closed by a pull down or a swipe from the
+     left edge; no X since 2026-12-22 (the founder: "should be able to swipe
+     from left hand side to exit"). */
+  it("in the app: the Card route floats on a blur, closed by a pull down or a left-edge swipe", () => {
     const app = read("mobile/App.tsx");
     expect(app).toMatch(
       /name="Card"[\s\S]*?options=\{\{\s*title: "Card",\s*headerShown: false,[\s\S]*?presentation: "transparentModal",\s*animation: "fade",/,
     );
     const screen = read("mobile/src/screens/card.tsx");
-    expect(screen).toContain("<FloatClose onPress={() => navigation.goBack()} />");
+    expect(screen).not.toContain("<FloatClose");
+    expect(screen).toMatch(
+      /<SwipeToClose\s+onClose=\{\(\) => navigation\.goBack\(\)\}\s+pullZone=\{0\}\s+dragX=\{dragX\}/,
+    );
+    /* The blur fades as the card is swiped away (2026-12-22). */
+    expect(screen).toContain(
+      "opacity: interpolate(dragX.value, [0, width * 0.8], [1, 0], Extrapolation.CLAMP),",
+    );
     expect(screen).toContain("<FloatBackdrop />");
     expect(screen).toContain(
       "if (event.nativeEvent.contentOffset.y < -90) navigation.goBack();",

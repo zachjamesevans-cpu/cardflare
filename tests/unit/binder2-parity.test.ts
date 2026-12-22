@@ -104,10 +104,10 @@ describe("the cover: the colour and the name, no picture", () => {
     expect(web.cover).toContain("{!plain && label && (");
     expect(web.cover).toContain("right-[8%] bottom-[9%] left-[8%] truncate font-bold");
     expect(app.cover).toContain("numberOfLines={1}");
-    /* The list hands it the binder's own name, never "Yours" or the
-       owner's name. */
+    /* The list shows the binder's own name under its cards, never
+       "Yours" or the owner's name. */
     for (const [name, source] of platforms) {
-      expect(source.list, name).toContain("label={binder.name}");
+      expect(source.list, name).toContain("{binder.name}");
       expect(source.list, name).not.toContain('"Yours"');
       expect(source.list, name).not.toContain("ownerName");
     }
@@ -176,10 +176,11 @@ describe("the highlights: the binder itself, small", () => {
 });
 
 describe("the Binders list", () => {
-  it("says Up for trade as a lime chip, or Private to the owner", () => {
+  it("says Up for trade in lime words, or Private to the owner", () => {
     for (const [name, source] of platforms) {
       expect(source.list, name).toContain("binder.forTrade");
-      expect(source.list, name).toMatch(/>\s*Up for trade\s*</);
+      /* One style since 2026-12-22: lime words, no pill. */
+      expect(source.list, name).toContain('{ words: "Up for trade", lit: true }');
       /* Private, or On profile: shown without being up for trade. */
       expect(source.list, name).toContain('binder.isPublic ? "On profile" : "Private"');
       expect(source.list, name).not.toContain("Private, only you");
@@ -191,8 +192,10 @@ describe("the Binders list", () => {
     expect(web.list).toContain('=== 1 ? "card" : "cards"');
     expect(app.list + app.covers).toContain('=== 1 ? "card" : "cards"');
     expect(app.list + app.covers).not.toContain("to trade");
-    expect(web.list).toContain("bg-accent");
-    expect(web.list).toContain("yours ?");
+    /* Lime words, not a lime pill (2026-12-22). */
+    expect(web.list).toContain("text-accent");
+    expect(web.list).not.toContain("bg-accent");
+    expect(web.list).toMatch(/yours\s*\?/);
   });
 });
 
@@ -233,7 +236,9 @@ describe("the binder page", () => {
          FOR_TRADE_LINE, in the settings sheet the pill opens. */
       expect(page, name).not.toContain(OWN_FOR_TRADE);
       expect(page, name).not.toContain(OWN_PRIVATE);
-      expect(page, name).toContain("binderStatusLabel(");
+      /* No status pill at all since 2026-12-22: the name and the value
+         at the top, the switch behind the pencil. */
+      expect(page, name).not.toContain("<StatusPill");
       expect(page, name).not.toContain("Anyone on cardflare can open it");
     }
     expect(web.settings).toContain("<PublicSwitch");
@@ -362,9 +367,7 @@ describe("the profiles hand the row and the list the new shape", () => {
         expect(profile, name).not.toContain("TRADE_BINDER");
       }
     }
-    expect(web.ownProfile).toContain(
-      '<BinderList binders={profile.binders} yours base="/profile" />',
-    );
+    expect(web.ownProfile).toContain('newTile={<CreateBinder trigger="grid" />}');
     expect(web.playerProfile).not.toMatch(/<BinderList[^>]*ownerName/);
     expect(app.api).toContain("forTrade: boolean;");
     expect(app.api).not.toContain("TRADE_BINDER_ID");

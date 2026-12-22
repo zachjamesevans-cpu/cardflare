@@ -105,16 +105,15 @@ describe("both platforms say it the same way", () => {
     }
   });
 
-  it("offers the editor only on your own card on offer", () => {
-    expect(read("src/components/feed/flare-feed-card.tsx")).toMatch(
-      /slabEdit:\s*!preview && item\.yours && direction === "showcase"/,
-    );
-    expect(read("src/components/feed/flare-feed-card-compact.tsx")).toContain(
-      "slabEdit: item.yours && offering",
-    );
-    expect(read("mobile/src/flare-deck-pager.tsx")).toContain(
-      "offering && post?.yours && card.flareId",
-    );
+  it("is no longer offered on any card, but a saved grade still shows (2026-12-22)", () => {
+    for (const path of [
+      "mobile/src/flare-deck-pager.tsx",
+      "src/components/feed/flare-feed-card.tsx",
+      "src/components/feed/flare-feed-card-compact.tsx",
+    ]) {
+      expect(read(path), path).not.toContain("slabEdit:");
+      expect(read(path), path).toContain("slab: card.slab ?? null");
+    }
   });
 
   it("tags the tile in the corner the copies count leaves free", () => {

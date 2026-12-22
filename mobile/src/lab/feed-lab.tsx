@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
 import { type FeedEntry, openDirectThread, storedAccessToken } from "../api";
+import { type CardMention, mentionLabel } from "../card-mentions";
 import { cardFlared, useMyFlares } from "../my-flares";
 import { colors, spacing } from "../theme";
 import { Tap } from "../ui";
@@ -131,13 +132,21 @@ export function LabPostMatch({ item }: { item: Hunt }) {
     try {
       const result = await openDirectThread(item.playerId);
       if (result.threadId) {
-        const names = item.cards
-          .filter((card) => card.match && card.state !== "found")
-          .map((card) => card.cardName)
-          .join(", ");
+        /* The cards as card mentions (2026-12-22, the founder: "the cards
+           that i name in that dm should be the green @ cards"), one per
+           label, so each is a link to its card once sent. */
+        const mentions: CardMention[] = [];
+        for (const card of item.cards) {
+          if (!card.match || card.state === "found") continue;
+          const label = mentionLabel(card.cardName, card.printingLabel);
+          if (mentions.some((mention) => mention.label === label)) continue;
+          mentions.push({ label, cardId: card.cardId, printingId: card.printingId ?? null });
+        }
+        const names = mentions.map((mention) => `@${mention.label}`).join(", ");
         navigation.navigate("LocalThread", {
           threadId: result.threadId,
           draft: `Hi ${first}, I have your ${names}. Want to trade?`,
+          draftMentions: mentions,
         });
       }
     } catch {

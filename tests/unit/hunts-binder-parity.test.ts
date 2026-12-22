@@ -282,8 +282,10 @@ describe("the hunt page: the open binder", () => {
     expect(web.page).not.toContain("Back to your hunts");
   });
 
-  it("draws 3x3 pockets on the binder-page background with dots, no arrows", () => {
-    expect(web.binder).toContain("cfa-bg-binder-page");
+  it("draws 3x3 pockets, plain, with dots, no arrows", () => {
+    /* No binder-page background or ring holes since 2026-12-22. */
+    expect(web.binder).not.toContain("cfa-bg-binder-page");
+    expect(web.binder).not.toContain("RingHoles");
     expect(web.binder).toContain("grid-cols-3");
     expect(web.binder).toContain("POCKETS_PER_PAGE");
     expect(web.binder).not.toContain("<PageArrow");
@@ -406,8 +408,11 @@ describe("the pockets are shared with the binder", () => {
       "PageDots",
       "PocketTile",
     ]) {
-      expect(web.binderPage).toContain(name);
       expect(web.binder).toContain(name);
+    }
+    /* A binder is one grid (2026-12-22): no pages, so no dots or empties. */
+    for (const name of ["AddPocket", "PocketTile"]) {
+      expect(web.binderPage).toContain(name);
     }
     expect(web.binderPage).not.toContain("const COLUMNS =");
     expect(web.binderPage).not.toContain("function PocketTile");

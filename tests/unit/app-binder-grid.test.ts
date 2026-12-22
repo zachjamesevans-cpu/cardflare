@@ -50,16 +50,16 @@ describe("the binder grid on the phone", () => {
     expect(page).not.toContain("window.width");
   });
 
-  it("gives every pocket a third of what is inside the frame, floored", () => {
+  it("gives every card a third of the measured width, floored", () => {
     expect(pockets).toContain(
       "Math.floor((pageWidth - 2 * PAGE_PAD - 2 * POCKET_GAP) / 3)",
     );
-    expect(pockets).toContain("export const PAGE_PAD = spacing(3);");
-    expect(pockets).toContain("export const POCKET_GAP = spacing(1.5);");
-    expect(pockets).toContain("export const PAGE_BORDER = 1;");
-    /* The border is part of the pad, so the measured width is what is divided. */
-    expect(pockets).toContain("padding: PAGE_PAD - PAGE_BORDER,");
-    expect(pockets).toContain("borderWidth: PAGE_BORDER,");
+    /* Plain since 2026-12-22: no frame, no padding, no border. */
+    expect(pockets).toContain("export const PAGE_PAD = 0;");
+    expect(pockets).toContain("export const PAGE_BORDER = 0;");
+    expect(pockets).toContain("export const POCKET_RING = 0;");
+    expect(pockets).not.toContain("RingHoles");
+    expect(pockets).not.toContain("LinearGradient");
     /* The binder draws that frame and those pockets, never its own. */
     expect(page).toContain('} from "../pockets";');
     expect(page).toContain("<PageFrame geometry={geometry}>");
@@ -68,7 +68,7 @@ describe("the binder grid on the phone", () => {
        the picture is told the width inside the ring. */
     expect(page).toContain("width={width - 2 * POCKET_RING}");
     expect(pockets).toMatch(
-      /width,\s+height,\s+borderRadius: 5,[\s\S]{0,800}overflow: "hidden"/,
+      /width,\s+height,\s+borderRadius: CARD_CORNER,[\s\S]{0,800}overflow: "hidden"/,
     );
   });
 
@@ -161,13 +161,15 @@ describe("hold and drag on the phone, in one touch", () => {
     expect(page).toContain(
       "? placeInPockets(allCards, drag.held.entryId, drag.target)",
     );
-    expect(page).toContain("const slots = pageOf(shown, index);");
-    expect(page).toContain("slots={slots}");
+    /* One grid, no pages (2026-12-22): the whole order, gaps closed. */
+    expect(page).toContain("slots={shown}");
+    expect(page).not.toContain("pageOf(shown, index)");
+    expect(page).toContain("const pocketForPlace = (index: number): number => {");
     expect(page).toContain("const SLIDE = LinearTransition.duration(DROP.duration);");
     expect(page).toContain("layout={SLIDE}");
     /* The held card's place is the dashed outline, ringed where it lands. */
-    expect(pockets).toContain('borderStyle: placeholder ? "dashed" : "solid"');
-    expect(pockets).toContain("borderColor: targeted\n          ? colors.accent");
+    expect(pockets).toContain("borderWidth: placeholder ? 1 : 0,");
+    expect(pockets).toContain("borderColor: colors.accent,");
     expect(page).toContain("placeholder={placeholder}");
     expect(page).toContain("targeted={placeholder && landing}");
   });
@@ -329,8 +331,9 @@ describe("the binder's model in the app", () => {
   });
 
   it("says what the switch means under the title, and deletes any binder", () => {
-    /* The owner's sentence is the status pill now (2026-11-22). */
-    expect(page).toContain("<StatusPill");
+    /* The status pill left the header (2026-12-22): the switch and its
+       meaning are behind the pencil, told there by the tour. */
+    expect(page).not.toContain("<StatusPill");
     expect(page).toContain("nightSharedLine(binder.ownerName)");
     expect(page).toContain("Delete binder");
     expect(page).toContain("deleteBinder(");

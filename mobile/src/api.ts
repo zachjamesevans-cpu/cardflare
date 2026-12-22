@@ -2860,6 +2860,12 @@ export interface BinderSummary {
   layout: 3;
   cover: BinderCoverId;
   onYourHunts: number;
+  /**
+   * The first four cards' pictures, in pocket order: the list draws a
+   * binder as what is in it (2026-12-22). Missing from an older server
+   * or a cached list: the tile is then plain.
+   */
+  preview?: string[];
 }
 
 /** What the owner may change: the name, the cover, the one switch. */

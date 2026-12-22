@@ -103,14 +103,13 @@ describe("the add menu is the Flare picker, adapted", () => {
     /* The action's own sentence reaches the page. */
     expect(add).toContain("onAdded?.(result.message, result.firstPocket);");
     expect(view).toContain("setAdded(message);");
-    expect(view).toContain(
-      "if (firstPocket !== null) setAt(Math.floor(firstPocket / perPage));",
-    );
+    /* No page to turn to since 2026-12-22. */
+    expect(view).not.toContain("setAt(");
   });
 
-  it("starts the batch AT the tapped pocket", () => {
-    expect(view).toMatch(
-      /<AddPocket\s+onClick=\{\(\) => setAdding\(\{ pocket: slot \}\)\}/,
+  it("starts the batch after the last card, from the one + Add", () => {
+    expect(view).toContain(
+      "<AddPocket onClick={() => setAdding({ pocket: afterLast })} />",
     );
     expect(view).toContain("pocket={adding?.pocket ?? null}");
     expect(add).toContain("pocket = null,");
@@ -150,10 +149,10 @@ describe("Paste a list, in the same menu", () => {
 });
 
 describe("real pockets", () => {
-  it("draws each page from the shared pocket maths, gaps kept", () => {
+  it("keeps the shared pocket maths, drawn as one grid with the gaps closed", () => {
     expect(view).toContain('from "@/lib/binder/pocket-math"');
-    expect(view).toContain("const pages = pagesFor(list, binder.yours);");
-    expect(view).toContain("const pockets = pageOf(drawn, page);");
+    expect(view).not.toContain("pagesFor(");
+    expect(view).toContain("const pockets = drawn;");
     expect(view).not.toContain("list.slice(page * perPage");
   });
 });
@@ -192,16 +191,15 @@ describe("hold and move, in one gesture", () => {
     );
     expect(drag).toContain("export function useSlide(");
     expect(drag).toContain("prefers-reduced-motion: reduce");
-    expect(view).toContain("ref={card ? slide(card.entryId) : undefined}");
+    expect(view).toContain("ref={slide(card.entryId)}");
   });
 
-  it("turns the page when held at an edge (the arrows are gone)", () => {
-    expect(drag).toContain("export const TURN_MS = 600;");
-    expect(drag).toContain("latest.current.onTurn(side);");
+  it("has no page to turn in a binder (2026-12-22: one grid)", () => {
     expect(pockets).not.toContain("data-drop={side}");
-    expect(view).toContain(
-      'canTurn: (side) => (side === "prev" ? page > 0 : page < pages - 1),',
-    );
+    expect(view).toContain("canTurn: () => false,");
+    /* A place in the grid is read over every row the binder has. */
+    expect(view).toContain("    rows,\n");
+    expect(drag).toContain("const rowCount = Math.max(1, latest.current.rows);");
   });
 
   it("drops optimistically, then places on the server, and puts it back on failure", () => {
@@ -221,7 +219,8 @@ describe("hold and move, in one gesture", () => {
   it("keeps Remove and the keyboard, pocket by pocket", () => {
     expect(view).toContain('if (spot === "remove") remove(entryId);');
     expect(view).toContain('data-drop="remove"');
-    expect(view).toContain("move(card.entryId, card.pocket + step);");
+    /* By place in the grid, not pocket arithmetic (2026-12-22). */
+    expect(view).toContain("move(card.entryId, pocketForPlace(place, card.entryId));");
     expect(view).toContain("hold Alt and use the arrow keys");
   });
 

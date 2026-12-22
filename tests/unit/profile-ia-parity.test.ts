@@ -324,24 +324,26 @@ describe("the create binder dialog", () => {
     expect(app.create).toContain("onCreated(");
   });
 
-  it("is the same dialog from the highlights + and the Binders tab's button", () => {
-    expect(web.ownProfile).toContain('<CreateBinder trigger="button" />');
-    expect(web.playerProfile).toContain('<CreateBinder trigger="button" />');
+  it("is the same dialog from the highlights + and the Binders tab's last tile", () => {
+    expect(web.ownProfile).toContain('newTile={<CreateBinder trigger="grid" />}');
+    expect(web.playerProfile).toContain('<CreateBinder trigger="grid" />');
     expect(app.ownProfile).toContain("<CreateBinderSheet");
   });
 });
 
 describe("the Binders tab", () => {
-  it("lists every binder as a row: cover with its name, name, count, Up for trade or Private, a chevron", () => {
+  it("lists every binder as a tile: its first cards, name, count, Up for trade or Private", () => {
     for (const [name, source] of platforms) {
       expect(source.list.length, `${name}: the list exists`).toBeGreaterThan(0);
-      expect(source.list, name).toContain("<BinderCover");
-      /* The binder's own name on the cover, not "Yours". */
-      expect(source.list, name).toContain("label={binder.name}");
+      /* Its first four cards, not a drawn cover (2026-12-22). */
+      expect(source.list, name).toContain("<Preview");
+      expect(source.list, name).not.toContain("<BinderCover");
+      /* The binder's own name, not "Yours". */
+      expect(source.list, name).toContain("{binder.name}");
       expect(source.list, name).not.toContain('"Yours"');
       expect(source.list, name).toContain("binder.forTrade");
       expect(source.list, name).not.toContain("binder.kind");
-      expect(source.list, name).toMatch(/>\s*Up for trade\s*</);
+      expect(source.list, name).toContain('{ words: "Up for trade", lit: true }');
       /* Private, or On profile: shown without being up for trade. */
       expect(source.list, name).toContain('binder.isPublic ? "On profile" : "Private"');
       expect(source.list, name).not.toContain("Private, only you");
@@ -351,8 +353,9 @@ describe("the Binders tab", () => {
     expect(web.list).toContain('=== 1 ? "card" : "cards"');
     expect(app.list + app.covers).toContain('=== 1 ? "card" : "cards"');
     expect(app.list + app.covers).not.toContain("to trade");
-    expect(web.list).toContain("<ChevronRight");
-    expect(app.list).toContain('"chevron-forward"');
+    /* Tiles, not rows, since 2026-12-22: the cover says it opens. */
+    expect(web.list).not.toContain("<ChevronRight");
+    expect(app.list).not.toContain('"chevron-forward"');
   });
 
   it("is the Binders tab on the profile, with the old pages redirecting to it", () => {
@@ -402,15 +405,11 @@ describe("the binder page, by id", () => {
     for (const page of [web.view, app.binder]) {
       expect(page).not.toContain(own);
       expect(page).not.toContain(ownPrivate);
-      expect(page).toContain("<StatusPill");
-      expect(page).toContain("binderStatusLabel(");
+      /* No pill since 2026-12-22: the switch is behind the pencil. */
+      expect(page).not.toContain("<StatusPill");
     }
-    expect(web.view).toContain(
-      "onClick={binder.yours ? () => setSettingsOpen(true) : undefined}",
-    );
-    expect(app.binder).toContain(
-      "onPress={yours ? () => setSettingsOpen(true) : undefined}",
-    );
+    expect(web.view).toContain('aria-label="Binder settings"');
+    expect(app.binder).toContain('label="Binder settings"');
   });
 
   it("names and deletes every binder", () => {

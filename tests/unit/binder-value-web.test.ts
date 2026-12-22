@@ -62,7 +62,10 @@ describe("the binder page", () => {
   it("reads prices after the binder and never waits on them", () => {
     expect(view).toContain("/values`;");
     expect(view).toContain(".catch(() => {});");
-    expect(view).toContain('worth ? ` · ${worth}` : ""');
+    /* The value alone under the name (2026-12-22). */
+    expect(view).toMatch(
+      /\{worth && \(\s*<span className="text-sm text-text-muted tabular-nums">\{worth\}<\/span>/,
+    );
     expect(view).toContain("price={values[card.entryId] ?? null}");
   });
 

@@ -164,14 +164,16 @@ export const TOURS: Record<TourId, readonly TourStop[]> = {
      (2026-12-17, the founder: tips "about how they can make it a trade
      binder (public, matchable) or other ways", in place of a line of
      text on the page). */
+  /* The status pill left the binder's header (2026-12-22, the
+     founder: the binder screen "needs to be simplified"), so what Up
+     for trade does is told at the pencil, where the switch now is. */
   binder: [
-    {
-      key: "status",
-      line: "Up for trade makes this binder public and matches its cards with players near you who are hunting them. Tap to change it.",
-    },
     { key: "pockets", line: "Tap a pocket to add a card. Hold a card to move it." },
     { key: "share", line: "Send this binder’s link to anyone." },
-    { key: "settings", line: "Rename it, change the cover, or make it private." },
+    {
+      key: "settings",
+      line: "Up for trade makes this binder public and matches its cards with players near you who are hunting them. Rename it or change the cover here too.",
+    },
   ],
   nearby: [
     {

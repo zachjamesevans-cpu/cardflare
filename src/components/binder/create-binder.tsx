@@ -27,8 +27,8 @@ import { cn } from "@/lib/cn";
  * ones nearby hunters hear about; off, only the owner opens it. The
  * founder: "Anything that's public is up for trade." The dialog is
  * the same whichever door opens it: the dashed "+" at the end of the
- * highlights row on the profile, or the "New binder" button on the
- * Binders tab. The binder opens as soon as it exists. The app's
+ * highlights row on the profile, or the "New binder" tile at the end
+ * of the Binders tab. The binder opens as soon as it exists. The app's
  * create-binder-sheet.tsx asks the same three things with the same
  * words.
  */
@@ -40,7 +40,7 @@ import { cn } from "@/lib/cn";
  */
 export const BINDER_NAME_MAX = 40;
 
-export function CreateBinder({ trigger }: { trigger: "tile" | "button" }) {
+export function CreateBinder({ trigger }: { trigger: "tile" | "button" | "grid" }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -86,7 +86,21 @@ export function CreateBinder({ trigger }: { trigger: "tile" | "button" }) {
 
   return (
     <>
-      {trigger === "tile" ? (
+      {trigger === "grid" ? (
+        /* The Binders tab's last tile (2026-12-22): a dashed outline the
+           size of the tiles beside it, "New binder" on it.
+           The app's BinderList draws the same tile. */
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="group flex w-full cursor-pointer flex-col items-center rounded-[var(--radius-card)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <span className="flex aspect-[126/176] w-[80%] flex-col items-center justify-center gap-0.5 rounded-[6px] border border-dashed border-border-strong text-accent transition-colors group-hover:border-accent">
+            <Plus className="size-7" aria-hidden="true" />
+            <span className="text-xs font-semibold">New binder</span>
+          </span>
+        </button>
+      ) : trigger === "tile" ? (
         <button
           type="button"
           onClick={() => setOpen(true)}

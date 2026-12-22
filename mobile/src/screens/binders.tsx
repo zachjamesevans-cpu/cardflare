@@ -16,7 +16,7 @@ import { BinderList } from "../binder-list";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { CreateBinderSheet } from "../create-binder-sheet";
 import { colors, gutter, spacing } from "../theme";
-import { AsyncButton, Button, Loading, Muted } from "../ui";
+import { AsyncButton, Loading, Muted } from "../ui";
 
 /**
  * Every binder somebody has, as a list: the website's
@@ -156,12 +156,10 @@ export function BindersScreen({ playerId }: { playerId?: string }) {
           gap: spacing(3),
         }}
       >
-        {yours ? <Button label="New binder" onPress={() => setCreating(true)} /> : null}
-
         {binders.length === 0 ? (
           yours ? (
-            /* What a binder is for and what filling one takes, under
-               the button that starts one. The intro's "Add a binder"
+            /* What a binder is for and what filling one takes, above
+               the tile that starts one. The intro's "Add a binder"
                lands a new player here. Same lines as the website. */
             <View style={{ gap: spacing(1) }}>
               <Muted>{BINDERS_EMPTY}</Muted>
@@ -170,13 +168,16 @@ export function BindersScreen({ playerId }: { playerId?: string }) {
           ) : (
             <Muted>No binders to open.</Muted>
           )
-        ) : (
+        ) : null}
+        {binders.length > 0 || yours ? (
           <BinderList
             binders={binders}
             yours={yours}
             onOpen={(binderId) => navigation.navigate("Binder", { playerId, binderId })}
+            /* "New binder" is the last tile (2026-12-22). */
+            onNew={yours ? () => setCreating(true) : undefined}
           />
-        )}
+        ) : null}
         {error ? <Muted>{`Could not refresh (${error}).`}</Muted> : null}
       </ScrollView>
 

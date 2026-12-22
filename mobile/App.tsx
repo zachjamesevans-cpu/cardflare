@@ -116,6 +116,7 @@ import { UnreadCount } from "./src/unread-dot";
 import { refreshUnread } from "./src/unread";
 import { isActiveThreadPush } from "./src/active-thread";
 import { refreshUnreadMessages, useUnreadMessages } from "./src/unread-messages";
+import type { CardMention } from "./src/card-mentions";
 
 /**
  * CardFlare for the pocket. The same backend, the same account, the same
@@ -212,7 +213,12 @@ export type StackParams = {
   Room: undefined;
   /** One conversation about one Flare, from Local, Messages or the Inbox. */
   /** `draft`: words already in the box, from a profile's "Ask what they're after". */
-  LocalThread: { threadId: string; draft?: string };
+  LocalThread: {
+    threadId: string;
+    draft?: string;
+    /** The cards the draft names, as card mentions (card-mentions.ts). */
+    draftMentions?: CardMention[];
+  };
   /** A player's own conversation with cardflare, by queue (src/screens/support.tsx). */
   Support: { queue: "support" | "suggestions" };
   /** One conversation in the Support or Suggestions inbox, for staff. */

@@ -656,25 +656,25 @@ export function ProfileScreen() {
             />
           );
         case "binders":
-          /* The Binders screen's rows, with its button above them. */
+          /* The Binders screen's tiles, "New binder" the last of them
+             (2026-12-22). */
           return (
             <View style={{ gap: spacing(3) }}>
-              <Button label="New binder" onPress={() => setCreatingBinder(true)} />
               {(profile.binders ?? []).length === 0 ? (
-                /* What a binder is for and what filling one takes, under
-                   the button that starts one. Same two lines on the
+                /* What a binder is for and what filling one takes, above
+                   the tile that starts one. Same two lines on the
                    Binders screen and on the website. */
                 <View style={{ gap: spacing(1) }}>
                   <Muted>{BINDERS_EMPTY}</Muted>
                   <Muted>{BINDERS_EMPTY_HINT}</Muted>
                 </View>
-              ) : (
-                <BinderList
-                  binders={profile.binders ?? []}
-                  yours
-                  onOpen={(binderId) => navigation.navigate("Binder", { binderId })}
-                />
-              )}
+              ) : null}
+              <BinderList
+                binders={profile.binders ?? []}
+                yours
+                onOpen={(binderId) => navigation.navigate("Binder", { binderId })}
+                onNew={() => setCreatingBinder(true)}
+              />
             </View>
           );
         case "showcase":

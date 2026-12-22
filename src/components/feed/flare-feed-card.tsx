@@ -253,12 +253,10 @@ export function FlareFeedCard({
     note: card.cardNote ?? null,
     slab: card.slab ?? null,
     state: card.state ?? "open",
-    noteEdit: !preview && item.yours && card.flareId ? { flareId: card.flareId } : null,
-    /* "Graded?" on your own card on offer only (lib/flares/slab.ts). */
-    slabEdit:
-      !preview && item.yours && direction === "showcase" && card.flareId
-        ? { flareId: card.flareId }
-        : null,
+    /* A note or grade already saved is still shown; no card offers to
+       add or change one any more (2026-12-22, the founder: the Flare's
+       own note covers "who gets my card", and graded cards come back
+       later, maybe as a Pro feature). */
   }));
 
   const tiles = cards.map((card, index) => (

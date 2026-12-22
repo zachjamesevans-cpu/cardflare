@@ -120,7 +120,7 @@ describe("the binder's banner", () => {
     const at = view.indexOf(
       "{binder.yours && <QueueBanners queues={queues.queues} onCheck={setChecking} />}",
     );
-    const grid = view.indexOf('className="cfa-bg-binder-page');
+    const grid = view.indexOf('data-tour="binder:pockets"');
     expect(at).toBeGreaterThan(-1);
     expect(grid).toBeGreaterThan(at);
     expect(view).toContain(

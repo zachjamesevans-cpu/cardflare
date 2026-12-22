@@ -317,14 +317,15 @@ export default async function ProfilePage({
                     yours
                   />
                 ) : null,
-                /* Every binder as a row, New binder above them. */
+                /* Every binder as a tile, "New binder" the last of them
+                   (2026-12-22). */
                 binders: (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex justify-end">
-                      <CreateBinder trigger="button" />
-                    </div>
-                    <BinderList binders={profile.binders} yours base="/profile" />
-                  </div>
+                  <BinderList
+                    binders={profile.binders}
+                    yours
+                    base="/profile"
+                    newTile={<CreateBinder trigger="grid" />}
+                  />
                 ),
                 /* The Showcase, where the profile opens: your cards
                    three across, each wearing its own border, holo and

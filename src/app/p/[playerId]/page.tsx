@@ -294,18 +294,15 @@ export default async function PublicProfilePage({
                  every door is shut reads so rather than nothing. */
               binders: (
                 <div className="flex flex-col gap-3">
-                  {yours && (
-                    <div className="flex justify-end">
-                      <CreateBinder trigger="button" />
-                    </div>
-                  )}
-                  {profile.binders.length === 0 ? (
+                  {profile.binders.length === 0 && !yours ? (
                     <p className="text-sm text-text-muted">No binders to open.</p>
                   ) : (
                     <BinderList
                       binders={profile.binders}
                       yours={yours}
                       base={`/p/${playerId}`}
+                      /* "New binder" the last tile on your own (2026-12-22). */
+                      newTile={yours ? <CreateBinder trigger="grid" /> : undefined}
                     />
                   )}
                 </div>
