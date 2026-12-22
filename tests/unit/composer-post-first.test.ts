@@ -71,8 +71,8 @@ describe("one post, however many buttons", () => {
        the function itself has to refuse re-entry. */
     inOrder(appCompose, [
       "const postRunning = useRef(false);",
-      "const post = async () => {",
-      "if (postRunning.current || draft.items.length === 0) return;",
+      "const post = async (): Promise<boolean> => {",
+      "if (postRunning.current || draft.items.length === 0) return false;",
       "postRunning.current = true;",
       "publishFlare({",
       "} finally {",

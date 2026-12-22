@@ -51,8 +51,9 @@ const read = (path: string) =>
   readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
 
 describe("the experiment switches", () => {
-  it("has seven independent switches, all off to begin with", () => {
+  it("has eight independent switches, all off to begin with", () => {
     expect(flags.LAB_FLAGS.map((f) => f.key)).toEqual([
+      "composer",
       "binders",
       "feed",
       "mutual",
@@ -88,6 +89,7 @@ describe("the experiment switches", () => {
   it("is asked by every screen it changes", () => {
     const asks: [string, string][] = [
       ["src/screens/binder.tsx", 'useLabFlag("binders")'],
+      ["src/screens/flare-composer.tsx", 'useLabFlag("composer")'],
       ["src/screens/home.tsx", 'useLabFlag("feed")'],
       ["src/screens/home.tsx", 'useLabFlag("nearby")'],
       ["src/lab/mutual-card.tsx", 'useLabFlag("mutual")'],

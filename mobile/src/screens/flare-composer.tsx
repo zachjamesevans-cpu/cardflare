@@ -77,6 +77,15 @@ import {
   Title,
 } from "../ui";
 import { Pill, type PostTarget } from "../flare-bits";
+import { useLabFlag } from "../lab-flags";
+import {
+  AddCardsArea,
+  IntentSwitch,
+  OpenToTradesLink,
+  RoomLine,
+  SendButton,
+  TermsSegment,
+} from "../lab/composer-v2";
 
 /**
  * The one composer: select cards, compose, post.
@@ -235,6 +244,10 @@ export function FlareComposer({
     }),
   ).current;
 
+  /* Experiment "composer" (src/lab-flags.ts): Send a Flare, v2. */
+  const v2 = useLabFlag("composer");
+  const v2Ref = useRef(v2);
+  v2Ref.current = v2;
   const [draft, setDraft] = useState<Draft>(EMPTY);
   /* The draft as it now is, for a post that has been in the air a while. */
   const draftNow = useRef(draft);
@@ -332,8 +345,10 @@ export function FlareComposer({
           const base: Draft = {
             ...saved,
             hunt: current.hunt,
-            /* Always a want now: offering lives in trade binders. */
-            intent: "want",
+            /* Always a want now: offering lives in trade binders. The
+               composer experiment brings Offering back, so there a
+               saved Offering stays one (lab/composer-v2.tsx). */
+            intent: v2Ref.current && saved.intent === "showcase" ? "showcase" : "want",
           };
           return card ? withCardFirst(base, card, handedLine) : base;
         });
@@ -516,8 +531,10 @@ export function FlareComposer({
   const postRunning = useRef(false);
   const [posting, setPosting] = useState(false);
 
-  const post = async () => {
-    if (postRunning.current || draft.items.length === 0) return;
+  /* Resolves true when the Flare went up (the v2 Send button's success
+     state); false for every way it did not. */
+  const post = async (): Promise<boolean> => {
+    if (postRunning.current || draft.items.length === 0) return false;
     postRunning.current = true;
     setPosting(true);
     setError(null);
@@ -526,7 +543,7 @@ export function FlareComposer({
       const where = resolveTarget ? await resolveTarget() : target;
       if (!where) {
         setError("Could not post the Flare. Try again.");
-        return;
+        return false;
       }
       const result = await publishFlare({
         code: where.kind === "room" ? where.code : undefined,
@@ -553,7 +570,7 @@ export function FlareComposer({
             ? "You have too many Flares up. Take one down first."
             : (result.message ?? "Could not post the Flare. Try again."),
         );
-        return;
+        return false;
       }
       /* The Feed starts catching up now, not when it is next looked at. */
       markFeedStale();
@@ -642,6 +659,7 @@ export function FlareComposer({
       unsaved.current = null;
       if (draftKey) void writeCache("composer", draftKey, next);
       cartSaved(next.items);
+      return true;
     } catch (caught) {
       const code = caught instanceof ApiError ? caught.code : "";
       setError(
@@ -659,6 +677,7 @@ export function FlareComposer({
                 ? "Posting isn't switched on yet. The server needs its latest update."
                 : `Could not post the Flare. ${friendlyError(caught)}`,
       );
+      return false;
     } finally {
       postRunning.current = false;
       setPosting(false);
@@ -674,7 +693,8 @@ export function FlareComposer({
       scrollEnabled={!rearranging}
       contentContainerStyle={{
         paddingHorizontal: gutter,
-        paddingVertical: spacing(4),
+        /* v2: the room line already sits under the title; no extra air. */
+        paddingTop: v2 && inSheet ? spacing(1) : spacing(4),
         gap: spacing(3),
         /* As a sheet (Compose) there is no tab bar under it, only the
            home indicator; as the tab, clear of the floating bar. */
@@ -727,11 +747,15 @@ export function FlareComposer({
            * contextually". The bar above already says Post a Flare. Only
            * a room is named, since a Flare there goes on its board.
            */}
-          {target.kind === "room" ? (
+          {target.kind === "room" && !(v2 && inSheet) ? (
+            v2 ? (
+              <RoomLine code={target.code} />
+            ) : (
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}>
               <Ionicons name="storefront-outline" size={14} color={colors.textSecondary} />
               <Muted>{`In room ${target.code}`}</Muted>
             </View>
+            )
           ) : null}
 
           {previewing ? (
@@ -753,6 +777,13 @@ export function FlareComposer({
                 <AddingToHunt name={huntName} onLeave={() => patch({ hunt: null })} />
               ) : null}
 
+              {v2 ? (
+                <IntentSwitch value={draft.intent} onChange={(intent) => patch({ intent })} />
+              ) : null}
+
+              {v2 && draft.items.length === 0 ? (
+                <AddCardsArea intent={draft.intent} onPress={() => void addCards()} />
+              ) : (
               <CardTray
                 items={draft.items.map((item) => ({
                   key: keyOf(item),
@@ -784,6 +815,7 @@ export function FlareComposer({
                   if (gone && editing === keyOf(gone)) setEditing(null);
                 }}
               />
+              )}
 
               {editing && draft.items.some((item) => keyOf(item) === editing) ? (
                 <CardOverlay onClose={() => setEditing(null)}>
@@ -860,19 +892,34 @@ export function FlareComposer({
 
               {/* Trade, Cash or Either, one tap (2026-12-01), the caption
                   for anything more. */}
+              {v2 ? (
+                <TermsSegment
+                  intent={draft.intent}
+                  trade={draft.acceptsTrade}
+                  cash={draft.acceptsCash}
+                  onChange={(trade, cash) => patch({ acceptsTrade: trade, acceptsCash: cash })}
+                />
+              ) : (
               <TermsChips
                 trade={draft.acceptsTrade}
                 cash={draft.acceptsCash}
                 onChange={(trade, cash) => patch({ acceptsTrade: trade, acceptsCash: cash })}
               />
+              )}
 
               <Input
                 value={draft.caption}
                 onChangeText={(caption) => patch({ caption })}
-                placeholder="Caption (optional)"
+                placeholder={
+                  v2 ? "Add a note, preferred condition, or trade details…" : "Caption (optional)"
+                }
                 maxLength={CAPTION_MAX}
                 multiline
-                style={{ minHeight: 64, textAlignVertical: "top" }}
+                style={
+                  v2
+                    ? { minHeight: 44, maxHeight: 120, textAlignVertical: "top" }
+                    : { minHeight: 64, textAlignVertical: "top" }
+                }
               />
 
               {/* Nearby matching rides with Local: off the screen entirely
@@ -883,12 +930,25 @@ export function FlareComposer({
               <ErrorLine message={error} />
               {/* Post, the one thing this screen is for. No Preview
                   (2026-12-01): "nobody needs to preview their flare". */}
+              {v2 ? (
+                <SendButton disabled={draft.items.length === 0 || posting} onPress={post} />
+              ) : (
               <AsyncButton
                 label="Post flare"
                 pendingLabel="Posting…"
                 disabled={draft.items.length === 0 || posting}
                 onPress={post}
               />
+              )}
+              {v2 && target.kind === "room" ? (
+                <OpenToTradesLink
+                  open={open}
+                  onToggle={async () => {
+                    await setOpenToTrades(target.code, !open);
+                    setOpen(!open);
+                  }}
+                />
+              ) : null}
             </>
           )}
         </Card>
@@ -897,7 +957,7 @@ export function FlareComposer({
       {/* Being open to trades is a fact about the person, not the
           post, so it sits under the composer rather than inside it,
           and stays once the Flare has gone up. */}
-      {target.kind === "room" ? (
+      {target.kind === "room" && !v2 ? (
         <AsyncButton
           label={open ? "Open to trades ✓" : "I'm open to trades"}
           pendingLabel={open ? "Closing…" : "Opening…"}
@@ -923,7 +983,12 @@ export function FlareComposer({
    * it or a drag down on the grabber closes it.
    */
   return (
-    <View style={{ flex: 1, justifyContent: "flex-end" }}>
+    /* v2: the sheet rides up with the keyboard, so a note being typed
+       never covers Send. Without a behavior it is a plain View. */
+    <KeyboardAvoidingView
+      behavior={v2 && Platform.OS === "ios" ? "padding" : undefined}
+      style={{ flex: 1, justifyContent: "flex-end" }}
+    >
       <Pressable
         style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.35)" }]}
         onPress={() => navigation.goBack()}
@@ -947,13 +1012,16 @@ export function FlareComposer({
             style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.textMuted }}
           />
           <Text style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}>
-            Post a Flare
+            {v2 ? "Send a Flare" : "Post a Flare"}
           </Text>
-          <View style={{ alignSelf: "stretch", height: 1, backgroundColor: colors.border }} />
+          {v2 && target.kind === "room" ? <RoomLine code={target.code} /> : null}
+          {v2 ? null : (
+            <View style={{ alignSelf: "stretch", height: 1, backgroundColor: colors.border }} />
+          )}
         </View>
         {body}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -1240,7 +1308,7 @@ export function FlareComposerPreview({
   me: Me | null;
   huntName: string | null;
   onBack: () => void;
-  onPost: () => Promise<void>;
+  onPost: () => Promise<unknown>;
   /** The post is in the air, whichever Post button sent it. */
   posting: boolean;
   error: string | null;
