@@ -139,7 +139,8 @@ describe("no offering in the composer", () => {
   });
 
   it("treats a draft saved as an offer as a want", () => {
-    expect(app).toMatch(/Always a want now[\s\S]{0,80}intent: "want",/);
+    /* Outside the composer experiment (lab/composer-v2.tsx), always a want. */
+    expect(app).toMatch(/Always a want now[\s\S]{0,300}: "want",/);
     expect(read("src/components/flares/draft.ts")).toMatch(
       /Always a want now[\s\S]{0,80}intent: "want",/,
     );

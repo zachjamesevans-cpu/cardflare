@@ -234,7 +234,7 @@ describe("the one button", () => {
     expect(composer).toContain("openToTrades?: boolean;");
     expect(composer).toContain("const [open, setOpen] = useState(openToTrades);");
     expect(composer).toMatch(
-      /target\.kind === "room" \? \(\s*<AsyncButton\s+label=\{open \? "Open to trades ✓" : "I'm open to trades"\}/,
+      /target\.kind === "room"(?: && !v2)? \? \(\s*<AsyncButton\s+label=\{open \? "Open to trades ✓" : "I'm open to trades"\}/,
     );
     expect(composer).toContain("await setOpenToTrades(target.code, !open);");
     expect(composer).toContain("setOpen(!open);");
