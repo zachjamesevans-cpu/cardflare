@@ -473,7 +473,11 @@ export function MentionText({
                 : { color: colors.accent, fontWeight: "600" }
             }
           >
-            {segment.text}
+            {/* The card's name in green, no "@" (2026-12-22, the founder:
+                "it shouldn't have the @ in the comment. should just be the
+                green text"). The "@" stays in the stored text, where it
+                marks the mention. */}
+            {segment.text.slice(1)}
           </Text>
         ) : (
           <Text key={index}>{segment.text}</Text>

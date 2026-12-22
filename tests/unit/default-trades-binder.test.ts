@@ -38,10 +38,10 @@ describe("the Trades binder every account has", () => {
   });
 
   it("explains itself in its first-open tips, and has no Delete, on both platforms", () => {
-    /* 2026-12-17: the line left the page for the tour's first stop, on
-       the status pill. */
+    /* 2026-12-17: the line left the page for the tour; since
+       2026-12-22 it is told at the pencil, where the switch is. */
     const tip =
-      "Up for trade makes this binder public and matches its cards with players near you who are hunting them. Tap to change it.";
+      "Up for trade makes this binder public and matches its cards with players near you who are hunting them. Rename it or change the cover here too.";
     expect(read("src/lib/onboarding/intro.ts")).toContain(tip);
     expect(read("mobile/src/intro-copy.ts")).toContain(tip);
     for (const page of [

@@ -1,27 +1,31 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { BinderCover } from "@/components/binder/binder-cover";
+import { isRenderableImageUrl } from "@/lib/cards/images";
 import { BINDERS_EMPTY, BINDERS_EMPTY_HINT } from "@/lib/copy/empty-copy";
 import type { BinderSummary } from "@/lib/binder/binder";
 import { EVENT_ONLY_TAG } from "@/lib/events/night-binder-rules";
 
 /**
- * Every binder as a list of rows: the Binders tab on the profile.
+ * Every binder as a tile, two to a row (2026-12-22, the founder: the
+ * binder screens "need to be simplified"): the Binders tab on the
+ * profile. The app's binder-list.tsx draws the same tiles with the
+ * same words.
  *
- * One row per binder, in the owner's order: the small cover with the
- * binder's name on it, the name, how many cards, and whether it is
- * up for trade. A binder up for trade wears a small lime "Up for
- * trade" chip, because its cards are the ones anyone can ask for; a
- * private one says "Private", muted, to its owner alone (a visitor
- * never sees a private binder, so the list they get needs no such
- * word). A chevron says the row opens. The app's binder-list.tsx
- * draws the same rows with the same words.
+ * One tile per binder, in the owner's order: not a drawn binder cover
+ * ("we tried too hard to make binders look realistic") but its first
+ * four cards, two by two, or a plain tile while it is empty; the name
+ * under it, and one quiet line, how many cards and, on the owner's own
+ * tiles, whether it is up for trade, in the one style (lime words when
+ * up, muted otherwise; no pill beside plain text). A visitor is handed
+ * only the binders up for trade, so their tiles say the count alone.
  *
- * A night's "Binders they're bringing" uses the same rows, with the
+ * `newTile` is the last tile on your own list: the dashed outline of a
+ * binder that starts a new one, where a button used to sit above.
+ *
+ * A night's "Binders they're bringing" uses the same tiles, with the
  * night on every link (a private binder brought to a night opens only
- * through it) and "This Night only" on the private ones in place of
- * the trade chip.
+ * through it) and "This Night only" on the private ones.
  */
 export function BinderList({
   binders,
@@ -29,75 +33,124 @@ export function BinderList({
   base,
   query = "",
   eventOnly,
+  newTile,
 }: {
-  binders: (Pick<BinderSummary, "id" | "name" | "cover" | "count" | "forTrade"> & {
+  binders: (Pick<BinderSummary, "id" | "name" | "count" | "forTrade"> & {
+    /** The first four cards' pictures; missing on a list built elsewhere. */
+    preview?: string[];
     /** Shown on the profile without being up for trade. */
     isPublic?: boolean;
   })[];
   yours: boolean;
   /** Where the binder pages live: "/profile", or "/p/<id>". */
   base: string;
-  /** Added to every row's link, e.g. "?night=<event id>". */
+  /** Added to every tile's link, e.g. "?night=<event id>". */
   query?: string;
   /** Binders shown by their owner's choice to one night only. */
   eventOnly?: ReadonlySet<string>;
+  /** The owner's "New binder" tile, last. */
+  newTile?: ReactNode;
 }) {
-  /* Your own list with nothing in it: what a binder is for and what
-     filling one takes, under the New binder button the page draws
-     above. The app says the same two lines. Somebody else's empty list
-     is said by the page that draws it. */
-  if (yours && binders.length === 0) {
-    return (
-      <div className="flex flex-col gap-1 text-sm text-text-muted">
-        <p>{BINDERS_EMPTY}</p>
-        <p>{BINDERS_EMPTY_HINT}</p>
-      </div>
-    );
-  }
-
   return (
-    <ul className="flex flex-col gap-2">
-      {binders.map((binder) => (
-        <li key={binder.id}>
-          <Link
-            href={`${base}/binders/${binder.id}${query}`}
-            className="flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-3 transition-colors hover:border-border-strong"
-          >
-            <BinderCover cover={binder.cover} label={binder.name} size="sm" />
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="truncate font-bold text-text-primary">
-                {binder.name}
-              </span>
-              {/* The chip rides the count line, so the name keeps the row's width. */}
-              <span className="flex items-center gap-2 text-sm text-text-secondary">
-                {binderCardsLine(binder.count)}
-                {eventOnly?.has(binder.id) ? (
-                  <span className="shrink-0 rounded-full border border-border bg-elevated px-2 py-0.5 text-[10px] font-bold text-text-secondary">
-                    {EVENT_ONLY_TAG}
+    <div className="flex flex-col gap-3">
+      {/* Your own list with nothing in it: what a binder is for and
+          what filling one takes, above the tile that starts one. The
+          app says the same two lines. Somebody else's empty list is
+          said by the page that draws it. */}
+      {yours && binders.length === 0 && (
+        <div className="flex flex-col gap-1 text-sm text-text-muted">
+          <p>{BINDERS_EMPTY}</p>
+          <p>{BINDERS_EMPTY_HINT}</p>
+        </div>
+      )}
+      {(binders.length > 0 || newTile) && (
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-4">
+          {binders.map((binder) => {
+            const status = eventOnly?.has(binder.id)
+              ? { words: EVENT_ONLY_TAG, lit: false }
+              : yours
+                ? binder.forTrade
+                  ? { words: "Up for trade", lit: true }
+                  : { words: binder.isPublic ? "On profile" : "Private", lit: false }
+                : null;
+            return (
+              <li key={binder.id}>
+                <Link
+                  href={`${base}/binders/${binder.id}${query}`}
+                  className="group flex flex-col items-center gap-1.5 rounded-[var(--radius-card)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                >
+                  <Preview urls={binder.preview ?? []} />
+                  <span className="max-w-full truncate font-bold text-text-primary">
+                    {binder.name}
                   </span>
-                ) : binder.forTrade ? (
-                  <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-contrast">
-                    Up for trade
+                  <span className="-mt-1 max-w-full truncate text-xs">
+                    <span className="text-text-secondary">
+                      {binderCardsLine(binder.count)}
+                    </span>
+                    {status && (
+                      <span
+                        className={
+                          status.lit ? "font-bold text-accent" : "text-text-muted"
+                        }
+                      >
+                        {` · ${status.words}`}
+                      </span>
+                    )}
                   </span>
-                ) : yours ? (
-                  <span className="shrink-0 text-xs text-text-muted">
-                    {binder.isPublic ? "On profile" : "Private"}
-                  </span>
-                ) : null}
-              </span>
-            </span>
-            <ChevronRight
-              className="size-4 shrink-0 text-text-muted"
-              aria-hidden="true"
-            />
-          </Link>
-        </li>
-      ))}
-    </ul>
+                </Link>
+              </li>
+            );
+          })}
+          {newTile && <li>{newTile}</li>}
+        </ul>
+      )}
+    </div>
   );
 }
 
 /** "12 cards", "1 card", "0 cards": the row's count, the same on both platforms. */
 export function binderCardsLine(count: number): string {
   return `${count} ${count === 1 ? "card" : "cards"}`;
+}
+
+/**
+ * A binder as what is in it: its first four cards two by two, the
+ * places past the last card left as faint tiles, and an empty binder a
+ * plain tile. No drawn cover, no zipper. The app's Preview.
+ */
+function Preview({ urls }: { urls: string[] }) {
+  const shown = urls.filter(isRenderableImageUrl);
+  if (shown.length === 0) {
+    return (
+      <span
+        aria-hidden="true"
+        className="block aspect-[126/176] w-[80%] rounded-[6px] bg-elevated transition-transform group-hover:-translate-y-0.5"
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="grid w-[80%] grid-cols-2 gap-[3px] transition-transform group-hover:-translate-y-0.5"
+    >
+      {[0, 1, 2, 3].map((index) =>
+        shown[index] ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            key={index}
+            src={shown[index]}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="aspect-[63/88] w-full rounded-[4px] object-cover"
+          />
+        ) : (
+          <span
+            key={index}
+            className="aspect-[63/88] w-full rounded-[4px] bg-elevated"
+          />
+        ),
+      )}
+    </span>
+  );
 }

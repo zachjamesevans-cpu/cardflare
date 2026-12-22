@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { HAVE_IT_COPY } from "./offer-message";
 import { ScrollView, Text, View } from "react-native";
 
-import { setCardNote, setCardSlab, type FeedCard } from "./api";
+import { type FeedCard } from "./api";
 import { SlabTag } from "./slab-tag";
 import { availableLabel, GONE_LABEL, printingLabel } from "./flare-copy";
 import { seeAllLabel, wantsLine } from "./offer-copy";
@@ -76,8 +76,6 @@ export function haveWithCap(
 export function shelfFor(
   cards: FeedCard[],
   post: PostRef | undefined,
-  /** A post of cards on offer: only those can be marked graded. */
-  offering = false,
 ): ZoomCard[] {
   return cards.map((card) => ({
     imageUrl: card.imageUrl,
@@ -88,29 +86,11 @@ export function shelfFor(
     have: haveWithCap(card, post),
     /* FOUND in the full view too, band and all. */
     state: card.state ?? "open",
-    /* The poster's reason, read when the card is opened; on your own
-       post, the way to add or change it. */
+    /* A note or grade already saved is still shown; no card offers to
+       add or change one any more (2026-12-22, the founder: the Flare's own note covers "who gets
+       my card", and graded cards come back later, maybe as a Pro feature). */
     note: card.cardNote ?? null,
-    noteEdit:
-      post?.yours && card.flareId
-        ? {
-            save: (note: string | null) =>
-              setCardNote(post.postId, card.flareId as string, note).then(
-                (result) => result.note,
-              ),
-          }
-        : null,
-    /* "Graded?" on your own card on offer only (slab.ts). */
     slab: card.slab ?? null,
-    slabEdit:
-      offering && post?.yours && card.flareId
-        ? {
-            save: (slab) =>
-              setCardSlab(post.postId, card.flareId as string, slab).then(
-                (result) => result.slab,
-              ),
-          }
-        : null,
   }));
 }
 
@@ -315,7 +295,7 @@ export function FlareStrip({
   /** The parent's side padding, so the strip can run to its edges. */
   bleed?: number;
 }) {
-  const shelf = shelfFor(cards, post, direction === "showcase");
+  const shelf = shelfFor(cards, post);
   const more = Math.max(0, (total ?? cards.length) - cards.length);
   const height = Math.round((STRIP_TILE * 88) / 63);
 

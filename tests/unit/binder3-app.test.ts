@@ -122,11 +122,9 @@ describe("the add menu is the Flare picker", () => {
     expect(src.sheet).toContain(
       "await addBinderCards(binderId, folded(items), pocket)",
     );
-    expect(src.binder).toContain("onPress={() => onAdd(pocket)}");
+    /* One "+ Add", after the last card (2026-12-22). */
+    expect(src.binder).toContain("onPress={() => onAdd(Math.min(after, LAST_POCKET))}");
     expect(src.binder).toContain("pocket={addAt}");
-    expect(src.binder).toContain(
-      "turnTo(Math.floor(added.firstPocket / POCKETS_PER_PAGE));",
-    );
     expect(src.binder).toContain("setNotice(added.message);");
     expect(src.binder).not.toContain('from "../card-picker"');
   });
@@ -159,13 +157,12 @@ describe("the add menu is the Flare picker", () => {
 });
 
 describe("real pockets", () => {
-  it("draws every page from the shared pocket maths, gaps and all", () => {
-    expect(src.binder).toContain(
-      'import { POCKETS_PER_PAGE, pageOf, pagesFor, placeInPockets } from "../pocket-math";',
-    );
-    expect(src.binder).toContain("const slots = pageOf(shown, index);");
-    expect(src.binder).toContain("slots={slots}");
-    expect(src.binder).toContain("const pocket = page * POCKETS_PER_PAGE + index;");
+  it("keeps the shared pocket maths, drawn as one grid with the gaps closed", () => {
+    expect(src.binder).toContain('} from "../pocket-math";');
+    expect(src.binder).toContain("placeInPockets(");
+    /* One grid since 2026-12-22. */
+    expect(src.binder).toContain("slots={shown}");
+    expect(src.binder).not.toContain("const slots = pageOf(shown, index);");
     expect(src.binder).not.toContain("cards.slice(index * per");
     /* Every count in a pocket is the quantity tag. */
     expect(src.pockets).toContain("<QuantityBadge");

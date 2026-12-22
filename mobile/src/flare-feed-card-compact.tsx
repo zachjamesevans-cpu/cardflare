@@ -84,7 +84,7 @@ export function FlareFeedCardCompact({
   const cards = [...item.cards].sort(foundLast);
   const direction = item.direction ?? "want";
   const offering = direction === "showcase";
-  const shelf = shelfFor(cards, post, offering);
+  const shelf = shelfFor(cards, post);
   const [menu, setMenu] = useState(false);
   const actions = postActions({
     total: item.total,

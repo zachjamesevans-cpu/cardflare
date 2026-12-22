@@ -28,9 +28,9 @@ describe("the tours", () => {
       "showcase",
     ]);
     expect(TOURS.room.map((stop) => stop.key)).toEqual(["board", "yours", "add"]);
-    /* The status pill first: what Up for trade does (2026-12-17). */
+    /* No status pill since 2026-12-22: what Up for trade does is told
+       at the pencil, where the switch is. */
     expect(TOURS.binder.map((stop) => stop.key)).toEqual([
-      "status",
       "pockets",
       "share",
       "settings",
@@ -124,7 +124,7 @@ describe("the website's targets", () => {
       'data-tour="room:add"',
     );
     const binder = read("src/components/binder/binder-page.tsx");
-    for (const key of ["status", "pockets", "share", "settings"]) {
+    for (const key of ["pockets", "share", "settings"]) {
       expect(binder, key).toContain(`data-tour="binder:${key}"`);
     }
     expect(binder).toContain('<Tour id="binder" when={binder.yours} />');

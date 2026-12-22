@@ -105,17 +105,14 @@ describe("the binder page without its buttons", () => {
   it("keeps the + pockets as the way in", () => {
     /* Binder round 3: each "+" opens the sheet for its own pocket, and
        the page count comes from the shared pocket maths. */
-    expect(web.view).toMatch(
-      /<AddPocket\s+onClick=\{\(\) => setAdding\(\{ pocket: slot \}\)\}/,
+    /* One "+ Add" after the last card since 2026-12-22. */
+    expect(web.view).toContain(
+      "<AddPocket onClick={() => setAdding({ pocket: afterLast })} />",
     );
     expect(web.view).toContain("open={adding !== null}");
-    expect(web.view).toContain("const pages = pagesFor(list, binder.yours);");
-    expect(app.binder).toContain("onPress={() => onAdd(pocket)}");
+    expect(app.binder).toContain("onPress={() => onAdd(Math.min(after, LAST_POCKET))}");
     expect(app.binder).toContain("setAddAt(pocket);");
     expect(app.binder).toContain("visible={addAt !== null}");
-    expect(app.binder).toContain(
-      "const pageCount = Math.max(pagesFor(cards, yours), pagesFor(shown, yours));",
-    );
   });
 });
 

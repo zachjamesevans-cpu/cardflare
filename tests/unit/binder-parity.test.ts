@@ -91,7 +91,6 @@ describe("the binder page", () => {
         "ON YOUR HUNT",
         "Cards you would trade. Add the ones you carry.",
         "Nothing to trade yet.",
-        "binderStatusLabel(",
         "On your hunts",
       ]) {
         expect(page, `${name}: ${word}`).toContain(word);
@@ -156,14 +155,12 @@ describe("the binder page", () => {
       expect(page, name).toMatch(/>\s*\+\s*</);
     }
     expect(web.pockets).toContain('aria-label="Add a card"');
-    /* The owner's page count: one more page once the last is full,
-       including an empty binder. A visitor never sees the extra page.
-       Round 3: the shared pocket maths decides it. */
-    expect(web.view).toContain("const pages = pagesFor(list, binder.yours);");
-    expect(web.view).toContain("const pockets = pageOf(drawn, page);");
-    /* The pocket opens the Add cards sheet for itself, the one way in. */
-    expect(web.view).toMatch(
-      /<AddPocket\s+onClick=\{\(\) => setAdding\(\{ pocket: slot \}\)\}/,
+    /* One grid, no pages (2026-12-22): one "+ Add" after the last card,
+       opening the Add cards sheet there. */
+    expect(web.view).not.toContain("pagesFor(");
+    expect(web.view).toContain("const pockets = drawn;");
+    expect(web.view).toContain(
+      "<AddPocket onClick={() => setAdding({ pocket: afterLast })} />",
     );
     expect(web.page).toContain("open={adding !== null}");
   });
@@ -181,17 +178,19 @@ describe("the binder page", () => {
     expect(web.view).toContain('direction="showcase"');
   });
 
-  it("turns pages with the dots on the web, and no arrows", () => {
+  it("is one plain grid on the web: no pages, no arrows, no dots", () => {
     expect(web.pockets).not.toContain("export function PageArrow(");
     expect(web.view).not.toContain("<PageArrow");
-    expect(web.view).toContain("<PageDots");
+    expect(web.view).not.toContain("<PageDots");
     expect(web.view).toContain('from "@/components/binder/pockets"');
     /* Three by three, the one page a binder has. */
     expect(web.pockets).toContain("export const COLUMNS = 3;");
     expect(web.pockets).toContain("export const POCKETS_PER_PAGE = COLUMNS * COLUMNS;");
     expect(web.view).toContain("grid-cols-3");
     expect(web.view).not.toContain("grid-cols-2");
-    expect(web.view).toContain("cfa-bg-binder-page");
+    /* Plain since 2026-12-22: no binder-page background, no ring holes. */
+    expect(web.view).not.toContain("cfa-bg-binder-page");
+    expect(web.view).not.toContain("RingHoles");
     expect(web.pockets).toContain("aspect-[63/88]");
   });
 
@@ -242,10 +241,11 @@ describe("one cover drawing per platform", () => {
     for (const source of [...webElsewhere, ...appElsewhere]) {
       expect(source).not.toContain("spine");
     }
-    /* Everyone draws through the one component. */
-    expect(web.list).toContain("<BinderCover");
+    /* The settings draw the cover; the list draws the cards instead
+       (2026-12-22). */
     expect(web.settings).toContain("<BinderCover");
-    expect(app.list).toContain("<BinderCover");
+    expect(web.list).not.toContain("<BinderCover");
+    expect(app.list).not.toContain("<BinderCover");
   });
 
   it("is a zip binder on both platforms, not a three-ring one", () => {

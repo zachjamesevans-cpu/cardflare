@@ -6,6 +6,7 @@ import {
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
 import Animated, {
+  type SharedValue,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -71,15 +72,22 @@ export function SwipeToClose({
   onClose,
   style,
   pullZone = SHEET_PULL_ZONE,
+  dragX,
   children,
 }: {
   onClose: () => void;
   style?: StyleProp<ViewStyle>;
   /** How tall the pull-down strip is: a full-screen sheet adds the status bar. */
   pullZone?: number;
+  /**
+   * How far the left-edge swipe has carried it, for the caller to read:
+   * a backdrop that fades as the sheet goes (the card screen, 2026-12-22).
+   */
+  dragX?: SharedValue<number>;
   children: ReactNode;
 }) {
-  const x = useSharedValue(0);
+  const own = useSharedValue(0);
+  const x = dragX ?? own;
   const y = useSharedValue(0);
 
   const edge = Gesture.Pan()

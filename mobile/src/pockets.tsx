@@ -1,10 +1,9 @@
-import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { BINDER_LAYOUT, POCKETS_PER_PAGE } from "./binder-covers";
 import { QuantityBadge } from "./quantity-badge";
-import { colors, radius, spacing } from "./theme";
+import { colors, spacing } from "./theme";
 import { Tap } from "./ui";
 
 /**
@@ -32,22 +31,19 @@ import { Tap } from "./ui";
  */
 
 /**
- * How far a card sits inside its pocket, the gap between pockets. The
- * pocket is a clear sleeve (2026-12-16, the founder: make it look like
- * a real binder page): a hairline edge and a little plastic showing
- * round the card, so the ring is the sleeve's edge plus that margin.
+ * PLAIN (2026-12-22, the founder: "we tried too hard to make binders
+ * look realistic, like irl binders. when in reality we should just use
+ * a 3x3 grid, simple. no effects, nothing like that."): a card is the
+ * card, edge to edge with rounded corners. No sleeve, no plastic, no
+ * shine, no page frame, no ring holes. The ring and the frame's padding
+ * are 0, kept as names so the arithmetic reads the same.
  */
-export const POCKET_RING = 3;
-/** The sleeve's own edge, inside POCKET_RING. */
-const SLEEVE_EDGE = 1;
-export const POCKET_GAP = spacing(1.5);
-/**
- * The page frame: PAGE_PAD is everything between the frame's outer
- * edge and the first pocket, the 1pt border included, so the measured
- * width minus two of these is exactly what the pockets have.
- */
-export const PAGE_BORDER = 1;
-export const PAGE_PAD = spacing(3);
+export const POCKET_RING = 0;
+export const POCKET_GAP = spacing(2);
+/** A card's corners, as cards are drawn everywhere else. */
+export const CARD_CORNER = 6;
+export const PAGE_BORDER = 0;
+export const PAGE_PAD = 0;
 
 /** What one page's grid measures, in points. */
 export interface Geometry {
@@ -102,54 +98,12 @@ export function PageFrame({
     <View
       style={{
         width: geometry.pageWidth,
-        padding: PAGE_PAD - PAGE_BORDER,
-        borderRadius: radius.card,
-        borderWidth: PAGE_BORDER,
-        borderColor: colors.border,
-        backgroundColor: colors.elevated,
         flexDirection: "row",
         flexWrap: "wrap",
         gap: POCKET_GAP,
       }}
     >
-      <RingHoles />
       {children}
-    </View>
-  );
-}
-
-/**
- * The binder's three ring holes, punched down the page's left margin:
- * inside PAGE_PAD, so they cost the pockets nothing. Drawn first and
- * absolutely, so the pockets lay out exactly as without them.
- */
-function RingHoles() {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        top: 0,
-        bottom: 0,
-        left: 0,
-        width: PAGE_PAD - PAGE_BORDER,
-        justifyContent: "space-evenly",
-        alignItems: "center",
-      }}
-    >
-      {[0, 1, 2].map((hole) => (
-        <View
-          key={hole}
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: colors.canvas,
-            borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.28)",
-          }}
-        />
-      ))}
     </View>
   );
 }
@@ -196,26 +150,35 @@ export function Pocket({
       style={{
         width,
         height,
-        borderRadius: 5,
-        borderWidth: placeholder ? 1 : targeted ? 2 : SLEEVE_EDGE,
-        borderStyle: placeholder ? "dashed" : "solid",
-        borderColor: targeted
-          ? colors.accent
-          : placeholder
-            ? colors.borderStrong
-            : "rgba(255,255,255,0.16)",
-        /* The clear plastic round the card: a breath lighter than the page. */
-        backgroundColor: placeholder ? "transparent" : "rgba(255,255,255,0.05)",
-        padding: placeholder ? 0 : POCKET_RING - (targeted ? 2 : SLEEVE_EDGE),
+        borderRadius: CARD_CORNER,
+        borderWidth: placeholder ? 1 : 0,
+        borderStyle: "dashed",
+        borderColor: colors.borderStrong,
         overflow: "hidden",
         opacity: dimmed ? 0.5 : 1,
       }}
     >
       {placeholder ? null : (
         <>
-          <View style={{ flex: 1, borderRadius: 3, overflow: "hidden" }}>{children}</View>
-          <SleeveLip />
+          {children}
           {corner}
+          {/* Where a held card lands, or a pick: the accent ring, drawn
+              over the card so the picture keeps its size. */}
+          {targeted ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                borderRadius: CARD_CORNER,
+                borderWidth: 2,
+                borderColor: colors.accent,
+              }}
+            />
+          ) : null}
         </>
       )}
     </View>
@@ -243,7 +206,7 @@ export function EmptyPocket({
         style={{
           width,
           height,
-          borderRadius: 5,
+          borderRadius: CARD_CORNER,
           borderWidth: 1,
           borderStyle: "dashed",
           borderColor: "rgba(255,255,255,0.08)",
@@ -256,10 +219,8 @@ export function EmptyPocket({
       style={{
         width,
         height,
-        borderRadius: 5,
+        borderRadius: CARD_CORNER,
         backgroundColor: "rgba(255,255,255,0.03)",
-        borderWidth: SLEEVE_EDGE,
-        borderColor: "rgba(255,255,255,0.10)",
       }}
     />
   );
@@ -283,8 +244,8 @@ export function AddPocket({
   height: number;
   targeted?: boolean;
   /**
-   * Not the page's first empty pocket: a faint outline and a small
-   * muted "+", still a door to exactly this pocket. A page of nine
+   * Not the page's first empty pocket: the faint outline alone, still
+   * a door to exactly this pocket. A page of nine
    * loud "+ Add" boxes read as a form, not a binder; the first one
    * says it, the rest stay out of the way.
    */
@@ -298,7 +259,7 @@ export function AddPocket({
       style={{
         width,
         height,
-        borderRadius: 5,
+        borderRadius: CARD_CORNER,
         /* Every empty pocket is the same faint dashed outline
            (2026-12-16): a solid box beside a faint one read as two
            different things. Only the words differ. */
@@ -311,48 +272,28 @@ export function AddPocket({
         gap: 2,
       }}
     >
-      <Text
-        style={{
-          color: quiet ? colors.textMuted : colors.accent,
-          opacity: quiet ? 0.6 : 1,
-          fontSize: quiet ? 18 : Math.min(28, Math.round(width / 3)),
-          fontWeight: "300",
-          lineHeight: quiet ? 20 : Math.min(30, Math.round(width / 3) + 2),
-        }}
-      >
-        +
-      </Text>
+      {/* One "+ Add", in the first empty pocket; the rest are the
+          plain outline, still a door to exactly that pocket
+          (2026-12-22, the founder: the binder "needs to be
+          simplified"; a big Add beside a faint + read as two ways in). */}
       {quiet ? null : (
-        <Text maxFontSizeMultiplier={1.3} style={{ color: colors.accent, fontSize: 11, fontWeight: "600" }}>
-          Add
-        </Text>
+        <>
+          <Text
+            style={{
+              color: colors.accent,
+              fontSize: Math.min(28, Math.round(width / 3)),
+              fontWeight: "300",
+              lineHeight: Math.min(30, Math.round(width / 3) + 2),
+            }}
+          >
+            +
+          </Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ color: colors.accent, fontSize: 11, fontWeight: "600" }}>
+            Add
+          </Text>
+        </>
       )}
     </Tap>
-  );
-}
-
-/**
- * The sleeve: a thin highlight where the plastic folds at the top,
- * and a faint diagonal sheen across the face, so the card reads as
- * sitting behind plastic rather than printed on the page.
- */
-export function SleeveLip() {
-  return (
-    <>
-      <LinearGradient
-        colors={["transparent", "rgba(255,255,255,0.10)", "transparent"]}
-        locations={[0.25, 0.42, 0.6]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      />
-      <LinearGradient
-        colors={["rgba(255,255,255,0.22)", "transparent"]}
-        pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: "6%" }}
-      />
-    </>
   );
 }
 

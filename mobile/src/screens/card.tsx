@@ -7,14 +7,21 @@ import { artFlared, cardFlared, useMyFlares } from "../my-flares";
 import { ArtCarousel } from "../art-carousel";
 import { openComposer } from "../open-composer";
 import { Tour, useTourTarget } from "../tour";
-import { FloatBackdrop, FloatClose } from "../float-backdrop";
+import { FloatBackdrop } from "../float-backdrop";
+import { SwipeToClose } from "../sheet-swipe";
 import { FLARE_BUTTON, FlareButton } from "../flare-button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCardPrices } from "../price-cache";
 import { CardPricesPanel } from "../card-prices";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollView, Text, useWindowDimensions, View, Pressable } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 
 import type { StackParams } from "../../App";
 import {
@@ -607,28 +614,40 @@ export function CardScreen({
 /**
  * The card's sheet: iOS draws it (App.tsx presents this route as its own
  * modal sheet, the screen behind receding and dimmed, a swipe down to
- * close); this adds the grab handle that says it can be pulled down, and
- * a close button for anyone who would rather tap.
+ * close); a pull down, a tap on the empty space under the card, or a
+ * swipe in from the left edge closes it. No close button.
  */
 function CardOverlay({ children }: { children: ReactNode }) {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const dragX = useSharedValue(0);
+  const backdropFade = useAnimatedStyle(() => ({
+    opacity: interpolate(dragX.value, [0, width * 0.8], [1, 0], Extrapolation.CLAMP),
+  }));
   return (
     /* The screen behind, blurred and darkened: the Feed's card zoom
        (ui.tsx), the same blur and the same dark. No panel, no handle. */
     <View style={{ flex: 1 }}>
-      <FloatBackdrop />
-      <View
-        style={{
-          position: "absolute",
-          top: insets.top + spacing(2),
-          right: spacing(4),
-          zIndex: 1,
-        }}
+      {/* The blur and the dark fade as the card is swiped away, so the
+          screen behind comes back with it rather than all at once
+          (2026-12-22, the founder: "the background fades in so it's less
+          disorienting"). */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, backdropFade]}>
+        <FloatBackdrop />
+      </Animated.View>
+      {/* A swipe in from the left edge closes it, as every sheet does
+          (2026-12-22, the founder: "should be able to swipe from left
+          hand side to exit"). No X: a tap on the empty space under it
+          and a pull down close it too. Only the card moves; the blur
+          behind stays. */}
+      <SwipeToClose
+        onClose={() => navigation.goBack()}
+        pullZone={0}
+        dragX={dragX}
+        style={{ flex: 1 }}
       >
-        <FloatClose onPress={() => navigation.goBack()} />
-      </View>
-      {children}
+        {children}
+      </SwipeToClose>
     </View>
   );
 }

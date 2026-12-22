@@ -84,14 +84,19 @@ import {
   MOVE_HINT,
   MOVE_HINT_KEY,
   wantedBadgeLabel,
-  binderStatusLabel,
   wantedNearbyLine,
 } from "../binder-status";
 import { binderShareUrl } from "../config";
 import { OfferBar, QueueRow, SendOfferSheet } from "../send-offer";
 import { OFFERED_TAG } from "../trade-offer-copy";
 import { PageCheckSheet } from "../page-scanner";
-import { POCKETS_PER_PAGE, pageOf, pagesFor, placeInPockets } from "../pocket-math";
+import {
+  LAST_POCKET,
+  POCKETS_PER_PAGE,
+  pageOf,
+  pagesFor,
+  placeInPockets,
+} from "../pocket-math";
 import {
   AddPocket,
   Copies,
@@ -101,7 +106,7 @@ import {
   PageFrame,
   Pocket,
   POCKET_RING,
-  SleeveLip,
+  CARD_CORNER,
   cellOf,
   geometryFor,
   pocketLabel,
@@ -116,7 +121,6 @@ import {
   LabGrid,
   LabPageNav,
   LAB_GRID_FROM,
-  labBinderFacts,
   labCardMatches,
   useAdjacentPrefetch,
 } from "../lab/binder-lab";
@@ -299,7 +303,6 @@ export function BinderScreen({
   const [binder, setBinder] = useState<Binder | null>(null);
   /* The binder tour's stops (tour.tsx): the status pill, the pockets,
      Share, the pencil. */
-  const tourStatus = useTourTarget("binder", "status");
   const tourPockets = useTourTarget("binder", "pockets");
   const tourShare = useTourTarget("binder", "share");
   const tourSettings = useTourTarget("binder", "settings");
@@ -972,7 +975,26 @@ export function BinderScreen({
   const heldCard = drag.held?.card;
 
   return (
-    <BinderFloat title={binderTitle(binder)}>
+    <BinderFloat
+      title={binderTitle(binder)}
+      subtitle={worth || null}
+      actions={
+        <>
+          <View ref={tourShare} collapsable={false}>
+            <RowButton icon="share-outline" label="Share binder" onPress={share} />
+          </View>
+          {binder.yours ? (
+            <View ref={tourSettings} collapsable={false}>
+              <RowButton
+                icon="pencil-outline"
+                label="Binder settings"
+                onPress={() => setSettingsOpen(true)}
+              />
+            </View>
+          ) : null}
+        </>
+      }
+    >
       <ScrollView
         style={{ flexGrow: 0 }}
         /* A card in hand roams; the screen under it holds still. */
@@ -989,39 +1011,9 @@ export function BinderScreen({
             not a swipe: a sideways swipe already turns the pages. */}
         {queue ? <QueueRow queue={queue} current={id} /> : null}
 
-        {/* The status row: the pill and the count on the left; Share,
-            and for the owner the pencil, on the right, all one height
-            on one line (2026-12-16: "formatting and alignment seem so
-            off"). Anything more the binder has to say goes under it. */}
+        {/* Under the header, only what changes a decision (the name,
+            the value, Share and the pencil are in the header). */}
         <View style={{ gap: spacing(2) }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-            <View ref={tourStatus} collapsable={false}>
-              <StatusPill
-                label={binderStatusLabel(binder.forTrade, binder.isPublic)}
-                on={binder.forTrade}
-                onPress={yours ? () => setSettingsOpen(true) : undefined}
-              />
-            </View>
-            <Text style={{ flex: 1, color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>
-              {`${
-                lab
-                  ? labBinderFacts(binder, pagesFor(allCards, false))
-                  : `${binder.count} ${binder.count === 1 ? "card" : "cards"}`
-              }${worth ? ` · ${worth}` : ""}`}
-            </Text>
-            <View ref={tourShare} collapsable={false}>
-              <RowButton icon="share-outline" label="Share binder" onPress={share} />
-            </View>
-            {binder.yours ? (
-              <View ref={tourSettings} collapsable={false}>
-                <RowButton
-                  icon="pencil-outline"
-                  label="Binder settings"
-                  onPress={() => setSettingsOpen(true)}
-                />
-              </View>
-            ) : null}
-          </View>
           {/* Only when it says something the pill does not: why a
               visitor can see a private binder (a night it was
               brought to), and whether anybody nearby wants a card. */}
@@ -1057,27 +1049,10 @@ export function BinderScreen({
         </View>
 
         {/* The chips: a visitor whose hunts this binder answers can
-            look at only those. The owner has no chips. */}
-        {lab && binder.count > 0 ? (
-          <LabBinderTools
-            query={labQuery}
-            onQuery={(next) => {
-              setLabQuery(next);
-              turnTo(0);
-            }}
-            matchesOnly={filter === "hunts"}
-            onMatchesOnly={(next) => {
-              setFilter(next ? "hunts" : "all");
-              turnTo(0);
-            }}
-            matchCount={yours ? 0 : binder.onYourHunts}
-            grid={labGrid}
-            /* The grid only where the pages get long (2026-12-17
-               review): under that, the binder is the view. */
-            onGrid={binder.count > LAB_GRID_FROM ? setLabGrid : undefined}
-          />
-        ) : null}
-        {!lab && !yours && binder.onYourHunts > 0 ? (
+            look at only those. The owner has no chips. No search: what
+            you hunt is in your Flares already (2026-12-22, the founder:
+            "search this binder is redundant"). */}
+        {!yours && binder.onYourHunts > 0 ? (
           <View style={{ flexDirection: "row", gap: spacing(2) }}>
             <Chip
               label="All"
@@ -1152,24 +1127,15 @@ export function BinderScreen({
             ))
           : null}
 
-        {/* The page frame: as wide as the screen's content, measured,
-            and the pages inside it exactly that wide. The hold-and-drag
-            gesture is on the frame, not on a pocket, so a page turn or
-            the cards sliding under the finger never takes the gesture
-            away. The card in hand is drawn beside the pager, not in
-            it, so the pager keeps clipping and paging like any other. */}
-        {lab && labGrid ? (
-          <LabGrid
-            cards={cards}
-            fresh={freshIds}
-            onOpen={(card) => {
-              const target = Math.floor(card.pocket / POCKETS_PER_PAGE);
-              setPage(target);
-              reach(target);
-              setLabGrid(false);
-            }}
-          />
-        ) : (
+        {/*
+         * THE GRID (2026-12-22, the founder: "we tried too hard to make
+         * binders look realistic ... we should just use a 3x3 grid,
+         * simple. no effects"): every card three across, in pocket
+         * order, no gaps, no pages, scrolling with the screen, and for
+         * the owner one "+ Add" at the end. Measured, so three always
+         * fit. The hold-and-drag gesture is on the grid, and the card in
+         * hand is drawn over it.
+         */}
         <GestureDetector gesture={drag.gesture}>
           <View
             onLayout={onFrameLayout}
@@ -1178,52 +1144,21 @@ export function BinderScreen({
             style={{ alignSelf: "stretch" }}
           >
             {pageWidth > 0 ? (
-              <ScrollView
-                ref={pager}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                scrollEnabled={!drag.held}
-                onMomentumScrollEnd={onPagerEnd}
-                onScrollBeginDrag={onPagerDrag}
-                onScroll={onPagerScroll}
-                scrollEventThrottle={32}
-                /* Back from the experiment's grid on the card's page. */
-                contentOffset={lab ? { x: at * pageWidth, y: 0 } : undefined}
-                style={{ width: pageWidth }}
-              >
-                {Array.from({ length: pageCount }, (_, index) => {
-                  /* Not turned to yet, and not beside the open page:
-                     its place in the pager, and nothing in it. */
-                  if (!opened.current.has(index) && Math.abs(index - at) > 1) {
-                    return <View key={index} style={{ width: geometry.pageWidth }} />;
-                  }
-                  const slots = pageOf(shown, index);
-                  /* Only the page the held card's outline is on is told
-                     about it, so the others are handed what they had. */
-                  const heldId = drag.held?.entryId ?? null;
-                  const holds =
-                    heldId !== null && slots.some((card) => card?.entryId === heldId);
-                  return (
-                    <BinderPage
-                      key={index}
-                      page={index}
-                      geometry={geometry}
-                      slots={slots}
-                      shelf={shelf}
-                      shelfAt={shelfAt}
-                      yours={yours}
-                      heldId={holds ? heldId : null}
-                      landing={holds && drag.target !== null && !drag.overRemove}
-                      onAdd={onAdd}
-                      offer={offer}
-                      wanted={wanted}
-                      fresh={freshIds}
-                      prices={values}
-                    />
-                  );
-                })}
-              </ScrollView>
+              <BinderPage
+                page={0}
+                geometry={geometry}
+                slots={shown}
+                shelf={shelf}
+                shelfAt={shelfAt}
+                yours={yours}
+                heldId={drag.held?.entryId ?? null}
+                landing={drag.target !== null && !drag.overRemove}
+                onAdd={onAdd}
+                offer={offer}
+                wanted={wanted}
+                fresh={freshIds}
+                prices={values}
+              />
             ) : null}
 
             {/* The card in hand, over the page, following the finger. */}
@@ -1241,7 +1176,6 @@ export function BinderScreen({
             ) : null}
           </View>
         </GestureDetector>
-        )}
 
         {/* Under the page frame, only while a card is in hand: drop it
             here and it leaves the binder. Measured against the same
@@ -1250,15 +1184,7 @@ export function BinderScreen({
           <RemoveZone over={drag.overRemove} onLayout={drag.onRemoveZoneLayout} />
         ) : null}
 
-        {/* One page has nowhere to turn to: no dots, as on the website. */}
-        {lab && labGrid ? null : lab && pageCount > 3 ? (
-          <LabPageNav at={at} of={pageCount} onTurn={turnTo} />
-        ) : pageCount > 1 ? (
-          <PageDots at={at} of={pageCount} />
-        ) : null}
-
-        {cards.length === 0 && searching ? <Muted>No cards match.</Muted> : null}
-        {cards.length === 0 && !yours && !searching ? <Muted>Nothing to trade yet.</Muted> : null}
+        {cards.length === 0 && !yours ? <Muted>Nothing to trade yet.</Muted> : null}
 
         {yours ? (
           <View style={{ gap: spacing(3) }}>
@@ -1348,9 +1274,6 @@ export function BinderScreen({
             setBinder(added.binder);
             setWriteError(null);
             setNotice(added.message);
-            if (added.firstPocket !== null) {
-              turnTo(Math.floor(added.firstPocket / POCKETS_PER_PAGE));
-            }
             void load();
           }}
         />
@@ -1417,7 +1340,22 @@ export function BinderScreen({
  * No X. App.tsx presents the route as a transparent modal with no
  * header of its own.
  */
-function BinderFloat({ title, children }: { title: string; children: ReactNode }) {
+/** Room the name keeps on each side for Share and the pencil (two 32pt buttons). */
+const HEADER_SIDE = 2 * 32 + spacing(1.5) + 2;
+
+function BinderFloat({
+  title,
+  subtitle,
+  actions,
+  children,
+}: {
+  title: string;
+  /** Under the name: what the binder is worth ("$170"), or nothing. */
+  subtitle?: string | null;
+  /** Share and, for the owner, the pencil: the panel's top corner. */
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const close = () => navigation.goBack();
@@ -1452,20 +1390,56 @@ function BinderFloat({ title, children }: { title: string; children: ReactNode }
             overflow: "hidden",
           }}
         >
-          <Text
-            numberOfLines={1}
-            accessibilityRole="header"
-            style={{
-              paddingTop: spacing(4),
-              paddingHorizontal: gutter,
-              textAlign: "center",
-              color: colors.textPrimary,
-              fontSize: 17,
-              fontWeight: "800",
-            }}
-          >
-            {title}
-          </Text>
+          {/*
+           * The name, what it is worth under it, and Share and the pencil
+           * in the corner: nothing else at the top (2026-12-22, the
+           * founder: the binder screen "needs to be simplified"). The
+           * status pill, the card count and the page count are gone;
+           * whether it is up for trade lives behind the pencil.
+           */}
+          <View style={{ paddingTop: spacing(4), paddingHorizontal: spacing(3) }}>
+            <Text
+              numberOfLines={1}
+              accessibilityRole="header"
+              style={{
+                /* Clear of the corner's buttons on both sides, so the
+                   name stays centred. */
+                paddingHorizontal: HEADER_SIDE,
+                textAlign: "center",
+                color: colors.textPrimary,
+                fontSize: 17,
+                fontWeight: "800",
+              }}
+            >
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text
+                style={{
+                  marginTop: 2,
+                  textAlign: "center",
+                  color: colors.textMuted,
+                  fontSize: 13,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+            {actions ? (
+              <View
+                style={{
+                  position: "absolute",
+                  top: spacing(3),
+                  right: spacing(3),
+                  flexDirection: "row",
+                  gap: spacing(1.5),
+                }}
+              >
+                {actions}
+              </View>
+            ) : null}
+          </View>
           {children}
         </View>
       </View>
@@ -1563,15 +1537,17 @@ function PriceTag({ price, raised }: { price: number; raised: boolean }) {
         position: "absolute",
         right: 4,
         bottom: raised ? 22 : 4,
-        paddingHorizontal: 5,
+        paddingHorizontal: 4,
         paddingVertical: 1,
         borderRadius: 999,
-        backgroundColor: "rgba(0,0,0,0.78)",
+        /* Lighter than it was (2026-12-22): a quiet fact on the card,
+           not a label over its art. */
+        backgroundColor: "rgba(0,0,0,0.55)",
       }}
     >
       <Text
         maxFontSizeMultiplier={1.2}
-        style={{ color: colors.textPrimary, fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] }}
+        style={{ color: colors.textPrimary, fontSize: 9, fontWeight: "600", fontVariant: ["tabular-nums"] }}
       >
         {pocketPrice(price)}
       </Text>
@@ -1641,71 +1617,6 @@ function binderTitle(binder: Binder): string {
 function binderLine(binder: Binder): string | null {
   if (binder.yours || binder.forTrade || binder.isPublic) return null;
   return nightSharedLine(binder.ownerName);
-}
-
-/**
- * Which way the switch is, as a pill: lime when up for trade, quiet
- * otherwise. The owner's opens the settings sheet, where the switch
- * and its explanation live; a visitor's is a label.
- */
-function StatusPill({
-  label,
-  on,
-  onPress,
-}: {
-  label: string;
-  on: boolean;
-  onPress?: () => void;
-}) {
-  const body = (
-    <>
-      <Ionicons
-        name={on ? "swap-horizontal" : "lock-closed"}
-        size={12}
-        color={on ? colors.accentContrast : colors.textSecondary}
-      />
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={{
-          color: on ? colors.accentContrast : colors.textSecondary,
-          fontSize: 12,
-          fontWeight: "700",
-        }}
-      >
-        {label}
-      </Text>
-      {onPress ? (
-        <Ionicons
-          name="chevron-down"
-          size={11}
-          color={on ? colors.accentContrast : colors.textMuted}
-        />
-      ) : null}
-    </>
-  );
-  const style = {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    gap: spacing(1),
-    paddingHorizontal: spacing(2.5),
-    paddingVertical: spacing(1),
-    borderRadius: 999,
-    borderWidth: on ? 0 : 1,
-    borderColor: colors.border,
-    backgroundColor: on ? colors.accent : colors.elevated,
-  };
-  if (!onPress) return <View style={style}>{body}</View>;
-  return (
-    <Tap
-      onPress={onPress}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}. Binder settings`}
-      style={style}
-    >
-      {body}
-    </Tap>
-  );
 }
 
 /**
@@ -1872,23 +1783,45 @@ function useDragToPocket({
     );
   };
 
-  /** The pocket on the open page under (x, y), within the page (0 to 8), or null off the grid. */
+  /**
+   * The place in the grid under (x, y), counting from 0 at the top
+   * left, or null off the grid. The grid is every card with no gaps
+   * (2026-12-22), so a place is a position in the order, up to one past
+   * the last card.
+   */
   const pocketAt = (fingerX: number, fingerY: number): number | null => {
     const g = live.current.geometry;
     if (g.slotW <= 0 || g.slotH <= 0) return null;
     const col = Math.floor((fingerX - PAGE_PAD) / g.slotW);
     const row = Math.floor((fingerY - PAGE_PAD) / g.slotH);
-    const inside = col >= 0 && col < BINDER_LAYOUT && row >= 0 && row < BINDER_LAYOUT;
-    return inside ? row * BINDER_LAYOUT + col : null;
+    if (col < 0 || col >= BINDER_LAYOUT || row < 0) return null;
+    const index = row * BINDER_LAYOUT + col;
+    return index <= live.current.cards.length ? index : null;
   };
 
   /**
-   * The pocket under the finger, across the whole binder; below the
+   * The pocket that puts the held card at place `index` in the order:
+   * the pocket of the card now there (placeInPockets slides it and the
+   * run after it along by one), or past the last card at the end.
+   */
+  const pocketForPlace = (index: number): number => {
+    const heldId = source.current?.entryId;
+    const others = live.current.cards.filter((card) => card.entryId !== heldId);
+    if (index < others.length) return others[index].pocket;
+    const last = others.reduce((max, card) => Math.max(max, card.pocket), -1);
+    return Math.min(last + 1, LAST_POCKET);
+  };
+  /** The place the held card would land in, for the glide. */
+  const placeRef = useRef<number | null>(null);
+
+  /**
+   * The place under the finger, as the pocket it means; below the
    * grid, the Remove zone is asked. A change ticks.
    */
   const aim = (fingerX: number, fingerY: number) => {
     const local = pocketAt(fingerX, fingerY);
-    const next = local === null ? null : pageRef.current * POCKETS_PER_PAGE + local;
+    placeRef.current = local;
+    const next = local === null ? null : pocketForPlace(local);
     const over = local === null && overZone(fingerX, fingerY);
     if (over !== overRemoveRef.current) {
       overRemoveRef.current = over;
@@ -1939,6 +1872,7 @@ function useDragToPocket({
     source.current = null;
     droppingRef.current = false;
     targetRef.current = null;
+    placeRef.current = null;
     overRemoveRef.current = false;
     zoneRef.current = null;
     setHeld(null);
@@ -1955,12 +1889,13 @@ function useDragToPocket({
     if (!enabledRef.current || source.current) return;
     const local = pocketAt(fingerX, fingerY);
     if (local === null) return;
-    pageRef.current = clamp(live.current.page, 0, live.current.pageCount() - 1);
-    const pocket = pageRef.current * POCKETS_PER_PAGE + local;
-    const card = live.current.cards.find((entry) => entry.pocket === pocket);
+    pageRef.current = 0;
+    const card = live.current.cards[local];
     if (!card) return;
+    const pocket = card.pocket;
     const cell = cellOf(local, live.current.geometry);
     droppingRef.current = false;
+    placeRef.current = local;
     targetRef.current = pocket;
     overRemoveRef.current = false;
     finger.current = { x: fingerX, y: fingerY };
@@ -1987,7 +1922,6 @@ function useDragToPocket({
     if (!source.current || droppingRef.current) return;
     finger.current = { x: fingerX, y: fingerY };
     aim(fingerX, fingerY);
-    watchEdge(fingerX, fingerY);
   };
 
   /**
@@ -2016,16 +1950,17 @@ function useDragToPocket({
       return;
     }
     const to = targetRef.current;
-    let local = from.from % POCKETS_PER_PAGE;
-    if (to !== null) {
-      local = to % POCKETS_PER_PAGE;
+    /* Where the card glides: its new place, or home. Past the last card
+       it lands last. */
+    const others = live.current.cards.length - 1;
+    const home = live.current.cards.findIndex((card) => card.entryId === from.entryId);
+    let local = Math.max(0, home);
+    if (to !== null && placeRef.current !== null) {
+      local = Math.min(placeRef.current, others);
       if (to !== from.from) {
         live.current.onPlace(from.entryId, to);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       }
-    } else if (pageRef.current !== from.page) {
-      pageRef.current = from.page;
-      live.current.onTurn(from.page);
     }
     targetRef.current = null;
     setTarget(null);
@@ -2099,11 +2034,11 @@ function useDragToPocket({
 /* ------------------------------------------------------------------ */
 
 /**
- * One page: nine real pockets, three across, from pageOf. An empty
- * pocket is a "+" for THAT pocket for the owner and plain black for
- * anyone else. Every pocket slides to its new place (SLIDE) when a held
- * card makes the others make way. The frame and the pockets are the
- * shared ones in pockets.tsx; what is in each pocket is this screen's.
+ * The grid: every card three across, in pocket order with no gaps
+ * (2026-12-22), and for the owner one "+ Add" last, which adds after
+ * the last card. Every card slides to its new place (SLIDE) when a held
+ * card makes the others make way. The grid and the cards are the shared
+ * ones in pockets.tsx; what is on each card is this screen's.
  */
 const BinderPage = memo(function BinderPage({
   page,
@@ -2122,7 +2057,7 @@ const BinderPage = memo(function BinderPage({
 }: {
   page: number;
   geometry: Geometry;
-  /** This page's nine pockets, gaps as undefined. */
+  /** Every card, in pocket order. */
   slots: (BinderCard | undefined)[];
   shelf: ZoomCard[];
   /** Each card's place on the whole shelf. */
@@ -2144,29 +2079,13 @@ const BinderPage = memo(function BinderPage({
   prices: Readonly<Record<string, number | null>>;
 }) {
   const { pocketWidth, pocketHeight } = geometry;
-  /* The page's first empty pocket says "+ Add"; the rest stay quiet. */
-  const firstEmpty = slots.findIndex((card) => !card);
+  const filled = slots.filter((card): card is BinderCard => Boolean(card));
+  /* After the last card: the next pocket past the highest. */
+  const after = filled.reduce((max, card) => Math.max(max, card.pocket), -1) + 1;
 
   return (
     <PageFrame geometry={geometry}>
-      {slots.map((card, index) => {
-        const pocket = page * POCKETS_PER_PAGE + index;
-        if (!card) {
-          return (
-            <Animated.View key={`empty-${pocket}`} layout={SLIDE}>
-              {yours ? (
-                <AddPocket
-                  width={pocketWidth}
-                  height={pocketHeight}
-                  quiet={index !== firstEmpty}
-                  onPress={() => onAdd(pocket)}
-                />
-              ) : (
-                <EmptyPocket width={pocketWidth} height={pocketHeight} />
-              )}
-            </Animated.View>
-          );
-        }
+      {filled.map((card, index) => {
         const placeholder = heldId === card.entryId;
         return (
           <Animated.View key={card.entryId} layout={SLIDE}>
@@ -2187,6 +2106,15 @@ const BinderPage = memo(function BinderPage({
           </Animated.View>
         );
       })}
+      {yours ? (
+        <Animated.View key="add" layout={SLIDE}>
+          <AddPocket
+            width={pocketWidth}
+            height={pocketHeight}
+            onPress={() => onAdd(Math.min(after, LAST_POCKET))}
+          />
+        </Animated.View>
+      ) : null}
     </PageFrame>
   );
 }, samePage);
@@ -2508,9 +2436,7 @@ function HeldPocket({
       <View
         style={{
           flex: 1,
-          borderRadius: 5,
-          borderWidth: POCKET_RING,
-          borderColor: colors.accent,
+          borderRadius: CARD_CORNER,
           backgroundColor: colors.canvas,
           overflow: "hidden",
         }}
@@ -2519,13 +2445,11 @@ function HeldPocket({
           uri={card.imageUrl}
           contentFit="contain"
           style={{
-            width: width - 2 * POCKET_RING,
-            height: Math.round(((width - 2 * POCKET_RING) * 88) / 63),
-            borderRadius: radius.control / 2,
+            width,
+            height: Math.round((width * 88) / 63),
             backgroundColor: colors.canvas,
           }}
         />
-        <SleeveLip />
         <Copies quantity={card.quantity} />
       </View>
     </Animated.View>

@@ -109,6 +109,13 @@ export interface BinderSummary {
   layout: BinderLayout;
   cover: BinderCoverId;
   onYourHunts: number;
+  /**
+   * The first four cards' pictures, in pocket order: the list draws a
+   * binder as what is in it, two by two, not as a binder's cover
+   * (2026-12-22, the founder: "we tried too hard to make binders look
+   * realistic"). Empty for an empty binder.
+   */
+  preview: string[];
 }
 
 export type BinderSettingsPatch = {
@@ -604,9 +611,11 @@ export async function listBinders(
     repairSoon(ownerId);
   }
   const defaultId = defaultTradeBinderId(rows);
+  const previews = await previewsFor(cards);
   const summaries = summarizeBinders(visible, cards, wanted).map((summary) => ({
     ...summary,
     isDefault: summary.id === defaultId,
+    preview: previews.get(summary.id) ?? [],
   }));
   /* An empty binder up for trade is nothing to show anybody else: the
      Trades binder every account has would otherwise read "0 cards" on
@@ -616,17 +625,57 @@ export async function listBinders(
     : summaries.filter((summary) => summary.count > 0 || !summary.forTrade);
 }
 
-/** Every card id in these binders, by binder. Paged past the row limit. */
-async function binderCardIds(
-  binderIds: string[],
-): Promise<{ binder_id: string; card_id: string }[]> {
+/** How many pictures a binder's tile shows, two by two. */
+export const PREVIEW_CARDS = 4;
+
+/**
+ * Each binder's first PREVIEW_CARDS pictures, in pocket order, from the
+ * rows already read for the counts: only those few cards' art is
+ * looked up, never the whole binder's.
+ */
+async function previewsFor(rows: PreviewRow[]): Promise<Map<string, string[]>> {
+  const byBinder = new Map<string, PreviewRow[]>();
+  for (const row of rows) {
+    byBinder.set(row.binder_id, [...(byBinder.get(row.binder_id) ?? []), row]);
+  }
+  const firsts: PreviewRow[] = [];
+  for (const binderRows of byBinder.values()) {
+    const ordered = inOwnerOrder(binderRows);
+    const pocketOf = pocketsFor(ordered);
+    firsts.push(
+      ...[...ordered]
+        .sort((a, b) => (pocketOf.get(a.id) ?? 0) - (pocketOf.get(b.id) ?? 0))
+        .slice(0, PREVIEW_CARDS),
+    );
+  }
+  const facts = await factsFor(
+    firsts.map((row) => ({ ...row, quantity: 1, note: null })),
+  );
+  const previews = new Map<string, string[]>();
+  /* `firsts` is already in pocket order, binder by binder. */
+  for (const row of firsts) {
+    const url = facts.get(row.id)?.imageUrl;
+    if (!url) continue;
+    previews.set(row.binder_id, [...(previews.get(row.binder_id) ?? []), url]);
+  }
+  return previews;
+}
+
+/** A binder's card row, as much of it as a count and a preview need. */
+type PreviewRow = Pick<
+  BinderCardRow,
+  "id" | "binder_id" | "card_id" | "printing_id" | "position" | "created_at"
+>;
+
+/** Every card in these binders, by binder. Paged past the row limit. */
+async function binderCardIds(binderIds: string[]): Promise<PreviewRow[]> {
   const admin = getSupabaseAdmin();
   const PAGE = 1000;
-  const all: { binder_id: string; card_id: string }[] = [];
+  const all: PreviewRow[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await admin
       .from("binder_cards")
-      .select("binder_id, card_id")
+      .select("id, binder_id, card_id, printing_id, position, created_at")
       .in("binder_id", binderIds)
       .order("id")
       .range(from, from + PAGE - 1);
@@ -662,6 +711,7 @@ export function summarizeBinders(
     layout: DEFAULT_BINDER_LAYOUT,
     cover: isBinderCover(row.cover) ? row.cover : DEFAULT_BINDER_COVER,
     onYourHunts: counts.get(row.id)?.onYourHunts ?? 0,
+    preview: [],
   }));
 }
 

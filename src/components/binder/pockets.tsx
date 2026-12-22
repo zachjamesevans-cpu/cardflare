@@ -27,33 +27,12 @@ import { cn } from "@/lib/cn";
 export const COLUMNS = 3;
 export const POCKETS_PER_PAGE = COLUMNS * COLUMNS;
 
-/* A pocket: a clear sleeve (2026-12-16, the founder: make it look like
-   a real binder page), a hairline edge with a little plastic showing
-   round the card, and the lip catching the light at the top. The app's
-   Pocket is the same sleeve. */
-export const POCKET =
-  "relative aspect-[63/88] w-full overflow-hidden rounded-[5px] border border-white/15 bg-white/[0.05] p-[2px]";
-
-/**
- * The binder's three ring holes, punched down the page's left margin,
- * inside its padding so they cost the pockets nothing. The app's
- * RingHoles in pockets.tsx is the same.
- */
-export function RingHoles() {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 left-0 flex w-3 flex-col items-center justify-evenly"
-    >
-      {[0, 1, 2].map((hole) => (
-        <span
-          key={hole}
-          className="size-2 rounded-full border border-white/30 bg-canvas"
-        />
-      ))}
-    </span>
-  );
-}
+/* PLAIN (2026-12-22, the founder: "we tried too hard to make binders
+   look realistic, like irl binders. when in reality we should just use
+   a 3x3 grid, simple. no effects, nothing like that."): a card is the
+   card, edge to edge with rounded corners. No sleeve, no plastic, no
+   shine, no page, no ring holes. The app's Pocket is the same. */
+export const POCKET = "relative aspect-[63/88] w-full overflow-hidden rounded-[6px]";
 
 /** What a pocket needs to know about the card in it. */
 export interface PocketCard {
@@ -99,7 +78,7 @@ export function PocketTile({
           found card, FeedTile - so the FOUND band over it stays crisp. */}
       <div
         className={cn(
-          "size-full overflow-hidden rounded-[3px]",
+          "size-full overflow-hidden rounded-[6px]",
           dim && "opacity-60 grayscale",
         )}
       >
@@ -124,16 +103,6 @@ export function PocketTile({
           </span>
         )}
       </div>
-      {/* The sleeve: a faint diagonal sheen across the face, and the
-          lip where the plastic folds at the top. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,transparent_25%,rgb(255_255_255/0.10)_42%,transparent_60%)]"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[6%] bg-[linear-gradient(180deg,rgb(255_255_255/0.22),transparent)]"
-      />
       {card.quantity !== undefined && (
         <QuantityBadge quantity={card.quantity} className="absolute top-1 left-1" />
       )}
@@ -156,7 +125,9 @@ export function PocketTile({
       {typeof price === "number" && Number.isFinite(price) && (
         <span
           className={cn(
-            "pointer-events-none absolute right-1 rounded-full bg-canvas/80 px-[5px] py-px text-[10px] leading-tight font-bold text-text-primary tabular-nums",
+            /* Lighter than it was (2026-12-22): a quiet fact on the
+               card, not a label over its art. The app's PriceTag. */
+            "pointer-events-none absolute right-1 rounded-full bg-canvas/55 px-1 py-px text-[9px] leading-tight font-semibold text-text-primary tabular-nums",
             card.onYourHunt || fresh ? "bottom-[18px]" : "bottom-1",
           )}
         >
@@ -178,7 +149,7 @@ export function EmptyPocket({ faint = false }: { faint?: boolean }) {
     return (
       <div
         aria-hidden="true"
-        className="aspect-[63/88] w-full rounded-[5px] border border-dashed border-white/[0.08]"
+        className="aspect-[63/88] w-full rounded-[6px] border border-dashed border-white/[0.08]"
       />
     );
   }
@@ -186,7 +157,7 @@ export function EmptyPocket({ faint = false }: { faint?: boolean }) {
 }
 
 const ADD_POCKET =
-  "flex aspect-[63/88] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[5px] border border-dashed border-border-strong text-accent transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
+  "flex aspect-[63/88] w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[6px] border border-dashed border-border-strong text-accent transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
 
 /**
  * The owner's empty pocket: a "+" that opens Add cards. The founder:
@@ -194,11 +165,12 @@ const ADD_POCKET =
  * card that way." A binder opens its sheet (`onClick`); a hunt goes
  * to the composer with itself chosen (`href`).
  */
-/* Not the page's first empty pocket: a faint outline and a small muted
-   "+", still a door to exactly this pocket. A page of nine loud "+ Add"
-   boxes read as a form, not a binder. The app's AddPocket matches. */
+/* Not the page's first empty pocket: the faint outline alone, still a
+   door to exactly this pocket. A page of nine loud "+ Add" boxes read
+   as a form, not a binder, and a big Add beside a faint + read as two
+   ways in (2026-12-22). The app's AddPocket matches. */
 const QUIET_POCKET =
-  "flex aspect-[63/88] w-full cursor-pointer items-center justify-center rounded-[5px] border border-dashed border-border-strong text-text-muted/60 transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
+  "flex aspect-[63/88] w-full cursor-pointer items-center justify-center rounded-[6px] border border-dashed border-border-strong text-text-muted/60 transition-colors hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent focus-visible:outline-none";
 
 export function AddPocket({
   onClick,
@@ -209,11 +181,7 @@ export function AddPocket({
   href?: string;
   quiet?: boolean;
 }) {
-  const inside = quiet ? (
-    <span aria-hidden="true" className="text-lg leading-none font-light">
-      +
-    </span>
-  ) : (
+  const inside = quiet ? null : (
     <>
       <span aria-hidden="true" className="text-3xl leading-none font-light">
         +

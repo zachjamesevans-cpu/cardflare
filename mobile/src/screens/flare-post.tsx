@@ -363,7 +363,7 @@ export function FlarePostScreen({ postId }: { postId: string }) {
 
   const total = post.cards.length;
   const direction = post.direction ?? "want";
-  const shelf = shelfFor(post.cards, ref, direction === "showcase");
+  const shelf = shelfFor(post.cards, ref);
   const lead = post.cards[0];
   const sheetPost: FlareSheetPost = {
     postId: post.postId,

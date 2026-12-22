@@ -81,6 +81,7 @@ interface Gesture {
 export function usePocketDrag({
   enabled,
   columns,
+  rows = columns,
   onDrop,
   onTurn,
   canTurn,
@@ -88,6 +89,11 @@ export function usePocketDrag({
   /** The owner's binder, with nothing in flight. */
   enabled: boolean;
   columns: number;
+  /**
+   * How many rows the grid has: a page's three, or a binder's whole
+   * run of cards (2026-12-22: one grid, no pages).
+   */
+  rows?: number;
   /** Let go over `spot`; null when it was let go over nothing. */
   onDrop: (entryId: string, spot: DropSpot | null) => void;
   /** Turn the page, while a card is held at its edge. */
@@ -104,9 +110,9 @@ export function usePocketDrag({
   const ghost = useRef<HTMLDivElement | null>(null);
   const gesture = useRef<Gesture | null>(null);
   /* The page's newest callbacks, for listeners that outlive a render. */
-  const latest = useRef({ onDrop, onTurn, canTurn });
+  const latest = useRef({ onDrop, onTurn, canTurn, rows });
   useLayoutEffect(() => {
-    latest.current = { onDrop, onTurn, canTurn };
+    latest.current = { onDrop, onTurn, canTurn, rows };
   });
 
   const place = () => {
@@ -139,9 +145,10 @@ export function usePocketDrag({
       columns - 1,
       Math.max(0, Math.floor(((x - box.left) / box.width) * columns)),
     );
+    const rowCount = Math.max(1, latest.current.rows);
     const row = Math.min(
-      columns - 1,
-      Math.max(0, Math.floor(((y - box.top) / box.height) * columns)),
+      rowCount - 1,
+      Math.max(0, Math.floor(((y - box.top) / box.height) * rowCount)),
     );
     return row * columns + column;
   };

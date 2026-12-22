@@ -99,19 +99,12 @@ describe("wanted nearby", () => {
 });
 
 describe("empty pockets", () => {
-  it("say + Add once a page and stay quiet after, every one still a door", () => {
+  it("are gone: one + Add after the last card (2026-12-22)", () => {
+    expect(web.view).not.toContain("firstEmpty");
+    expect(app.binder).not.toContain("firstEmpty");
     expect(web.view).toContain(
-      "const firstEmpty = pockets.findIndex((entry) => !entry);",
+      "<AddPocket onClick={() => setAdding({ pocket: afterLast })} />",
     );
-    expect(web.view).toContain("quiet={index !== firstEmpty}");
-    expect(app.binder).toContain(
-      "const firstEmpty = slots.findIndex((card) => !card);",
-    );
-    expect(app.binder).toContain("quiet={index !== firstEmpty}");
-    /* Quiet is a look, never a missing door: the founder, "Adding a
-       card in a specific slot should put that exact card there." */
-    expect(web.pockets).toContain("const look = quiet ? QUIET_POCKET : ADD_POCKET;");
-    expect(app.pockets).toMatch(/quiet \? null : \(/);
-    expect(app.pockets).toContain("onPress={onPress}");
+    expect(app.binder).toContain("onPress={() => onAdd(Math.min(after, LAST_POCKET))}");
   });
 });

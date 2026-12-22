@@ -91,7 +91,8 @@ export function CardRail({
     note: card.cardNote ?? null,
     slab: card.slab ?? null,
     state: card.state ?? "open",
-    noteEdit: post?.yours && card.flareId ? { flareId: card.flareId } : null,
+    /* No "Add a note" on a card any more (2026-12-22): the Flare's own
+       note covers it. A saved one is still shown. */
   }));
 
   return (

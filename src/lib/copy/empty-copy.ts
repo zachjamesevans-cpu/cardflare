@@ -84,7 +84,7 @@ export function storeNightsEmptyHint(following: boolean): string {
   return following ? STORE_NIGHTS_EMPTY_FOLLOWING : STORE_NIGHTS_EMPTY_FOLLOW;
 }
 
-/* YOUR BINDERS: none yet. "New binder" is the button right above the
+/* YOUR BINDERS: none yet. "New binder" is the tile right under the
    line on both platforms, so the line says what a binder is for and
    what filling one takes, and no second button is drawn. This is also
    where the intro's "Add a binder" lands a new player. */

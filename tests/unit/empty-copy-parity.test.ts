@@ -329,7 +329,7 @@ describe("a player with no binders is told what one is for", () => {
 
   it("only on your own list: somebody else's empty list stays one line", () => {
     expect(read("src/components/binder/binder-list.tsx")).toContain(
-      "if (yours && binders.length === 0) {",
+      "{yours && binders.length === 0 && (",
     );
     expect(read("mobile/src/screens/binders.tsx")).toContain("No binders to open.");
   });

@@ -7,7 +7,6 @@ import {
   Animated,
   Easing,
   Keyboard,
-  LayoutAnimation,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -55,8 +54,8 @@ import { Button, ErrorLine, Loading, Muted, Tap } from "./ui";
 
 /** How much of the screen the sheet takes. */
 export const COMMENTS_SHEET = 0.75;
-/* The sheet's height while the @ card list shows: four 58pt rows and
-   their padding, the field and its bar, and the grabber. */
+/* The sheet's height while typing, room for the @ card list: four 58pt
+   rows and their padding, the field and its bar, and the grabber. */
 const MENTION_ROOM = 4 * 58 + 8 + 16 + 84 + 32 + 58;
 
 export function CommentsSheet({
@@ -132,8 +131,9 @@ function Sheet({
      its height or on a quick flick, springs back otherwise. */
   const pull = useRef(new Animated.Value(0)).current;
   const sheetHeight = Math.round(screenHeight * COMMENTS_SHEET);
-  /* The @ card list is open: the sheet makes room for it. */
-  const [mentionOpen, setMentionOpen] = useState(false);
+  /* The comment box has the cursor: the sheet keeps room for the card
+     list from then on, keyboard or not (a hardware keyboard shows none). */
+  const [typing, setTyping] = useState(false);
   /* How tall the keyboard stands, so the sheet fits above it. */
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
@@ -325,10 +325,13 @@ function Sheet({
              space ... needs to be like 30%"): at least a third of the
              screen, at most three quarters, and above the keyboard it
              keeps that size instead of stretching to the top. */
-          /* Taller while the card list is open: about four rows of
-             cards above the field, never past the room there is. */
+          /* While typing, room for the card list (about four rows over
+             the comments) from the moment the keyboard is up, so typing
+             "@yamato" moves nothing: the list floats over the comments
+             (2026-12-22, the founder: "i typed in yamato here and
+             everything moved up"). Never past the room there is. */
           minHeight: Math.min(
-            mentionOpen ? MENTION_ROOM : Math.round(screenHeight * 0.3),
+            typing || keyboardHeight > 0 ? MENTION_ROOM : Math.round(screenHeight * 0.3),
             screenHeight - insets.top - spacing(2) - keyboardHeight,
           ),
           maxHeight: Math.min(sheetHeight, screenHeight - insets.top - spacing(2) - keyboardHeight),
@@ -356,7 +359,10 @@ function Sheet({
       </View>
 
       <ScrollView
-        style={{ flexGrow: 0, flexShrink: 1 }}
+        /* While typing, the comments take the extra room the sheet keeps
+           for the card list, so the field stays at the foot and the list
+           opens into that room above it. */
+        style={{ flexGrow: typing || keyboardHeight > 0 ? 1 : 0, flexShrink: 1 }}
         contentContainerStyle={{
           paddingHorizontal: gutter,
           paddingBottom: spacing(4),
@@ -422,12 +428,8 @@ function Sheet({
               mentions={draftMentions}
               onMentions={setDraftMentions}
               context={postCards}
-              onMenu={(open) => {
-                /* The sheet grows for the card list and settles back
-                   once it closes (2026-12-22): a smooth change of size. */
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                setMentionOpen(open);
-              }}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
               multiline
               maxLength={POST_COMMENT_MAX}
               placeholder="Add a comment"

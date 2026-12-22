@@ -453,8 +453,12 @@ export function ThreadScreen() {
     }, [load, threadId]),
   );
 
-  /* Cards mentioned in the draft (card-mentions.ts), in text order. */
-  const [draftMentions, setDraftMentions] = useState<CardMention[]>([]);
+  /* Cards mentioned in the draft (card-mentions.ts), in text order: the
+     ones a starting draft came with ("Let Maya know" names the cards as
+     mentions, 2026-12-22), unless what is in the box was typed here. */
+  const [draftMentions, setDraftMentions] = useState<CardMention[]>(() =>
+    drafts.has(threadId) ? [] : (route.params.draftMentions ?? []),
+  );
   const send = async () => {
     /* Blank lines piled at either end go; nothing left, nothing sent. */
     const body = tidyMessage(draft);

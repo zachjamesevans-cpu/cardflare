@@ -17,18 +17,7 @@ import Link from "next/link";
 import { AttachBinders } from "@/components/trades/attach-binders";
 import { createTradeOfferAction } from "@/lib/trades/trade-offer-actions";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeftRight,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Flame,
-  Hand,
-  Lock,
-  Pencil,
-  Share2,
-  XIcon,
-} from "lucide-react";
+import { Check, ChevronRight, Flame, Hand, Pencil, Share2, XIcon } from "lucide-react";
 
 import { HEADER_BUTTON, HEADER_ICON } from "@/components/ui/header-button";
 import {
@@ -41,15 +30,7 @@ import {
   useSlide,
   type DropSpot,
 } from "@/components/binder/pocket-drag";
-import {
-  AddPocket,
-  COLUMNS,
-  EmptyPocket,
-  POCKETS_PER_PAGE,
-  PageDots,
-  PocketTile,
-  RingHoles,
-} from "@/components/binder/pockets";
+import { AddPocket, COLUMNS, PocketTile } from "@/components/binder/pockets";
 import {
   CardImageZoom,
   OfferPicksContext,
@@ -65,12 +46,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useOpened } from "@/components/ui/use-opened";
 import { placeBinderCardAction, removeBinderCardAction } from "@/lib/binder/actions";
 import { nightSharedLine } from "@/lib/events/night-binder-rules";
-import {
-  MOVE_HINT,
-  MOVE_HINT_KEY,
-  binderStatusLabel,
-  wantedNearbyLine,
-} from "@/lib/binder/binder-status";
+import { MOVE_HINT, MOVE_HINT_KEY, wantedNearbyLine } from "@/lib/binder/binder-status";
 import type { Binder, BinderCard, BinderSettingsPatch } from "@/lib/binder/binder";
 import type { BinderCoverId } from "@/lib/binder/covers";
 import {
@@ -81,12 +57,7 @@ import {
 } from "@/lib/binder/offer-copy";
 import { picksTotal, totalLine, totalPrice } from "@/lib/binder/binder-value";
 import { inYourOfferLine } from "@/lib/feed/offer-copy";
-import {
-  LAST_POCKET,
-  pageOf,
-  pagesFor,
-  placeInPockets,
-} from "@/lib/binder/pocket-math";
+import { LAST_POCKET, placeInPockets } from "@/lib/binder/pocket-math";
 import { isRenderableImageUrl } from "@/lib/cards/images";
 import type { ScanRights } from "@/lib/cards/scan";
 import { cn } from "@/lib/cn";
@@ -282,7 +253,6 @@ export function BinderView({
     setCards(binder.cards);
   }
 
-  const [at, setAt] = useState(0);
   const freshIds = useMemo(() => new Set(fresh), [fresh]);
   const [onHuntsOnly, setOnHuntsOnly] = useState(false);
   /** The Add cards sheet, open, and the pocket that opened it, or the page to retake. */
@@ -366,13 +336,25 @@ export function BinderView({
         : cards,
     [binder.yours, onHuntsOnly, cards],
   );
-  const perPage = POCKETS_PER_PAGE;
-  /* Enough pages to reach the last card; for the owner, one more of
-     "+" pockets once the last page is full. */
-  const pages = pagesFor(list, binder.yours);
-  /* Never off the end: removing the last card on the last page folds
-     back onto a page that exists. */
-  const page = Math.min(at, pages - 1);
+  /*
+   * ONE GRID (2026-12-22, the founder: "we should just use a 3x3 grid,
+   * simple"): every card three across in pocket order, no gaps, no
+   * pages, and for the owner one "+ Add" last. A place in the grid is a
+   * position in the order; `pocketForPlace` turns it into the pocket
+   * that puts the held card there (the card now there and the run after
+   * it slide along by one), or past the last card at the end.
+   */
+  const pocketForPlace = (place: number, heldId: string | null): number => {
+    const others = list.filter((card) => card.entryId !== heldId);
+    if (place < others.length) return others[place]!.pocket;
+    const last = others.reduce((max, card) => Math.max(max, card.pocket), -1);
+    return Math.min(last + 1, LAST_POCKET);
+  };
+  const afterLast = Math.min(
+    list.reduce((max, card) => Math.max(max, card.pocket), -1) + 1,
+    LAST_POCKET,
+  );
+  const rows = Math.max(1, Math.ceil((list.length + (binder.yours ? 1 : 0)) / COLUMNS));
 
   /*
    * THE GESTURE. Let go over a pocket, the card goes there; over
@@ -388,26 +370,23 @@ export function BinderView({
   } = usePocketDrag({
     enabled: binder.yours && !pending,
     columns: COLUMNS,
+    rows,
     onDrop: (entryId, spot) => {
       if (spot === "remove") remove(entryId);
-      else if (typeof spot === "number") move(entryId, page * perPage + spot);
+      else if (typeof spot === "number") move(entryId, pocketForPlace(spot, entryId));
     },
-    onTurn: (side) => {
-      const next = side === "prev" ? page - 1 : page + 1;
-      if (next >= 0 && next < pages) setAt(next);
-    },
-    canTurn: (side) => (side === "prev" ? page > 0 : page < pages - 1),
+    /* No pages to turn. */
+    onTurn: () => {},
+    canTurn: () => false,
   });
   const dragging = lifted?.entryId ?? null;
   const over: DropSpot | null = dragging ? hovering : null;
-  const landing = typeof over === "number" ? page * perPage + over : null;
+  const landing = typeof over === "number" ? pocketForPlace(over, dragging) : null;
   /* While a card is held over a pocket, the page is drawn as the drop
      would leave it: the others already slid aside. */
   const drawn =
     dragging && landing !== null ? placeInPockets(list, dragging, landing) : list;
-  const pockets = pageOf(drawn, page);
-  /* The page's first empty pocket says "+ Add"; the rest stay quiet. */
-  const firstEmpty = pockets.findIndex((entry) => !entry);
+  const pockets = drawn;
   const held = dragging ? cards.find((card) => card.entryId === dragging) : undefined;
 
   /* The move tip: shown until the owner has held a card once, then
@@ -423,10 +402,7 @@ export function BinderView({
     Object.keys(wanted).filter((cardId) => (wanted[cardId] ?? 0) > 0),
   );
   const wantedCount = cards.filter((card) => wantedIds.has(card.cardId)).length;
-  const slide = useSlide(
-    grid,
-    `${page}:${pockets.map((card) => card?.entryId ?? "").join(",")}`,
-  );
+  const slide = useSlide(grid, pockets.map((card) => card.entryId).join(","));
 
   /*
    * THE OFFER, as the Feed post's. The picks live here, for the page's
@@ -549,7 +525,6 @@ export function BinderView({
     if (!card || pocket < 0 || pocket > LAST_POCKET || card.pocket === pocket) return;
     const before = cards;
     setCards(placeInPockets(cards, entryId, pocket));
-    setAt(Math.floor(pocket / perPage));
     setError(null);
     setAdded(null);
     start(async () => {
@@ -577,10 +552,6 @@ export function BinderView({
     act(() => removeBinderCardAction(card.entryId, binder.id));
   };
 
-  /* "7 cards · $172": the total once any pocket has a price. */
-  const countLine = `${binder.count} ${binder.count === 1 ? "card" : "cards"}${
-    worth ? ` · ${worth}` : ""
-  }`;
   const picksValue = picksTotal(offers.picks, values);
   const line = binderLine(
     settings.forTrade,
@@ -596,26 +567,23 @@ export function BinderView({
 
   const view = (
     <div className="flex w-full flex-col gap-4">
-      {/* The title row: the words on the left; on the right, Share in
-          its own round button, and for the owner the pencil that opens
-          the settings sheet beside it. */}
+      {/* The title row: the name and what the binder is worth under it;
+          on the right, Share in its own round button, and for the owner
+          the pencil that opens the settings sheet beside it. Nothing else
+          at the top (2026-12-22, the founder: the binder screen "needs
+          to be simplified"): the status pill and the card count are
+          gone, and whether it is up for trade lives behind the pencil.
+          The app's header says the same. */}
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
           {title && (
             <h2 className="truncate text-lg font-extrabold text-text-primary">
               {title}
             </h2>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            <span data-tour="binder:status" className="flex">
-              <StatusPill
-                label={binderStatusLabel(settings.forTrade, settings.isPublic)}
-                on={settings.forTrade}
-                onClick={binder.yours ? () => setSettingsOpen(true) : undefined}
-              />
-            </span>
-            <span className="text-sm text-text-muted tabular-nums">{countLine}</span>
-          </div>
+          {worth && (
+            <span className="text-sm text-text-muted tabular-nums">{worth}</span>
+          )}
           {line && <p className="text-sm text-text-secondary">{line}</p>}
           {binder.yours && settings.forTrade && wantedCount > 0 && (
             <Link
@@ -664,22 +632,12 @@ export function BinderView({
 
       {!binder.yours && binder.onYourHunts > 0 && (
         <div className="flex gap-2" role="group" aria-label="Show">
-          <Chip
-            label="All"
-            on={!onHuntsOnly}
-            onClick={() => {
-              setOnHuntsOnly(false);
-              setAt(0);
-            }}
-          />
+          <Chip label="All" on={!onHuntsOnly} onClick={() => setOnHuntsOnly(false)} />
           <Chip
             label="On your hunts"
             count={binder.onYourHunts}
             on={onHuntsOnly}
-            onClick={() => {
-              setOnHuntsOnly(true);
-              setAt(0);
-            }}
+            onClick={() => setOnHuntsOnly(true)}
           />
         </div>
       )}
@@ -687,23 +645,13 @@ export function BinderView({
       {/* Pages being read in the background, and ready to check. */}
       {binder.yours && <QueueBanners queues={queues.queues} onCheck={setChecking} />}
 
-      {/* The page: pockets on the binder-page background, the arrows
-          over its middle. */}
+      {/* The grid: the cards and nothing round them (2026-12-22). */}
       {/* The first time you open a binder of your own: four stops, once
           (onboarding/tour), the status pill first: what Up for trade does. */}
       <Tour id="binder" when={binder.yours} />
-      <div
-        className="cfa-bg-binder-page relative overflow-hidden rounded-[var(--radius-card)] p-3 shadow-[var(--shadow-card)]"
-        data-tour="binder:pockets"
-      >
-        <RingHoles />
-        <ul
-          ref={grid}
-          className="grid grid-cols-3 gap-1.5"
-          aria-label={`Page ${page + 1} of ${pages}`}
-        >
+      <div className="relative" data-tour="binder:pockets">
+        <ul ref={grid} className="grid grid-cols-3 gap-2" aria-label="Cards">
           {pockets.map((card, index) => {
-            const slot = page * perPage + index;
             /* The held card's own pocket: where it will land, or where
                it goes back to, drawn faint with the accent ring. */
             const own = card !== undefined && card.entryId === dragging;
@@ -712,10 +660,10 @@ export function BinderView({
               picking && card !== undefined && (offers.picks[card.entryId] ?? 0) > 0;
             return (
               <li
-                key={card ? card.entryId : `empty-${page}-${index}`}
-                ref={card ? slide(card.entryId) : undefined}
+                key={card.entryId}
+                ref={slide(card.entryId)}
                 className={cn(
-                  "relative rounded-[5px] transition-opacity",
+                  "relative rounded-[6px] transition-opacity",
                   own && "opacity-40 ring-2 ring-accent",
                   picked && !own && "ring-2 ring-accent",
                 )}
@@ -725,7 +673,7 @@ export function BinderView({
                     role="group"
                     aria-label={
                       binder.yours
-                        ? `${card.name}, page ${page + 1}, pocket ${index + 1}. Hold or drag to move it, or hold Alt and use the arrow keys.`
+                        ? `${card.name}, card ${index + 1}. Hold or drag to move it, or hold Alt and use the arrow keys.`
                         : undefined
                     }
                     /* A pocket whose card has no picture to open has
@@ -746,12 +694,14 @@ export function BinderView({
                             const step = ARROW_STEP(event.key);
                             if (step === null) return;
                             event.preventDefault();
-                            move(card.entryId, card.pocket + step);
+                            const place = index + step;
+                            if (place < 0 || place >= list.length) return;
+                            move(card.entryId, pocketForPlace(place, card.entryId));
                           }
                         : undefined
                     }
                     className={cn(
-                      "rounded-[5px]",
+                      "rounded-[6px]",
                       binder.yours &&
                         "cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] active:cursor-grabbing",
                     )}
@@ -781,17 +731,16 @@ export function BinderView({
                       }
                     />
                   </div>
-                ) : binder.yours ? (
-                  <AddPocket
-                    onClick={() => setAdding({ pocket: slot })}
-                    quiet={index !== firstEmpty}
-                  />
-                ) : (
-                  <EmptyPocket />
-                )}
+                ) : null}
               </li>
             );
           })}
+          {/* One "+ Add", after the last card. */}
+          {binder.yours && (
+            <li key="add">
+              <AddPocket onClick={() => setAdding({ pocket: afterLast })} />
+            </li>
+          )}
         </ul>
       </div>
 
@@ -823,15 +772,13 @@ export function BinderView({
           <div
             ref={ghost}
             aria-hidden="true"
-            className="pointer-events-none fixed top-0 left-0 z-50 rounded-[5px] shadow-[var(--shadow-panel)]"
+            className="pointer-events-none fixed top-0 left-0 z-50 rounded-[6px] shadow-[var(--shadow-panel)]"
             style={{ width: lifted.width, height: lifted.height }}
           >
             <PocketTile card={held} imagesEnabled={imagesEnabled} />
           </div>,
           document.body,
         )}
-
-      {pages > 1 && <PageDots pages={pages} page={page} onPick={setAt} />}
 
       {/* The offer bar, always on somebody's trade binder (2026-12-18):
           "Tap cards to trade for them" before anything is picked, then
@@ -928,10 +875,9 @@ export function BinderView({
               rights={scanRights}
               pagesLeft={queues.known ? queues.left : undefined}
               retake={adding?.retake ?? null}
-              onAdded={(message, firstPocket) => {
+              onAdded={(message) => {
                 setError(null);
                 setAdded(message);
-                if (firstPocket !== null) setAt(Math.floor(firstPocket / perPage));
               }}
             />
           )}
@@ -945,10 +891,9 @@ export function BinderView({
               playerGames={playerGames}
               taken={taken}
               onClose={closeCheck}
-              onPlaced={(message, firstPocket) => {
+              onPlaced={(message) => {
                 setError(null);
                 setAdded(message);
-                if (firstPocket !== null) setAt(Math.floor(firstPocket / perPage));
                 closeCheck();
                 router.refresh();
               }}
@@ -1152,51 +1097,6 @@ function Chip({
       {count !== undefined && (
         <span className="ml-1 tabular-nums opacity-80">{count}</span>
       )}
-    </button>
-  );
-}
-
-/**
- * Which way the switch is, as a pill: lime when up for trade, quiet
- * otherwise. The owner's opens the settings sheet, where the switch
- * and its explanation live; a visitor's is a label. The app's
- * StatusPill in screens/binder.tsx is the same pill.
- */
-function StatusPill({
-  label,
-  on,
-  onClick,
-}: {
-  label: string;
-  on: boolean;
-  onClick?: () => void;
-}) {
-  const Icon = on ? ArrowLeftRight : Lock;
-  const className = cn(
-    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold",
-    on
-      ? "bg-accent text-accent-contrast"
-      : "border border-border bg-elevated text-text-secondary",
-  );
-  const body = (
-    <>
-      <Icon className="size-3" strokeWidth={2.5} aria-hidden="true" />
-      {label}
-      {onClick && <ChevronDown className="size-3 opacity-70" aria-hidden="true" />}
-    </>
-  );
-  if (!onClick) return <span className={className}>{body}</span>;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`${label}. Binder settings`}
-      className={cn(
-        className,
-        "cursor-pointer focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none",
-      )}
-    >
-      {body}
     </button>
   );
 }
