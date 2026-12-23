@@ -49,6 +49,10 @@ const actionSchema = z.discriminatedUnion("action", [
       .string()
       .min(1)
       .max(POST_COMMENT_MAX * 2),
+    /* Card mentions: any shape here, cleaned against the text in the lib
+       (cleanMentions). Without this key zod dropped them, and a comment's
+       mentions came back as plain words (2026-12-23). */
+    mentions: z.unknown().optional(),
   }),
   z.object({
     action: z.literal("offer"),
@@ -185,7 +189,7 @@ export async function POST(
       body.body,
       null,
       /* Card mentions: cleaned against the text before anything is kept. */
-      (body as { mentions?: unknown }).mentions ?? null,
+      body.mentions ?? null,
     );
     return comment
       ? Response.json({ ok: true, comment: absoluteAvatars(comment) })
