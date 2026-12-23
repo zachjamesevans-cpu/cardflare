@@ -699,21 +699,6 @@ export function ThreadScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
     >
-      {/* The card, when there is one. A direct message has none and
-          gets no strip rather than "About null". */}
-      {cardName ? (
-        <View
-          style={{
-            paddingHorizontal: gutter,
-            paddingVertical: spacing(2),
-            borderBottomWidth: 1,
-            borderBottomColor: colors.border,
-          }}
-        >
-          <Muted>About {cardName}</Muted>
-        </View>
-      ) : null}
-
       <FlatList
         ref={list}
         style={{ flex: 1 }}
