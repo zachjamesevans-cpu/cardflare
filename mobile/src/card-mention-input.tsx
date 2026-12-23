@@ -5,15 +5,29 @@ import { useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   Text,
+  useWindowDimensions,
   type TextInputProps,
   type StyleProp,
   type TextStyle,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { StackParams } from "../App";
-import { getCardPage, searchCards, type CardHit } from "./api";
+import { searchCards, type CardHit } from "./api";
 import {
   activeQuery,
   distinctLabel,
@@ -22,11 +36,19 @@ import {
   mentionLabel,
   mentionSegments,
   orderMentions,
-  shortPrinting,
   variantTag,
   type CardMention,
 } from "./card-mentions";
 import { useLabFlag } from "./lab-flags";
+import {
+  artFor,
+  prefetchMention,
+  printingBadge,
+  printingLine,
+  rememberArt,
+  type MentionArt,
+} from "./mention-art";
+import { FloatBackdrop } from "./float-backdrop";
 import { RemoteImage } from "./remote-image";
 import { colors, radius, spacing } from "./theme";
 import { Input, Tap } from "./ui";
@@ -149,6 +171,23 @@ function picksOf(hits: CardHit[], query: string, tag: string | null): MentionPic
     });
 }
 
+/* Searches already answered, by their words: typed again, or typed back
+   over after a backspace, they show at once (2026-12-23). */
+const searched = new Map<string, CardHit[]>();
+const SEARCH_PAUSE_MS = 120;
+
+/** Every row shown is a picture the preview may want: kept and warmed. */
+function keepArt(picks: MentionPick[]) {
+  for (const pick of picks) {
+    rememberArt(pick.cardId, pick.printingId, {
+      name: pick.name,
+      number: pick.cardNumber,
+      imageUrl: pick.imageUrl,
+      label: pick.printingLabel,
+    });
+  }
+}
+
 function useSuggestions(query: string | null, context: MentionPick[]) {
   const [picks, setPicks] = useState<MentionPick[]>([]);
   const generation = useRef(0);
@@ -162,6 +201,7 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
     if (search.length < 2) {
       /* "@" alone, or one letter: the conversation's cards, then recent. */
       const seen = new Set<string>();
+      keepArt(context);
       setPicks(
         [...context, ...recent]
           .filter((pick) => {
@@ -174,10 +214,8 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
       );
       return;
     }
-    const timer = setTimeout(() => {
-      void searchCards(search)
-        .then(({ cards }) => {
-          if (mine !== generation.current) return;
+    const show = (cards: CardHit[]) => {
+      if (mine !== generation.current) return;
           /* The conversation's cards and the ones mentioned lately that
              answer the words go first: "@sha" in a chat about Shanks is
              Shanks, before any other card whose name starts "Sha". */
@@ -187,51 +225,76 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
           );
           const found = picksOf(cards, search, tag);
           const seen = new Set<string>();
-          setPicks(
-            [...near, ...found]
-              .filter((pick) => {
-                const key = `${pick.cardId}:${pick.printingId}`;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-              })
-              .slice(0, 12),
-          );
+          const rows = [...near, ...found]
+            .filter((pick) => {
+              const key = `${pick.cardId}:${pick.printingId}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            })
+            .slice(0, 12);
+          keepArt(rows);
+          setPicks(rows);
+    };
+    /* Asked before: drawn now, no wait and no flash of an empty list. */
+    const known = searched.get(search.toLowerCase());
+    if (known) {
+      show(known);
+      return;
+    }
+    /* While the server is asked, the last rows stay up rather than the
+       list emptying and filling again. */
+    const timer = setTimeout(() => {
+      void searchCards(search)
+        .then(({ cards }) => {
+          searched.set(search.toLowerCase(), cards);
+          show(cards);
         })
         .catch(() => {
           if (mine === generation.current) setPicks([]);
         });
-    }, 150);
+    }, SEARCH_PAUSE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
   return picks;
 }
 
+function rowLine(pick: MentionPick): string {
+  return printingLine(pick.cardNumber, pick.printingLabel);
+}
+
+function rowBadge(pick: MentionPick): string | null {
+  return printingBadge(pick.printingLabel);
+}
+
+const ROW_HEIGHT = 64;
+
 /**
  * The menu, floating just above the field: a dark rounded panel with
- * about four rows showing and the rest a scroll away. Each row: the
- * printing's art, the name, the number and printing, and a short
- * variant badge when the printing is one.
+ * about four rows showing and the rest a scroll away. It opens in 180ms,
+ * grows and shrinks smoothly as rows come and go, and never moves the
+ * field or the keyboard: it floats over the comments.
  */
 function MentionMenu({ picks, onPick }: { picks: MentionPick[]; onPick: (pick: MentionPick) => void }) {
   const reduce = useReducedMotion();
   if (picks.length === 0) return null;
   return (
     <Animated.View
-      entering={reduce ? undefined : FadeIn.duration(160)}
+      entering={reduce ? undefined : FadeIn.duration(180).easing(Easing.out(Easing.cubic))}
       exiting={reduce ? undefined : FadeOut.duration(120)}
+      layout={reduce ? undefined : LinearTransition.duration(150)}
       style={{
         position: "absolute",
         left: 0,
         right: 0,
         bottom: "100%",
         marginBottom: spacing(2),
-        maxHeight: 4 * 58 + 8,
+        maxHeight: 4 * ROW_HEIGHT + 8,
         borderRadius: radius.card,
         borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.elevated,
+        borderColor: "rgba(255,255,255,0.10)",
+        backgroundColor: "rgba(16,20,16,0.96)",
         shadowColor: "#000",
         shadowOpacity: 0.45,
         shadowRadius: 14,
@@ -242,15 +305,16 @@ function MentionMenu({ picks, onPick }: { picks: MentionPick[]; onPick: (pick: M
     >
       <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingVertical: 4 }}>
         {picks.map((pick) => {
-          const tag = variantTag(pick.printingLabel);
+          const badge = rowBadge(pick);
+          const line = rowLine(pick);
           return (
             <Tap
               key={`${pick.cardId}:${pick.printingId}`}
               onPress={() => onPick(pick)}
               accessibilityRole="button"
-              accessibilityLabel={`${pick.name}${tag ? `, ${tag}` : ""}, ${pick.cardNumber}`}
+              accessibilityLabel={`${pick.name}${badge ? `, ${badge}` : ""}, ${line}`}
               style={{
-                minHeight: 58,
+                minHeight: ROW_HEIGHT,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: spacing(3),
@@ -259,38 +323,38 @@ function MentionMenu({ picks, onPick }: { picks: MentionPick[]; onPick: (pick: M
             >
               <View
                 style={{
-                  width: 36,
-                  height: 50,
-                  borderRadius: 3,
+                  width: 40,
+                  height: 56,
+                  borderRadius: 4,
                   overflow: "hidden",
-                  backgroundColor: colors.surface,
+                  backgroundColor: "rgba(255,255,255,0.06)",
                 }}
               >
-                <RemoteImage uri={pick.imageUrl} contentFit="contain" style={{ width: 36, height: 50 }} />
+                <RemoteImage uri={pick.imageUrl} contentFit="cover" style={{ width: 40, height: 56 }} />
               </View>
-              <View style={{ flex: 1, gap: 1 }}>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
                   {pick.name}
                 </Text>
-                <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {[pick.cardNumber, shortPrinting(pick.printingLabel)].filter(Boolean).join(" · ")}
+                <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12.5 }}>
+                  {line}
                 </Text>
               </View>
-              {tag ? (
+              {badge ? (
                 <Text
                   style={{
                     color: colors.textSecondary,
                     fontSize: 11,
                     fontWeight: "700",
-                    paddingHorizontal: 6,
-                    paddingVertical: 2,
+                    paddingHorizontal: 7,
+                    paddingVertical: 3,
                     borderRadius: 6,
                     borderWidth: 1,
-                    borderColor: colors.border,
+                    borderColor: "rgba(255,255,255,0.14)",
                     overflow: "hidden",
                   }}
                 >
-                  {tag}
+                  {badge}
                 </Text>
               ) : null}
             </Tap>
@@ -442,8 +506,9 @@ export function MentionText({
   onAccent = false,
   onOpenCard,
 }: {
-  /** Instead of the card page: the comments sheet's own preview. */
-  onOpenCard?: (mention: CardMention) => void;
+  /** Instead of the card page: the comments sheet's own preview, told
+      where on screen the name was tapped so the card can rise from it. */
+  onOpenCard?: (mention: CardMention, origin?: { x: number; y: number }) => void;
   text: string;
   mentions?: readonly CardMention[] | null;
   style?: StyleProp<TextStyle>;
@@ -452,6 +517,12 @@ export function MentionText({
 }) {
   const on = useLabFlag("cardMentionsEnabled");
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  /* A mention on screen has its card read and its picture warmed once,
+     so a tap draws the art on the preview's first frame. */
+  useEffect(() => {
+    if (!on || !mentions) return;
+    for (const mention of mentions) void prefetchMention(mention);
+  }, [on, mentions]);
   if (!on || !mentions || mentions.length === 0) return <Text style={style}>{text}</Text>;
   return (
     <Text style={style}>
@@ -459,10 +530,14 @@ export function MentionText({
         segment.mention ? (
           <Text
             key={index}
-            onPress={() => {
+            onPress={(event) => {
               const mention = segment.mention!;
-              if (onOpenCard) onOpenCard(mention);
-              else navigation.navigate("Card", { cardId: mention.cardId, printingId: mention.printingId });
+              Haptics.selectionAsync().catch(() => {});
+              if (onOpenCard) {
+                onOpenCard(mention, { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
+              } else {
+                navigation.navigate("Card", { cardId: mention.cardId, printingId: mention.printingId });
+              }
             }}
             accessibilityRole="link"
             accessibilityLabel={`${segment.text.slice(1)}, card`}
@@ -488,105 +563,256 @@ export function MentionText({
 }
 
 /**
- * A mention's card, floating over a conversation that is itself a sheet
- * (the comments): its art for that exact printing, name, number and
- * printing, and View card for the whole page. A tap off it closes it
- * and the comment being typed is just as it was.
+ * A mention's card, picked up to look at (2026-12-23, the founder: "the
+ * interaction should feel like picking up a trading card to inspect it").
+ *
+ * It rises from where the name was tapped to the middle of the room above
+ * the keyboard on one spring, while the screen behind dims and blurs; a
+ * tap off it or a swipe down sends it back to the name. The keyboard, the
+ * draft and the sheet underneath are never touched, so closing it is
+ * being back in the conversation exactly as it was. The art is the one
+ * mention-art.ts already holds when it can: no empty box first.
  */
 export function MentionPreview({
   mention,
+  origin,
+  keyboardHeight = 0,
   onClose,
   onOpenCard,
 }: {
   mention: CardMention | null;
+  /** Where the name was tapped, in screen points. */
+  origin?: { x: number; y: number } | null;
+  /** The room the keyboard takes: the card fits above it. */
+  keyboardHeight?: number;
   onClose: () => void;
   onOpenCard: (mention: CardMention) => void;
 }) {
-  const [page, setPage] = useState<{
-    name: string;
-    number: string;
-    imageUrl: string | null;
-    label: string | null;
-  } | null>(null);
+  const reduce = useReducedMotion();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  /* The mention on show, held through the closing animation. */
+  const [held, setHeld] = useState<CardMention | null>(null);
+  const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
+  const [known, setKnown] = useState<MentionArt | null>(null);
+  const progress = useSharedValue(0);
+  const drag = useSharedValue(0);
+
+  /* The room above the keyboard, and the card as big as fits in it. */
+  const roomTop = insets.top + 24;
+  const roomBottom = height - Math.max(keyboardHeight, insets.bottom) - 24;
+  const textRoom = 150;
+  const cardWidth = Math.round(
+    Math.min(width * 0.68, ((roomBottom - roomTop - textRoom) * 63) / 88),
+  );
+  const cardHeight = Math.round((cardWidth * 88) / 63);
+  const centreY = roomTop + (roomBottom - roomTop - textRoom) / 2;
+
+  const finishClose = () => {
+    setHeld(null);
+    setKnown(null);
+    drag.value = 0;
+  };
+  const close = () => {
+    progress.value = reduce
+      ? withTiming(0, { duration: 120 }, (done) => done && runOnJS(finishClose)())
+      : withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => {
+          if (done) runOnJS(finishClose)();
+        });
+    onClose();
+  };
+
   useEffect(() => {
     if (!mention) return;
+    setHeld(mention);
+    setFrom(origin ?? null);
+    setKnown(artFor(mention));
+    drag.value = 0;
+    progress.value = 0;
+    progress.value = reduce
+      ? withTiming(1, { duration: 150 })
+      : withSpring(1, { damping: 26, stiffness: 300, mass: 0.9 });
     let live = true;
-    setPage(null);
-    void getCardPage(mention.cardId)
-      .then(({ page: read }) => {
-        if (!live) return;
-        const art = mention.printingId
-          ? (read.card.arts ?? []).find((entry) => (entry.printingIds ?? []).includes(mention.printingId as string))
-          : undefined;
-        setPage({
-          name: read.card.name,
-          number: read.card.number,
-          imageUrl: art?.imageUrl ?? read.card.imageUrl ?? null,
-          label: shortPrinting(art?.label) || null,
-        });
-      })
-      .catch(() => {
-        if (live) setPage({ name: mention.label, number: "", imageUrl: null, label: null });
+    if (!artFor(mention)?.imageUrl) {
+      void prefetchMention(mention).then(() => {
+        if (live) setKnown(artFor(mention));
       });
+    }
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mention]);
-  if (!mention) return null;
+
+  /* Rising from the tapped name to the middle, and back to it on close. */
+  const startX = (from?.x ?? width / 2) - width / 2;
+  const startY = (from?.y ?? centreY) - centreY;
+  const cardStyle = useAnimatedStyle(() => {
+    const p = progress.value;
+    if (reduce) return { opacity: p };
+    return {
+      opacity: Math.min(1, p * 2.5),
+      transform: [
+        { translateX: startX * (1 - p) },
+        { translateY: startY * (1 - p) + drag.value },
+        { scale: 0.18 + 0.82 * p - Math.min(drag.value, 240) / 2400 },
+      ],
+    };
+  });
+  const backStyle = useAnimatedStyle(() => ({
+    opacity: progress.value * (1 - Math.min(drag.value, 300) / 450),
+  }));
+
+  const swipe = Gesture.Pan()
+    .activeOffsetY(8)
+    .onUpdate((event) => {
+      drag.value = Math.max(0, event.translationY);
+    })
+    .onEnd((event) => {
+      if (event.translationY > 90 || event.velocityY > 800) {
+        runOnJS(close)();
+      } else {
+        drag.value = withSpring(0, { damping: 22, stiffness: 260 });
+      }
+    });
+
+  if (!held) return null;
+  const shown = known ?? { name: held.label, number: "", imageUrl: null, label: null };
+  const detail = shown.number ? printingLine(shown.number, shown.label) : "";
+  const badge = printingBadge(shown.label);
+
   return (
-    <Animated.View
-      entering={FadeIn.duration(160)}
-      exiting={FadeOut.duration(120)}
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 50,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+    <GestureHandlerRootView
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 50 }}
+      pointerEvents="box-none"
     >
-      <Tap
-        onPress={onClose}
-        accessibilityLabel="Close"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)" }}
-      />
-      <View style={{ alignItems: "center", gap: spacing(3), paddingHorizontal: spacing(6) }}>
-        <View style={{ width: 200, aspectRatio: 63 / 88, borderRadius: 10, overflow: "hidden", backgroundColor: colors.elevated }}>
-          {page?.imageUrl ? (
-            <RemoteImage uri={page.imageUrl} contentFit="contain" style={{ width: "100%", height: "100%" }} />
-          ) : null}
-        </View>
-        <View style={{ alignItems: "center", gap: 2 }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 18, fontWeight: "700" }}>
-            {page?.name ?? mention.label}
-          </Text>
-          {page && (page.number || page.label) ? (
-            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-              {[page.number, page.label].filter(Boolean).join(" · ")}
-            </Text>
-          ) : null}
-        </View>
+      <Animated.View
+        style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, backStyle]}
+      >
+        <FloatBackdrop />
         <Tap
-          onPress={() => onOpenCard(mention)}
-          accessibilityRole="button"
-          style={{
-            minHeight: 44,
-            paddingHorizontal: spacing(5),
-            borderRadius: 999,
-            alignItems: "center",
-            justifyContent: "center",
-            borderWidth: 1,
-            borderColor: colors.borderStrong,
-            backgroundColor: colors.surface,
-          }}
+          onPress={close}
+          accessibilityLabel="Close"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        />
+      </Animated.View>
+      <GestureDetector gesture={swipe}>
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: centreY - cardHeight / 2,
+              alignItems: "center",
+              gap: spacing(3),
+            },
+            cardStyle,
+          ]}
         >
-          <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>View card</Text>
-        </Tap>
-      </View>
-    </Animated.View>
+          <View
+            style={{
+              width: cardWidth,
+              height: cardHeight,
+              borderRadius: Math.round(cardWidth * 0.045),
+              backgroundColor: colors.elevated,
+              shadowColor: "#000",
+              shadowOpacity: 0.55,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 14 },
+            }}
+          >
+            <View
+              style={{
+                flex: 1,
+                borderRadius: Math.round(cardWidth * 0.045),
+                overflow: "hidden",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {/* Until the art is known: the card's name on its shape,
+                  never a black box. */}
+              {!shown.imageUrl ? (
+                <Text
+                  style={{
+                    color: colors.textMuted,
+                    fontSize: 15,
+                    fontWeight: "600",
+                    textAlign: "center",
+                    paddingHorizontal: spacing(4),
+                  }}
+                >
+                  {shown.name}
+                </Text>
+              ) : null}
+              {shown.imageUrl ? (
+                <RemoteImage
+                  uri={shown.imageUrl}
+                  contentFit="cover"
+                  style={{ position: "absolute", width: cardWidth, height: cardHeight }}
+                />
+              ) : null}
+            </View>
+          </View>
+          <View style={{ alignItems: "center", gap: 3, paddingHorizontal: spacing(6) }}>
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.textPrimary, fontSize: 20, fontWeight: "700" }}
+            >
+              {shown.name}
+            </Text>
+            {detail || badge ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+                {detail ? (
+                  <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 14 }}>
+                    {detail}
+                  </Text>
+                ) : null}
+                {badge ? (
+                  <Text
+                    style={{
+                      color: colors.textSecondary,
+                      fontSize: 11,
+                      fontWeight: "700",
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: "rgba(255,255,255,0.14)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {badge}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+          <Tap
+            onPress={() => {
+              const opened = held;
+              finishClose();
+              progress.value = 0;
+              onOpenCard(opened);
+            }}
+            accessibilityRole="button"
+            style={{
+              minHeight: 48,
+              paddingHorizontal: spacing(6),
+              borderRadius: radius.control,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: colors.accent,
+            }}
+          >
+            <Text style={{ color: colors.accentContrast, fontSize: 15, fontWeight: "700" }}>
+              View card details
+            </Text>
+          </Tap>
+        </Animated.View>
+      </GestureDetector>
+    </GestureHandlerRootView>
   );
 }
 

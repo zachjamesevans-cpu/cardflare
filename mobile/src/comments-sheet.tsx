@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Reanimated, { FadeInDown, LinearTransition, useReducedMotion } from "react-native-reanimated";
 
 import { ActionSheet, type ActionItem } from "./action-menu";
 import {
@@ -124,7 +125,15 @@ function Sheet({
   onOpenCard?: (cardId: string, printingId: string | null) => void;
 }) {
   /* A mention tapped: its card over the comments, the draft kept. */
-  const [peek, setPeek] = useState<CardMention | null>(null);
+  /* A tapped mention, and where on screen it was tapped. */
+  const [peek, setPeek] = useState<{
+    mention: CardMention;
+    origin: { x: number; y: number } | null;
+  } | null>(null);
+  /* The comments there when the sheet opened: only ones posted after
+     slide in (a new comment, 2026-12-23), not the whole thread. */
+  const firstIds = useRef<Set<string> | null>(null);
+  const reduceMotion = useReducedMotion();
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   /* Pulled down by its top: follows the finger, closes past a third of
@@ -364,19 +373,33 @@ function Sheet({
            opens into that room above it. */
         style={{ flexGrow: typing || keyboardHeight > 0 ? 1 : 0, flexShrink: 1 }}
         contentContainerStyle={{
+          flexGrow: 1,
           paddingHorizontal: gutter,
           paddingBottom: spacing(4),
-          gap: spacing(2),
         }}
         keyboardShouldPersistTaps="handled"
         /* A touch on the thread, or a drag of it, puts the keyboard away
            and the sheet settles back down (2026-12-22, the founder: it
            "doesn't roll back down when u tap out of it"). */
         keyboardDismissMode="on-drag"
-        onTouchStart={() => {
-          if (keyboardHeight > 0) Keyboard.dismiss();
-        }}
       >
+        {/* A tap on the thread puts the keyboard away, but a tap on a card
+            name does not (2026-12-23): the name takes its own press first,
+            so the keyboard, the sheet and the draft stay exactly where they
+            are while its card is looked at. */}
+        <Pressable
+          onPress={() => {
+            if (keyboardHeight > 0) Keyboard.dismiss();
+          }}
+          accessible={false}
+          style={{
+            flexGrow: 1,
+            gap: spacing(2),
+            /* While typing, the comments sit right on the field rather
+               than at the top of the room kept for the card list. */
+            justifyContent: typing || keyboardHeight > 0 ? "flex-end" : "flex-start",
+          }}
+        >
         {thread === null ? (
           loadError ? (
             <View style={{ gap: spacing(2), paddingTop: spacing(6), alignItems: "center" }}>
@@ -397,16 +420,26 @@ function Sheet({
             <Muted>Nothing here yet. Say something.</Muted>
           </View>
         ) : (
-          thread.map((comment) => (
-            <CommentLine
-              key={comment.id}
-              comment={comment}
-              onOpenCard={setPeek}
-              onOpenProfile={() => onOpenProfile(comment.playerId)}
-              onMenu={actions(comment) ? () => setMenu(comment) : null}
-            />
-          ))
+          thread.map((comment) => {
+            if (!firstIds.current) firstIds.current = new Set(thread.map((each) => each.id));
+            const fresh = !firstIds.current.has(comment.id);
+            return (
+              <Reanimated.View
+                key={comment.id}
+                entering={fresh && !reduceMotion ? FadeInDown.springify().damping(22).stiffness(240) : undefined}
+                layout={reduceMotion ? undefined : LinearTransition.duration(220)}
+              >
+                <CommentLine
+                  comment={comment}
+                  onOpenCard={(mention, origin) => setPeek({ mention, origin: origin ?? null })}
+                  onOpenProfile={() => onOpenProfile(comment.playerId)}
+                  onMenu={actions(comment) ? () => setMenu(comment) : null}
+                />
+              </Reanimated.View>
+            );
+          })
         )}
+        </Pressable>
       </ScrollView>
 
       <View
@@ -442,7 +475,10 @@ function Sheet({
               (2026-12-22, the founder: "on instagram when u type the
               comment, that's when the post button pops up ... just an
               upwards arrow"). */}
-          {draft.trim().length > 0 ? <SendArrow onPress={send} /> : null}
+          {/* Always there, muted while there is nothing to send, so the
+              field never changes width as the first letter goes in
+              (2026-12-23). */}
+          <SendArrow onPress={send} disabled={draft.trim().length === 0} />
         </View>
         <ErrorLine message={error} />
       </View>
@@ -450,7 +486,9 @@ function Sheet({
       </Animated.View>
 
       <MentionPreview
-        mention={peek}
+        mention={peek?.mention ?? null}
+        origin={peek?.origin ?? null}
+        keyboardHeight={keyboardHeight}
         onClose={() => setPeek(null)}
         onOpenCard={(mention) => {
           setPeek(null);
@@ -464,7 +502,7 @@ function Sheet({
 }
 
 /** A lime up-arrow that sends; dimmed while it does, never twice. */
-function SendArrow({ onPress }: { onPress: () => Promise<void> }) {
+function SendArrow({ onPress, disabled = false }: { onPress: () => Promise<void>; disabled?: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
     <Animated.View>
@@ -478,8 +516,9 @@ function SendArrow({ onPress }: { onPress: () => Promise<void> }) {
             setBusy(false);
           }
         }}
-        disabled={busy}
+        disabled={busy || disabled}
         accessibilityRole="button"
+        accessibilityState={{ disabled: busy || disabled }}
         accessibilityLabel="Post comment"
         hitSlop={6}
         style={{
@@ -491,11 +530,15 @@ function SendArrow({ onPress }: { onPress: () => Promise<void> }) {
           borderRadius: radius.control,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: colors.accent,
+          backgroundColor: disabled ? "rgba(255,255,255,0.08)" : colors.accent,
           opacity: busy ? 0.5 : 1,
         }}
       >
-        <Ionicons name="arrow-up" size={22} color={colors.accentContrast} />
+        <Ionicons
+          name="arrow-up"
+          size={22}
+          color={disabled ? colors.textMuted : colors.accentContrast}
+        />
       </Tap>
     </Animated.View>
   );
