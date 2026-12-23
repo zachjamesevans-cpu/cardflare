@@ -24,7 +24,7 @@ export function CommentLine({
   onOpenCard,
 }: {
   /** A card mention tapped (card-mentions experiment). */
-  onOpenCard?: (mention: CardMention) => void;
+  onOpenCard?: (mention: CardMention, origin?: { x: number; y: number }) => void;
   comment: PostComment;
   onOpenProfile: () => void;
   /** Null when there is nothing to offer. */
