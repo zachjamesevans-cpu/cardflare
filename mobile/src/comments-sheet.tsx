@@ -32,7 +32,6 @@ import Reanimated, {
   FadeInDown,
   FadeOut,
   LinearTransition,
-  useAnimatedKeyboard,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -75,6 +74,12 @@ import { Button, ErrorLine, Loading, Muted, Tap } from "./ui";
 /* The sheet's roll as the field takes or loses the cursor: the keyboard's
    own pace. */
 const ROLL = { duration: 260, easing: ReEasing.out(ReEasing.cubic) };
+
+/* iOS's keyboard curve, near enough, over the keyboard's own duration. */
+const keyboardPace = (duration?: number) => ({
+  duration: duration && duration > 0 ? duration : 250,
+  easing: ReEasing.bezier(0.17, 0.59, 0.4, 0.77),
+});
 
 /** How much of the screen the sheet takes. */
 export const COMMENTS_SHEET = 0.75;
@@ -185,13 +190,23 @@ function Sheet({
   /* The comment box has the cursor: the sheet keeps room for the card
      list from then on, keyboard or not (a hardware keyboard shows none). */
   const [typing, setTyping] = useState(false);
+  /* The keyboard's room under the sheet, animated with it (below). */
+  const keyboardRoom = useSharedValue(0);
   /* How tall the keyboard stands, so the sheet fits above it. */
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
-    const shown = Keyboard.addListener("keyboardWillShow", (event) =>
-      setKeyboardHeight(event.endCoordinates.height),
-    );
-    const hidden = Keyboard.addListener("keyboardWillHide", () => setKeyboardHeight(0));
+    /* The room under the sheet moves with the keyboard, on iOS's own
+       time and curve for it, both ways: a tracker reading the keyboard
+       frame by frame left the room up as it went down, and the comment box
+       jumped (2026-12-23, the founder: "it like glitches"). */
+    const shown = Keyboard.addListener("keyboardWillShow", (event) => {
+      keyboardRoom.value = withTiming(event.endCoordinates.height, keyboardPace(event.duration));
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hidden = Keyboard.addListener("keyboardWillHide", (event) => {
+      keyboardRoom.value = withTiming(0, keyboardPace(event.duration));
+      setKeyboardHeight(0);
+    });
     return () => {
       shown.remove();
       hidden.remove();
@@ -204,13 +219,12 @@ function Sheet({
    * smoothly"). The sheet grows as the field takes the cursor and rises on
    * the keyboard as it comes up, the comments riding its top.
    */
-  const keyboard = useAnimatedKeyboard();
   const opened = useSharedValue(0);
   const roomAbove = insets.top + spacing(2);
   const fitted = Math.round(screenHeight * 0.3);
   const typingRoom = Math.max(MENTION_ROOM, sheetHeight);
   const sized = useAnimatedStyle(() => {
-    const room = screenHeight - roomAbove - keyboard.height.value;
+    const room = screenHeight - roomAbove - keyboardRoom.value;
     /* Fitted to the thread when reading, a third of the screen at least
        and three quarters at most (2026-12-22); while typing, all the room
        there is, so an "@" moves nothing (2026-12-23). */
@@ -220,12 +234,12 @@ function Sheet({
       maxHeight: Math.min(sheetHeight, room),
     };
   });
-  const underKeyboard = useAnimatedStyle(() => ({ height: keyboard.height.value }));
+  const underKeyboard = useAnimatedStyle(() => ({ height: keyboardRoom.value }));
   /* The home indicator's gap under the field, gone as the keyboard covers it. */
   const footGap = spacing(3);
   const homeIndicator = insets.bottom;
   const composerFoot = useAnimatedStyle(() => ({
-    paddingBottom: footGap + Math.max(0, homeIndicator - keyboard.height.value),
+    paddingBottom: footGap + Math.max(0, homeIndicator - keyboardRoom.value),
   }));
   /* Slides up as it opens. */
   const enter = useRef(new Animated.Value(sheetHeight)).current;
@@ -417,8 +431,11 @@ function Sheet({
           transform: [{ translateY: Animated.add(enter, pull) }],
         }}
       >
-      <Reanimated.View style={sized}>
+      {/* The glass covers the whole sheet, the keyboard's room under it
+          too, so the keyboard's rounded corners show green glass behind
+          them, not black (2026-12-23). */}
       <Frosted />
+      <Reanimated.View style={sized}>
       {/* The grabber and the title: the part that pulls the sheet down. */}
       {/* The grabber and a centred "Comments" (2026-12-23, the Instagram
           sheet the founder asked to follow). */}
@@ -587,10 +604,11 @@ function Sheet({
       </Reanimated.View>
 
       </Reanimated.View>
-      </Animated.View>
       {/* The keyboard's room, growing and shrinking with it frame by
-          frame, so the sheet rides up on it rather than jumping. */}
+          frame, so the sheet rides up on it rather than jumping. Part of
+          the sheet, on its glass. */}
       <Reanimated.View style={underKeyboard} />
+      </Animated.View>
 
       <ActionSheet items={menu ? actions(menu) : null} onClose={() => setMenu(null)} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
