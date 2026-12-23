@@ -116,6 +116,8 @@ import { UnreadCount } from "./src/unread-dot";
 import { refreshUnread } from "./src/unread";
 import { isActiveThreadPush } from "./src/active-thread";
 import { refreshUnreadMessages, useUnreadMessages } from "./src/unread-messages";
+import { CommentsScreen } from "./src/comments-sheet";
+import type { MentionPick } from "./src/card-mention-input";
 import type { CardMention } from "./src/card-mentions";
 
 /**
@@ -354,7 +356,16 @@ export type StackParams = {
       offers "Add to showcase" for the art on show (showcase-pick.ts). */
   /** `chatPick`: opened from a conversation's "+" search, so the card
       offers "Add to your picks" for the art on show (chat-pick.ts). */
-  Card: { cardId: string; showcase?: boolean; chatPick?: boolean; printingId?: string | null };
+  Card: {
+    cardId: string;
+    showcase?: boolean;
+    chatPick?: boolean;
+    printingId?: string | null;
+    /** Where on screen it was tapped (a comment's card name): it grows from there. */
+    origin?: { x: number; y: number };
+  };
+  /** A post's comments, over the screen they were opened from (comments-sheet.tsx). */
+  Comments: { postId: string; cards: MentionPick[] };
   /**
    * A conversation's "+" (2026-12-03): Binders or Search for a card,
    * with one tray (screens/chat-pick.tsx). `target` is the pile filled:
@@ -1561,14 +1572,15 @@ function AppGates() {
              * card." It fades in over everything; the X or a pull down
              * closes it (card.tsx).
              */
-            options={{
+            options={({ route }) => ({
               title: "Card",
               headerShown: false,
               contentStyle: { backgroundColor: "transparent" },
               presentation: "transparentModal",
-              animation: "fade",
+              /* From a comment's card name it grows out of the name itself (card.tsx). */
+              animation: route.params.origin ? "none" : "fade",
               gestureEnabled: false,
-            }}
+            })}
           >
             {({ route }) => (
               <CardScreen
@@ -1576,7 +1588,26 @@ function AppGates() {
                 showcase={route.params.showcase}
                 chatPick={route.params.chatPick}
                 printingId={route.params.printingId}
+                origin={route.params.origin}
               />
+            )}
+          </Stack.Screen>
+          {/* A post's comments (2026-12-23): a screen, not a pop-up over the
+              app, so a card opened from a comment sits on top of them and
+              closes back onto the same conversation. The sheet slides and
+              dims itself (comments-sheet.tsx). */}
+          <Stack.Screen
+            name="Comments"
+            options={{
+              headerShown: false,
+              contentStyle: { backgroundColor: "transparent" },
+              presentation: "transparentModal",
+              animation: "none",
+              gestureEnabled: false,
+            }}
+          >
+            {({ route }) => (
+              <CommentsScreen postId={route.params.postId} cards={route.params.cards} />
             )}
           </Stack.Screen>
           {/* The composer is a sheet over wherever it was opened - over a

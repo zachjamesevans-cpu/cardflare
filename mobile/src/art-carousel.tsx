@@ -53,9 +53,12 @@ export function ArtCarousel({
 }) {
   const rail = useRef<ScrollView>(null);
   const shown = useRef(index);
-  const x = useRef(new Animated.Value(0)).current;
   /* One art and the gap after it: a swipe moves exactly one. */
   const step = artWidth + GAP;
+  /* Opened on an art past the first (a card mention's printing): the
+     rail starts there, full size, on its first frame, rather than on
+     the first art and sliding over (2026-12-23). */
+  const x = useRef(new Animated.Value(index * step)).current;
   /* The first art centred; the next one peeks in at the right. */
   const side = (pageWidth - artWidth) / 2;
 
@@ -82,6 +85,7 @@ export function ArtCarousel({
       <Animated.ScrollView
         ref={rail}
         horizontal
+        contentOffset={{ x: index * step, y: 0 }}
         scrollEnabled={several}
         snapToInterval={step}
         decelerationRate="fast"

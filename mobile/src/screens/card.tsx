@@ -8,19 +8,28 @@ import { ArtCarousel } from "../art-carousel";
 import { openComposer } from "../open-composer";
 import { Tour, useTourTarget } from "../tour";
 import { FloatBackdrop } from "../float-backdrop";
+import { artFor, type MentionArt } from "../mention-art";
 import { SwipeToClose } from "../sheet-swipe";
 import { FLARE_BUTTON, FlareButton } from "../flare-button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCardPrices } from "../price-cache";
 import { CardPricesPanel } from "../card-prices";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
+  Easing,
   Extrapolation,
+  FadeIn,
   interpolate,
+  runOnJS,
+  type SharedValue,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import type { StackParams } from "../../App";
@@ -82,8 +91,11 @@ export function CardScreen({
   showcase = false,
   chatPick = false,
   printingId,
+  origin,
 }: {
   cardId: string;
+  /** Where a comment's card name was tapped: the card grows out of it. */
+  origin?: { x: number; y: number };
   /** Open on the art of this printing: a card mention's exact printing. */
   printingId?: string | null;
   /** Opened from a conversation's "+" search: "Add to your picks" for
@@ -101,19 +113,25 @@ export function CardScreen({
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
+  const pull = useContext(PullContext);
   const [page, setPage] = useState<CardPage | null>(null);
-  /* Which art the carousel shows; back to the first on another card. */
-  const [artAt, setArtAt] = useState(0);
-  useEffect(() => setArtAt(0), [cardId]);
-  /* A mention names one printing: open on its art once the page says
-     which art holds it (the card-mentions experiment). */
-  useEffect(() => {
-    if (!printingId || !page) return;
-    const at = (page.card.arts ?? []).findIndex((art) =>
-      (art.printingIds ?? []).includes(printingId),
-    );
-    if (at > 0) setArtAt(at);
-  }, [printingId, page]);
+  /* Which art the carousel shows once swiped; -1 until then. Until a
+     swipe it is the art holding the printing opened on (a card mention's,
+     matched by its id, never by name), worked out in the same render the
+     page arrives in, so the first frame is already that art: no frame
+     on the first art and a slide across (2026-12-23). */
+  const [swipedTo, setArtAt] = useState(-1);
+  useEffect(() => setArtAt(-1), [cardId]);
+  const openedAt = Math.max(
+    0,
+    printingId
+      ? (page?.card.arts ?? []).findIndex((art) => (art.printingIds ?? []).includes(printingId))
+      : 0,
+  );
+  const artAt = swipedTo >= 0 ? swipedTo : openedAt;
+  /* What is known of the card before its page: the mention's own art
+     (mention-art.ts), drawn at once in the art's place. */
+  const known = artFor({ cardId, printingId: printingId ?? null });
   /* Re-render when your Flares arrive, for "On your Flares". */
   useMyFlares();
   /* The cart (flare-cart.ts), and what the + just added, for its toast. */
@@ -180,9 +198,52 @@ export function CardScreen({
     }, [load]),
   );
 
+  if (!page && known && !missing && !error) {
+    /* The card already in hand: its art where the carousel will put it,
+       its name, and quiet room for the rest, never a spinner. */
+    return (
+      <CardOverlay origin={origin} known={known} ready={false}>
+        <ScrollView
+          style={{ flex: 1, backgroundColor: "transparent" }}
+          scrollEnabled={false}
+          contentContainerStyle={{
+            paddingHorizontal: gutter,
+            paddingTop: insets.top + spacing(12),
+            gap: spacing(4),
+            flexGrow: 1,
+          }}
+        >
+          <View style={{ alignItems: "center", gap: spacing(3) }}>
+            {/* The carousel's own shape: the art, then its label and dots,
+                so nothing under it moves when the page lands. */}
+            <View style={{ alignItems: "center", gap: spacing(2) }}>
+              <View style={{ height: Math.round((Math.min(240, screenWidth - gutter * 2) * 88) / 63) }} />
+              {printingId ? (
+                <View style={{ alignItems: "center", gap: spacing(1.5) }}>
+                  <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "600" }}>
+                    {known.label ?? " "}
+                  </Text>
+                  <View style={{ height: 6 }} />
+                </View>
+              ) : null}
+            </View>
+            <View style={{ alignItems: "center", gap: spacing(1) }}>
+              <Title>{displayCardName(known.name, known.number)}</Title>
+              <Text style={{ color: colors.textMuted, fontSize: 13, minHeight: 20 }}>
+                {known.number}
+              </Text>
+            </View>
+          </View>
+          <Skeleton height={140} />
+          <Skeleton height={96} />
+        </ScrollView>
+      </CardOverlay>
+    );
+  }
+
   if (!page) {
     return (
-      <CardOverlay>
+      <CardOverlay origin={origin}>
       <View
         style={{
           flex: 1,
@@ -245,12 +306,18 @@ export function CardScreen({
         : cardFlared(card.cardId);
 
   return (
-    <CardOverlay>
+    <CardOverlay origin={origin} known={known}>
     <ScrollView
       style={{ flex: 1, backgroundColor: "transparent" }}
       /* Pulled down past the top and let go: closed, like a photo. */
       onScrollEndDrag={(event) => {
         if (event.nativeEvent.contentOffset.y < -90) navigation.goBack();
+      }}
+      /* The pull follows the finger, and the conversation behind shows
+         through more the further it goes (CardOverlay). */
+      scrollEventThrottle={16}
+      onScroll={(event) => {
+        pull.value = Math.min(0, event.nativeEvent.contentOffset.y);
       }}
       contentContainerStyle={{
         paddingHorizontal: gutter,
@@ -611,44 +678,152 @@ export function CardScreen({
   );
 }
 
-/**
- * The card's sheet: iOS draws it (App.tsx presents this route as its own
- * modal sheet, the screen behind receding and dimmed, a swipe down to
- * close); a pull down, a tap on the empty space under the card, or a
- * swipe in from the left edge closes it. No close button.
- */
-function CardOverlay({ children }: { children: ReactNode }) {
-  const navigation = useNavigation();
-  const { width } = useWindowDimensions();
-  const dragX = useSharedValue(0);
-  const backdropFade = useAnimatedStyle(() => ({
-    opacity: interpolate(dragX.value, [0, width * 0.8], [1, 0], Extrapolation.CLAMP),
-  }));
+/* How far the card page is pulled down past its top (negative), for the
+   backdrop to fade with it. */
+const PullContext = createContext<SharedValue<number>>({ value: 0 } as SharedValue<number>);
+
+/** Grey room for a section still on its way: the space it will take. */
+function Skeleton({ height }: { height: number }) {
   return (
-    /* The screen behind, blurred and darkened: the Feed's card zoom
-       (ui.tsx), the same blur and the same dark. No panel, no handle. */
-    <View style={{ flex: 1 }}>
-      {/* The blur and the dark fade as the card is swiped away, so the
-          screen behind comes back with it rather than all at once
-          (2026-12-22, the founder: "the background fades in so it's less
-          disorienting"). */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, backdropFade]}>
-        <FloatBackdrop />
-      </Animated.View>
-      {/* A swipe in from the left edge closes it, as every sheet does
-          (2026-12-22, the founder: "should be able to swipe from left
-          hand side to exit"). No X: a tap on the empty space under it
-          and a pull down close it too. Only the card moves; the blur
-          behind stays. */}
-      <SwipeToClose
-        onClose={() => navigation.goBack()}
-        pullZone={0}
-        dragX={dragX}
-        style={{ flex: 1 }}
-      >
-        {children}
-      </SwipeToClose>
-    </View>
+    <Animated.View
+      entering={FadeIn.duration(180)}
+      style={{ height, borderRadius: radius.card, backgroundColor: "rgba(255,255,255,0.05)" }}
+    />
+  );
+}
+
+/**
+ * The card over the screen behind, blurred and dimmed. A pull down, a tap
+ * on the empty space under the card, or a swipe in from the left edge
+ * closes it. No close button.
+ *
+ * Opened from a comment's card name (`origin`, 2026-12-23, "one tap to
+ * inspect, one swipe to return"): no fade of the route's own. The card
+ * grows out of the name on one spring while the conversation dims and
+ * blurs behind it, and closing shrinks it back into the name. The art
+ * known before the page (`known`) is drawn in the carousel's place from
+ * the first frame and hands over to it once the page is there.
+ */
+function CardOverlay({
+  children,
+  origin,
+  known,
+  ready = true,
+}: {
+  children: ReactNode;
+  origin?: { x: number; y: number };
+  known?: MentionArt | null;
+  /** The page itself is drawn (its carousel under the known art). */
+  ready?: boolean;
+}) {
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const dragX = useSharedValue(0);
+  const pull = useSharedValue(0);
+  /* 0 at the name, 1 open. Without an origin the route fades as before. */
+  const shown = useSharedValue(origin ? 0 : 1);
+  const artWidth = Math.min(240, width - gutter * 2);
+  const artHeight = Math.round((artWidth * 88) / 63);
+  const artTop = insets.top + spacing(12);
+
+  useEffect(() => {
+    if (!origin) return;
+    shown.value = reduceMotion
+      ? withTiming(1, { duration: 150 })
+      : withSpring(1, { damping: 28, stiffness: 320, mass: 0.9 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Every way out (a pull, the left edge, a tap, a button) shrinks the
+     card back into its name first, then leaves. */
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (!origin) return;
+    return navigation.addListener("beforeRemove", (event) => {
+      if (leaving.current) return;
+      event.preventDefault();
+      leaving.current = true;
+      const go = () => navigation.dispatch(event.data.action);
+      shown.value = withTiming(
+        0,
+        { duration: reduceMotion ? 150 : 240, easing: Easing.out(Easing.cubic) },
+        (done) => {
+          if (done) runOnJS(go)();
+        },
+      );
+    });
+  }, [navigation, origin, reduceMotion, shown]);
+
+  const backdropFade = useAnimatedStyle(() => ({
+    opacity:
+      shown.value *
+      interpolate(dragX.value, [0, width * 0.8], [1, 0], Extrapolation.CLAMP) *
+      interpolate(pull.value, [-260, 0], [0.35, 1], Extrapolation.CLAMP),
+  }));
+  /* From the name: the card's middle starts on the tap, small. */
+  const grow = useAnimatedStyle(() => {
+    if (!origin) return {};
+    const fromX = origin.x - width / 2;
+    const fromY = origin.y - (artTop + artHeight / 2);
+    const p = shown.value;
+    return {
+      opacity: interpolate(p, [0, 0.25], [0, 1], Extrapolation.CLAMP),
+      transform: reduceMotion
+        ? []
+        : [
+            { translateX: fromX * (1 - p) },
+            { translateY: fromY * (1 - p) },
+            { scale: interpolate(p, [0, 1], [0.12, 1]) },
+          ],
+    };
+  });
+  /* The known art hands over to the carousel's once the page is drawn:
+     the same picture in the same place, so only a decode is hidden. */
+  const handOver = useSharedValue(1);
+  useEffect(() => {
+    if (ready) handOver.value = withDelay(120, withTiming(0, { duration: 180 }));
+  }, [ready, handOver]);
+  const knownStyle = useAnimatedStyle(() => ({ opacity: handOver.value }));
+
+  return (
+    <PullContext.Provider value={pull}>
+      <View style={{ flex: 1 }}>
+        {/* The blur and the dark follow the card in and out, and thin as
+            it is pulled or swiped away, so the screen behind comes back
+            with it rather than all at once. */}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, backdropFade]}>
+          <FloatBackdrop />
+        </Animated.View>
+        <Animated.View style={[{ flex: 1 }, grow]}>
+          <SwipeToClose
+            onClose={() => navigation.goBack()}
+            pullZone={0}
+            dragX={dragX}
+            style={{ flex: 1 }}
+          >
+            {children}
+          </SwipeToClose>
+          {known?.imageUrl ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                { position: "absolute", top: artTop, left: (width - artWidth) / 2 },
+                knownStyle,
+              ]}
+            >
+              <CardImage
+                imageUrl={known.imageUrl}
+                width={artWidth}
+                name={known.name}
+                cardNumber={known.number}
+              />
+            </Animated.View>
+          ) : null}
+        </Animated.View>
+      </View>
+    </PullContext.Provider>
   );
 }
 

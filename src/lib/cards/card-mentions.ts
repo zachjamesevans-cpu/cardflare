@@ -91,8 +91,9 @@ export function activeQuery(
       const before = at === 0 ? "" : text[at - 1];
       if (before && !/[\s([{"'“‘]/.test(before)) return null;
       const query = text.slice(at + 1, cursor);
-      /* "@ " with nothing typed and a space: not a query any more. */
-      if (/^\s/.test(query)) return null;
+      /* One space after the "@" is a slip of the thumb ("@ Perona",
+         2026-12-23): still the query. Two is not one any more. */
+      if (/^\s\s/.test(query)) return null;
       return { start: at, query };
     }
   }

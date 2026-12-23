@@ -18,7 +18,7 @@ describe("a card opens over the page", () => {
   it("in the app: the Card route floats on a blur, closed by a pull down or a left-edge swipe", () => {
     const app = read("mobile/App.tsx");
     expect(app).toMatch(
-      /name="Card"[\s\S]*?options=\{\{\s*title: "Card",\s*headerShown: false,[\s\S]*?presentation: "transparentModal",\s*animation: "fade",/,
+      /name="Card"[\s\S]*?options=\{\(\{ route \}\) => \(\{\s*title: "Card",\s*headerShown: false,[\s\S]*?presentation: "transparentModal",[\s\S]*?animation: route\.params\.origin \? "none" : "fade",/,
     );
     const screen = read("mobile/src/screens/card.tsx");
     expect(screen).not.toContain("<FloatClose");
@@ -27,13 +27,14 @@ describe("a card opens over the page", () => {
     );
     /* The blur fades as the card is swiped away (2026-12-22). */
     expect(screen).toContain(
-      "opacity: interpolate(dragX.value, [0, width * 0.8], [1, 0], Extrapolation.CLAMP),",
+      "interpolate(dragX.value, [0, width * 0.8], [1, 0], Extrapolation.CLAMP) *",
     );
     expect(screen).toContain("<FloatBackdrop />");
     expect(screen).toContain(
       "if (event.nativeEvent.contentOffset.y < -90) navigation.goBack();",
     );
-    expect(screen.match(/<CardOverlay>/g)?.length).toBe(2);
+    /* Every state of the page in it: the card in hand, waiting, and drawn. */
+    expect(screen.match(/<CardOverlay origin=\{origin\}/g)?.length).toBe(3);
   });
 
   it("on the website: /cards/[cardId] is intercepted into a modal slot, and still a page", () => {
@@ -97,7 +98,8 @@ describe("sheets stand on frosted glass", () => {
     const app = read("mobile/App.tsx");
     expect(
       app.match(/contentStyle: \{ backgroundColor: "transparent" \}/g),
-    ).toHaveLength(3);
+      /* And the comments since 2026-12-23, so a card opens over them. */
+    ).toHaveLength(4);
   });
 });
 
