@@ -159,3 +159,19 @@ export function AppleSignInButton({
     </View>
   );
 }
+
+/**
+ * A fresh Apple authorization code, for deleting an account made with
+ * Apple: the server trades it for Apple's token and revokes that (App
+ * Store 5.1.1(v), src/lib/auth/apple-revoke.ts). Apple's own sheet asks
+ * the person to confirm. Null when they cancel or Apple is unavailable.
+ */
+export async function appleAuthorizationCode(): Promise<string | null> {
+  if (!AppleAuthentication) return null;
+  try {
+    const credential = await AppleAuthentication.signInAsync({ requestedScopes: [] });
+    return credential.authorizationCode ?? null;
+  } catch {
+    return null;
+  }
+}

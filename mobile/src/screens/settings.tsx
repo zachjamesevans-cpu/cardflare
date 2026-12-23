@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { demoAllowed } from "../demo/demo-mode";
+import { appleAuthorizationCode } from "../apple-sign-in";
 import { toTab } from "../to-tab";
 import { PRO_ENABLED } from "../pro-enabled";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -950,7 +951,20 @@ function DeleteAccount({ handle }: { handle: string | null }) {
         onPress={async () => {
           setSaid(null);
           try {
-            await deleteAccount(typed);
+            try {
+              await deleteAccount(typed);
+            } catch (first) {
+              /* Made with Apple: Apple's sheet confirms, then the
+                 deletion goes again with its code so the Apple link is
+                 revoked too (App Store 5.1.1(v)). */
+              if (!(first instanceof ApiError && first.code === "apple-reauth")) throw first;
+              const code = await appleAuthorizationCode();
+              if (!code) {
+                setSaid("Confirm with Apple to delete this account.");
+                return;
+              }
+              await deleteAccount(typed, code);
+            }
             await signOut();
           } catch (caught) {
             setSaid(

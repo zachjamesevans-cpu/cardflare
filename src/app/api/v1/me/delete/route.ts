@@ -2,6 +2,11 @@ import { z } from "zod";
 
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
+import {
+  appleRevokeConfigured,
+  isAppleAccount,
+  revokeAppleWithCode,
+} from "@/lib/auth/apple-revoke";
 import { deleteAccount } from "@/lib/players/delete-account";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +23,12 @@ export const dynamic = "force-dynamic";
  * The handle has to be typed back, so a mis-tap on a settings screen
  * cannot delete a collection. The app asks for it; the server insists.
  */
-const schema = z.object({ confirmHandle: z.string().min(1).max(64) });
+const schema = z.object({
+  confirmHandle: z.string().min(1).max(64),
+  /* An account made with Apple: a fresh Apple authorization code, so
+     its Apple token is revoked with it (apple-revoke.ts). */
+  appleCode: z.string().min(10).max(2000).optional(),
+});
 
 export async function POST(request: Request): Promise<Response> {
   const player = await apiPlayer(request);
@@ -26,6 +36,26 @@ export async function POST(request: Request): Promise<Response> {
 
   const parsed = schema.safeParse(await readJsonPayload(request));
   if (!parsed.success) return badRequest("confirmHandle is required");
+
+  /*
+   * SIGN IN WITH APPLE (5.1.1(v)): an account made with Apple has its
+   * Apple token revoked first. Without a code the app is asked for one
+   * (it shows Apple's sheet and sends the deletion again); a revocation
+   * Apple refuses is logged and the deletion still goes ahead, because
+   * the person asked to leave.
+   */
+  if (appleRevokeConfigured() && (await isAppleAccount(player.userId))) {
+    if (!parsed.data.appleCode) {
+      return Response.json(
+        {
+          error: "apple-reauth",
+          message: "Confirm with Apple to delete this account.",
+        },
+        { status: 428 },
+      );
+    }
+    await revokeAppleWithCode(parsed.data.appleCode);
+  }
 
   const outcome = await deleteAccount(player.playerId, parsed.data.confirmHandle);
 
