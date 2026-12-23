@@ -1,6 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import { MentionInput, MentionPreview, type MentionPick } from "./card-mention-input";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+
+import type { StackParams } from "../App";
+import { MentionInput, type MentionPick } from "./card-mention-input";
 import { liveMentions, type CardMention } from "./card-mentions";
 import {
   Alert,
@@ -8,12 +12,12 @@ import {
   Easing,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   PanResponder,
   Platform,
   Pressable,
   ScrollView,
   Text,
+  type TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -62,52 +66,50 @@ const MENTION_ROOM = 4 * 58 + 8 + 16 + 84 + 32 + 58;
 export function CommentsSheet({
   postId,
   onClose,
-  onOpenProfile,
   cards = [],
-  onOpenCard,
 }: {
   /** The post's cards: first when "@" is typed with nothing after it. */
   cards?: MentionPick[];
-  /** A mention's View card: the sheet closes, then the card page opens. */
+  /** Kept for the callers: a mention now opens its card over the comments. */
   onOpenCard?: (cardId: string, printingId: string | null) => void;
   /** Null: closed. */
   postId: string | null;
   onClose: () => void;
-  /** A face tapped: the sheet closes first. */
-  onOpenProfile: (playerId: string) => void;
+  /** Kept for the callers: the comments screen opens profiles itself. */
+  onOpenProfile?: (playerId: string) => void;
 }) {
+  /*
+   * The comments are a screen of their own now (2026-12-23, the founder:
+   * opening a card from a comment "dismisses the comments sheet, briefly
+   * exposes the original feed ... When the user dismisses card details,
+   * they are returned to the feed"). As a pop-up they sat above the whole
+   * app, so nothing could open over them. As the "Comments" screen the
+   * card opens on top of them and closes back onto them, the conversation
+   * untouched underneath. The callers still just name a post.
+   */
+  const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  useEffect(() => {
+    if (!postId) return;
+    navigation.navigate("Comments", { postId, cards });
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postId]);
+  return null;
+}
+
+/** The "Comments" screen (App.tsx): the sheet, with the app's navigation behind it. */
+export function CommentsScreen({ postId, cards }: { postId: string; cards: MentionPick[] }) {
+  const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   return (
-    <Modal
-      visible={postId !== null}
-      transparent
-      /* No fade of its own: the dim and the panel both follow the
-         panel's slide (below), in and out, so nothing snaps at the end
-         (2026-12-22). The keyboard avoider still measures a screen that
-         is standing still. */
-      animationType="none"
-      onRequestClose={onClose}
-    >
-      {postId ? (
-        <Sheet
-          key={postId}
-          postId={postId}
-          onClose={onClose}
-          onOpenProfile={(playerId) => {
-            onClose();
-            onOpenProfile(playerId);
-          }}
-          postCards={cards}
-          onOpenCard={
-            onOpenCard
-              ? (cardId, printingId) => {
-                  onClose();
-                  onOpenCard(cardId, printingId);
-                }
-              : undefined
-          }
-        />
-      ) : null}
-    </Modal>
+    <Sheet
+      postId={postId}
+      postCards={cards}
+      onClose={() => navigation.goBack()}
+      onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
+      onOpenCard={(cardId, printingId, origin) =>
+        navigation.navigate("Card", { cardId, printingId, origin: origin ?? undefined })
+      }
+    />
   );
 }
 
@@ -122,14 +124,35 @@ function Sheet({
   onClose: () => void;
   onOpenProfile: (playerId: string) => void;
   postCards: MentionPick[];
-  onOpenCard?: (cardId: string, printingId: string | null) => void;
+  onOpenCard?: (
+    cardId: string,
+    printingId: string | null,
+    origin?: { x: number; y: number },
+  ) => void;
 }) {
-  /* A mention tapped: its card over the comments, the draft kept. */
-  /* A tapped mention, and where on screen it was tapped. */
-  const [peek, setPeek] = useState<{
-    mention: CardMention;
-    origin: { x: number; y: number } | null;
-  } | null>(null);
+  /*
+   * A mention tapped: its card page opens straight over the comments, one
+   * tap, no preview in between (2026-12-23, "one tap to inspect, one swipe
+   * to return"). The keyboard goes down with it, and comes back up when the
+   * card is closed if it was up when the name was tapped.
+   */
+  const inputRef = useRef<TextInput | null>(null);
+  const reopenKeyboard = useRef(false);
+  const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  useEffect(
+    () =>
+      navigation.addListener("focus", () => {
+        if (!reopenKeyboard.current) return;
+        reopenKeyboard.current = false;
+        inputRef.current?.focus();
+      }),
+    [navigation],
+  );
+  const openCard = (mention: CardMention, origin?: { x: number; y: number }) => {
+    reopenKeyboard.current = keyboardHeight > 0;
+    Keyboard.dismiss();
+    onOpenCard?.(mention.cardId, mention.printingId, origin);
+  };
   /* The comments there when the sheet opened: only ones posted after
      slide in (a new comment, 2026-12-23), not the whole thread. */
   const firstIds = useRef<Set<string> | null>(null);
@@ -431,7 +454,7 @@ function Sheet({
               >
                 <CommentLine
                   comment={comment}
-                  onOpenCard={(mention, origin) => setPeek({ mention, origin: origin ?? null })}
+                  onOpenCard={openCard}
                   onOpenProfile={() => onOpenProfile(comment.playerId)}
                   onMenu={actions(comment) ? () => setMenu(comment) : null}
                 />
@@ -461,6 +484,8 @@ function Sheet({
               mentions={draftMentions}
               onMentions={setDraftMentions}
               context={postCards}
+              inputRef={inputRef}
+              menuReach={CONTROL_HEIGHT + spacing(2)}
               onFocus={() => setTyping(true)}
               onBlur={() => setTyping(false)}
               multiline
@@ -485,16 +510,6 @@ function Sheet({
 
       </Animated.View>
 
-      <MentionPreview
-        mention={peek?.mention ?? null}
-        origin={peek?.origin ?? null}
-        keyboardHeight={keyboardHeight}
-        onClose={() => setPeek(null)}
-        onOpenCard={(mention) => {
-          setPeek(null);
-          onOpenCard?.(mention.cardId, mention.printingId);
-        }}
-      />
       <ActionSheet items={menu ? actions(menu) : null} onClose={() => setMenu(null)} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
     </KeyboardAvoidingView>

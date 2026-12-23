@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   Text,
+  type TextInput,
   useWindowDimensions,
   type TextInputProps,
   type StyleProp,
@@ -276,7 +277,15 @@ const ROW_HEIGHT = 64;
  * grows and shrinks smoothly as rows come and go, and never moves the
  * field or the keyboard: it floats over the comments.
  */
-function MentionMenu({ picks, onPick }: { picks: MentionPick[]; onPick: (pick: MentionPick) => void }) {
+function MentionMenu({
+  picks,
+  onPick,
+  reach = 0,
+}: {
+  picks: MentionPick[];
+  onPick: (pick: MentionPick) => void;
+  reach?: number;
+}) {
   const reduce = useReducedMotion();
   if (picks.length === 0) return null;
   return (
@@ -287,14 +296,17 @@ function MentionMenu({ picks, onPick }: { picks: MentionPick[]; onPick: (pick: M
       style={{
         position: "absolute",
         left: 0,
-        right: 0,
+        /* Across the whole composer, the send button's column too, so no
+           comment or its ⋯ shows beside it (2026-12-23). */
+        right: -reach,
         bottom: "100%",
         marginBottom: spacing(2),
         maxHeight: 4 * ROW_HEIGHT + 8,
         borderRadius: radius.card,
         borderWidth: 1,
         borderColor: "rgba(255,255,255,0.10)",
-        backgroundColor: "rgba(16,20,16,0.96)",
+        /* Solid: nothing behind it reads through. */
+        backgroundColor: colors.surface,
         shadowColor: "#000",
         shadowOpacity: 0.45,
         shadowRadius: 14,
@@ -378,8 +390,14 @@ export function MentionInput({
   onMentions,
   context = [],
   onMenu,
+  inputRef,
+  menuReach = 0,
   ...rest
 }: Omit<TextInputProps, "value" | "onChangeText"> & {
+  /** How far past the field's right edge the @ list may stretch. */
+  menuReach?: number;
+  /** The field itself, so a screen can give it the cursor back. */
+  inputRef?: React.Ref<TextInput>;
   /** Told when the card list opens and closes: a sheet can make room. */
   onMenu?: (open: boolean) => void;
   value: string;
@@ -459,9 +477,10 @@ export function MentionInput({
 
   return (
     <View style={{ position: "relative" }}>
-      <MentionMenu picks={picks} onPick={pick} />
+      <MentionMenu picks={picks} onPick={pick} reach={menuReach} />
       <Input
         key={epoch}
+        {...({ ref: inputRef } as object)}
         autoFocus={epoch > 0}
         {...rest}
         onChangeText={change}

@@ -26,24 +26,25 @@ describe("the mention polish", () => {
     expect(input).toContain("setKnown(artFor(mention));");
   });
 
-  it("never drops the keyboard when a card name is tapped", () => {
-    expect(sheet).not.toMatch(
-      /onTouchStart=\{\(\) => \{\s*if \(keyboardHeight > 0\) Keyboard\.dismiss\(\);\s*\}\}\s*>\s*\{thread/,
-    );
-    expect(sheet).toContain("keyboardHeight={keyboardHeight}");
-  });
-
-  it("rises from the tapped name on a spring and goes back to it", () => {
+  it("opens the card page straight over the comments, no preview in between", () => {
+    const app = read("mobile/App.tsx");
+    const card = read("mobile/src/screens/card.tsx");
+    expect(sheet).not.toContain("<MentionPreview");
+    expect(sheet).toContain('navigation.navigate("Comments", { postId, cards });');
+    expect(app).toContain('name="Comments"');
+    expect(app).toContain('animation: route.params.origin ? "none" : "fade",');
     expect(input).toContain(
       "onOpenCard(mention, { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });",
     );
-    expect(input).toContain(
-      "withSpring(1, { damping: 26, stiffness: 300, mass: 0.9 })",
+    /* The keyboard back up on return only if it was up. */
+    expect(sheet).toContain("reopenKeyboard.current = keyboardHeight > 0;");
+    /* The mentioned printing on the first frame, matched by id. */
+    expect(card).toContain("(art.printingIds ?? []).includes(printingId)");
+    expect(read("mobile/src/art-carousel.tsx")).toContain(
+      "contentOffset={{ x: index * step, y: 0 }}",
     );
-    expect(input).toContain(
-      "withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }",
-    );
-    expect(input).toContain("View card details");
+    /* No spinner when the art is known. */
+    expect(card).toContain("if (!page && known && !missing && !error) {");
   });
 
   it("keeps the send arrow in place, muted while empty", () => {
