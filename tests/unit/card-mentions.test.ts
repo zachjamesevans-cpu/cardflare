@@ -38,7 +38,9 @@ describe("opening a query", () => {
   it("never reads an email address, a line break or a space straight after @ as one", () => {
     expect(activeQuery("mail me at zach@example.com", 27)).toBeNull();
     expect(activeQuery("@zoro\nnext", 10)).toBeNull();
-    expect(activeQuery("@ zoro", 6)).toBeNull();
+    /* One space after the "@" is a slip, still the query (2026-12-23). */
+    expect(activeQuery("@ zoro", 6)).toEqual({ start: 0, query: " zoro" });
+    expect(activeQuery("@  zoro", 7)).toBeNull();
     expect(activeQuery("no at here", 10)).toBeNull();
   });
 });

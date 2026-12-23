@@ -4,7 +4,12 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import type { StackParams } from "../App";
-import { MentionInput, type MentionPick } from "./card-mention-input";
+import {
+  MentionInput,
+  MentionList,
+  type MentionPick,
+  type MentionSuggestions,
+} from "./card-mention-input";
 import { liveMentions, type CardMention } from "./card-mentions";
 import {
   Alert,
@@ -22,7 +27,13 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Reanimated, { FadeInDown, LinearTransition, useReducedMotion } from "react-native-reanimated";
+import Reanimated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 
 import { ActionSheet, type ActionItem } from "./action-menu";
 import {
@@ -223,6 +234,17 @@ function Sheet({
   const [thread, setThread] = useState<ThreadComment[] | null>(() => peekComments(postId));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  /*
+   * An "@" being typed: the card list takes the comments' place in the
+   * same room, the way Instagram does it (2026-12-23). The comments stay
+   * mounted underneath, so they come back where they were scrolled to.
+   * A query with a space that finds nothing is just words again ("meet
+   * @ 5"), and the comments come back.
+   */
+  const [suggestions, setSuggestions] = useState<MentionSuggestions | null>(null);
+  const mentionMode =
+    suggestions !== null &&
+    (suggestions.picks.length > 0 || suggestions.searching || !/\s/.test(suggestions.query.trim()));
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<ThreadComment | null>(null);
   const [report, setReport] = useState<ReportTarget | null>(null);
@@ -362,8 +384,14 @@ function Sheet({
              "@yamato" moves nothing: the list floats over the comments
              (2026-12-22, the founder: "i typed in yamato here and
              everything moved up"). Never past the room there is. */
+          /* While typing, every bit of room there is, set once as the
+             keyboard comes up: the card list then has the whole space
+             between the title and the field, and an "@" moves nothing
+             (2026-12-23). */
           minHeight: Math.min(
-            typing || keyboardHeight > 0 ? MENTION_ROOM : Math.round(screenHeight * 0.3),
+            typing || keyboardHeight > 0
+              ? Math.max(MENTION_ROOM, sheetHeight)
+              : Math.round(screenHeight * 0.3),
             screenHeight - insets.top - spacing(2) - keyboardHeight,
           ),
           maxHeight: Math.min(sheetHeight, screenHeight - insets.top - spacing(2) - keyboardHeight),
@@ -375,8 +403,8 @@ function Sheet({
       >
       <Frosted />
       {/* The grabber and the title: the part that pulls the sheet down. */}
-      {/* No "Comments" title (2026-12-22, the founder: "ppl know what it
-          is"): the grabber alone, named for VoiceOver. */}
+      {/* The grabber and a centred "Comments" (2026-12-23, the Instagram
+          sheet the founder asked to follow). */}
       <View
         {...grab.panHandlers}
         onTouchStart={() => {
@@ -385,16 +413,23 @@ function Sheet({
         accessible
         accessibilityRole="header"
         accessibilityLabel="Comments"
-        style={{ alignItems: "center", paddingTop: spacing(2), paddingBottom: spacing(3) }}
+        style={{ alignItems: "center", paddingTop: spacing(2), paddingBottom: spacing(3), gap: spacing(3) }}
       >
         <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.textMuted, opacity: 0.6 }} />
+        <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>Comments</Text>
       </View>
+
+      {/* The room between the title and the field: the comments, or the
+          card list over them while an "@" is typed. */}
+      <View style={{ flexGrow: typing || keyboardHeight > 0 ? 1 : 0, flexShrink: 1 }}>
 
       <ScrollView
         /* While typing, the comments take the extra room the sheet keeps
            for the card list, so the field stays at the foot and the list
            opens into that room above it. */
         style={{ flexGrow: typing || keyboardHeight > 0 ? 1 : 0, flexShrink: 1 }}
+        /* Hidden under the card list, never unmounted: back where it was. */
+        accessibilityElementsHidden={mentionMode}
         contentContainerStyle={{
           flexGrow: 1,
           paddingHorizontal: gutter,
@@ -464,6 +499,16 @@ function Sheet({
         )}
         </Pressable>
       </ScrollView>
+      {mentionMode && suggestions ? (
+        <Reanimated.View
+          entering={reduceMotion ? undefined : FadeIn.duration(100)}
+          exiting={reduceMotion ? undefined : FadeOut.duration(80)}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.surface }}
+        >
+          <MentionList suggestions={suggestions} />
+        </Reanimated.View>
+      ) : null}
+      </View>
 
       <View
         style={{
@@ -485,7 +530,7 @@ function Sheet({
               onMentions={setDraftMentions}
               context={postCards}
               inputRef={inputRef}
-              menuReach={CONTROL_HEIGHT + spacing(2)}
+              onSuggestions={setSuggestions}
               onFocus={() => setTyping(true)}
               onBlur={() => setTyping(false)}
               multiline

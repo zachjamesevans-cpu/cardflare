@@ -1,8 +1,10 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Pressable,
   ScrollView,
   Text,
   type TextInput,
@@ -51,7 +53,7 @@ import {
 } from "./mention-art";
 import { FloatBackdrop } from "./float-backdrop";
 import { RemoteImage } from "./remote-image";
-import { colors, radius, spacing } from "./theme";
+import { colors, CONTROL_HEIGHT, gutter, radius, spacing } from "./theme";
 import { Input, Tap } from "./ui";
 
 /**
@@ -164,7 +166,7 @@ function picksOf(hits: CardHit[], query: string, tag: string | null): MentionPic
   });
   return rows
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
-    .slice(0, 12)
+    .slice(0, ROWS_MAX)
     .map(({ rank: _rank, order: _order, ...pick }) => {
       void _rank;
       void _order;
@@ -175,6 +177,8 @@ function picksOf(hits: CardHit[], query: string, tag: string | null): MentionPic
 /* Searches already answered, by their words: typed again, or typed back
    over after a backspace, they show at once (2026-12-23). */
 const searched = new Map<string, CardHit[]>();
+/* As many rows as a scrolling list wants; the floating menu shows four. */
+const ROWS_MAX = 30;
 const SEARCH_PAUSE_MS = 120;
 
 /** Every row shown is a picture the preview may want: kept and warmed. */
@@ -191,9 +195,12 @@ function keepArt(picks: MentionPick[]) {
 
 function useSuggestions(query: string | null, context: MentionPick[]) {
   const [picks, setPicks] = useState<MentionPick[]>([]);
+  /* The server is being asked and nothing answered these words yet. */
+  const [searching, setSearching] = useState(false);
   const generation = useRef(0);
   useEffect(() => {
     const mine = ++generation.current;
+    setSearching(false);
     if (query === null) {
       setPicks([]);
       return;
@@ -211,7 +218,7 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
             seen.add(key);
             return !search || pick.name.toLowerCase().includes(search.toLowerCase());
           })
-          .slice(0, 8),
+          .slice(0, 20),
       );
       return;
     }
@@ -233,9 +240,10 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
               seen.add(key);
               return true;
             })
-            .slice(0, 12);
+            .slice(0, ROWS_MAX);
           keepArt(rows);
           setPicks(rows);
+          setSearching(false);
     };
     /* Asked before: drawn now, no wait and no flash of an empty list. */
     const known = searched.get(search.toLowerCase());
@@ -245,6 +253,7 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
     }
     /* While the server is asked, the last rows stay up rather than the
        list emptying and filling again. */
+    setSearching(true);
     const timer = setTimeout(() => {
       void searchCards(search)
         .then(({ cards }) => {
@@ -252,13 +261,15 @@ function useSuggestions(query: string | null, context: MentionPick[]) {
           show(cards);
         })
         .catch(() => {
-          if (mine === generation.current) setPicks([]);
+          if (mine !== generation.current) return;
+          setPicks([]);
+          setSearching(false);
         });
     }, SEARCH_PAUSE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
-  return picks;
+  return { picks, searching };
 }
 
 function rowLine(pick: MentionPick): string {
@@ -377,6 +388,80 @@ function MentionMenu({
   );
 }
 
+/** An "@" being typed: its rows, whether more are on the way, and the pick. */
+export interface MentionSuggestions {
+  query: string;
+  picks: MentionPick[];
+  searching: boolean;
+  choose: (pick: MentionPick) => void;
+}
+
+/**
+ * The suggestions as a plain list filling the room they are given: the
+ * comments sheet draws it in the comments' place while an "@" is typed,
+ * the way Instagram does (2026-12-23). A row is the card's picture, its
+ * name, its number and rarity, and its variant at the right: no box, no
+ * border, no divider. Taps keep the keyboard.
+ */
+export function MentionList({ suggestions }: { suggestions: MentionSuggestions }) {
+  const { picks, searching, choose } = suggestions;
+  return (
+    <ScrollView
+      keyboardShouldPersistTaps="always"
+      keyboardDismissMode="none"
+      contentContainerStyle={{ paddingBottom: spacing(2) }}
+    >
+      {searching && picks.length === 0 ? (
+        <View style={{ height: 44, alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator size="small" color={colors.textMuted} />
+        </View>
+      ) : null}
+      {!searching && picks.length === 0 && suggestions.query.trim().length >= 2 ? (
+        <Text style={{ color: colors.textMuted, fontSize: 14, paddingHorizontal: gutter, paddingVertical: spacing(3) }}>
+          No cards found
+        </Text>
+      ) : null}
+      {picks.map((pick) => {
+        const badge = rowBadge(pick);
+        const line = rowLine(pick);
+        return (
+          <Pressable
+            key={`${pick.cardId}:${pick.printingId}`}
+            onPress={() => choose(pick)}
+            accessibilityRole="button"
+            accessibilityLabel={`${pick.name}${badge ? `, ${badge}` : ""}, ${line}`}
+            style={({ pressed }) => ({
+              minHeight: ROW_HEIGHT,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing(3),
+              paddingHorizontal: gutter,
+              backgroundColor: pressed ? "rgba(255,255,255,0.06)" : "transparent",
+            })}
+          >
+            <View style={{ width: 40, height: 56, borderRadius: 4, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.06)" }}>
+              {pick.imageUrl ? (
+                <RemoteImage uri={pick.imageUrl} contentFit="cover" style={{ width: 40, height: 56 }} />
+              ) : null}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
+                {pick.name}
+              </Text>
+              <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 13 }}>
+                {line}
+              </Text>
+            </View>
+            {badge ? (
+              <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "700" }}>{badge}</Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 /**
  * A text field that takes card mentions. With the experiment off it is
  * the ordinary Input, untouched. On, the mentions in it draw in lime
@@ -392,8 +477,15 @@ export function MentionInput({
   onMenu,
   inputRef,
   menuReach = 0,
+  onSuggestions,
   ...rest
 }: Omit<TextInputProps, "value" | "onChangeText"> & {
+  /**
+   * The suggestions handed to the screen to draw in its own list (the
+   * comments sheet, where they take the comments' place, 2026-12-23)
+   * instead of the floating menu. Null when no "@" is being typed.
+   */
+  onSuggestions?: (state: MentionSuggestions | null) => void;
   /** How far past the field's right edge the @ list may stretch. */
   menuReach?: number;
   /** The field itself, so a screen can give it the cursor back. */
@@ -416,27 +508,22 @@ export function MentionInput({
   const raw = on ? activeQuery(value, cursor) : null;
   const query = raw && !mentionStarts(value, mentions).has(raw.start) ? raw : null;
   const open = query && query.start !== dismissedAt ? query : null;
-  const picks = useSuggestions(open ? open.query : null, context);
+  const { picks, searching } = useSuggestions(open ? open.query : null, context);
   const menuShown = on && picks.length > 0;
   useEffect(() => {
     onMenu?.(menuShown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuShown]);
-  /*
-   * A field drawn from styled children does not shrink back on iOS when
-   * it is emptied: after a send the box kept its tall height and pushed
-   * the bar up (2026-12-22). Emptied, it starts again as a fresh field,
-   * focused so the keyboard stays.
-   */
-  const [epoch, setEpoch] = useState(0);
-  const wasFilled = useRef(value.length > 0);
+  /* The pick, always the latest, behind one function that never changes,
+     for a screen drawing the list itself. */
+  const pickRef = useRef<(choice: MentionPick) => void>(() => {});
+  const choose = useCallback((choice: MentionPick) => pickRef.current(choice), []);
+  const openKey = open ? `${open.start}:${open.query}` : null;
   useEffect(() => {
-    if (value.length === 0 && wasFilled.current) {
-      setEpoch((n) => n + 1);
-      setCursor(0);
-    }
-    wasFilled.current = value.length > 0;
-  }, [value]);
+    if (!onSuggestions) return;
+    onSuggestions(on && open ? { query: open.query, picks, searching, choose } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, openKey, picks, searching]);
 
   if (!on) {
     return <Input value={value} onChangeText={onChangeText} {...rest} />;
@@ -474,15 +561,21 @@ export function MentionInput({
        its focus and the keyboard stays up. */
     setForced({ start: placed.cursor, end: placed.cursor });
   };
+  pickRef.current = pick;
 
   return (
     <View style={{ position: "relative" }}>
-      <MentionMenu picks={picks} onPick={pick} reach={menuReach} />
+      {onSuggestions ? null : <MentionMenu picks={picks} onPick={pick} reach={menuReach} />}
+      {/* One field for its whole life: it used to be rebuilt each time it
+          was emptied, and on a send that put the keyboard down and back
+          up and dropped the sheet with it (2026-12-23). */}
       <Input
-        key={epoch}
         {...({ ref: inputRef } as object)}
-        autoFocus={epoch > 0}
         {...rest}
+        /* iOS keeps a field drawn from styled words at its tallest once
+           emptied: held to one line while empty, it starts small again
+           without being rebuilt. */
+        style={[rest.style, value.length === 0 ? { height: CONTROL_HEIGHT } : null]}
         onChangeText={change}
         selection={forced}
         onSelectionChange={(event) => {
@@ -567,11 +660,10 @@ export function MentionText({
                 : { color: colors.accent, fontWeight: "600" }
             }
           >
-            {/* The card's name in green, no "@" (2026-12-22, the founder:
-                "it shouldn't have the @ in the comment. should just be the
-                green text"). The "@" stays in the stored text, where it
-                marks the mention. */}
-            {segment.text.slice(1)}
+            {/* "@Perona" in green, the "@" kept, as a name is on Instagram
+                (2026-12-23, the founder: "Keep the @ symbol visible in both
+                the composer and published comments"). */}
+            {segment.text}
           </Text>
         ) : (
           <Text key={index}>{segment.text}</Text>
