@@ -427,9 +427,14 @@ function Sheet({
         /* While typing, the comments take the extra room the sheet keeps
            for the card list, so the field stays at the foot and the list
            opens into that room above it. */
-        style={{ flexGrow: typing || keyboardHeight > 0 ? 1 : 0, flexShrink: 1 }}
+        style={{
+          flexGrow: typing || keyboardHeight > 0 ? 1 : 0,
+          flexShrink: 1,
+          opacity: mentionMode ? 0 : 1,
+        }}
         /* Hidden under the card list, never unmounted: back where it was. */
         accessibilityElementsHidden={mentionMode}
+        pointerEvents={mentionMode ? "none" : "auto"}
         contentContainerStyle={{
           flexGrow: 1,
           paddingHorizontal: gutter,
@@ -503,7 +508,11 @@ function Sheet({
         <Reanimated.View
           entering={reduceMotion ? undefined : FadeIn.duration(100)}
           exiting={reduceMotion ? undefined : FadeOut.duration(80)}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.surface }}
+          /* No fill of its own: the sheet's frosted glass shows through,
+             the same as behind the comments (2026-12-23, the founder:
+             "needs to match the exact opacity / color of the comments
+             background"). The comments are hidden under it instead. */
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         >
           <MentionList suggestions={suggestions} />
         </Reanimated.View>
