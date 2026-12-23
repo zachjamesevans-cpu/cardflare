@@ -14,11 +14,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
-  checkHandle,
   friendlyError,
   getInvite,
   getMe,
-  type HandleAvailability,
   type ReferralPerson,
   setGames,
   signUp,
@@ -38,12 +36,14 @@ import { clearPendingInvite, usePendingInvite } from "../invite-link";
 import { PlayerAvatar } from "../player-avatar";
 import {
   REWARD_LINE,
-  SIGNUP_INVITE_HINT,
   SIGNUP_INVITE_LABEL,
   SIGNUP_INVITE_PLACEHOLDER,
   inviteCardTitle,
 } from "../referral-rules";
 import { WelcomeWall } from "../welcome-wall";
+import { type HandleStatus, useHandleAvailability } from "../handle-availability";
+import { useLabFlag } from "../lab-flags";
+import { SignUpV2 } from "../lab/sign-up-v2";
 import {
   AsyncButton,
   Body,
@@ -154,6 +154,19 @@ export function WelcomeScreen({
   preview?: boolean;
 }) {
   const [step, setStep] = useState<Step>(initialStep);
+  const signInV2 = useLabFlag("signInV2Enabled");
+  const signUpV2 = useLabFlag("signUpV2Enabled");
+  /* A new account with Apple goes on to games; one that already existed is home. */
+  const appleDone = (created: boolean) => {
+    if (!created) {
+      done();
+      return;
+    }
+    void getMe()
+      .then((me) => setHandle(me.player.handle ?? null))
+      .catch(() => {});
+    setStep("games");
+  };
   /* The games picked a step before the intro, for its scenes' art. */
   const [played, setPlayed] = useState<string[]>([]);
   /* The handle just chosen, for the intro's shared binder link. */
@@ -173,9 +186,39 @@ export function WelcomeScreen({
           and still drifting behind each form (welcome-wall.tsx). */}
       {step !== "intro" && <WelcomeWall blurred={step !== "splash"} />}
       {step === "splash" && (
-        <Splash onCreate={() => setStep("account")} onSignIn={() => setStep("signin")} />
+        <Splash
+          preview={preview}
+          onCreate={() => setStep("account")}
+          onSignIn={() => setStep("signin")}
+          onApple={(created) => {
+            /* A new account goes on to games; one that already existed is home. */
+            if (!created) {
+              done();
+              return;
+            }
+            void getMe()
+              .then((me) => setHandle(me.player.handle ?? null))
+              .catch(() => {});
+            setStep("games");
+          }}
+        />
       )}
-      {step === "account" && (
+      {step === "account" && signUpV2 && (
+        /* EXPERIMENT signUpV2Enabled: full screen, like the sign-in redesign. */
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+          <SignUpV2
+            preview={Boolean(preview)}
+            onDone={(chosen) => {
+              setHandle(chosen);
+              setStep("games");
+            }}
+            onApple={appleDone}
+            onSignIn={() => setStep("signin")}
+            onBack={initialStep === "account" && onCancel ? onCancel : () => setStep("splash")}
+          />
+        </View>
+      )}
+      {step === "account" && !signUpV2 && (
         <StepShell
           title="Create your account"
           onBack={
@@ -184,6 +227,9 @@ export function WelcomeScreen({
         >
           <AccountStep
             preview={preview}
+            /* Apple is on the first screen; opened straight onto the
+               form (a guest in a room), the form offers it itself. */
+            apple={initialStep === "account"}
             onDone={(chosen) => {
               setHandle(chosen);
               setStep("games");
@@ -216,8 +262,28 @@ export function WelcomeScreen({
           onBinder={() => done("binder")}
         />
       )}
-      {step === "signin" && (
-        <ScrollView contentContainerStyle={{ paddingTop: spacing(14) }}>
+      {step === "signin" && signInV2 && (
+        /* EXPERIMENT signInV2Enabled: full screen, its own back chevron. */
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+          <SignInScreen
+            onSignedIn={() => done()}
+            onCreateAccount={() => setStep("account")}
+            onBack={() => setStep("splash")}
+          />
+        </View>
+      )}
+      {step === "signin" && !signInV2 && (
+        /* Centred on the screen, not pinned to the top (2026-12-23, the
+           founder: "why is all the text at the top? center all
+           elements"). Still scrolls when the keyboard needs the room. */
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            paddingVertical: spacing(8),
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
           <SignInScreen
             onSignedIn={() => done()}
             onCreateAccount={() => setStep("account")}
@@ -260,7 +326,18 @@ export function WelcomeScreen({
  * launch path loads no Skia and no Reanimated, and the founder cut both
  * the glow and the pulse.
  */
-function Splash({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => void }) {
+function Splash({
+  onCreate,
+  onSignIn,
+  onApple,
+  preview = false,
+}: {
+  onCreate: () => void;
+  onSignIn: () => void;
+  /** Signed in with Apple: `created` when the account is new. */
+  onApple: (created: boolean) => void;
+  preview?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   /* An invite link opened the app (invite-link.ts): who invited you. */
   const invitedBy = useInviter(usePendingInvite());
@@ -335,11 +412,18 @@ function Splash({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => 
       {/* The actions, low, where a thumb already is. */}
       <View style={{ gap: spacing(3) }}>
         {invitedBy ? <InvitedCard inviter={invitedBy} /> : null}
+        {/* Three doors, one under the other (2026-12-22, the founder:
+            "sign up with apple, create account, then sign in button
+            below that ... will save screen space"). */}
+        {preview ? null : (
+          <AppleSignInButton kind="sign-up" divider={false} onSignedIn={onApple} />
+        )}
         <Button label="Create account" onPress={onCreate} />
+        {/* Signing in is a line, not a third big button (2026-12-22). */}
         <Text
           style={{ color: colors.textSecondary, fontSize: 15, textAlign: "center" }}
         >
-          Have an account?{" "}
+          Already have an account?{" "}
           <Text
             style={{ color: colors.accent, fontWeight: "700" }}
             accessibilityRole="button"
@@ -495,39 +579,6 @@ function StepShell({
  * empty, and while it is typed the server is asked live whether the
  * name is still free, same as the website.
  */
-type HandleStatus = "idle" | "checking" | HandleAvailability;
-
-function useHandleAvailability(handle: string): HandleStatus {
-  const tooShort = handle.length < HANDLE_MIN;
-
-  /* The last answer, held WITH the handle that produced it, so "still
-     checking" is derived rather than tracked — the website's exact
-     shape, and the reason a stale answer can never be pinned under a
-     fresher handle than the one it was asked about. */
-  const [settled, setSettled] = useState<{
-    handle: string;
-    verdict: HandleAvailability;
-  } | null>(null);
-
-  useEffect(() => {
-    if (tooShort) return;
-
-    let current = true;
-    const timer = setTimeout(() => {
-      void checkHandle(handle).then((verdict) => {
-        if (current) setSettled({ handle, verdict });
-      });
-    }, 400);
-
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [handle, tooShort]);
-
-  return tooShort ? "idle" : settled?.handle === handle ? settled.verdict : "checking";
-}
-
 function HandleAvailabilityLine({
   status,
   handle,
@@ -558,9 +609,12 @@ function HandleAvailabilityLine({
 function AccountStep({
   onDone,
   preview,
+  apple = false,
 }: {
   onDone: (handle: string) => void;
   preview: boolean;
+  /** Offer Sign up with Apple at the top: only when the first screen, which has it, was skipped. */
+  apple?: boolean;
 }) {
   const [email, setEmail] = useState("");
   /* The address once, as on the website. A typo here is an account
@@ -584,11 +638,14 @@ function AccountStep({
 
   return (
     <Card>
-      {/* One tap with Apple (2026-12-22), the email form under it. A new
+      {/* Fewer words (2026-12-22, the founder: "make it cleaner all
+          around"): the placeholders say what each field is. One tap with
+          Apple sits on the first screen; here only when that was skipped.
+          A new
           Apple account carries the name Apple shared and a handle made
           from it, both changeable in Edit profile; the welcome goes on
           to games either way. */}
-      {preview ? null : (
+      {preview || !apple ? null : (
         <AppleSignInButton
           kind="sign-up"
           onSignedIn={() => {
@@ -598,10 +655,6 @@ function AccountStep({
           }}
         />
       )}
-      <Body>
-        Your email and a password, then who you are to other players. After this, which
-        games you play and roughly where.
-      </Body>
       <Input
         value={email}
         onChangeText={setEmail}
@@ -658,10 +711,6 @@ function AccountStep({
         maxLength={HANDLE_MAX}
       />
       <HandleAvailabilityLine status={availability} handle={handle} />
-      <Muted>
-        Your name is what people see next to your posts. Your handle is how they look
-        you up, and it is yours alone.
-      </Muted>
       <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "600" }}>
         {SIGNUP_INVITE_LABEL}
       </Text>
@@ -676,7 +725,6 @@ function AccountStep({
         maxLength={HANDLE_MAX + 1}
         accessibilityLabel={SIGNUP_INVITE_LABEL}
       />
-      <Muted>{SIGNUP_INVITE_HINT}</Muted>
       {/* Agreement said where the account is made, both documents a tap
           away: App Review wants the terms, and their zero tolerance for
           abuse, accepted at sign-up. The website's form says the same. */}

@@ -416,6 +416,40 @@ export async function signInWithApple(input: {
   return { ok: false, message: "Could not sign in with Apple. Try again, or use your email." };
 }
 
+/**
+ * Forgot password, in the app (2026-12-23): a six-digit code to the
+ * address. Always "sent" when the server answered, whether or not the
+ * address has an account, so nothing leaks.
+ */
+export async function requestResetCode(email: string): Promise<AuthResult> {
+  const result = await authRequest({ action: "reset-request", email });
+  if (result.status === 200) return { ok: true };
+  if (result.status === 429) {
+    return { ok: false, message: "That is a lot of attempts. Try again in a little while." };
+  }
+  return { ok: false, message: "Could not send a code. Check your connection and try again." };
+}
+
+/** The code and the new password: set, and signed in. */
+export async function resetPasswordWithCode(input: {
+  email: string;
+  code: string;
+  password: string;
+}): Promise<AuthResult> {
+  const result = await authRequest({ action: "reset-verify", ...input });
+  if (result.accessToken) {
+    await storeAuth(result.accessToken, result.refreshToken);
+    return { ok: true };
+  }
+  if (result.status === 401) {
+    return { ok: false, message: "That code is wrong or has expired. Send a new one." };
+  }
+  if (result.status === 429) {
+    return { ok: false, message: "That is a lot of attempts. Try again in a little while." };
+  }
+  return { ok: false, message: "Could not reset your password. Try again." };
+}
+
 export async function signIn(email: string, password: string): Promise<AuthResult> {
   const result = await authRequest({
     action: "sign-in",

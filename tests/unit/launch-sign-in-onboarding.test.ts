@@ -172,12 +172,18 @@ describe("sign-up", () => {
     expect(read("mobile/src/screens/welcome.tsx")).not.toContain("{playersLine()}.");
   });
 
-  it("keeps the app's splash to the wordmark, one line and two ways in", () => {
+  it("keeps the app's splash to the wordmark, one line and three ways in", () => {
     const welcome = read("mobile/src/screens/welcome.tsx");
     const splash = welcome.slice(welcome.indexOf("function Splash("));
     expect(splash).toContain("Find your cards. Trade in person.");
     expect(splash).toContain('<Button label="Create account" onPress={onCreate} />');
-    expect(splash).toContain("Have an account?");
+    /* Apple, then Create account, then the Sign in line (2026-12-22). */
+    expect(splash).toContain(
+      '<AppleSignInButton kind="sign-up" divider={false} onSignedIn={onApple} />',
+    );
+    /* Sign in is a line under the two buttons, not a third button. */
+    expect(splash).toContain("Already have an account?");
+    expect(splash).not.toContain('label="Sign in"');
     for (const gone of [
       "Browse without an account",
       "Built for collectors, not marketplaces.",
@@ -198,7 +204,15 @@ describe("sign-in", () => {
     const signIn = read("mobile/src/screens/sign-in.tsx");
     expect(signIn).toContain("New here?");
     expect(signIn).toContain("Create an account");
-    expect(signIn).toContain("Reset password on cardflare.gg");
+    /* Reset is in the app since 2026-12-23: a code by email, then the
+       code and a new password, never a trip to the website. */
+    expect(signIn).toContain('label="Forgot password?"');
+    expect(signIn).not.toContain("Reset password on cardflare.gg");
+    expect(signIn).toContain("await requestResetCode(email.trim())");
+    expect(signIn).toContain("await resetPasswordWithCode({");
+    expect(read("src/app/api/v1/auth/route.ts")).toContain(
+      'action: z.literal("reset-verify")',
+    );
     expect(app).toContain(
       'onCreateAccount={() => navigation.replace("CreateAccount")}',
     );

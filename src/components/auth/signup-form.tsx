@@ -12,7 +12,6 @@ import { checkSignupHandleAction, signUpWithPassword } from "@/lib/auth/actions"
 import { withNext } from "@/lib/auth/redirect";
 import { PASSWORD_SIGN_IN_IDLE, type PasswordSignInState } from "@/lib/auth/state";
 import {
-  SIGNUP_INVITE_HINT,
   SIGNUP_INVITE_LABEL,
   SIGNUP_INVITE_PLACEHOLDER,
 } from "@/lib/players/referral-rules";
@@ -272,7 +271,7 @@ export function SignupForm({
       {/* Optional, and checked on the server: a handle nobody has is
           refused before the account is made (referral-rules.ts). The
           app's form asks the same, in the same words. */}
-      <Field name="inviter" label={SIGNUP_INVITE_LABEL} hint={SIGNUP_INVITE_HINT}>
+      <Field name="inviter" label={SIGNUP_INVITE_LABEL}>
         <div className="relative">
           <span
             aria-hidden="true"

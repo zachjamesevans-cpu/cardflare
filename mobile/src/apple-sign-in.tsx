@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Platform, Text, View } from "react-native";
 
 import { signInWithApple } from "./api";
 import { startProSync } from "./pro";
 import { registerForPush } from "./push";
-import { spacing } from "./theme";
-import { ErrorLine, Muted } from "./ui";
+import { radius, spacing } from "./theme";
+import { ErrorLine, Muted, Tap } from "./ui";
 
 /*
  * The native pieces, loaded only if this binary has them. A build made
@@ -43,7 +44,16 @@ try {
 export function AppleSignInButton({
   kind,
   onSignedIn,
+  divider = true,
+  large = false,
+  label,
 }: {
+  /** The words on it, when not "Sign up/in with Apple": Sign Up V2's "Continue with Apple". */
+  label?: string;
+  /** The sign-in redesign's size (lab/sign-in-v2.tsx): 54pt, its fields' corners. */
+  large?: boolean;
+  /** "or with email" under it; off on the first screen, where the next button says it. */
+  divider?: boolean;
   /** "Sign up with Apple" on sign-up, "Sign in with Apple" on sign-in. */
   kind: "sign-up" | "sign-in";
   /** `created`: a new account (the welcome continues); else signed back in. */
@@ -112,21 +122,40 @@ export function AppleSignInButton({
 
   return (
     <View style={{ gap: spacing(3) }}>
-      <Apple.AppleAuthenticationButton
-        buttonType={
-          kind === "sign-up"
-            ? Apple.AppleAuthenticationButtonType.SIGN_UP
-            : Apple.AppleAuthenticationButtonType.SIGN_IN
-        }
-        buttonStyle={Apple.AppleAuthenticationButtonStyle.WHITE}
-        cornerRadius={14}
-        style={{ height: 50, width: "100%", opacity: busy ? 0.6 : 1 }}
+      {/* Our own button, Apple's logo and words in white (2026-12-22, the
+          founder: Apple's drawn button's text "doesn't match create
+          account and looks a little funky"). The same height, corners and
+          type as every Button (ui.tsx), which Apple's guidelines allow
+          for a custom Sign in with Apple button. */}
+      <Tap
         onPress={() => void press()}
-      />
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={label ?? (kind === "sign-up" ? "Sign up with Apple" : "Sign in with Apple")}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing(2),
+          minHeight: large ? 54 : 48,
+          paddingVertical: spacing(3),
+          paddingHorizontal: spacing(5),
+          borderRadius: large ? 14 : radius.control,
+          backgroundColor: "#ffffff",
+          opacity: busy ? 0.6 : 1,
+        }}
+      >
+        <Ionicons name="logo-apple" size={18} color="#000000" />
+        <Text style={{ color: "#000000", fontSize: large ? 16 : 15, fontWeight: large ? "600" : "700" }}>
+          {label ?? (kind === "sign-up" ? "Sign up with Apple" : "Sign in with Apple")}
+        </Text>
+      </Tap>
       <ErrorLine message={error} />
-      <View style={{ alignItems: "center" }}>
-        <Muted>or with email</Muted>
-      </View>
+      {divider ? (
+        <View style={{ alignItems: "center" }}>
+          <Muted>or with email</Muted>
+        </View>
+      ) : null}
     </View>
   );
 }

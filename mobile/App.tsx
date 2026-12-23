@@ -76,7 +76,7 @@ import { LabScreen } from "./src/screens/lab";
 import { ExperimentsScreen } from "./src/screens/experiments";
 import { TradeCompareScreen } from "./src/screens/trade-compare";
 import { LabBringScreen } from "./src/lab/events-lab";
-import { loadLabFlags } from "./src/lab-flags";
+import { loadLabFlags, useLabFlag } from "./src/lab-flags";
 import { DemoShotsScreen, SHOTS } from "./src/screens/demo-shots";
 import { ReplayIntro } from "./src/intro";
 import { queueSpotlight } from "./src/spotlight";
@@ -1008,6 +1008,8 @@ function AppGates() {
    * if storage is slow.
    */
   const [gate, setGate] = useState<"checking" | "welcome" | "open">("checking");
+  /* EXPERIMENT signInV2Enabled: the redesign draws its own back chevron. */
+  const signInV2 = useLabFlag("signInV2Enabled");
   /* The gate as of now, for the link listener below. */
   const gateNow = useRef(gate);
   /* Over-the-air updates (src/ota.ts, UPDATES.md): checked quietly on
@@ -1028,6 +1030,10 @@ function AppGates() {
   useEffect(() => {
     let live = true;
     void (async () => {
+      /* Development builds: the lab switches before the first screen,
+         so an experiment on the welcome (the sign-in redesign) reads them
+         too. Production reads nothing (lab-flags.ts). */
+      if (__DEV__) void loadLabFlags();
       const [seen, token] = await Promise.all([hasSeenWelcome(), storedAccessToken()]);
       if (!live) return;
       /*
@@ -1329,9 +1335,10 @@ function AppGates() {
             component={NewMessageScreen}
             options={{ title: "New message" }}
           />
-          <Stack.Screen name="SignIn" options={{ title: "Sign in" }}>
+          <Stack.Screen name="SignIn" options={{ title: "Sign in", headerShown: !signInV2 }}>
             {({ navigation }) => (
               <SignInScreen
+                onBack={signInV2 ? () => navigation.goBack() : undefined}
                 onSignedIn={() => navigation.goBack()}
                 onCreateAccount={() => navigation.replace("CreateAccount")}
               />

@@ -5,6 +5,7 @@ import { readJsonPayload } from "@/lib/api/payload";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientKey } from "@/lib/request-context";
 import { grantRefusal } from "@/lib/auth/grant-refusal";
+import { resetWithCode, sendResetCode } from "@/lib/auth/reset-code";
 import { ensureProviderPlayer, openSignup } from "@/lib/auth/signup";
 import { starterNameFromEmail } from "@/lib/auth/signup-schema";
 import { handleSeedFrom } from "@/lib/players/handle";
@@ -62,6 +63,21 @@ const schema = z.discriminatedUnion("action", [
     nonce: z.string().min(8).max(200),
     displayName: z.string().trim().max(40).optional(),
   }),
+  /* Password reset in the app (2026-12-23): ask for a code by email,
+     then send it back with the new password (lib/auth/reset-code.ts). */
+  z.object({
+    action: z.literal("reset-request"),
+    email: z.string().trim().toLowerCase().email().max(200),
+  }),
+  z.object({
+    action: z.literal("reset-verify"),
+    email: z.string().trim().toLowerCase().email().max(200),
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6,10}$/),
+    password: z.string().min(8).max(200),
+  }),
   z.object({
     action: z.literal("refresh"),
     refreshToken: z.string().min(1).max(2000),
@@ -83,6 +99,12 @@ const SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
    nowhere near five per phone per hour. */
 const SIGN_UP_MAX = 5;
 const SIGN_UP_WINDOW_MS = 60 * 60 * 1000;
+
+/* A reset code is six digits: few tries per address, so it cannot be
+   guessed, and few requests, so the endpoint cannot be used to mail-bomb. */
+const RESET_REQUEST_MAX = 3;
+const RESET_VERIFY_MAX = 5;
+const RESET_WINDOW_MS = 15 * 60 * 1000;
 
 /* Mirrors `checkHandleAction` on the website, key and all: one person
    typing on both surfaces is still one person. */
@@ -116,6 +138,60 @@ export async function POST(request: Request): Promise<Response> {
       ? await handleAvailability(body.handle)
       : "unknown";
     return Response.json({ availability });
+  }
+
+  /*
+   * PASSWORD RESET, in the app. The request always answers "sent", so
+   * it never says which addresses have accounts.
+   */
+  if (body.action === "reset-request") {
+    const byPhone = checkRateLimit(
+      `app-reset:${await clientKey()}`,
+      SIGN_IN_MAX,
+      SIGN_IN_WINDOW_MS,
+    );
+    if (!byPhone.allowed)
+      return Response.json({ error: "rate-limited" }, { status: 429 });
+    const byAddress = checkRateLimit(
+      `app-reset-address:${body.email}`,
+      RESET_REQUEST_MAX,
+      RESET_WINDOW_MS,
+    );
+    if (byAddress.allowed) await sendResetCode(body.email);
+    return Response.json({ sent: true });
+  }
+
+  if (body.action === "reset-verify") {
+    const byPhone = checkRateLimit(
+      `app-reset-verify:${await clientKey()}`,
+      SIGN_IN_MAX,
+      SIGN_IN_WINDOW_MS,
+    );
+    const byAddress = checkRateLimit(
+      `app-reset-verify-address:${body.email}`,
+      RESET_VERIFY_MAX,
+      RESET_WINDOW_MS,
+    );
+    if (!byPhone.allowed || !byAddress.allowed) {
+      return Response.json({ error: "rate-limited" }, { status: 429 });
+    }
+    const outcome = await resetWithCode(
+      url,
+      anonKey,
+      body.email,
+      body.code,
+      body.password,
+    );
+    if (!outcome.ok) {
+      return Response.json(
+        { error: outcome.error },
+        { status: outcome.error === "bad-code" ? 401 : 503 },
+      );
+    }
+    return Response.json({
+      accessToken: outcome.accessToken,
+      refreshToken: outcome.refreshToken,
+    });
   }
 
   /*

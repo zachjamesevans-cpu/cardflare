@@ -552,11 +552,12 @@ describe("the invite link opens the app", () => {
 describe("sign-up asks, on both platforms", () => {
   it("has the optional field in the same words", () => {
     const web = read("src/components/auth/signup-form.tsx");
-    expect(web).toContain("label={SIGNUP_INVITE_LABEL} hint={SIGNUP_INVITE_HINT}");
+    /* No hint line under it since 2026-12-22 ("make it cleaner"). */
+    expect(web).toContain('<Field name="inviter" label={SIGNUP_INVITE_LABEL}>');
     expect(web).toContain('name="inviter"');
     const app = read("mobile/src/screens/welcome.tsx");
     expect(app).toContain("{SIGNUP_INVITE_LABEL}");
-    expect(app).toContain("<Muted>{SIGNUP_INVITE_HINT}</Muted>");
+    expect(app).not.toContain("SIGNUP_INVITE_HINT");
   });
 
   it("checks the inviter before the account exists, on the server", () => {

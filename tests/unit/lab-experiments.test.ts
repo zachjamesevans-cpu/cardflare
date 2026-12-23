@@ -51,7 +51,7 @@ const read = (path: string) =>
   readFileSync(resolve(__dirname, "../../mobile", path), "utf8");
 
 describe("the experiment switches", () => {
-  it("has nine independent switches, all off to begin with", () => {
+  it("has eleven switches: ten live for everyone, originalComposer dev-only and off", () => {
     expect(flags.LAB_FLAGS.map((f) => f.key)).toEqual([
       "cardMentionsEnabled",
       "originalComposer",
@@ -62,15 +62,21 @@ describe("the experiment switches", () => {
       "events",
       "bring",
       "cosmetics",
+      /* The sign-in redesign (2026-12-23, lab/sign-in-v2.tsx). */
+      "signInV2Enabled",
+      "signUpV2Enabled",
     ]);
-    for (const f of flags.LAB_FLAGS) expect(flags.labFlag(f.key)).toBe(false);
+    /* Live since 2026-12-23: every switch the founder had on. */
+    for (const f of flags.LAB_FLAGS) {
+      expect(flags.labFlag(f.key), f.key).toBe(f.key !== "originalComposer");
+    }
   });
 
-  it("can never be turned on outside a development build", () => {
+  it("can never turn a dev-only switch on outside a development build", () => {
     /* Node has no __DEV__: the same as a release binary. */
     flags.setAllLabFlags(true);
-    flags.setLabFlag("binders", true);
-    for (const f of flags.LAB_FLAGS) expect(flags.labFlag(f.key)).toBe(false);
+    flags.setLabFlag("originalComposer", true);
+    expect(flags.labFlag("originalComposer")).toBe(false);
   });
 
   it("registers every experiment screen under __DEV__ only", () => {
@@ -82,7 +88,8 @@ describe("the experiment switches", () => {
         app.lastIndexOf(") : null}", at),
       );
     }
-    expect(read("src/screens/settings.tsx")).toContain(
+    /* No Experiments button in any build (2026-12-23). */
+    expect(read("src/screens/settings.tsx")).not.toContain(
       'navigation.navigate("Experiments")',
     );
   });
