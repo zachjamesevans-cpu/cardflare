@@ -594,15 +594,6 @@ export function SettingsScreen() {
               />
             </View>
           ) : null}
-          {__DEV__ ? (
-            <View style={{ flex: 1 }}>
-              <Button
-                label="Experiments"
-                variant="secondary"
-                onPress={() => navigation.navigate("Experiments")}
-              />
-            </View>
-          ) : null}
           <View style={{ flex: 1 }}>
             <Button
               label="Demo mode"

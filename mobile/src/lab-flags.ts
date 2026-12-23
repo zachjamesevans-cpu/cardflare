@@ -32,9 +32,31 @@ export const LAB_FLAGS = [
   { key: "events", label: "Enhanced events", line: "Match counts on events, Who's going ordered by match" },
   { key: "bring", label: "What to bring", line: "Your cards that people at an event are hunting" },
   { key: "cosmetics", label: "Cosmetic improvements", line: "Hold a card to see its art without effects" },
+  { key: "signInV2Enabled", label: "Sign-in redesign", line: "Full-screen sign-in with the card fan and the wordmark" },
+  { key: "signUpV2Enabled", label: "Sign-up redesign", line: "Sign-up to match the sign-in redesign" },
 ] as const;
 
 export type LabFlag = (typeof LAB_FLAGS)[number]["key"];
+
+/**
+ * LIVE (2026-12-23, the founder: "check which experiments i have on, and
+ * push those all to main ... these features must go live"): every
+ * experiment that was on in the founder's simulator, now on for everyone
+ * in every build, TestFlight and App Store included. The rest
+ * (originalComposer) stay development-only switches.
+ */
+export const LIVE_FLAGS: ReadonlySet<LabFlag> = new Set<LabFlag>([
+  "cardMentionsEnabled",
+  "binders",
+  "feed",
+  "mutual",
+  "nearby",
+  "events",
+  "bring",
+  "cosmetics",
+  "signInV2Enabled",
+  "signUpV2Enabled",
+]);
 
 const KEY = "cardflare.labFlags";
 
@@ -75,7 +97,7 @@ function save() {
 
 /** Is this experiment on. Always false outside a development build. */
 export function labFlag(flag: LabFlag): boolean {
-  return DEV && state[flag] === true;
+  return LIVE_FLAGS.has(flag) || (DEV && state[flag] === true);
 }
 
 export function setLabFlag(flag: LabFlag, on: boolean) {
@@ -120,7 +142,7 @@ function snapshot() {
 /** Re-renders when any switch changes. */
 export function useLabFlag(flag: LabFlag): boolean {
   const all = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return DEV && all[flag] === true;
+  return LIVE_FLAGS.has(flag) || (DEV && all[flag] === true);
 }
 
 export function useLabFlags(): Partial<Record<LabFlag, boolean>> {

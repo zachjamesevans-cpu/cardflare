@@ -54,7 +54,7 @@ describe("the app's sign-up", () => {
 
   it("goes account, games, where, intro", () => {
     expect(welcome).toMatch(
-      /<AccountStep\s+preview=\{preview\}\s+onDone=\{\(chosen\) => \{\s*setHandle\(chosen\);\s*setStep\("games"\);/,
+      /<AccountStep\s+preview=\{preview\}[\s\S]*?apple=\{initialStep === "account"\}\s+onDone=\{\(chosen\) => \{\s*setHandle\(chosen\);\s*setStep\("games"\);/,
     );
     expect(welcome).toMatch(
       /<GamesStep\s+preview=\{preview\}\s+onDone=\{\(picked\) => \{\s*setPlayed\(picked\);\s*setStep\("where"\);/,
