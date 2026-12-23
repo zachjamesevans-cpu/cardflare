@@ -458,9 +458,9 @@ function Sheet({
           style={{
             flexGrow: 1,
             gap: spacing(2),
-            /* While typing, the comments sit right on the field rather
-               than at the top of the room kept for the card list. */
-            justifyContent: typing || keyboardHeight > 0 ? "flex-end" : "flex-start",
+            /* The comments start at the top, under the title, typing or
+               not, the way Instagram lays them out (2026-12-23). */
+            justifyContent: "flex-start",
           }}
         >
         {thread === null ? (
