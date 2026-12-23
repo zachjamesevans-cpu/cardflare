@@ -16,7 +16,6 @@ import {
   Animated,
   Easing,
   Keyboard,
-  KeyboardAvoidingView,
   PanResponder,
   Platform,
   Pressable,
@@ -28,11 +27,16 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Reanimated, {
+  Easing as ReEasing,
   FadeIn,
   FadeInDown,
   FadeOut,
   LinearTransition,
+  useAnimatedKeyboard,
+  useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 
 import { ActionSheet, type ActionItem } from "./action-menu";
@@ -67,6 +71,10 @@ import { Button, ErrorLine, Loading, Muted, Tap } from "./ui";
  * sheet with a set height, iOS pushed the thread's scroll view down by
  * the uncovered part of the screen, under the comment box.
  */
+
+/* The sheet's roll as the field takes or loses the cursor: the keyboard's
+   own pace. */
+const ROLL = { duration: 260, easing: ReEasing.out(ReEasing.cubic) };
 
 /** How much of the screen the sheet takes. */
 export const COMMENTS_SHEET = 0.75;
@@ -189,6 +197,36 @@ function Sheet({
       hidden.remove();
     };
   }, []);
+  /*
+   * The sheet's size and the room under it, run on the UI thread with the
+   * keyboard (2026-12-23, the founder: tapping "Add a comment" made the
+   * comments "teleport to the top, but really they should roll to the top
+   * smoothly"). The sheet grows as the field takes the cursor and rises on
+   * the keyboard as it comes up, the comments riding its top.
+   */
+  const keyboard = useAnimatedKeyboard();
+  const opened = useSharedValue(0);
+  const roomAbove = insets.top + spacing(2);
+  const fitted = Math.round(screenHeight * 0.3);
+  const typingRoom = Math.max(MENTION_ROOM, sheetHeight);
+  const sized = useAnimatedStyle(() => {
+    const room = screenHeight - roomAbove - keyboard.height.value;
+    /* Fitted to the thread when reading, a third of the screen at least
+       and three quarters at most (2026-12-22); while typing, all the room
+       there is, so an "@" moves nothing (2026-12-23). */
+    const least = fitted + (typingRoom - fitted) * opened.value;
+    return {
+      minHeight: Math.min(least, room),
+      maxHeight: Math.min(sheetHeight, room),
+    };
+  });
+  const underKeyboard = useAnimatedStyle(() => ({ height: keyboard.height.value }));
+  /* The home indicator's gap under the field, gone as the keyboard covers it. */
+  const footGap = spacing(3);
+  const homeIndicator = insets.bottom;
+  const composerFoot = useAnimatedStyle(() => ({
+    paddingBottom: footGap + Math.max(0, homeIndicator - keyboard.height.value),
+  }));
   /* Slides up as it opens. */
   const enter = useRef(new Animated.Value(sheetHeight)).current;
   useEffect(() => {
@@ -342,11 +380,9 @@ function Sheet({
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      /* Under the status bar at most, and above the keyboard: with the
-         keyboard up the sheet shrinks to what is left, and the thread
-         scrolls in that. */
+    <View
+      /* Under the status bar at most, and above the keyboard: the space
+         under the sheet follows the keyboard frame by frame (below). */
       style={{ flex: 1, justifyContent: "flex-end", paddingTop: insets.top + spacing(2) }}
     >
       {/* Above the sheet: the Feed, dimmed; a tap there closes. */}
@@ -375,32 +411,13 @@ function Sheet({
       </Pressable>
       <Animated.View
         style={{
-          /* Fitted to the thread (2026-12-22, the founder: "a lot of dead
-             space ... needs to be like 30%"): at least a third of the
-             screen, at most three quarters, and above the keyboard it
-             keeps that size instead of stretching to the top. */
-          /* While typing, room for the card list (about four rows over
-             the comments) from the moment the keyboard is up, so typing
-             "@yamato" moves nothing: the list floats over the comments
-             (2026-12-22, the founder: "i typed in yamato here and
-             everything moved up"). Never past the room there is. */
-          /* While typing, every bit of room there is, set once as the
-             keyboard comes up: the card list then has the whole space
-             between the title and the field, and an "@" moves nothing
-             (2026-12-23). */
-          minHeight: Math.min(
-            typing || keyboardHeight > 0
-              ? Math.max(MENTION_ROOM, sheetHeight)
-              : Math.round(screenHeight * 0.3),
-            screenHeight - insets.top - spacing(2) - keyboardHeight,
-          ),
-          maxHeight: Math.min(sheetHeight, screenHeight - insets.top - spacing(2) - keyboardHeight),
           borderTopLeftRadius: 22,
           borderTopRightRadius: 22,
           overflow: "hidden",
           transform: [{ translateY: Animated.add(enter, pull) }],
         }}
       >
+      <Reanimated.View style={sized}>
       <Frosted />
       {/* The grabber and the title: the part that pulls the sheet down. */}
       {/* The grabber and a centred "Comments" (2026-12-23, the Instagram
@@ -519,16 +536,17 @@ function Sheet({
       ) : null}
       </View>
 
-      <View
-        style={{
-          paddingHorizontal: gutter,
-          paddingTop: spacing(3),
-          /* The keyboard covers the home indicator: no gap over it. */
-          paddingBottom: spacing(3) + (keyboardHeight > 0 ? 0 : insets.bottom),
-          gap: spacing(2),
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-        }}
+      <Reanimated.View
+        style={[
+          {
+            paddingHorizontal: gutter,
+            paddingTop: spacing(3),
+            gap: spacing(2),
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+          },
+          composerFoot,
+        ]}
       >
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing(2) }}>
           <View style={{ flex: 1 }}>
@@ -540,8 +558,14 @@ function Sheet({
               context={postCards}
               inputRef={inputRef}
               onSuggestions={setSuggestions}
-              onFocus={() => setTyping(true)}
-              onBlur={() => setTyping(false)}
+              onFocus={() => {
+                opened.value = withTiming(1, ROLL);
+                setTyping(true);
+              }}
+              onBlur={() => {
+                opened.value = withTiming(0, ROLL);
+                setTyping(false);
+              }}
               multiline
               maxLength={POST_COMMENT_MAX}
               placeholder="Add a comment"
@@ -560,13 +584,17 @@ function Sheet({
           <SendArrow onPress={send} disabled={draft.trim().length === 0} />
         </View>
         <ErrorLine message={error} />
-      </View>
+      </Reanimated.View>
 
+      </Reanimated.View>
       </Animated.View>
+      {/* The keyboard's room, growing and shrinking with it frame by
+          frame, so the sheet rides up on it rather than jumping. */}
+      <Reanimated.View style={underKeyboard} />
 
       <ActionSheet items={menu ? actions(menu) : null} onClose={() => setMenu(null)} />
       <ReportSheet target={report} onClose={() => setReport(null)} />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
