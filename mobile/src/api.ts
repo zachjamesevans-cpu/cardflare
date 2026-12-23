@@ -2363,8 +2363,13 @@ export const renameProfile = (displayName: string) =>
  * Deleting the account. The handle typed back is the lock; the server
  * checks it again and refuses with "handle-mismatch" if it differs.
  */
-export const deleteAccount = (confirmHandle: string) =>
-  call<{ ok: true }>("POST", "/api/v1/me/delete", { confirmHandle });
+export const deleteAccount = (confirmHandle: string, appleCode?: string) =>
+  call<{ ok: true }>("POST", "/api/v1/me/delete", {
+    confirmHandle,
+    /* An account made with Apple: the fresh code that lets the server
+       revoke its Apple token (App Store 5.1.1(v)). */
+    ...(appleCode ? { appleCode } : {}),
+  });
 
 /** Changing the handle. The one field that can still come back taken. */
 export const setHandle = (handle: string) =>

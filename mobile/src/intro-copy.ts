@@ -168,7 +168,8 @@ export const TOURS: Record<TourId, readonly TourStop[]> = {
      founder: the binder screen "needs to be simplified"), so what Up
      for trade does is told at the pencil, where the switch now is. */
   binder: [
-    { key: "pockets", line: "Tap a pocket to add a card. Hold a card to move it." },
+    /* One "+ Add" at the end since the plain grid (2026-12-22). */
+    { key: "pockets", line: "Tap + Add to put a card in. Hold a card to move it." },
     { key: "share", line: "Send this binder’s link to anyone." },
     {
       key: "settings",
