@@ -314,7 +314,9 @@ export function ProfileTabs<K extends string = ProfileTab>({
       ref={root}
       style={{ gap: 0 }}
       onLayout={(event) => {
-        setWidth(Math.round(event.nativeEvent.layout.width));
+        const measured = Math.round(event.nativeEvent.layout.width);
+        if (width === 0) offset.value = active * measured;
+        setWidth(measured);
         /* Once, at rest: the strip's foot is where the panes begin. */
         if (top === 0) {
           root.current?.measureInWindow((_x, y) => {
@@ -406,6 +408,10 @@ export function ProfileTabs<K extends string = ProfileTab>({
             scrollEventThrottle={16}
             onScroll={onScroll}
             onMomentumScrollEnd={onMomentumScrollEnd}
+            /* Opens on the tab it was told to (2026-12-24): a store with
+               no posts starts on Events, and the pager used to sit on
+               the first page under a strip that said otherwise. */
+            contentOffset={{ x: active * width, y: 0 }}
             style={{ width }}
             contentContainerStyle={{ alignItems: "flex-start" }}
           >

@@ -6,11 +6,14 @@
  * (tests/unit/store-page.test.ts).
  */
 
-export type StoreTab = "events" | "posts" | "about";
+export type StoreTab = "posts" | "events" | "showcase" | "about";
 
+/* Posts | Events | Showcase | About (2026-12-24): the case became its
+   own tab, a store's digital display case, instead of a strip in About. */
 export const STORE_TABS: { id: StoreTab; label: string }[] = [
   { id: "posts", label: "Posts" },
   { id: "events", label: "Events" },
+  { id: "showcase", label: "Showcase" },
   { id: "about", label: "About" },
 ];
 
@@ -20,7 +23,9 @@ export function firstStoreTab(postCount: number): StoreTab {
 }
 
 export function isStoreTab(value: unknown): value is StoreTab {
-  return value === "events" || value === "posts" || value === "about";
+  return (
+    value === "events" || value === "posts" || value === "showcase" || value === "about"
+  );
 }
 
 /** A number under this is not shown: a new shop never reads "0 trades". */
@@ -34,6 +39,7 @@ export const TRADE_ROOM_OPEN = "Trade room open";
 export const STORE_TAB_ICONS = {
   posts: "megaphone-outline",
   events: "calendar-outline",
+  showcase: "albums-outline",
   about: "information-circle-outline",
 } as const;
 /* From away, the room shows only what people want (2026-12-01): who is
@@ -60,7 +66,11 @@ export function statsLine(stats: {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** "Kaito, Maya + 40 others call this their local". */
+/**
+ * "Kaito, Maya Chen and 82 others call this their local" (2026-12-24).
+ * Names are only ever people the viewer follows; everyone else is a
+ * number.
+ */
 export function regularsLine(names: string[], total: number): string | null {
   if (total <= 0) return null;
   const shown = names.slice(0, 2);
@@ -68,10 +78,36 @@ export function regularsLine(names: string[], total: number): string | null {
   if (shown.length === 0) {
     return `${total} ${total === 1 ? "player calls" : "players call"} this their local`;
   }
-  const who = shown.join(", ");
-  if (others === 0)
+  if (others === 0) {
+    const who = shown.join(" and ");
     return `${who} ${shown.length === 1 ? "calls" : "call"} this their local`;
-  return `${who} + ${others} ${others === 1 ? "other" : "others"} call this their local`;
+  }
+  return `${shown.join(", ")} and ${others} ${others === 1 ? "other" : "others"} call this their local`;
+}
+
+/**
+ * The header's numbers (2026-12-24): big figure, small label, only the
+ * ones worth saying. "Locals" is everyone who follows it as their shop.
+ */
+export function statItems(stats: {
+  followers: number;
+  trades: number;
+  locals?: number;
+}): { value: string; label: string }[] {
+  const items: { value: string; label: string }[] = [];
+  if (stats.followers >= STAT_FLOOR)
+    items.push({ value: compact(stats.followers), label: "Followers" });
+  if (stats.trades >= STAT_FLOOR) items.push({ value: compact(stats.trades), label: "Trades" });
+  if ((stats.locals ?? 0) >= STAT_FLOOR)
+    items.push({ value: compact(stats.locals ?? 0), label: "Locals" });
+  return items;
+}
+
+/** "2.4 mi away", "Under 1 mi away": only ever from a real position. */
+export function milesAway(miles: number | null | undefined): string | null {
+  if (miles === null || miles === undefined || !Number.isFinite(miles)) return null;
+  if (miles < 1) return "Under 1 mi away";
+  return `${miles < 10 ? miles.toFixed(1).replace(/\.0$/, "") : Math.round(miles)} mi away`;
 }
 
 /** Maps, from the address alone: a store's coordinates never leave the server. */
@@ -124,16 +160,25 @@ function clock(time: string): string {
     : `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 /**
- * "Open now · closes 9 pm", "Closed · opens 12 pm", "Closed today", in
- * the store's own zone, for the header (2026-12-01). Hours are Sunday
- * first, "HH:MM", null for a closed day.
+ * Whether the store is open right now and the one line that says so,
+ * in the store's own zone: THE source for the header and About alike
+ * (2026-12-24: they used to disagree, one asking the phone and one the
+ * server). Hours are Sunday first, "HH:MM", null for a closed day. A
+ * close at or before its open runs past midnight ("18:00" to "02:00"),
+ * and the night before is checked for one still running. "00:00" to
+ * "00:00" is open all day.
+ *
+ * "Open until 9 pm", "Closed · opens 12 pm", "Closed · opens tomorrow
+ * 12 pm", "Closed · opens Fri 12 pm".
  */
-export function openLine(
+export function openStatus(
   hours: ({ open: string; close: string } | null)[] | null | undefined,
   timeZone: string,
   now: Date = new Date(),
-): string | null {
+): { open: boolean; line: string } | null {
   if (!hours || hours.length !== 7) return null;
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
@@ -146,14 +191,99 @@ export function openLine(
       .formatToParts(now)
       .map((part) => [part.type, part.value]),
   );
-  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
-  const today = day >= 0 ? hours[day] : null;
-  if (!today) return "Closed today";
-  const at = `${parts.hour}:${parts.minute}`;
-  if (at < today.open) return `Closed · opens ${clock(today.open)}`;
-  if (at < today.close) return `Open now · closes ${clock(today.close)}`;
-  return "Closed now";
+  const day = WEEKDAYS.indexOf(parts.weekday);
+  if (day < 0) return null;
+  const at = `${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`;
+  const overnight = (entry: { open: string; close: string }) => entry.close <= entry.open;
+  const allDay = (entry: { open: string; close: string }) =>
+    entry.open === "00:00" && entry.close === "00:00";
+
+  /* Last night's hours, still running. */
+  const yesterday = hours[(day + 6) % 7];
+  if (yesterday && overnight(yesterday) && !allDay(yesterday) && at < yesterday.close) {
+    return { open: true, line: `Open until ${clock(yesterday.close)}` };
+  }
+  const today = hours[day];
+  if (today) {
+    if (allDay(today)) return { open: true, line: "Open 24 hours" };
+    if (at >= today.open && (overnight(today) || at < today.close)) {
+      return { open: true, line: `Open until ${clock(today.close)}` };
+    }
+    if (at < today.open) return { open: false, line: `Closed · opens ${clock(today.open)}` };
+  }
+  for (let ahead = 1; ahead <= 7; ahead += 1) {
+    const next = hours[(day + ahead) % 7];
+    if (!next) continue;
+    const when = ahead === 1 ? "tomorrow" : WEEKDAYS[(day + ahead) % 7];
+    return { open: false, line: `Closed · opens ${when} ${clock(next.open)}` };
+  }
+  return { open: false, line: "Closed" };
 }
+
+/** The line alone, for the places that only print it. */
+export function openLine(
+  hours: ({ open: string; close: string } | null)[] | null | undefined,
+  timeZone: string,
+  now: Date = new Date(),
+): string | null {
+  return openStatus(hours, timeZone, now)?.line ?? null;
+}
+
+/* ------------------------------------------------------------------ */
+/* The live room on a store's page (2026-12-24)                        */
+/* ------------------------------------------------------------------ */
+
+export const LIVE_AT = (store: string) => `Live at ${store}`;
+export const PLAYERS_LOOKING_FOR = "Players are looking for";
+export const ENTER_TRADE_ROOM = "Enter trade room";
+/* From away: the cards, never the people (2026-12-01). */
+export const CHECK_IN_TO_SEE = "Check in at the store to see who's here.";
+export const ROOM_QUIET = "Quiet right now";
+export const ROOM_QUIET_HINT = "Post a Flare and be the first one people see.";
+export const NO_FLARES_YET = "No Flares up yet.";
+export const STORE_CLOSED_ROOM = "The room opens when the store does.";
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "5 players here · 14 active Flares", leaving out a zero. */
+export function presenceLine(players: number | null, flares: number): string | null {
+  const parts: string[] = [];
+  if (players !== null && players > 0) parts.push(`${plural(players, "player", "players")} here`);
+  if (flares > 0) parts.push(plural(flares, "active Flare", "active Flares"));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/**
+ * The one personal line worth saying about a room, most useful first:
+ * a trade both ways, then cards of yours somebody wants, then cards you
+ * want somebody has, then friends here. Null when nothing is true.
+ */
+export function matchInsight(counts: {
+  mutual: number;
+  theyWantYours: number;
+  theyHaveYourWants: number;
+  friendsHere: number;
+}): string | null {
+  if (counts.mutual > 0)
+    return `You have ${plural(counts.mutual, "potential trade", "potential trades")} here`;
+  if (counts.theyWantYours > 0)
+    return `You have ${plural(counts.theyWantYours, "card", "cards")} players here want`;
+  if (counts.theyHaveYourWants > 0)
+    return `${plural(counts.theyHaveYourWants, "card", "cards")} you want ${counts.theyHaveYourWants === 1 ? "is" : "are"} here`;
+  if (counts.friendsHere > 0)
+    return `${plural(counts.friendsHere, "person", "people")} you follow ${counts.friendsHere === 1 ? "is" : "are"} here`;
+  return null;
+}
+
+/* Events (2026-12-24). */
+export const ILL_BE_THERE = "I'll be there";
+export const GOING = "Going";
+export const NO_SHOWCASE = "Nothing in the case yet.";
+export const SHOWCASE_HINT = "Cards the store is featuring this week.";
+export const VERIFIED_EXPLAINER =
+  "cardflare Verified means cardflare has confirmed that this profile is controlled by the listed business. It is not an endorsement or guarantee of the business.";
 
 /*
  * The ⓘ beside "cardflare Ultra store" (2026-12-01): what it means for a

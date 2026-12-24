@@ -183,3 +183,23 @@ export async function storesNear(
     .sort((a, b) => a.miles - b.miles)
     .slice(0, limit);
 }
+
+/**
+ * How far one store is from a player, in miles to a tenth, or null when
+ * the store has no coordinate (2026-12-24, the store page's "2.4 mi
+ * away"). The coordinate stays here: only the distance leaves.
+ */
+export async function storeMiles(
+  storeId: string,
+  origin: { latitude: number; longitude: number },
+): Promise<number | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { data } = await getSupabaseAdmin()
+    .from("stores")
+    .select("latitude, longitude")
+    .eq("id", storeId)
+    .maybeSingle();
+  const row = data as { latitude: number | null; longitude: number | null } | null;
+  if (!row || row.latitude === null || row.longitude === null) return null;
+  return Math.round(milesBetween(origin, { latitude: row.latitude, longitude: row.longitude }) * 10) / 10;
+}

@@ -16,6 +16,8 @@ import {
   demoIsPickupBinder,
   demoPickupBinder,
   demoIsRoom,
+  demoRoomMatches,
+  DEMO_WALKIN_EVENT,
   demoPeek,
   demoPickupComment,
   demoPickupLike,
@@ -741,6 +743,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     /* Who's going to the OP-12 Prerelease (demo-events.ts). */
     if (parts.length === 5 && parts[2] === "rooms" && parts[4] === "going" && demoIsGoing(parts[3])) {
       return { value: demoGoing(parts[3]) };
+    }
+    /* The walk-in room's matches (2026-12-24). */
+    if (route === `/api/v1/nights/${DEMO_WALKIN_EVENT}/matches`) {
+      return { value: demoRoomMatches() };
     }
     if (parts.length === 4 && parts[2] === "rooms" && demoIsRoom(parts[3])) {
       return { value: demoRoom(parts[3]) };

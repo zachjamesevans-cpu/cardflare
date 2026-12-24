@@ -4979,6 +4979,8 @@ export interface PublicStore {
   attribution: string | null;
   /** The page's tabs (2026-12-01): stats, regulars, posts. Absent from an older server. */
   page?: StorePageExtras;
+  /** Miles from the viewer, when a position was sent and the store has one. */
+  miles?: number | null;
 }
 
 export interface StorePageExtras {
@@ -5009,8 +5011,22 @@ export interface UpcomingNight {
   phase?: NightPhase | null;
 }
 
-export const getStore = (storeId: string) =>
-  call<{ store: PublicStore }>("GET", `/api/v1/stores/${encodeURIComponent(storeId)}`);
+/**
+ * One store. A position goes only when the phone already had permission
+ * (the caller's `silentCoords`), rounded to about a kilometre, for the
+ * header's "2.4 mi away"; the answer carries the distance, never the
+ * store's coordinate.
+ */
+export const getStore = (
+  storeId: string,
+  position?: { latitude: number; longitude: number } | null,
+) =>
+  call<{ store: PublicStore }>(
+    "GET",
+    position
+      ? `/api/v1/stores/${encodeURIComponent(storeId)}?lat=${position.latitude.toFixed(2)}&lng=${position.longitude.toFixed(2)}`
+      : `/api/v1/stores/${encodeURIComponent(storeId)}`,
+  );
 
 /* ------------------------------------------------------------------ */
 /* Store days: the store is the room and a day is the time             */

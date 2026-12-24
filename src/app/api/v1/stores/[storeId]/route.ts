@@ -6,6 +6,7 @@ import { publicStore } from "@/lib/stores/public-profile";
 import { storeBoard } from "@/lib/players/locals";
 import { absoluteAvatars } from "@/lib/api/absolute-avatars";
 import { storePageExtras } from "@/lib/stores/store-page-extras";
+import { storeMiles } from "@/lib/stores/nearby";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +42,26 @@ export async function GET(
 
   if (!store) return Response.json({ error: "not-found" }, { status: 404 });
 
-  const [following, board, page] = await Promise.all([
+  /* "2.4 mi away" (2026-12-24): a position only when the phone already
+     had permission, rounded before it was sent; never stored. */
+  const url = new URL(request.url);
+  const lat = Number(url.searchParams.get("lat"));
+  const lng = Number(url.searchParams.get("lng"));
+  const origin =
+    url.searchParams.has("lat") &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+      ? { latitude: lat, longitude: lng }
+      : null;
+
+  const [following, board, page, miles] = await Promise.all([
     account ? hasLocal(account.playerId, store.storeId) : Promise.resolve(false),
     storeBoard(store.storeId),
     /* Stats, regulars, past nights and posts: the page's tabs (2026-12-01). */
     storePageExtras(store.storeId, account?.playerId ?? null),
+    origin ? storeMiles(store.storeId, origin) : Promise.resolve(null),
   ]);
 
   const origin = siteUrl();
@@ -59,6 +75,7 @@ export async function GET(
       coverUrl: absolute(store.coverUrl),
       openNow: store.hours ? openNow(store.hours, new Date(), store.timeZone) : null,
       following,
+      miles,
       /* The same line the website draws under the header: a room open
          right now, or the next night on the calendar. */
       board: board
