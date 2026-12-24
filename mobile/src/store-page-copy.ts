@@ -97,7 +97,8 @@ export function statItems(stats: {
   const items: { value: string; label: string }[] = [];
   if (stats.followers >= STAT_FLOOR)
     items.push({ value: compact(stats.followers), label: "Followers" });
-  if (stats.trades >= STAT_FLOOR) items.push({ value: compact(stats.trades), label: "Trades" });
+  if (stats.trades >= STAT_FLOOR)
+    items.push({ value: compact(stats.trades), label: "Trades" });
   if ((stats.locals ?? 0) >= STAT_FLOOR)
     items.push({ value: compact(stats.locals ?? 0), label: "Locals" });
   return items;
@@ -194,7 +195,8 @@ export function openStatus(
   const day = WEEKDAYS.indexOf(parts.weekday);
   if (day < 0) return null;
   const at = `${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`;
-  const overnight = (entry: { open: string; close: string }) => entry.close <= entry.open;
+  const overnight = (entry: { open: string; close: string }) =>
+    entry.close <= entry.open;
   const allDay = (entry: { open: string; close: string }) =>
     entry.open === "00:00" && entry.close === "00:00";
 
@@ -209,7 +211,8 @@ export function openStatus(
     if (at >= today.open && (overnight(today) || at < today.close)) {
       return { open: true, line: `Open until ${clock(today.close)}` };
     }
-    if (at < today.open) return { open: false, line: `Closed · opens ${clock(today.open)}` };
+    if (at < today.open)
+      return { open: false, line: `Closed · opens ${clock(today.open)}` };
   }
   for (let ahead = 1; ahead <= 7; ahead += 1) {
     const next = hours[(day + ahead) % 7];
@@ -250,7 +253,8 @@ function plural(n: number, one: string, many: string): string {
 /** "5 players here · 14 active Flares", leaving out a zero. */
 export function presenceLine(players: number | null, flares: number): string | null {
   const parts: string[] = [];
-  if (players !== null && players > 0) parts.push(`${plural(players, "player", "players")} here`);
+  if (players !== null && players > 0)
+    parts.push(`${plural(players, "player", "players")} here`);
   if (flares > 0) parts.push(plural(flares, "active Flare", "active Flares"));
   return parts.length > 0 ? parts.join(" · ") : null;
 }
@@ -282,6 +286,7 @@ export const ILL_BE_THERE = "I'll be there";
 export const GOING = "Going";
 export const NO_SHOWCASE = "Nothing in the case yet.";
 export const SHOWCASE_HINT = "Cards the store is featuring this week.";
+export const NOTHING_LISTED = "Nothing listed yet.";
 export const VERIFIED_EXPLAINER =
   "cardflare Verified means cardflare has confirmed that this profile is controlled by the listed business. It is not an endorsement or guarantee of the business.";
 

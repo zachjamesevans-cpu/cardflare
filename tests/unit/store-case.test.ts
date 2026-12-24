@@ -43,11 +43,16 @@ describe("the case", () => {
     );
   });
 
-  it("is drawn with the same title on both platforms", () => {
-    expect(read("src/app/s/[storeId]/page.tsx")).toContain("In the case this week");
-    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
-      "In the case this week",
-    );
+  it("is its own Showcase tab, with the same words on both platforms", () => {
+    /* 2026-12-24: the case left About for a tab of its own. */
+    for (const page of [
+      read("src/app/s/[storeId]/page.tsx"),
+      read("mobile/src/screens/store-profile.tsx"),
+    ]) {
+      expect(page).toContain("SHOWCASE_HINT");
+      expect(page).toContain("NO_SHOWCASE");
+      expect(page).toMatch(/showcase/i);
+    }
     expect(read("src/lib/stores/public-profile.ts")).toContain(
       "casePicks: await caseFor(storeId)",
     );

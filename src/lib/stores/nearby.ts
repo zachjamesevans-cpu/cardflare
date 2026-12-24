@@ -201,5 +201,9 @@ export async function storeMiles(
     .maybeSingle();
   const row = data as { latitude: number | null; longitude: number | null } | null;
   if (!row || row.latitude === null || row.longitude === null) return null;
-  return Math.round(milesBetween(origin, { latitude: row.latitude, longitude: row.longitude }) * 10) / 10;
+  return (
+    Math.round(
+      milesBetween(origin, { latitude: row.latitude, longitude: row.longitude }) * 10,
+    ) / 10
+  );
 }

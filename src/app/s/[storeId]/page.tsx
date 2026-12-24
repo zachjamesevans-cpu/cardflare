@@ -1,19 +1,42 @@
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, Globe, MapPin, Navigation, Phone } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronRight,
+  GalleryVerticalEnd,
+  Globe,
+  MapPin,
+  Megaphone,
+  Navigation,
+  Phone,
+  Users,
+} from "lucide-react";
 
 import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
 import { NightGoing } from "@/components/events/night-going";
 import { JoinBar } from "@/components/marketing/join-bar";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { StorePostCard } from "@/components/feed/store-post-card";
-import { PlayerAvatar } from "@/components/players/player-avatar";
 import { FollowStoreButton } from "@/components/stores/follow-store-button";
+import {
+  STORE_ACTION_BASE,
+  STORE_ACTION_FILLED,
+  STORE_ACTION_QUIET,
+} from "@/components/stores/store-action-class";
 import { StorePageTabs } from "@/components/stores/store-page-tabs";
 import { StoreShareButton } from "@/components/stores/store-share-button";
 import { StorePageHeader } from "@/components/stores/store-page-header";
+import {
+  EmptyPane,
+  EventRow,
+  FaceStack,
+  LivePreview,
+  PaneHeading,
+  StatRow,
+} from "@/components/stores/store-parts";
+import { VerifiedMark } from "@/components/stores/verified-mark";
 import { buttonStyles } from "@/components/ui/button";
 import { ahead } from "@/lib/ahead";
 import { getViewer } from "@/lib/auth/session";
@@ -23,7 +46,7 @@ import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "@/lib/copy/empty-copy"
 import { gameShortName } from "@/lib/players/games-catalog";
 import { pageMeta } from "@/lib/page-meta";
 import { hasLocal, storeBoard } from "@/lib/players/locals";
-import { hoursLines, openNow } from "@/lib/stores/hours";
+import { hoursLines } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
 import { publicStoreName } from "@/lib/stores/store-name";
 import { storePageExtras } from "@/lib/stores/store-page-extras";
@@ -33,12 +56,14 @@ import {
   groupNights,
   isStoreTab,
   NO_POSTS,
+  NO_SHOWCASE,
+  NOTHING_LISTED,
+  openStatus,
   regularsLine,
-  statsLine,
+  SHOWCASE_HINT,
+  statItems,
   firstStoreTab,
-  openLine,
-  ROOM_AT_THE_STORE,
-  TRADE_ROOM_OPEN,
+  VERIFIED_EXPLAINER,
   type StoreTab,
 } from "@/lib/stores/store-page-copy";
 import { storePeek } from "@/lib/stores/store-peek";
@@ -64,16 +89,38 @@ export async function generateMetadata({
 
 export const dynamic = "force-dynamic";
 
-/** "Sat, Oct 4, 7:00 PM", in the store's own clock. */
-function nightLabel(iso: string, timeZone: string): string {
+/** "Fri, Dec 25", in the store's own clock. */
+function dayLabel(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    timeZone,
+  }).format(new Date(iso));
+}
+
+/** "5:00 PM", in the store's own clock. */
+function timeLabel(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
     hour: "numeric",
     minute: "2-digit",
     timeZone,
   }).format(new Date(iso));
+}
+
+/** "Sat, Dec 26 · 6:00 PM": the app's whenAt. */
+function nightLabel(iso: string, timeZone: string): string {
+  return `${dayLabel(iso, timeZone)} · ${timeLabel(iso, timeZone)}`;
+}
+
+/** "Board opens Sat, Dec 26 · 6:00 PM": the app's line, word for word. */
+function boardOpensLine(night: { boardOpensAt: string }, store: { timeZone: string }) {
+  return <>Board opens {nightLabel(night.boardOpensAt, store.timeZone)}</>;
+}
+
+/** "dragonslair.com": a site as people say it, without the protocol. */
+function siteHost(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
 /**
@@ -163,12 +210,13 @@ export default async function StoreProfilePage({
     /* Stats, regulars and posts: the tabs (2026-12-01). */
     storePageExtras(store.storeId, playerId),
   ]);
-  /* The live room's clocks and how many are looking, for the strip. */
+  /* What the live room is looking for, wants only and no clocks. */
   const peek =
     board?.liveNow && board.joinCode
       ? await storePeek(store.storeId, board.joinCode, [], true).catch(() => null)
       : null;
 
+  const timeZone = store.timeZone;
   const lines = store.hours ? hoursLines(store.hours) : [];
   /* The case as one shelf, so the zoom swipes along it. */
   const shelf: ZoomCard[] = store.casePicks.map((pick) => ({
@@ -176,16 +224,23 @@ export default async function StoreProfilePage({
     exactName: pick.cardName,
     cardNumber: pick.cardNumber,
   }));
-  const open = store.hours ? openNow(store.hours, new Date(), store.timeZone) : null;
-
-  const stats = statsLine(extras.stats);
+  /* ONE answer to "is it open", for the header and About alike. */
+  const status = openStatus(store.hours, timeZone);
+  const stats = statItems({
+    followers: extras.stats.followers,
+    trades: extras.stats.trades,
+    locals: extras.regulars.total,
+  });
   const regulars = regularsLine(
     extras.regulars.faces.map((face) => face.displayName),
     extras.regulars.total,
   );
+  /* What people in the room are looking for, and only that. */
+  const wants = (peek?.cards ?? []).filter((card) => card.intent === "want");
   /* Posts first, unless the store has never posted (2026-12-01). */
   const first = firstStoreTab(extras.posts.length);
-  const hoursLine = openLine(store.hours, store.timeZone);
+  /* Distance is left out: the page has no position without asking for
+     one, and opening a store's page never asks (the app's silentCoords). */
 
   /* The page's own h1 is the store's name in the header; inside the
      shell the shell already announces it, so the header steps down. */
@@ -199,92 +254,83 @@ export default async function StoreProfilePage({
         unclaimed={store.unclaimed}
         city={store.city}
         region={store.region}
+        status={status}
         logoUrl={store.logoUrl}
         coverUrl={store.coverUrl}
         headingLevel={playerId ? "h2" : "h1"}
+        edges={playerId ? "shell" : "page"}
       >
-        {/* "1.2k followers · 312 trades here", only numbers worth saying. */}
-        {/* "Open now · closes 9 pm", without opening About. */}
-        {hoursLine && (
-          <p
-            className={cn(
-              "text-sm font-semibold",
-              hoursLine.startsWith("Open") ? "text-success" : "text-text-secondary",
-            )}
-          >
-            {hoursLine}
-          </p>
-        )}
-        {stats && <p className="text-sm text-text-muted">{stats}</p>}
+        {/* "1.2k Followers  312 Trades  84 Locals", only numbers worth saying. */}
+        <StatRow items={stats} />
 
-        {/* Follow on its own row; Directions and Share under it. */}
-        {playerId ? (
-          <FollowStoreButton
-            storeId={store.storeId}
-            initial={following}
-            className="w-full justify-center"
-          />
-        ) : (
-          <Link
-            href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}
-            className={cn(buttonStyles("primary", "md"), "w-full")}
-          >
-            Follow
-          </Link>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Follow · Directions · Share, one row (2026-12-24). A guest's
+            Follow starts sign-up and comes back here. */}
+        <div className="flex gap-2">
+          {playerId ? (
+            <FollowStoreButton
+              storeId={store.storeId}
+              initial={following}
+              size="action"
+            />
+          ) : (
+            <Link
+              href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}
+              className={cn(STORE_ACTION_BASE, STORE_ACTION_FILLED)}
+            >
+              Follow
+            </Link>
+          )}
           {store.address && (
             <a
               href={directionsUrl(store.address, false)}
               target="_blank"
               rel="noreferrer"
-              className={cn(buttonStyles("secondary", "sm"), "gap-1.5")}
+              className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
             >
               <Navigation className="size-4" aria-hidden />
               {DIRECTIONS}
             </a>
           )}
-          <StoreShareButton name={store.name} path={`/s/${store.storeId}`} />
+          <StoreShareButton
+            name={store.name}
+            path={`/s/${store.storeId}`}
+            size="action"
+          />
         </div>
+
+        {/* The people who call it home (2026-12-24): faces only for
+            people you already follow. */}
+        {regulars && (
+          <div className="flex items-center gap-2.5">
+            {extras.regulars.faces.length > 0 ? (
+              <FaceStack
+                faces={extras.regulars.faces.map((face) => ({
+                  id: face.playerId,
+                  name: face.displayName,
+                  avatarUrl: face.avatarUrl,
+                }))}
+              />
+            ) : (
+              <Users className="size-[18px] shrink-0 text-text-muted" aria-hidden />
+            )}
+            <p className="flex-1 text-sm text-text-secondary">{regulars}</p>
+          </div>
+        )}
       </StorePageHeader>
 
-      {/* The room, while one is on: what people there are looking for,
-          and nothing else - no clocks, no headcount, no names, no
-          showcases. The room opens in the app at the store (2026-12-01). */}
+      {/* The room, while one is on: why walk in. From here, only what
+          people there are looking for: no clocks, no headcount, no
+          names (2026-12-01). */}
       {board?.liveNow && board.joinCode && (
-        <section className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-accent bg-surface p-4">
-          <div className="flex items-center gap-2">
-            <span className="size-2 rounded-full bg-accent" aria-hidden />
-            <h2 className="flex-1 font-bold text-text-primary">{TRADE_ROOM_OPEN}</h2>
-          </div>
-          {peek && peek.cards.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm text-text-muted">
-                Looking for · {peek.flareCount} Flares
-              </p>
-              <ul className="flex gap-1.5 overflow-x-auto pb-1">
-                {peek.cards.map((card) =>
-                  card.imageUrl ? (
-                    <li key={card.id} className="w-12 shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={card.imageUrl}
-                        alt={card.cardName}
-                        loading="lazy"
-                        className="aspect-[63/88] w-full rounded-[3px] object-cover"
-                      />
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            </div>
-          )}
-          <p className="text-sm text-text-muted">{ROOM_AT_THE_STORE}</p>
-        </section>
+        <LivePreview
+          storeName={store.name}
+          flareCount={peek?.flareCount ?? 0}
+          wants={wants}
+        />
       )}
 
-      {/* Posts · Events · About (2026-12-01): the profile's own strip,
-          swiped or tapped between. */}
+      {/* Posts · Events · Showcase · About (2026-12-24): the profile's
+          own strip, swiped or tapped between. */}
       <StorePageTabs
         initial={askedTab ?? first}
         first={first}
@@ -292,7 +338,7 @@ export default async function StoreProfilePage({
           posts: (
             <section className="flex flex-col">
               {extras.posts.length === 0 ? (
-                <p className="text-sm text-text-muted">{NO_POSTS}</p>
+                <EmptyPane icon={Megaphone} text={NO_POSTS} />
               ) : (
                 extras.posts.map((post) => (
                   <StorePostCard key={post.postId} item={post} />
@@ -301,129 +347,79 @@ export default async function StoreProfilePage({
             </section>
           ),
           events: (
-            <section className="flex flex-col gap-3">
+            <section>
               {store.upcoming.length === 0 ? (
                 store.unclaimed ? (
-                  <p className="text-sm text-text-muted">Nothing on the calendar.</p>
+                  <EmptyPane icon={CalendarDays} text="Nothing on the calendar." />
                 ) : (
-                  <div className="flex flex-col gap-0.5 rounded-[var(--radius-panel)] border border-border bg-surface p-4 text-sm text-text-muted">
-                    <p>{STORE_NIGHTS_EMPTY}</p>
-                    <p>{storeNightsEmptyHint(following)}</p>
-                  </div>
+                  <EmptyPane
+                    icon={CalendarDays}
+                    text={STORE_NIGHTS_EMPTY}
+                    hint={storeNightsEmptyHint(following)}
+                  />
                 )
               ) : (
-                groupNights(store.upcoming, store.timeZone).map(({ night, every }) => (
-                  <article
-                    key={night.eventId}
-                    className="flex flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface p-4"
-                  >
-                    <h3 className="font-bold text-text-primary">{night.name}</h3>
-                    <p className="text-sm text-text-muted">
-                      {every
-                        ? `${every} · next ${nightLabel(night.startsAt, store.timeZone)}`
-                        : nightLabel(night.startsAt, store.timeZone)}
-                    </p>
-                    {!night.live && night.boardOpensAt && (
-                      <p className="text-xs text-text-muted">
-                        Board opens {nightLabel(night.boardOpensAt, store.timeZone)}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-3">
-                      {/* One Going control everywhere (2026-12-01): I'll be
-                      there, then Going, and "N going ›" into Who's going.
-                      A night on now opens in the app at the store. */}
-                      {night.live ? (
-                        <span className="text-sm font-semibold text-accent">
-                          On now
-                        </span>
-                      ) : night.phase !== null && playerId ? (
-                        <NightGoing
-                          eventId={night.eventId}
-                          code={night.joinCode ?? ""}
-                          youGoing={night.youGoing}
-                          goingCount={night.goingCount}
-                        />
-                      ) : night.phase !== null ? (
-                        <Link
-                          href={`/login?next=${encodeURIComponent(`/s/${store.storeId}?tab=events`)}`}
-                          className={buttonStyles("primary", "sm")}
-                        >
-                          I&rsquo;ll be there
-                        </Link>
-                      ) : null}
-                    </div>
-                  </article>
-                ))
+                <ul>
+                  {groupNights(store.upcoming, store.timeZone).map(
+                    ({ night, every }) => (
+                      <EventRow
+                        key={night.eventId}
+                        name={night.name}
+                        startsAt={night.startsAt}
+                        timeZone={timeZone}
+                        when={
+                          every
+                            ? `${every} · ${timeLabel(night.startsAt, timeZone)}`
+                            : nightLabel(night.startsAt, timeZone)
+                        }
+                        next={
+                          every ? `Next ${dayLabel(night.startsAt, timeZone)}` : null
+                        }
+                        boardOpens={
+                          !night.live && night.boardOpensAt
+                            ? boardOpensLine(
+                                { boardOpensAt: night.boardOpensAt },
+                                store,
+                              )
+                            : null
+                        }
+                        live={night.live}
+                      >
+                        {/* One Going control everywhere (2026-12-01): I'll be
+                          there, then Going, and "N going ›" into Who's going.
+                          The room itself opens in the app at the store. */}
+                        {night.phase !== null && playerId ? (
+                          <NightGoing
+                            eventId={night.eventId}
+                            code={night.joinCode ?? ""}
+                            youGoing={night.youGoing}
+                            goingCount={night.goingCount}
+                          />
+                        ) : night.phase !== null ? (
+                          <Link
+                            href={`/login?next=${encodeURIComponent(`/s/${store.storeId}?tab=events`)}`}
+                            className={buttonStyles("primary", "sm")}
+                          >
+                            I&rsquo;ll be there
+                          </Link>
+                        ) : null}
+                      </EventRow>
+                    ),
+                  )}
+                </ul>
               )}
             </section>
           ),
-          about: (
-            <section className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-border bg-surface p-4 text-sm text-text-secondary">
-              {store.description && <p>{store.description}</p>}
-
-              {lines.length > 0 && (
-                <div className="flex items-start gap-2">
-                  <Clock
-                    className="mt-0.5 size-4 shrink-0 text-text-muted"
-                    aria-hidden
-                  />
-                  <div className="flex flex-col gap-0.5">
-                    <p
-                      className={open ? "font-semibold text-success" : "font-semibold"}
-                    >
-                      {open ? "Open now" : "Closed now"}
-                    </p>
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                      {lines.map((line) => (
-                        <Fragment key={line.days}>
-                          <dt className="text-text-primary">{line.days}</dt>
-                          <dd>{line.hours}</dd>
-                        </Fragment>
-                      ))}
-                    </dl>
-                  </div>
-                </div>
-              )}
-
-              {store.games.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5" aria-label="Games">
-                  {store.games.map((game) => (
-                    <li
-                      key={game}
-                      className="rounded-full border border-border bg-elevated px-2.5 py-0.5 text-xs font-medium text-text-secondary"
-                    >
-                      {gameShortName(game)}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {/* Regulars: faces only for people you already follow. */}
-              {regulars && (
-                <div className="flex items-center gap-2">
-                  <span className="flex -space-x-2">
-                    {extras.regulars.faces.slice(0, 4).map((face) => (
-                      <PlayerAvatar
-                        key={face.playerId}
-                        displayName={face.displayName}
-                        seed={face.playerId}
-                        avatarUrl={face.avatarUrl}
-                        size="sm"
-                      />
-                    ))}
-                  </span>
-                  <span>{regulars}</span>
-                </div>
-              )}
-
-              {store.casePicks.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <p className="font-semibold text-text-primary">
-                    In the case this week
-                  </p>
-                  <ul className="flex gap-2 overflow-x-auto pb-1">
+          showcase: (
+            <section className="flex flex-col gap-3 pt-4">
+              {store.casePicks.length === 0 ? (
+                <EmptyPane icon={GalleryVerticalEnd} text={NO_SHOWCASE} />
+              ) : (
+                <>
+                  <p className="text-[13px] text-text-muted">{SHOWCASE_HINT}</p>
+                  <ul className="grid grid-cols-3 gap-3">
                     {store.casePicks.map((pick, index) => (
-                      <li key={pick.cardId} className="w-16 shrink-0">
+                      <li key={pick.cardId} className="flex min-w-0 flex-col gap-1">
                         <CardImageZoom
                           imageUrl={pick.imageUrl}
                           exactName={pick.cardName}
@@ -431,53 +427,109 @@ export default async function StoreProfilePage({
                           enabled={cardImagesEnabled()}
                           siblings={shelf}
                           position={index}
+                          thumbClassName="w-full"
+                          thumbSizes="(min-width: 672px) 210px, 33vw"
                         />
+                        <p className="truncate text-[13px] font-semibold text-text-primary">
+                          {pick.cardName}
+                        </p>
+                        <p className="truncate text-xs text-text-muted">
+                          {pick.cardNumber}
+                        </p>
                       </li>
                     ))}
                   </ul>
+                </>
+              )}
+            </section>
+          ),
+          about: (
+            <section className="flex flex-col gap-6 pt-4">
+              {store.description && (
+                <p className="text-[15px] leading-[22px] text-text-primary">
+                  {store.description}
+                </p>
+              )}
+
+              {store.hours && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <PaneHeading>Hours</PaneHeading>
+                    {status && (
+                      <p
+                        className={cn(
+                          "text-sm font-semibold",
+                          status.open ? "text-success" : "text-text-secondary",
+                        )}
+                      >
+                        {status.line}
+                      </p>
+                    )}
+                  </div>
+                  <dl className="grid grid-cols-[minmax(92px,auto)_1fr] gap-x-3 gap-y-1 text-sm">
+                    {lines.map((line) => (
+                      <div key={line.days} className="contents">
+                        <dt className="text-text-primary">{line.days}</dt>
+                        <dd className="text-text-secondary">{line.hours}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
               )}
 
-              {store.address && (
-                <a
-                  href={directionsUrl(store.address, false)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-start gap-2 hover:text-text-primary"
-                >
-                  <MapPin
-                    className="mt-0.5 size-4 shrink-0 text-text-muted"
-                    aria-hidden
-                  />
-                  {store.address}
-                </a>
+              {store.games.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <PaneHeading>Games</PaneHeading>
+                  <p className="text-sm text-text-secondary">
+                    {store.games.map((game) => gameShortName(game)).join(" · ")}
+                  </p>
+                </div>
               )}
-              {store.phone && (
-                <p className="flex items-center gap-2">
-                  <Phone className="size-4 shrink-0 text-text-muted" aria-hidden />
-                  {store.phone}
-                </p>
+
+              {(store.address || store.phone || store.website) && (
+                <div className="flex flex-col gap-1">
+                  <PaneHeading>Contact</PaneHeading>
+                  {store.address && (
+                    <ContactRow
+                      icon={<MapPin className="size-[18px]" aria-hidden />}
+                      href={directionsUrl(store.address, false)}
+                      text={store.address}
+                      external
+                    />
+                  )}
+                  {store.phone && (
+                    <ContactRow
+                      icon={<Phone className="size-[18px]" aria-hidden />}
+                      href={`tel:${store.phone}`}
+                      text={store.phone}
+                    />
+                  )}
+                  {store.website && (
+                    <ContactRow
+                      icon={<Globe className="size-[18px]" aria-hidden />}
+                      href={store.website}
+                      text={siteHost(store.website)}
+                      external
+                    />
+                  )}
+                </div>
               )}
-              {store.website && (
-                <p className="flex items-center gap-2">
-                  <Globe className="size-4 shrink-0 text-text-muted" aria-hidden />
-                  <a
-                    href={store.website}
-                    rel="noreferrer nofollow"
-                    target="_blank"
-                    className="truncate text-accent"
-                  >
-                    {store.website}
-                  </a>
-                </p>
-              )}
+
               {store.verified && (
-                <p className="text-xs text-text-muted">
-                  cardflare Verified means cardflare has confirmed that this profile is
-                  controlled by the listed business. It is not an endorsement or
-                  guarantee of the business.
+                <p className="flex items-start gap-2 text-xs leading-[17px] text-text-muted">
+                  <VerifiedMark className="mt-px size-3.5" />
+                  <span className="flex-1">{VERIFIED_EXPLAINER}</span>
                 </p>
               )}
+
+              {/* Never a blank pane: an unclaimed listing may have none of it. */}
+              {!store.description &&
+                !store.hours &&
+                store.games.length === 0 &&
+                !store.address &&
+                !store.phone &&
+                !store.website &&
+                !store.verified && <EmptyPane icon={MapPin} text={NOTHING_LISTED} />}
             </section>
           ),
         }}
@@ -524,5 +576,30 @@ export default async function StoreProfilePage({
       <JoinBar viewer={viewer} path={`/s/${store.storeId}`} />
       {content}
     </main>
+  );
+}
+
+/** An address, a number or a site: the whole row is the link. */
+function ContactRow({
+  icon,
+  href,
+  text,
+  external = false,
+}: {
+  icon: ReactNode;
+  href: string;
+  text: string;
+  external?: boolean;
+}) {
+  return (
+    <a
+      href={href}
+      {...(external ? { target: "_blank", rel: "noreferrer nofollow" } : {})}
+      className="flex min-h-10 items-center gap-3 text-[15px] text-text-primary hover:text-accent"
+    >
+      <span className="shrink-0 text-text-muted">{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{text}</span>
+      <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden />
+    </a>
   );
 }

@@ -264,7 +264,11 @@ describe("a store page shows its upcoming nights", () => {
       '{ id: "events", label: "Events" }',
     );
     expect(web.storePage).toContain("<StorePageTabs");
-    expect(web.storePage).toContain("{ROOM_AT_THE_STORE}");
+    /* From away, the live preview names nobody (2026-12-01, 2026-12-24). */
+    expect(web.storePage).toContain("<LivePreview");
+    expect(read("src/components/stores/store-parts.tsx")).toContain(
+      "{CHECK_IN_TO_SEE}",
+    );
     /* The words live in the shared empty copy, with the line that
        points at Follow (tests/unit/empty-copy-parity.test.ts). */
     expect(web.storePage).toContain("{STORE_NIGHTS_EMPTY}");
@@ -286,7 +290,10 @@ describe("a store page shows its upcoming nights", () => {
 
   it("in the app", () => {
     expect(app.storePage).toContain("<ProfileTabs<StoreTab>");
-    expect(app.storePage).toContain("OPEN_TRADE_ROOM");
+    /* The room opens from the store's page only for someone checked in
+       there, as Enter trade room (2026-12-24). */
+    expect(app.storePage).toContain("label={ENTER_TRADE_ROOM}");
+    expect(app.storePage).not.toContain("OPEN_TRADE_ROOM");
     expect(app.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(app.storePage).toContain("storeNightsEmptyHint(store.following === true)");
     expect(read("mobile/src/empty-copy.ts")).toContain('"Nothing scheduled yet."');

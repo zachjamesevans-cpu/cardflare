@@ -75,7 +75,8 @@ export function matchesTab(count: number): string {
 
 /* The match cards' headlines. Never a claim that two cards are worth the
    same: a match says who has what, nothing about value. */
-export const mutualHeadline = (name: string) => `You and ${name} have a potential trade`;
+export const mutualHeadline = (name: string) =>
+  `You and ${name} have a potential trade`;
 export const theyWantHeadline = (name: string, card: string) =>
   `${name} is looking for your ${card}`;
 export const theyHaveHeadline = (name: string, fromFlare: boolean) =>

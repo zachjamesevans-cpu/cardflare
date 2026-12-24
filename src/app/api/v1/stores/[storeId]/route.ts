@@ -47,7 +47,7 @@ export async function GET(
   const url = new URL(request.url);
   const lat = Number(url.searchParams.get("lat"));
   const lng = Number(url.searchParams.get("lng"));
-  const origin =
+  const position =
     url.searchParams.has("lat") &&
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
@@ -61,7 +61,7 @@ export async function GET(
     storeBoard(store.storeId),
     /* Stats, regulars, past nights and posts: the page's tabs (2026-12-01). */
     storePageExtras(store.storeId, account?.playerId ?? null),
-    origin ? storeMiles(store.storeId, origin) : Promise.resolve(null),
+    position ? storeMiles(store.storeId, position) : Promise.resolve(null),
   ]);
 
   const origin = siteUrl();

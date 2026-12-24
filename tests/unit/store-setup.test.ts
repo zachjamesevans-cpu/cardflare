@@ -362,16 +362,35 @@ describe("the public store page", () => {
 
   it("says the same words on both platforms", () => {
     const web = read("src/app/s/[storeId]/page.tsx");
+    const header = read("src/components/stores/store-page-header.tsx");
     const app = read("mobile/src/screens/store-profile.tsx");
-    for (const words of ["Open now", "Closed now"]) {
-      expect(web).toContain(words);
-      expect(app).toContain(words);
+    /* One open-or-closed line from openStatus (2026-12-24), in the
+       header and again in About, on both. */
+    for (const source of [web, app]) {
+      expect(source).toContain("openStatus(");
+      expect(source).toContain("statItems(");
+      expect(source).toContain("regularsLine(");
+      expect(source).toContain("{VERIFIED_EXPLAINER}");
+      expect(source).toContain("{SHOWCASE_HINT}");
+      expect(source).toContain("NO_SHOWCASE");
+      expect(source).toContain("DIRECTIONS");
+      expect(source).not.toContain("Open now");
+      expect(source).not.toContain("Closed now");
+      expect(source).not.toContain("In the case this week");
     }
-    expect(read("src/components/stores/store-page-header.tsx")).toContain(
-      "cardflare <UltraMark /> store",
-    );
+    expect(header).toContain("{status.line}");
+    expect(header).toContain("Unclaimed listing");
+    expect(app).toContain("Unclaimed listing");
+    expect(header).toContain("cardflare <UltraMark /> store");
     expect(app).toContain("Ultra</Text> store");
+    expect(header).toContain("<VerifiedMark");
     expect(app).toContain("<VerifiedMark");
+    /* The two-letter monogram for a store with no logo, the same rule. */
+    const body = (source: string) => {
+      const at = source.indexOf("export function monogram(");
+      return source.slice(at, source.indexOf("\n}\n", at)).replace(/\s+/g, "");
+    };
+    expect(body(header)).toBe(body(read("mobile/src/store-parts.tsx")));
   });
 
   it("sends the app absolute pictures and the open-now word", () => {

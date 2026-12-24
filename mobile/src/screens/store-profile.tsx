@@ -78,6 +78,7 @@ import {
   milesAway,
   NO_POSTS,
   NO_SHOWCASE,
+  NOTHING_LISTED,
   openStatus,
   regularsLine,
   SHARE,
@@ -566,6 +567,9 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             icon: STORE_TAB_ICONS.about,
             content: (
         <View style={{ paddingHorizontal: STORE_INSET, gap: spacing(6), paddingTop: spacing(4) }}>
+          {!store.description && !store.hours && !(store.games ?? []).length && !store.address && !store.phone && !store.website ? (
+            <EmptyPane icon="information-circle-outline" text={NOTHING_LISTED} />
+          ) : null}
           {store.description ? (
             <Text style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 22 }}>
               {store.description}

@@ -18,6 +18,27 @@ import { matchInsight, presenceLine } from "@/lib/stores/store-page-copy";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
+/* The app's demo module, loaded by a path TypeScript does not follow:
+   pulling mobile/ into the website's program swaps in React Native's
+   globals (FormData among them) and breaks the web's typecheck. */
+const DEMO_EVENTS = "../../mobile/src/demo/demo-events";
+type DemoEvents = {
+  demoRoomMatches: () => {
+    mutual: {
+      player: { playerId: string; displayName: string };
+      theyWant: { name: string }[];
+      youWant: { name: string }[];
+    }[];
+    theyHave: { player: { playerId: string; displayName: string } }[];
+    theyWant: { player: { playerId: string; displayName: string } }[];
+  };
+  demoRoom: (
+    code: string,
+  ) => { flares?: { id: string; playerSessionId: string; cardName: string }[] } | null;
+  demoTakeDown: (code: string, flareId: string) => boolean;
+};
+const loadDemo = () => import(/* @vite-ignore */ DEMO_EVENTS) as Promise<DemoEvents>;
+
 /*
  * The store and trade room redesign (2026-12-24): "Who should I trade
  * with while I'm here?" The room is drawn around the people and their
@@ -25,7 +46,9 @@ const read = (path: string) => readFileSync(path, "utf8");
  */
 describe("the trade room's words", () => {
   it("are one file on both platforms", () => {
-    expect(read("mobile/src/trade-room-copy.ts")).toBe(read("src/lib/events/trade-room-copy.ts"));
+    expect(read("mobile/src/trade-room-copy.ts")).toBe(
+      read("src/lib/events/trade-room-copy.ts"),
+    );
   });
 
   it("say who is here and how many Flares, leaving out a zero", () => {
@@ -81,16 +104,38 @@ describe("the store page's live preview", () => {
   });
 
   it("says the single most useful thing about you", () => {
-    expect(matchInsight({ mutual: 2, theyWantYours: 3, theyHaveYourWants: 1, friendsHere: 4 })).toBe(
-      "You have 2 potential trades here",
-    );
-    expect(matchInsight({ mutual: 0, theyWantYours: 3, theyHaveYourWants: 1, friendsHere: 0 })).toBe(
-      "You have 3 cards players here want",
-    );
-    expect(matchInsight({ mutual: 0, theyWantYours: 0, theyHaveYourWants: 2, friendsHere: 0 })).toBe(
-      "2 cards you want are here",
-    );
-    expect(matchInsight({ mutual: 0, theyWantYours: 0, theyHaveYourWants: 0, friendsHere: 0 })).toBeNull();
+    expect(
+      matchInsight({
+        mutual: 2,
+        theyWantYours: 3,
+        theyHaveYourWants: 1,
+        friendsHere: 4,
+      }),
+    ).toBe("You have 2 potential trades here");
+    expect(
+      matchInsight({
+        mutual: 0,
+        theyWantYours: 3,
+        theyHaveYourWants: 1,
+        friendsHere: 0,
+      }),
+    ).toBe("You have 3 cards players here want");
+    expect(
+      matchInsight({
+        mutual: 0,
+        theyWantYours: 0,
+        theyHaveYourWants: 2,
+        friendsHere: 0,
+      }),
+    ).toBe("2 cards you want are here");
+    expect(
+      matchInsight({
+        mutual: 0,
+        theyWantYours: 0,
+        theyHaveYourWants: 0,
+        friendsHere: 0,
+      }),
+    ).toBeNull();
   });
 
   it("asks for people only for someone checked in at the store", () => {
@@ -107,13 +152,23 @@ describe("the app's room", () => {
 
   it("draws the redesigned room while the night is on and you are in it", () => {
     expect(room).toContain("{inRoom && joined ? (");
-    for (const piece of ["<RoomTopper", "<CompactTimers", "<PresenceBar", "<ModeBar", "<PlayerSection", "<MatchList", "<CardGrid"]) {
+    for (const piece of [
+      "<RoomTopper",
+      "<CompactTimers",
+      "<PresenceBar",
+      "<ModeBar",
+      "<PlayerSection",
+      "<MatchList",
+      "<CardGrid",
+    ]) {
       expect(room).toContain(piece);
     }
   });
 
   it("keeps the offer and manage flows inside the open card", () => {
-    expect(room).toContain("onOffer: (message, quantity) => act(() => offerOnFlare(code, f.id, message, quantity))");
+    expect(room).toContain(
+      "onOffer: (message, quantity) => act(() => offerOnFlare(code, f.id, message, quantity))",
+    );
     expect(room).toContain("found: () => act(() => removeFlare(code, f.id))");
   });
 
@@ -123,7 +178,9 @@ describe("the app's room", () => {
 
   it("opens a conversation without writing anything for you", () => {
     expect(room).toContain("openDirectThread(playerId)");
-    expect(room).toContain('navigation.navigate("LocalThread", { threadId: result.threadId })');
+    expect(room).toContain(
+      'navigation.navigate("LocalThread", { threadId: result.threadId })',
+    );
   });
 
   it("keeps clocks amber, not red, and numbers tabular", () => {
@@ -140,7 +197,7 @@ describe("the app's room", () => {
 
 describe("demo matches", () => {
   it("finds the two-way trade and drops it when its card comes down", async () => {
-    const events = await import("../../mobile/src/demo/demo-events");
+    const events = await loadDemo();
     const before = events.demoRoomMatches();
     expect(before.mutual.map((m) => m.player.displayName)).toEqual(["Kaito"]);
     expect(before.mutual[0].theyWant[0].name).toBe("Shanks");
@@ -159,9 +216,11 @@ describe("demo matches", () => {
   });
 
   it("never matches your own Flares", async () => {
-    const events = await import("../../mobile/src/demo/demo-events");
+    const events = await loadDemo();
     const matches = events.demoRoomMatches();
-    const players = [...matches.mutual, ...matches.theyHave, ...matches.theyWant].map((m) => m.player.playerId);
+    const players = [...matches.mutual, ...matches.theyHave, ...matches.theyWant].map(
+      (m) => m.player.playerId,
+    );
     expect(players).not.toContain("demo-you");
   });
 });

@@ -4,6 +4,11 @@ import { useState, useTransition } from "react";
 import { Check, Loader2, Plus } from "lucide-react";
 
 import { followButtonClass } from "@/components/players/follow-styles";
+import {
+  STORE_ACTION_BASE,
+  STORE_ACTION_FILLED,
+  STORE_ACTION_QUIET,
+} from "@/components/stores/store-action-class";
 import { cn } from "@/lib/cn";
 import { followStoreAction, unfollowStoreAction } from "@/lib/players/local-actions";
 
@@ -24,6 +29,7 @@ export function FollowStoreButton({
   storeId,
   initial,
   code,
+  size = "default",
   className,
 }: {
   storeId: string;
@@ -31,6 +37,12 @@ export function FollowStoreButton({
   initial: boolean;
   /** The room this sits in, when it does, so the room repaints too. */
   code?: string;
+  /**
+   * "action": the store page's row of three (2026-12-24), filled lime
+   * while you do not follow, a quiet Following with a check once you
+   * do. The app's FollowStoreButton size="action" is the same.
+   */
+  size?: "default" | "action";
   className?: string;
 }) {
   const [following, setFollowing] = useState(initial);
@@ -59,9 +71,20 @@ export function FollowStoreButton({
       type="button"
       onClick={toggle}
       aria-pressed={following}
-      className={followButtonClass(following, className)}
+      className={
+        size === "action"
+          ? cn(
+              STORE_ACTION_BASE,
+              following ? STORE_ACTION_QUIET : STORE_ACTION_FILLED,
+              className,
+            )
+          : followButtonClass(following, className)
+      }
     >
-      <Icon className={cn("size-4", pending && "animate-spin")} aria-hidden="true" />
+      {/* The action row's Follow is a word alone, like the app's. */}
+      {size === "action" && !following && !pending ? null : (
+        <Icon className={cn("size-4", pending && "animate-spin")} aria-hidden="true" />
+      )}
       {following ? "Following" : "Follow"}
     </button>
   );
