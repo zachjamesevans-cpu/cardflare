@@ -17,6 +17,7 @@ import type { BinderCoverId } from "../binder-covers";
 import type { RoomTimerWire } from "../room-timer-wire";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { PEOPLE, type DemoPersonKey } from "./demo-people";
+import { DRAGONS_LAIR_LOGO } from "./demo-store-logo";
 
 /**
  * Demo mode's store night (2026-11-29): the founder, "show me a good demo
@@ -502,7 +503,7 @@ export function demoEventFeed(): FeedEntry[] {
       postId: "demo-store-post-op12",
       storeId: DEMO_STORE.storeId,
       storeName: DEMO_STORE.storeName,
-      logoUrl: null,
+      logoUrl: DRAGONS_LAIR_LOGO,
       verified: true,
       title: "OP-12 Prerelease, Saturday",
       body: "20 seats. Sleeves on the house for anyone bringing a friend who's never played.",
@@ -857,7 +858,7 @@ export function demoStoreProfile(): PublicStore {
     unclaimed: false,
     description:
       "Austin's home for One Piece and Pokémon. Locals every Friday, prereleases on launch weekend, and a trade table that never sleeps. Bring a binder.",
-    logoUrl: null,
+    logoUrl: DRAGONS_LAIR_LOGO,
     coverUrl: null,
     /* Late nights run past midnight (2026-12-24), so the demo shows
        overnight hours and is open whenever its room is live. */
