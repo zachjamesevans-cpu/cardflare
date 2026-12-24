@@ -224,3 +224,23 @@ describe("demo matches", () => {
     expect(players).not.toContain("demo-you");
   });
 });
+
+describe("offers on your own Flares", () => {
+  const room = read("mobile/src/screens/room.tsx");
+  const parts = read("mobile/src/room-parts.tsx");
+  const web = read("src/components/events/flares-at-night.tsx");
+
+  it("says it in the same words on both platforms", () => {
+    for (const source of [parts, web]) {
+      expect(source).toMatch(/offersHeadline\(offerCount\)/);
+      expect(source).toMatch(/takersLine\(flareCount\)/);
+      expect(source).toMatch(/SEE_WHO/);
+    }
+  });
+
+  it("opens Manage on arrival in the app, as the website does", () => {
+    expect(room).toMatch(/offeredOnArrival/);
+    expect(room).toMatch(/setManageOpen\(true\)/);
+    expect(room).toMatch(/<OffersNote/);
+  });
+});

@@ -96,3 +96,17 @@ export function playerMatchLine(count: number): string | null {
   if (count <= 0) return null;
   return count === 1 ? "1 match with you" : `${count} matches with you`;
 }
+
+/* Offers on your own Flares, said once above your status, and the
+   reason Manage opens by itself when you arrive. */
+export function offersHeadline(offerCount: number): string {
+  return offerCount === 1
+    ? "Someone offered to trade."
+    : `${offerCount} offers on your Flares.`;
+}
+export function takersLine(flareCount: number): string {
+  return flareCount === 1
+    ? "One of your Flares has a taker."
+    : `${flareCount} of your Flares have takers.`;
+}
+export const SEE_WHO = "See who";

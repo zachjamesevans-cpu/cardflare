@@ -165,7 +165,19 @@ const ROOM_FLARES: RoomFlare[] = [
   flare("leo", "zoroSec", { intent: "showcase" }),
   flare("hana", "rayquazaSl"),
   flare("hana", "umbreonBw"),
-  flare("you", "luffySr"),
+  /* Maya, who has it, offered on your Luffy: the room opens Manage on
+     arrival and says so above your status. */
+  flare("you", "luffySr", {
+    offers: [
+      {
+        responderSessionId: "demo-session-maya",
+        displayName: "Maya Chen",
+        message: "I have this one, here till close",
+        quantity: 1,
+        present: true,
+      },
+    ],
+  }),
   flare("you", "aceEb"),
   flare("you", "zoroSec"),
 ];

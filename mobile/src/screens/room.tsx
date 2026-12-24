@@ -96,6 +96,7 @@ import {
   MatchList,
   ModeBar,
   PlayerSection,
+  OffersNote,
   PresenceBar,
   ROOM_INSET,
   RoomTopper,
@@ -933,6 +934,18 @@ function RoomScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoJoin, code]);
 
+  /* Somebody offered on one of yours: Manage opens on arrival, once,
+     the way the website opens it. */
+  const openedForOffers = useRef(false);
+  const offeredOnArrival = (state?.flares ?? []).some(
+    (f) => f.playerSessionId === state?.you?.sessionId && f.offers.length > 0,
+  );
+  useEffect(() => {
+    if (openedForOffers.current || !offeredOnArrival) return;
+    openedForOffers.current = true;
+    setManageOpen(true);
+  }, [offeredOnArrival]);
+
   if (!state) {
     if (!error) {
       return <Loading label="Opening the room" />;
@@ -1191,6 +1204,8 @@ function RoomScreen({
   /* Every one of yours, whatever game is picked, so an offer on one
      can never hide behind the filter (Manage). */
   const yourFlares = allFlares.filter((f) => f.playerSessionId === youId);
+  const offeredFlares = yourFlares.filter((f) => f.offers.length > 0);
+  const offersOnYours = offeredFlares.reduce((sum, f) => sum + f.offers.length, 0);
 
   /* The people, as the redesigned room draws them. */
   const peopleById = new Map<string, RoomPerson>(
@@ -1347,6 +1362,15 @@ function RoomScreen({
               <TournamentHelpModal open={tournamentHelp} onClose={() => setTournamentHelp(false)} />
 
               <CompactTimers timers={state.timers} prefer={boardGame === ALL_GAMES ? null : boardGame} />
+
+              <OffersNote
+                offerCount={offersOnYours}
+                flareCount={offeredFlares.length}
+                onSeeWho={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  setManageOpen(true);
+                }}
+              />
 
               <View ref={tourYours} collapsable={false}>
                 <PresenceBar

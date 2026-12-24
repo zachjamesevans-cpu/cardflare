@@ -33,7 +33,10 @@ import {
   VIEW_BINDER,
   YOU_HAVE,
   YOU_WANT_THIS,
+  SEE_WHO,
   activeFlaresLine,
+  offersHeadline,
+  takersLine,
   matchesTab,
   moreClocks,
   mutualHeadline,
@@ -317,6 +320,41 @@ export function PresenceBar({
         </Tap>
       </View>
       {expanded ? children : null}
+    </View>
+  );
+}
+
+/** Offers on your own Flares, said once above your status; See who
+ *  opens Manage, where each offer sits under its Flare. */
+export function OffersNote({
+  offerCount,
+  flareCount,
+  onSeeWho,
+}: {
+  offerCount: number;
+  flareCount: number;
+  onSeeWho: () => void;
+}) {
+  if (offerCount === 0) return null;
+  return (
+    <View
+      style={{
+        marginHorizontal: ROOM_INSET,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing(2),
+      }}
+    >
+      <Ionicons name="sparkles" size={16} color={colors.accent} />
+      <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 14 }}>
+        <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>
+          {offersHeadline(offerCount)}
+        </Text>{" "}
+        {takersLine(flareCount)}
+      </Text>
+      <Tap onPress={onSeeWho} accessibilityRole="button" hitSlop={8}>
+        <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "700" }}>{SEE_WHO}</Text>
+      </Tap>
     </View>
   );
 }
