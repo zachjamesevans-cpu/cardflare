@@ -89,6 +89,7 @@ import { OpenToTradesTag } from "../open-to-trades-tag";
 import { ROOM_HELP_LABEL } from "../room-help-copy";
 import { takeArrival } from "../open-room";
 import { BoardGameChips } from "../board-game-chips";
+import { roomMatchCount } from "../match-count";
 import { ALL_GAMES, defaultBoardGame, gamesOnBoard, showsOnBoard } from "../room-games";
 import {
   CardGrid,
@@ -1268,10 +1269,7 @@ function RoomScreen({
   const isMatchFlare = (flare: RoomFlare) =>
     flare.playerSessionId !== youId &&
     (flare.intent === "showcase" ? yourWants.has(flare.cardId) : Boolean(flare.match));
-  const matchCount =
-    (matches?.mutual.length ?? 0) +
-    (matches?.theyWant.filter((m) => !matches.mutual.some((x) => x.player.playerId === m.player.playerId)).length ?? 0) +
-    (matches?.theyHave.filter((m) => !matches.mutual.some((x) => x.player.playerId === m.player.playerId)).length ?? 0);
+  const matchCount = roomMatchCount(matches);
 
   /* The open card for any Flare: the offer for somebody else's want,
      Found it and Take down for your own. The old rail's shelf, as one

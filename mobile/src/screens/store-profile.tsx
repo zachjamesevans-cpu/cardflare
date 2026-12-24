@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
@@ -12,10 +12,14 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 
 import type { StackParams } from "../../App";
 import {
   ApiError,
+  clearHomeStore,
+  setHomeStore,
   claimStore,
   describeError,
   getStore,
@@ -36,17 +40,19 @@ import { refreshTick } from "../refresh-tick";
 import { hoursLines } from "../store-hours";
 import { colors, gutter, radius, spacing } from "../theme";
 import {
+  ACTION_HEIGHT,
   ActionButton,
-  FaceStack,
-  HomeStoreToggle,
   LiveDot,
   LivePreview,
+  LocalsRow,
   PaneHeading,
   StatRow,
   STORE_INSET,
-  StoreHero,
-  StoreName,
+  StoreAvatar,
+  StoreBio,
+  StoreTitle,
 } from "../store-parts";
+import { ActionSheet, type ActionItem } from "../action-menu";
 import { validateClaimFields, type ClaimErrors } from "../claim-validation";
 import {
   AsyncButton,
@@ -67,27 +73,28 @@ import { HeaderButton } from "../header";
 import { VerifiedMark } from "../verified-mark";
 import { CommentsSheet } from "../comments-sheet";
 import { NightGoing } from "../night-going";
-import { ProfileTabs } from "../profile-tabs";
+import { ProfileTabs, type ProfilePane } from "../profile-tabs";
 import { StorePostCard } from "../store-post-card";
 import { TournamentHelpModal } from "../tournament-help";
 import { useStoreHere } from "../youre-here";
 import {
   DIRECTIONS,
   directionsUrl,
-  ENTER_TRADE_ROOM,
   groupNights,
-  milesAway,
+  MAKE_HOME_STORE,
+  MORE_ACTIONS,
   NO_POSTS,
   NO_SHOWCASE,
   NOTHING_LISTED,
   openStatus,
-  regularsLine,
-  SHARE,
+  regularsParts,
+  REMOVE_HOME_STORE,
+  SHARE_PROFILE,
   SHOWCASE_HINT,
+  SHOWCASE_TAB_ENABLED,
   statItems,
   firstStoreTab,
   STORE_TAB_ICONS,
-  ULTRA_HELP_LABEL,
   ULTRA_HELP_LINES,
   ULTRA_HELP_TITLE,
   VERIFIED_EXPLAINER,
@@ -217,7 +224,25 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     }, [load]),
   );
 
-  /* Share lives in the bar, where iOS puts it. */
+  /* Home store, apart from following (2026-12-24): behind the dots
+     now, flipped on the tap and settled on the server's answer. */
+  const [home, setHome] = useState<boolean | undefined>(undefined);
+  useEffect(() => {
+    setHome(store?.home);
+  }, [store?.home]);
+  const toggleHome = useCallback(async () => {
+    if (!store || home === undefined) return;
+    const next = !home;
+    setHome(next);
+    Haptics.selectionAsync().catch(() => {});
+    try {
+      const answer = next ? await setHomeStore(store.storeId) : await clearHomeStore();
+      setHome(answer.ok ? answer.home : !next);
+    } catch {
+      setHome(!next);
+    }
+  }, [store, home]);
+
   const share = useCallback(() => {
     if (!store) return;
     void Share.share({
@@ -225,14 +250,40 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
       url: `${API_BASE}/s/${store.storeId}`,
     });
   }, [store]);
+
+  /* What the three dots hold: only what this viewer can do here. */
+  const [menu, setMenu] = useState<ActionItem[] | null>(null);
+  const menuItems: ActionItem[] = [];
+  if (signedIn && home !== undefined && store && !store.unclaimed) {
+    menuItems.push({
+      key: "home",
+      label: home ? REMOVE_HOME_STORE : MAKE_HOME_STORE,
+      icon: home ? "home" : "home-outline",
+      onPress: () => void toggleHome(),
+    });
+  }
+  const hasMenu = menuItems.length > 0;
+  const menuRef = useRef(menuItems);
+  menuRef.current = menuItems;
+  const openMenu = useCallback(() => setMenu(menuRef.current), []);
+
+  /* The bar, Instagram's: back, the name with its mark, share and the
+     dots. Nothing else up there. */
   const storeName = store?.name;
+  const storeVerified = store?.verified ?? false;
   useEffect(() => {
     if (!storeName) return;
     navigation.setOptions({
       title: storeName,
-      headerRight: () => <HeaderButton icon="share-outline" label={SHARE} onPress={share} />,
+      headerTitle: () => <StoreTitle name={storeName} verified={storeVerified} />,
+      headerRight: () => (
+        <View style={{ flexDirection: "row" }}>
+          <HeaderButton icon="share-outline" label={SHARE_PROFILE} onPress={share} />
+          {hasMenu ? <HeaderButton icon="ellipsis-horizontal" label={MORE_ACTIONS} onPress={openMenu} /> : null}
+        </View>
+      ),
     });
-  }, [navigation, storeName, share]);
+  }, [navigation, storeName, storeVerified, share, hasMenu, openMenu]);
 
   /* PULL TO REFRESH: the same read the screen makes on arriving. */
   const [refreshing, setRefreshing] = useState(false);
@@ -245,6 +296,19 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
       setRefreshing(false);
     }
   };
+
+  /* The page's scroll, for the strip that pins under the bar. */
+  const scroller = useRef<Animated.ScrollView>(null);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+  const [viewport, setViewport] = useState(0);
+  const scrollTo = useCallback((y: number) => {
+    scroller.current?.scrollTo({ y, animated: false });
+  }, []);
 
   if (failed) {
     return (
@@ -272,7 +336,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
   }
 
   const page = store.page;
-  /* ONE answer to "is it open", for the header and About alike. */
+  /* ONE answer to "is it open", for the bio and About alike. */
   const status = openStatus(store.hours ?? null, store.timeZone ?? "UTC");
   const stats = page
     ? statItems({
@@ -281,207 +345,45 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
         locals: page.regulars.total,
       })
     : [];
-  const place = [
-    [store.city, store.region].filter(Boolean).join(", "),
-    milesAway(store.miles),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const regulars = page
-    ? regularsLine(page.regulars.faces.map((f) => f.displayName), page.regulars.total)
+  const place = [store.city, store.region].filter(Boolean).join(", ") || null;
+  /* Only with a name in it: a bare count is filler. */
+  const locals = page
+    ? regularsParts(page.regulars.faces.map((f) => f.displayName), page.regulars.total)
     : null;
   /* Three across in the case, edge inset on both sides. */
   const caseWidth = Math.floor((width - STORE_INSET * 2 - spacing(3) * 2) / 3);
   const openDirections = () =>
     void Linking.openURL(directionsUrl(store.address ?? "", Platform.OS === "ios"));
 
-  return (
-    <View style={{ flex: 1 }}>
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingBottom: spacing(10), gap: spacing(5) }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          tintColor={colors.accent}
-          onRefresh={() => void refresh()}
-        />
-      }
-    >
-      <View style={{ gap: spacing(4) }}>
-        <StoreHero store={store} />
-
-        <View style={{ paddingHorizontal: STORE_INSET, gap: spacing(1) }}>
-          <StoreName name={store.name} verified={store.verified} />
-          {/* Two marks, never one inferred from the other: Verified is
-              trust, Ultra is a product tier. */}
-          {store.ultra ? (
-            <Tap
-              onPress={() => setUltraHelp(true)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={ULTRA_HELP_LABEL}
-              style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5), alignSelf: "flex-start" }}
-            >
-              <Text
-                style={{
-                  color: colors.textSecondary,
-                  fontSize: 11,
-                  fontWeight: "600",
-                  letterSpacing: 1.5,
-                  textTransform: "uppercase",
-                }}
-              >
-                cardflare <Text style={{ color: colors.accent }}>Ultra</Text> store
-              </Text>
-              <Ionicons name="help-circle-outline" size={15} color={colors.textMuted} />
-            </Tap>
-          ) : null}
-          {place ? <Text style={{ color: colors.textSecondary, fontSize: 15 }}>{place}</Text> : null}
-          {status ? (
-            <Text
-              style={{
-                color: status.open ? colors.success : colors.textSecondary,
-                fontSize: 15,
-                fontWeight: "600",
-              }}
-            >
-              {status.line}
-            </Text>
-          ) : null}
-          {store.unclaimed ? <Muted>Unclaimed listing</Muted> : null}
-        </View>
-
-        {stats.length > 0 ? (
-          <View style={{ paddingHorizontal: STORE_INSET }}>
-            <StatRow items={stats} />
-          </View>
-        ) : null}
-
-        {/* Follow · Directions · Share, one row. A guest's Follow starts
-            sign-up; Share also sits in the bar. */}
-        <View style={{ flexDirection: "row", gap: spacing(2), paddingHorizontal: STORE_INSET }}>
-          {signedIn === null ? (
-            <View style={{ flex: 1, minHeight: 40 }} />
-          ) : signedIn && store.following !== undefined ? (
-            <FollowStoreButton
-              key={`${store.storeId}:${store.following}`}
-              storeId={store.storeId}
-              initial={store.following}
-              size="action"
-            />
-          ) : (
-            <Tap
-              onPress={() => navigation.navigate("CreateAccount")}
-              accessibilityRole="button"
-              accessibilityLabel="Follow"
-              style={{
-                flex: 1,
-                minHeight: 40,
-                borderRadius: radius.control,
-                backgroundColor: colors.accent,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ color: colors.accentContrast, fontSize: 15, fontWeight: "800" }}>
-                Follow
-              </Text>
-            </Tap>
-          )}
-          {store.address ? (
-            <ActionButton label={DIRECTIONS} icon="navigate-outline" onPress={openDirections} />
-          ) : null}
-          <ActionButton label={SHARE} icon="share-outline" onPress={share} />
-        </View>
-
-        {/* The people who call it home, on the page itself (2026-12-24):
-            faces only for people you already follow. */}
-        {page && regulars ? (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing(2.5),
-              paddingHorizontal: STORE_INSET,
-            }}
-          >
-            {page.regulars.faces.length > 0 ? (
-              <FaceStack
-                faces={page.regulars.faces.map((face) => ({
-                  id: face.playerId,
-                  name: face.displayName,
-                  avatarUrl: face.avatarUrl,
-                }))}
-                size={30}
-                max={3}
-              />
-            ) : (
-              <Ionicons name="people-outline" size={18} color={colors.textMuted} />
-            )}
-            <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 14 }}>{regulars}</Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Your home store, apart from following; signed in only. */}
-      {signedIn && store.home !== undefined && !store.unclaimed ? (
-        <View style={{ paddingHorizontal: STORE_INSET, marginTop: -spacing(2) }}>
-          <HomeStoreToggle key={`${store.storeId}:${store.home}`} storeId={store.storeId} initial={store.home} />
-        </View>
-      ) : null}
-
-      {/* The room, while one is on (LivePreview): why walk in. */}
-      {store.board?.liveNow && store.board.joinCode ? (
-        <View>
-          <LivePreview
-            store={store}
-            code={store.board.joinCode}
-            here={hereNow}
-            onEnter={() => void join(store.board?.joinCode ?? "")}
-          />
-          {joinError ? (
-            <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(2) }}>
-              <ErrorLine message={joinError} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
-      {/* Posts · Events · Showcase · About (2026-12-24). */}
-      <ProfileTabs<StoreTab>
-        tour={false}
-        initial={firstStoreTab(page?.posts.length ?? 0)}
-        panes={[
-          {
-            key: "posts",
-            edgeToEdge: true,
-            label: "Posts",
-            icon: STORE_TAB_ICONS.posts,
-            content: (
-        <View style={{ gap: spacing(3), paddingHorizontal: gutter, paddingTop: spacing(4) }}>
-          {(page?.posts ?? []).length === 0 ? (
-            <EmptyPane icon="megaphone-outline" text={NO_POSTS} />
-          ) : null}
+  const panes: ProfilePane<StoreTab>[] = [
+    {
+      key: "posts",
+      edgeToEdge: true,
+      label: "Posts",
+      icon: STORE_TAB_ICONS.posts,
+      content: (
+        <View style={{ gap: spacing(3), paddingHorizontal: STORE_INSET, paddingTop: spacing(4) }}>
+          {(page?.posts ?? []).length === 0 ? <EmptyPane icon="megaphone-outline" text={NO_POSTS} /> : null}
           {(page?.posts ?? []).map((post) => (
             <StorePostCard
               key={post.postId}
               item={post}
+              quiet
               onOpenStore={() => {}}
               onLike={(liked) => likePost(post.postId, liked)}
               onOpenThread={() => setCommentsFor(post.postId)}
             />
           ))}
         </View>
-            ),
-          },
-          {
-            key: "events",
-            edgeToEdge: true,
-            label: "Events",
-            icon: STORE_TAB_ICONS.events,
-            content: (
-        <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(1) }}>
+      ),
+    },
+    {
+      key: "events",
+      edgeToEdge: true,
+      label: "Events",
+      icon: STORE_TAB_ICONS.events,
+      content: (
+        <View style={{ paddingHorizontal: STORE_INSET }}>
           {(store.upcoming ?? []).length === 0 ? (
             store.unclaimed ? (
               <EmptyPane icon="calendar-outline" text="Nothing on the calendar." />
@@ -500,100 +402,98 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                 name={night.name}
                 startsAt={night.startsAt}
                 timeZone={store.timeZone ?? "UTC"}
-                when={every ? `${every} · ${timeOf(night.startsAt)}` : whenAt(night.startsAt)}
-                next={every ? `Next ${dayOf(night.startsAt)}` : null}
+                every={every}
+                live={night.live}
                 boardOpens={
                   !night.live && night.boardOpensAt ? `Board opens ${whenAt(night.boardOpensAt)}` : null
                 }
-                live={night.live}
               >
                 {night.phase !== null ? (
                   <NightGoing
+                    compact
                     eventId={night.eventId}
                     code={night.joinCode}
                     youGoing={night.youGoing ?? false}
                     goingCount={night.goingCount ?? 0}
                   />
                 ) : null}
-                {/* The room opens only for someone checked in here. */}
-                {night.live && night.joinCode && hereNow ? (
-                  <AsyncButton
-                    label={ENTER_TRADE_ROOM}
-                    pendingLabel="Opening…"
-                    onPress={async () => {
-                      if (night.joinCode) await join(night.joinCode);
-                    }}
-                  />
-                ) : null}
               </EventRow>
             ))
           )}
         </View>
-            ),
-          },
+      ),
+    },
+    ...(SHOWCASE_TAB_ENABLED
+      ? [
           {
-            key: "showcase",
+            key: "showcase" as const,
             edgeToEdge: true,
             label: "Showcase",
             icon: STORE_TAB_ICONS.showcase,
             content: (
-        <View style={{ paddingHorizontal: STORE_INSET, gap: spacing(3), paddingTop: spacing(4) }}>
-          {(store.casePicks ?? []).length === 0 ? (
-            <EmptyPane icon="albums-outline" text={NO_SHOWCASE} />
-          ) : (
-            <>
-              <Text style={{ color: colors.textMuted, fontSize: 13 }}>{SHOWCASE_HINT}</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(3) }}>
-                {(store.casePicks ?? []).map((pick, index) => (
-                  <View key={pick.cardId} style={{ width: caseWidth, gap: spacing(1) }}>
-                    <CardImage
-                      imageUrl={pick.imageUrl}
-                      width={caseWidth}
-                      name={pick.cardName}
-                      cardNumber={pick.cardNumber}
-                      siblings={caseShelf}
-                      position={index}
-                    />
-                    <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}>
-                      {pick.cardName}
-                    </Text>
-                    <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
-                      {pick.cardNumber}
-                    </Text>
-                  </View>
-                ))}
+              <View style={{ paddingHorizontal: STORE_INSET, gap: spacing(3), paddingTop: spacing(4) }}>
+                {(store.casePicks ?? []).length === 0 ? (
+                  <EmptyPane icon="albums-outline" text={NO_SHOWCASE} />
+                ) : (
+                  <>
+                    <Text style={{ color: colors.textMuted, fontSize: 13 }}>{SHOWCASE_HINT}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(3) }}>
+                      {(store.casePicks ?? []).map((pick, index) => (
+                        <View key={pick.cardId} style={{ width: caseWidth, gap: spacing(1) }}>
+                          <CardImage
+                            imageUrl={pick.imageUrl}
+                            width={caseWidth}
+                            name={pick.cardName}
+                            cardNumber={pick.cardNumber}
+                            siblings={caseShelf}
+                            position={index}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}
+                          >
+                            {pick.cardName}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </>
+                )}
               </View>
-            </>
-          )}
-        </View>
             ),
           },
-          {
-            key: "about",
-            edgeToEdge: true,
-            label: "About",
-            icon: STORE_TAB_ICONS.about,
-            content: (
-        <View style={{ paddingHorizontal: STORE_INSET, gap: spacing(6), paddingTop: spacing(4) }}>
-          {!store.description && !store.hours && !(store.games ?? []).length && !store.address && !store.phone && !store.website ? (
+        ]
+      : []),
+    {
+      key: "about",
+      edgeToEdge: true,
+      label: "About",
+      icon: STORE_TAB_ICONS.about,
+      content: (
+        <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(1) }}>
+          {!store.description &&
+          !store.hours &&
+          !(store.games ?? []).length &&
+          !store.address &&
+          !store.phone &&
+          !store.website ? (
             <EmptyPane icon="information-circle-outline" text={NOTHING_LISTED} />
           ) : null}
           {store.description ? (
-            <Text style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 22 }}>
-              {store.description}
-            </Text>
+            <AboutGroup first>
+              <Text style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 21 }}>{store.description}</Text>
+            </AboutGroup>
           ) : null}
 
           {store.hours ? (
-            <View style={{ gap: spacing(2) }}>
+            <AboutGroup first={!store.description}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <PaneHeading>Hours</PaneHeading>
                 {status ? (
                   <Text
                     style={{
                       color: status.open ? colors.success : colors.textSecondary,
-                      fontWeight: "600",
-                      fontSize: 14,
+                      fontSize: 13,
                     }}
                   >
                     {status.line}
@@ -602,37 +502,31 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
               </View>
               {hoursLines(store.hours).map((line) => (
                 <View key={line.days} style={{ flexDirection: "row", gap: spacing(3) }}>
-                  <Text style={{ color: colors.textPrimary, fontSize: 14, minWidth: 92 }}>
-                    {line.days}
-                  </Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-                    {line.hours}
-                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 14, minWidth: 92 }}>{line.days}</Text>
+                  <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{line.hours}</Text>
                 </View>
               ))}
-            </View>
+            </AboutGroup>
           ) : null}
 
           {store.games && store.games.length > 0 ? (
-            <View style={{ gap: spacing(2) }}>
+            <AboutGroup first={!store.description && !store.hours}>
               <PaneHeading>Games</PaneHeading>
               <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
                 {store.games.map((game) => gameShortName(game)).join(" · ")}
               </Text>
-            </View>
+            </AboutGroup>
           ) : null}
 
           {store.address || store.phone || store.website ? (
-            <View style={{ gap: spacing(3) }}>
-              <PaneHeading>Contact</PaneHeading>
+            <AboutGroup first={!store.description && !store.hours && !(store.games ?? []).length}>
               {store.address ? (
-                <ContactRow icon="location-outline" text={store.address} role="link" onPress={openDirections} />
+                <ContactRow icon="location-outline" text={store.address} onPress={openDirections} />
               ) : null}
               {store.phone ? (
                 <ContactRow
                   icon="call-outline"
                   text={store.phone}
-                  role="link"
                   onPress={() => void Linking.openURL(`tel:${store.phone}`)}
                 />
               ) : null}
@@ -640,69 +534,171 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                 <ContactRow
                   icon="globe-outline"
                   text={store.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-                  role="link"
                   onPress={() => void Linking.openURL(store.website!)}
                 />
               ) : null}
-            </View>
+            </AboutGroup>
           ) : null}
 
           {store.verified ? (
-            <View style={{ flexDirection: "row", gap: spacing(2), alignItems: "flex-start" }}>
-              <VerifiedMark size={14} />
-              <Text style={{ flex: 1, color: colors.textMuted, fontSize: 12, lineHeight: 17 }}>
-                {VERIFIED_EXPLAINER}
-              </Text>
-            </View>
+            <AboutGroup>
+              <View style={{ flexDirection: "row", gap: spacing(2), alignItems: "flex-start" }}>
+                <VerifiedMark size={14} />
+                <Text style={{ flex: 1, color: colors.textMuted, fontSize: 12, lineHeight: 17 }}>
+                  {VERIFIED_EXPLAINER}
+                </Text>
+              </View>
+            </AboutGroup>
           ) : null}
         </View>
-            ),
-          },
-        ]}
-      />
+      ),
+    },
+  ];
 
-      {store.unclaimed ? (
-        <View style={{ paddingHorizontal: gutter }}>
-        <Card>
-          <Title>Own or manage this store?</Title>
-          <Muted>
-            Claiming lets you keep the details right and run rooms from your own counter
-            code. cardflare confirms ownership before anything changes.
-          </Muted>
+  return (
+    <View style={{ flex: 1 }}>
+      <Animated.ScrollView
+        ref={scroller}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onLayout={(event) => setViewport(Math.round(event.nativeEvent.layout.height))}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: spacing(10), gap: spacing(5) }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={() => void refresh()} />
+        }
+      >
+        {/* The profile: picture and numbers, the bio, whose local it is,
+            and one row of actions. */}
+        <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(2), gap: spacing(3) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(4) }}>
+            <StoreAvatar store={store} />
+            <StatRow items={stats} />
+          </View>
 
-          {claiming ? (
-            <ClaimForm
-              storeId={store.storeId}
-              onCancel={() => setClaiming(false)}
-              onSent={() => void load(() => true)}
+          <StoreBio
+            name={store.name}
+            ultra={store.ultra}
+            onUltra={() => setUltraHelp(true)}
+            description={store.unclaimed ? "Unclaimed listing" : (store.description ?? null)}
+            place={place}
+            onPlace={store.address ? openDirections : null}
+            status={status}
+          />
+
+          {page && locals ? (
+            <LocalsRow
+              faces={page.regulars.faces.map((face) => ({
+                id: face.playerId,
+                name: face.displayName,
+                avatarUrl: face.avatarUrl,
+              }))}
+              parts={locals}
             />
-          ) : (
-            <Button label="Claim this store" onPress={() => setClaiming(true)} />
-          )}
-        </Card>
-        </View>
-      ) : null}
+          ) : null}
 
-      {/* Attribution travels with the record. Overture Places is a mix
-          of licences, so the line comes from the row, not a constant. */}
-      {store.attribution ? (
-        <View style={{ paddingHorizontal: STORE_INSET }}>
-          <Muted>{`Listing data: ${store.attribution}`}</Muted>
+          {/* Follow and Directions, equal; everything else is behind the
+              dots in the bar. A guest's Follow starts sign-up. */}
+          <View style={{ flexDirection: "row", gap: spacing(1.5) }}>
+            {signedIn === null ? (
+              <View style={{ flex: 1, height: ACTION_HEIGHT }} />
+            ) : signedIn && store.following !== undefined ? (
+              <FollowStoreButton
+                key={`${store.storeId}:${store.following}`}
+                storeId={store.storeId}
+                initial={store.following}
+                size="action"
+              />
+            ) : (
+              <Tap
+                onPress={() => navigation.navigate("CreateAccount")}
+                accessibilityRole="button"
+                accessibilityLabel="Follow"
+                style={{
+                  flex: 1,
+                  height: ACTION_HEIGHT,
+                  borderRadius: radius.control,
+                  backgroundColor: colors.accent,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "700" }}>Follow</Text>
+              </Tap>
+            )}
+            {store.address ? <ActionButton label={DIRECTIONS} onPress={openDirections} /> : null}
+          </View>
         </View>
-      ) : null}
-    </ScrollView>
-    <TournamentHelpModal
-      open={ultraHelp}
-      onClose={() => setUltraHelp(false)}
-      title={ULTRA_HELP_TITLE}
-      lines={ULTRA_HELP_LINES}
-    />
-    {/* A post's comments, the Feed's own sheet. */}
-    <CommentsSheet
-      postId={commentsFor}
-      onClose={() => setCommentsFor(null)}
-      onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
-    />
+
+        {/* The room, while one is on: the one thing Instagram has not got. */}
+        {store.board?.liveNow && store.board.joinCode ? (
+          <View>
+            <LivePreview
+              store={store}
+              code={store.board.joinCode}
+              here={hereNow}
+              onEnter={() => void join(store.board?.joinCode ?? "")}
+            />
+            {joinError ? (
+              <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(2) }}>
+                <ErrorLine message={joinError} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* Posts · Events · About, the strip pinned under the bar. A
+            direct child of the scroll content, which the pin measures. */}
+        <ProfileTabs<StoreTab>
+          tour={false}
+          initial={firstStoreTab(page?.posts.length ?? 0)}
+          sticky={viewport > 0 ? { y: scrollY, scrollTo, viewport } : undefined}
+          panes={panes}
+        />
+
+        {store.unclaimed ? (
+          <View style={{ paddingHorizontal: gutter }}>
+            <Card>
+              <Title>Own or manage this store?</Title>
+              <Muted>
+                Claiming lets you keep the details right and run rooms from your own counter
+                code. cardflare confirms ownership before anything changes.
+              </Muted>
+
+              {claiming ? (
+                <ClaimForm
+                  storeId={store.storeId}
+                  onCancel={() => setClaiming(false)}
+                  onSent={() => void load(() => true)}
+                />
+              ) : (
+                <Button label="Claim this store" onPress={() => setClaiming(true)} />
+              )}
+            </Card>
+          </View>
+        ) : null}
+
+        {/* Attribution travels with the record. Overture Places is a mix
+            of licences, so the line comes from the row, not a constant. */}
+        {store.attribution ? (
+          <View style={{ paddingHorizontal: STORE_INSET }}>
+            <Muted>{`Listing data: ${store.attribution}`}</Muted>
+          </View>
+        ) : null}
+      </Animated.ScrollView>
+      <TournamentHelpModal
+        open={ultraHelp}
+        onClose={() => setUltraHelp(false)}
+        title={ULTRA_HELP_TITLE}
+        lines={ULTRA_HELP_LINES}
+      />
+      <ActionSheet items={menu} onClose={() => setMenu(null)} />
+      {/* A post's comments, the Feed's own sheet. */}
+      <CommentsSheet
+        postId={commentsFor}
+        onClose={() => setCommentsFor(null)}
+        onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
+      />
     </View>
   );
 }
@@ -723,9 +719,23 @@ function EmptyPane({
       <Text style={{ color: colors.textSecondary, fontSize: 15, fontWeight: "600", textAlign: "center" }}>
         {text}
       </Text>
-      {hint ? (
-        <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: "center" }}>{hint}</Text>
-      ) : null}
+      {hint ? <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: "center" }}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** One group in About, a hairline above it, no box around it. */
+function AboutGroup({ first = false, children }: { first?: boolean; children: React.ReactNode }) {
+  return (
+    <View
+      style={{
+        gap: spacing(2),
+        paddingVertical: spacing(4),
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      {children}
     </View>
   );
 }
@@ -734,103 +744,85 @@ function EmptyPane({
 function ContactRow({
   icon,
   text,
-  role,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   text: string;
-  role: "link";
   onPress: () => void;
 }) {
   return (
     <Tap
       onPress={onPress}
-      accessibilityRole={role}
-      style={{ flexDirection: "row", gap: spacing(3), alignItems: "center", minHeight: 32 }}
+      accessibilityRole="link"
+      style={{ flexDirection: "row", gap: spacing(3), alignItems: "center", minHeight: 36 }}
     >
       <Ionicons name={icon} size={18} color={colors.textMuted} />
       <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 15 }}>{text}</Text>
-      <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
     </Tap>
   );
 }
 
 /**
- * One night on a store's calendar (2026-12-24): a date tile you can
- * read across a room, the name, when, and the Going control. Rows
- * between hairlines, not boxes in boxes.
+ * One night on a store's calendar (the minimal pass, 2026-12-24): the
+ * date in a narrow column, the name, the day and time, and "12 going"
+ * with the button at the end. Hairlines between rows, no boxes; the
+ * rest lives on the night itself.
  */
 function EventRow({
   first,
   name,
   startsAt,
   timeZone,
-  when,
-  next,
-  boardOpens,
+  every,
   live,
+  boardOpens,
   children,
 }: {
   first: boolean;
   name: string;
   startsAt: string;
   timeZone: string;
-  when: string;
-  next: string | null;
-  boardOpens: string | null;
+  every: string | null;
   live: boolean;
+  /** Said nowhere else: kept, quiet, until the board opens. */
+  boardOpens: string | null;
   children?: React.ReactNode;
 }) {
   const part = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(new Date(startsAt));
+  const minutes = part({ minute: "numeric" });
+  const time = part({ hour: "numeric", minute: Number(minutes) === 0 ? undefined : "2-digit" });
+  const when = `${every ?? part({ weekday: "long" })} · ${time}`;
   return (
     <View
       style={{
         flexDirection: "row",
-        gap: spacing(3.5),
-        paddingVertical: spacing(4),
+        gap: spacing(4),
+        paddingVertical: spacing(3.5),
         borderTopWidth: first ? 0 : 1,
         borderTopColor: colors.border,
       }}
     >
-      <View
-        accessibilityElementsHidden
-        style={{
-          width: 52,
-          paddingVertical: spacing(1.5),
-          borderRadius: radius.control,
-          backgroundColor: colors.elevated,
-          alignItems: "center",
-        }}
-      >
-        <Text style={{ color: colors.accent, fontSize: 11, fontWeight: "800", letterSpacing: 0.8 }}>
+      <View accessibilityElementsHidden style={{ width: 36, alignItems: "center", paddingTop: 2 }}>
+        <Text style={{ color: colors.accent, fontSize: 11, fontWeight: "700", letterSpacing: 0.6 }}>
           {part({ month: "short" }).toUpperCase()}
         </Text>
-        <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+        <Text
+          style={{ color: colors.textPrimary, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] }}
+        >
           {part({ day: "numeric" })}
         </Text>
       </View>
-      <View style={{ flex: 1, gap: spacing(1) }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
           {live ? <LiveDot /> : null}
-          <Text style={{ flexShrink: 1, color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}>
-            {name}
-          </Text>
+          <Text style={{ flexShrink: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>{name}</Text>
         </View>
-        <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{when}</Text>
-        {next ? <Text style={{ color: colors.textMuted, fontSize: 13 }}>{next}</Text> : null}
+        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{when}</Text>
         {boardOpens ? <Text style={{ color: colors.textMuted, fontSize: 13 }}>{boardOpens}</Text> : null}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: spacing(3),
-            marginTop: spacing(2),
-          }}
-        >
-          {children}
-        </View>
+        {children ? (
+          <View style={{ flexDirection: "row", alignItems: "center", marginTop: spacing(2) }}>{children}</View>
+        ) : null}
       </View>
     </View>
   );

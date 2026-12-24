@@ -11,6 +11,7 @@ import {
 import { useTourTarget } from "./tour";
 import Animated, {
   runOnJS,
+  type SharedValue,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
@@ -111,8 +112,21 @@ export const PROFILE_INSET = spacing(4);
  */
 export const EDGE_TO_EDGE: readonly ProfileTab[] = ["flares"];
 
+/**
+ * A page whose strip pins under the nav bar as it scrolls (a store's
+ * page, 2026-12-24, Instagram's profile): the page's vertical scroll
+ * offset, a way to move it, and how tall its window is. Each tab keeps
+ * its own place: turning back to one returns to where it was left,
+ * once the strip is pinned.
+ */
+export interface StickyScroll {
+  y: SharedValue<number>;
+  scrollTo: (y: number) => void;
+  viewport: number;
+}
+
 /** The strip's height, and the icon in it. */
-const STRIP_HEIGHT = 44;
+export const STRIP_HEIGHT = 44;
 const ICON = 20;
 /** How long the underline and the pane's height take to settle. */
 const SLIDE_MS = 200;
@@ -122,6 +136,7 @@ export function ProfileTabs<K extends string = ProfileTab>({
   onChange,
   initial,
   tour = true,
+  sticky,
 }: {
   panes: ProfilePane<K>[];
   /** A different tab is in front: the owner may fetch for it. */
@@ -130,6 +145,9 @@ export function ProfileTabs<K extends string = ProfileTab>({
   initial?: K;
   /** The profile tour points at this strip; a store's page does not. */
   tour?: boolean;
+  /** Pin the strip under the bar as the page scrolls. The tabs must be
+      a direct child of the page's scroll content. */
+  sticky?: StickyScroll;
 }) {
   const labelOf = (pane: ProfilePane<K>) =>
     pane.label ?? TABS[pane.key as unknown as ProfileTab]?.label ?? pane.key;
@@ -154,7 +172,19 @@ export function ProfileTabs<K extends string = ProfileTab>({
   const plainStrip = useRef<View>(null);
   const strip = tour ? tourStrip : plainStrip;
   const [top, setTop] = useState(0);
-  const fill = top > 0 ? Math.max(0, Math.round(window.height - top)) : 0;
+  /* Pinned, a pane fills the window under the strip, so even a short
+     one can carry the strip up to the bar. */
+  const fill = sticky
+    ? Math.max(0, Math.round(sticky.viewport - STRIP_HEIGHT))
+    : top > 0
+      ? Math.max(0, Math.round(window.height - top))
+      : 0;
+  /* Where the strip sits in the page's scroll content, and where each
+     tab was left. */
+  const stripAt = useSharedValue(0);
+  const leftAt = useRef<Partial<Record<string, number>>>({});
+  const stickyRef = useRef(sticky);
+  stickyRef.current = sticky;
   const [active, setActive] = useState(() =>
     Math.max(
       0,
@@ -226,14 +256,33 @@ export function ProfileTabs<K extends string = ProfileTab>({
     reveal(active, active);
   }, [active, count, reveal]);
 
+  const activeRef = useRef(active);
+  /* The page it opened on, and only that: following the tab in front
+     here fought a tap's own slide and carried it a page too far. */
+  const openedOn = useRef(active);
   const land = useCallback(
     (index: number) => {
+      const pin = stickyRef.current;
+      const before = panesRef.current[activeRef.current];
+      const after = panesRef.current[index];
+      activeRef.current = index;
+      if (pin && before && after && before.key !== after.key) {
+        const y = pin.y.value;
+        const at = stripAt.value;
+        leftAt.current[before.key] = y;
+        /* Pinned: the tab comes back where it was left, or at its top
+           under the strip. Not pinned: the page stays put. */
+        if (y >= at - 1) {
+          const back = Math.max(at, leftAt.current[after.key] ?? at);
+          requestAnimationFrame(() => pin.scrollTo(back));
+        }
+      }
       setActive(index);
       reveal(index, index);
       const pane = panesRef.current[index];
       if (pane) onChangeRef.current?.(pane.key);
     },
-    [reveal],
+    [reveal, stripAt],
   );
 
   const go = (index: number) => {
@@ -299,12 +348,20 @@ export function ProfileTabs<K extends string = ProfileTab>({
     if (!next) return;
     /* The first measurement lands without a slide; after that the
        track grows or shrinks to the pane in front. */
-    height.value = height.value === 0 ? next : withTiming(next, { duration: SLIDE_MS });
-  }, [heights, active, height]);
+    /* Pinned, the height changes at once, so a tab's saved place is
+       there to scroll back to. */
+    height.value =
+      height.value === 0 || sticky ? next : withTiming(next, { duration: SLIDE_MS });
+  }, [heights, active, height, sticky]);
 
   const underline = useAnimatedStyle(() => ({
     transform: [{ translateX: count > 0 ? offset.value / count : 0 }],
   }));
+  const pinned = useAnimatedStyle(() =>
+    sticky
+      ? { transform: [{ translateY: Math.max(0, sticky.y.value - stripAt.value) }] }
+      : {},
+  );
   const track = useAnimatedStyle(() =>
     height.value > 0 ? { height: height.value } : {},
   );
@@ -312,8 +369,9 @@ export function ProfileTabs<K extends string = ProfileTab>({
   return (
     <View
       ref={root}
-      style={{ gap: 0 }}
+      style={{ gap: 0, zIndex: sticky ? 1 : undefined }}
       onLayout={(event) => {
+        stripAt.value = event.nativeEvent.layout.y;
         const measured = Math.round(event.nativeEvent.layout.width);
         if (width === 0) offset.value = active * measured;
         setWidth(measured);
@@ -327,16 +385,20 @@ export function ProfileTabs<K extends string = ProfileTab>({
     >
       {/* The strip: evenly spaced icon tabs, a hairline under the row,
           and the one underline that slides to the tab in front. */}
-      <View
+      <Animated.View
         ref={strip}
         collapsable={false}
         accessibilityRole="tablist"
-        style={{
-          flexDirection: "row",
-          height: STRIP_HEIGHT,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
+        style={[
+          {
+            flexDirection: "row",
+            height: STRIP_HEIGHT,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          },
+          sticky ? { zIndex: 2, backgroundColor: colors.canvas } : null,
+          pinned,
+        ]}
       >
         {panes.map((pane, index) => {
           const selected = index === active;
@@ -391,7 +453,7 @@ export function ProfileTabs<K extends string = ProfileTab>({
             ]}
           />
         ) : null}
-      </View>
+      </Animated.View>
 
       {/* The track: one page per pane, side by side, as tall as the
           pane in front. Swiping turns the page; a tab tap scrolls to
@@ -411,7 +473,7 @@ export function ProfileTabs<K extends string = ProfileTab>({
             /* Opens on the tab it was told to (2026-12-24): a store with
                no posts starts on Events, and the pager used to sit on
                the first page under a strip that said otherwise. */
-            contentOffset={{ x: active * width, y: 0 }}
+            contentOffset={{ x: openedOn.current * width, y: 0 }}
             style={{ width }}
             contentContainerStyle={{ alignItems: "flex-start" }}
           >

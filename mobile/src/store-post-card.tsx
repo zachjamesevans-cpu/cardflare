@@ -102,12 +102,15 @@ export function StorePostHeader({
   verified,
   postedAt,
   onOpenStore,
+  quiet = false,
 }: {
   name: string;
   logoUrl: string | null;
   verified: boolean;
   postedAt: string;
   onOpenStore: () => void;
+  /** On the store's own page: "posted an update" goes without saying. */
+  quiet?: boolean;
 }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing(3) }}>
@@ -136,6 +139,7 @@ export function StorePostHeader({
               </Text>
               {verified ? <VerifiedMark size={16} /> : null}
             </View>
+            {quiet ? null : (
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}
             >
@@ -148,6 +152,7 @@ export function StorePostHeader({
                 posted an update
               </Text>
             </View>
+            )}
           </View>
         </Tap>
       </View>
@@ -209,7 +214,10 @@ export function StorePostCard({
   onOpenStore,
   onLike,
   onOpenThread,
+  quiet = false,
 }: {
+  /** On the store's own page (StorePostHeader's quiet). */
+  quiet?: boolean;
   item: StorePost;
   onOpenStore: (storeId: string) => void;
   onLike: (liked: boolean) => Promise<unknown>;
@@ -242,6 +250,7 @@ export function StorePostCard({
         verified={item.verified}
         postedAt={item.postedAt}
         onOpenStore={() => onOpenStore(item.storeId)}
+        quiet={quiet}
       />
 
       <StorePostBody title={item.title} body={item.body} imageUrl={item.imageUrl} />

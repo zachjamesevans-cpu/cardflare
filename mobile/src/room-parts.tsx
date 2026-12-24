@@ -109,7 +109,7 @@ export function RoomTopper({
         {right ? <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>{right}</View> : null}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-        <LiveDot />
+        <LiveDot glow />
         <Text style={{ color: colors.textSecondary, fontSize: 15, fontWeight: "600" }}>{roomName}</Text>
       </View>
       {line || faces.length > 0 ? (

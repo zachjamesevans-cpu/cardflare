@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { HOME_STORE, MAKE_HOME_STORE } from "@/lib/stores/store-page-copy";
+import {
+  HOME_STORE,
+  MAKE_HOME_STORE,
+  REMOVE_HOME_STORE,
+} from "@/lib/stores/store-page-copy";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -42,8 +46,10 @@ describe("home store", () => {
   it("says the same words on both platforms", () => {
     expect(HOME_STORE).toBe("Your home store");
     expect(MAKE_HOME_STORE).toBe("Make this my home store");
-    expect(read("mobile/src/store-parts.tsx")).toContain(
-      "{home ? HOME_STORE : MAKE_HOME_STORE}",
+    /* Behind the three dots since the minimal pass (2026-12-24). */
+    expect(REMOVE_HOME_STORE).toBe("Remove home store");
+    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
+      "home ? REMOVE_HOME_STORE : MAKE_HOME_STORE",
     );
     expect(read("src/components/stores/home-store-toggle.tsx")).toContain(
       "{home ? HOME_STORE : MAKE_HOME_STORE}",

@@ -260,7 +260,11 @@ describe("each screen reads the words from the file", () => {
       /* Follow is drawn before the nights, so "above" is true, and
          the empty state adds no second Follow of its own. */
       const follow = source.indexOf("<FollowStoreButton");
-      const empty = source.indexOf("{STORE_NIGHTS_EMPTY}");
+      /* The app builds its panes above the page and draws them below
+         the header (panes={panes}); that is where the line lands. */
+      const empty = source.includes("panes={panes}")
+        ? source.indexOf("panes={panes}")
+        : source.indexOf("{STORE_NIGHTS_EMPTY}");
       expect(follow).toBeGreaterThan(-1);
       expect(follow).toBeLessThan(empty);
       expect(source.match(/<FollowStoreButton/g)).toHaveLength(1);

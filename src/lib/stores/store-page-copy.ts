@@ -10,10 +10,15 @@ export type StoreTab = "posts" | "events" | "showcase" | "about";
 
 /* Posts | Events | Showcase | About (2026-12-24): the case became its
    own tab, a store's digital display case, instead of a strip in About. */
+/* Showcase is off the strip for now (2026-12-24, the minimal pass):
+   its pane, its data and /store/case all stay, and it comes back when
+   this is true. */
+export const SHOWCASE_TAB_ENABLED = false;
+
 export const STORE_TABS: { id: StoreTab; label: string }[] = [
   { id: "posts", label: "Posts" },
   { id: "events", label: "Events" },
-  { id: "showcase", label: "Showcase" },
+  ...(SHOWCASE_TAB_ENABLED ? [{ id: "showcase" as const, label: "Showcase" }] : []),
   { id: "about", label: "About" },
 ];
 
@@ -311,3 +316,57 @@ export const ULTRA_HELP_LINES = [
   "The store's singles are matched to everyone's Flares in the room.",
   "The store can post updates to its followers.",
 ] as const;
+
+/* The minimal pass (2026-12-24): an Instagram-shaped profile. */
+export const LIVE_TRADE_ROOM = "Live trade room";
+export const SHARE_PROFILE = "Share profile";
+export const REMOVE_HOME_STORE = "Remove home store";
+export const MORE = "more";
+export const MORE_ACTIONS = "More";
+
+/** "6 players" in the room, said only to someone checked in there. */
+export function playersCount(n: number): string {
+  return n === 1 ? "1 player" : `${n} players`;
+}
+
+/** "22 Flares": what the room says from away, where nobody is counted. */
+export function flaresCount(n: number): string {
+  return n === 1 ? "1 Flare" : `${n} Flares`;
+}
+
+/** "2 matches" beside the room's heading; nothing when there are none. */
+export function matchCountLine(n: number): string | null {
+  if (n <= 0) return null;
+  return n === 1 ? "1 match" : `${n} matches`;
+}
+
+/**
+ * The locals line in pieces, names marked, so a page can set them a
+ * shade brighter: "**Kaito**, **Maya Chen** and 82 others call this
+ * their local". Nothing without a name: a bare count is filler.
+ */
+export function regularsParts(
+  names: string[],
+  total: number,
+): { text: string; name: boolean }[] | null {
+  const shown = names.slice(0, 2);
+  if (total <= 0 || shown.length === 0) return null;
+  const others = Math.max(0, total - shown.length);
+  const parts: { text: string; name: boolean }[] = [];
+  shown.forEach((name, index) => {
+    if (index > 0) parts.push({ text: others > 0 ? ", " : " and ", name: false });
+    parts.push({ text: name, name: true });
+  });
+  if (others > 0) {
+    parts.push({
+      text: ` and ${others} ${others === 1 ? "other" : "others"} call this their local`,
+      name: false,
+    });
+  } else {
+    parts.push({
+      text: shown.length === 1 ? " calls this their local" : " call this their local",
+      name: false,
+    });
+  }
+  return parts;
+}

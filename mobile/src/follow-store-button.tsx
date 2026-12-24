@@ -72,7 +72,7 @@ export function FollowStoreButton({
         accessibilityLabel={following ? "Following" : "Follow"}
         style={{
           flex: 1,
-          minHeight: 40,
+          height: 36,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -81,20 +81,17 @@ export function FollowStoreButton({
           backgroundColor: following ? colors.elevated : colors.accent,
         }}
       >
-        {busy ? (
-          <ActivityIndicator size="small" color={following ? colors.textPrimary : colors.accentContrast} />
-        ) : following ? (
-          <MaterialCommunityIcons name="check" size={16} color={colors.textPrimary} />
-        ) : null}
         <Text
           style={{
             color: following ? colors.textPrimary : colors.accentContrast,
-            fontWeight: following ? "600" : "800",
-            fontSize: 15,
+            fontWeight: following ? "600" : "700",
+            fontSize: 14,
           }}
         >
           {following ? "Following" : "Follow"}
         </Text>
+        {/* It flips on the tap; no spinner while the server agrees. */}
+        {following ? <MaterialCommunityIcons name="check" size={15} color={colors.textPrimary} /> : null}
       </Tap>
     );
   }
