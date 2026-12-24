@@ -772,6 +772,12 @@ export function demoGoingBinder(playerId: string, binderId: string): Binder | nu
 /* mode and see a fully fleshed out page"                             */
 /* ------------------------------------------------------------------ */
 
+/* Dragon's Lair as your home store, flipped by the store page. */
+let homeHere = false;
+export function demoSetHome(home: boolean): void {
+  homeHere = home;
+}
+
 export function demoIsStore(storeId: string): boolean {
   return storeId === DEMO_STORE.storeId;
 }
@@ -864,6 +870,7 @@ export function demoStoreProfile(): PublicStore {
       }),
     ),
     following: true,
+    home: homeHere,
     board: {
       liveNow: true,
       joinCode: DEMO_STORE.code,

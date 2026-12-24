@@ -46,6 +46,8 @@ import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "@/lib/copy/empty-copy"
 import { gameShortName } from "@/lib/players/games-catalog";
 import { pageMeta } from "@/lib/page-meta";
 import { hasLocal, storeBoard } from "@/lib/players/locals";
+import { homeStoreOf } from "@/lib/players/home-store";
+import { HomeStoreToggle } from "@/components/stores/home-store-toggle";
 import { hoursLines } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
 import { publicStoreName } from "@/lib/stores/store-name";
@@ -204,11 +206,13 @@ export default async function StoreProfilePage({
    * id the store came back with, the way they always were.
    */
   const sameId = store.storeId === storeId;
-  const [following, board, extras] = await Promise.all([
+  const [following, board, extras, homeId] = await Promise.all([
     sameId ? followingRead : playerId ? hasLocal(playerId, store.storeId) : false,
     sameId ? boardRead : storeBoard(store.storeId),
     /* Stats, regulars and posts: the tabs (2026-12-01). */
     storePageExtras(store.storeId, playerId),
+    /* Your home store, yours alone (2026-12-24). */
+    playerId ? homeStoreOf(playerId) : Promise.resolve(null),
   ]);
   /* What the live room is looking for, wants only and no clocks. */
   const peek =
@@ -316,6 +320,14 @@ export default async function StoreProfilePage({
             <p className="flex-1 text-sm text-text-secondary">{regulars}</p>
           </div>
         )}
+        {/* Your home store, apart from following; signed in only. */}
+        {playerId && !store.unclaimed ? (
+          <HomeStoreToggle
+            key={`${store.storeId}:${homeId === store.storeId}`}
+            storeId={store.storeId}
+            initial={homeId === store.storeId}
+          />
+        ) : null}
       </StorePageHeader>
 
       {/* The room, while one is on: why walk in. From here, only what

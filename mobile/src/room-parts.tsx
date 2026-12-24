@@ -20,6 +20,8 @@ import {
   LOOKING_FOR,
   MANAGE,
   DONE,
+  FEWER_CLOCKS,
+  VIEW_MATCH,
   MESSAGE,
   NO_CARDS_FOUND,
   NO_MATCHES,
@@ -219,7 +221,7 @@ export function CompactTimers({
           }}
         >
           <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: "600" }}>
-            {open ? "Fewer clocks" : moreClocks(rest)}
+            {open ? FEWER_CLOCKS : moreClocks(rest)}
           </Text>
           <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={colors.textMuted} />
         </Tap>
@@ -767,7 +769,7 @@ function MatchShell({
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>View match</Text>
+          <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>{VIEW_MATCH}</Text>
         </Tap>
         <Tap
           onPress={onMessage}

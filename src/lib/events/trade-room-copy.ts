@@ -27,6 +27,8 @@ export const NOTHING_POSTED = "Nothing posted yet. Yours would be the first one 
 export const PLAYERS_VIEW = "Players";
 export const CARDS_VIEW = "Cards";
 export const POST_A_FLARE = "Post a Flare";
+export const VIEW_MATCH = "View match";
+export const FEWER_CLOCKS = "Fewer clocks";
 
 /** The card filter in the Cards view. */
 export type CardFilter = "all" | "want" | "showcase";

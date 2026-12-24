@@ -28,6 +28,14 @@ import { RoomComposerDoor } from "@/components/events/room-composer-door";
 import { RoomDoor } from "@/components/events/room-door";
 import { RoomTicker } from "@/components/events/room-ticker";
 import { RoomTimers } from "@/components/event-hub/room-timers";
+import { OwnFlareRows, RoomTopper } from "@/components/events/room-topper";
+import { buildLiveRoom, YOUR_FLARES_ID } from "@/components/events/trade-room-data";
+import {
+  CompactTimers,
+  PresenceBar,
+  TradeRoomBoard,
+} from "@/components/events/trade-room-parts";
+import { NOTHING_POSTED, ONLY_YOU } from "@/lib/events/trade-room-copy";
 import { ShowSearch } from "@/components/shows/show-search";
 import { RoomLoading } from "@/components/events/room-loading";
 import { StoreLobby, StoreQuiet } from "@/components/events/store-code-screens";
@@ -35,7 +43,12 @@ import { TradedTonight } from "@/components/trades/traded-tonight";
 import { Card } from "@/components/ui/card";
 import { formatEventWindow } from "@/lib/events/format";
 import { isValidJoinCode, normalizeJoinCode } from "@/lib/events/join-code";
-import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "@/lib/events/room-games";
+import {
+  ALL_GAMES,
+  defaultBoardGame,
+  gamesOnBoard,
+  showsOnBoard,
+} from "@/lib/events/room-games";
 import { yourGames } from "@/lib/players/game-mix";
 import {
   findParticipation,
@@ -49,7 +62,7 @@ import { listBinder, listRoomFlares } from "@/lib/lists/repository";
 import { showAvailability } from "@/lib/shows/repository";
 import { counterAvailability } from "@/lib/singles/repository";
 import { ahead } from "@/lib/ahead";
-import { isGameSlug, type GameSlug } from "@/lib/players/games-catalog";
+import { gameShortName, isGameSlug, type GameSlug } from "@/lib/players/games-catalog";
 import { getViewer } from "@/lib/auth/session";
 import { accountIdentity } from "@/lib/players/account-identity";
 import { postFlaresOnJoin } from "@/lib/events/auto-post";
@@ -672,6 +685,148 @@ async function RoomBody({
       />
     );
   };
+
+  /*
+   * THE ROOM (2026-12-24, the trade room redesign): "Who should I trade
+   * with while I'm here?" A seated viewer while the night is on gets
+   * the room drawn around the people and their cards, in the app's
+   * order and words (mobile/src/screens/room.tsx, "{inRoom && joined ?
+   * ("): the store and who is here, the clocks one line each, you at the
+   * top, then everybody else. Before the night, after it, and from
+   * outside the room, the page below is unchanged.
+   */
+  if (roomView && inRoom && session) {
+    const allGames = boardGame === ALL_GAMES;
+    const room = buildLiveRoom({
+      flares: boardFlares,
+      allFlares: flares,
+      participants,
+      youId: session.id,
+      code: normalized,
+      early: false,
+      matches,
+      boardMatches,
+      offers,
+      heldCounts,
+      allGames,
+    });
+    const offersOnYours = room.own.filter(
+      (entry) => (offers.get(entry.id) ?? []).length > 0,
+    );
+    const offersOnYoursCount = offersOnYours.reduce(
+      (sum, entry) => sum + (offers.get(entry.id) ?? []).length,
+      0,
+    );
+
+    return (
+      <NightShell wide>
+        {/* Offers land while people wander; the room re-reads itself. */}
+        {tickerMs !== null && <RoomTicker intervalMs={tickerMs} />}
+
+        <RoomTopper
+          storeId={event.storeId}
+          storeName={event.storeName}
+          verified={event.storeVerified}
+          roomName={event.name}
+          players={room.presentCount}
+          flareCount={flares.length}
+          faces={room.faces}
+          remoteHref={remoteHref}
+        />
+
+        <CompactTimers
+          initial={roomTimers}
+          code={normalized}
+          prefer={allGames ? null : boardGame}
+        />
+
+        {offersOnYoursCount > 0 && (
+          <OffersNote
+            offerCount={offersOnYoursCount}
+            flareCount={offersOnYours.length}
+            anchor={`#${YOUR_FLARES_ID}`}
+          />
+        )}
+
+        <PresenceBar
+          code={normalized}
+          open={youAreOpen}
+          count={room.own.length}
+          initialExpanded={offersOnYoursCount > 0}
+          canPost={Boolean(poster && writable)}
+        >
+          {room.own.length === 0 ? (
+            <p className="text-sm text-text-muted">{NOTHING_POSTED}</p>
+          ) : (
+            <OwnFlareRows
+              entries={room.own}
+              code={normalized}
+              offers={offers}
+              imagesEnabled={images}
+              early={false}
+            />
+          )}
+        </PresenceBar>
+
+        {/* The composer opens here, from the floating + Flare or from
+            Post a Flare in Manage. Your status is the switch above, so
+            the composer carries no second one. */}
+        {poster && writable && (
+          <RoomComposerDoor
+            composer={
+              <FlareComposer
+                viewer={poster}
+                hunts={hunts.map((entry) => ({ id: entry.id, name: entry.name }))}
+                game={scannedGame}
+                room={{ name: event.name, storeName: event.storeName }}
+                initialHuntId={null}
+              />
+            }
+          />
+        )}
+
+        <TradeRoomBoard
+          code={normalized}
+          imagesEnabled={images}
+          people={room.people}
+          order={room.order}
+          tiles={room.tiles}
+          perPlayer={matches.perPlayer}
+          matches={{
+            mutual: matches.mutual,
+            theyWant: matches.theyWant,
+            theyHave: matches.theyHave,
+          }}
+          matchCount={room.matchCount}
+          canMessage={Boolean(accountPlayerId)}
+          emptyLine={
+            flares.length > 0 && !allGames
+              ? `No ${gameShortName(boardGame)} Flares here yet.`
+              : ONLY_YOU
+          }
+          chips={
+            <BoardGameChips
+              code={normalized}
+              games={boardGames}
+              total={flares.length}
+              selected={boardGame}
+            />
+          }
+        />
+
+        {/* Matching is between accounts: a guest sees what they lose. */}
+        {!accountPlayerId && <AccountPitch next={`/e/${normalized}`} variant="room" />}
+
+        <Tour id="room" />
+
+        <TradedTonight
+          trades={myTrades}
+          timeZone={event.storeTimeZone}
+          code={normalized}
+        />
+      </NightShell>
+    );
+  }
 
   /*
    * The viewer is in the room once they have a seat in it, here or on

@@ -17,6 +17,7 @@ import {
   demoPickupBinder,
   demoIsRoom,
   demoRoomMatches,
+  demoSetHome,
   DEMO_WALKIN_EVENT,
   demoPeek,
   demoPickupComment,
@@ -1050,6 +1051,11 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
 
   if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
+  /* Your home store, in memory (2026-12-24). */
+  if (route === "/api/v1/home-store") {
+    demoSetHome(method !== "DELETE");
+    return { value: { ok: true, home: method !== "DELETE" } };
+  }
   /* Going to the OP-12 Prerelease, on and off (demo-events.ts). */
   if (parts[2] === "nights" && parts[3] && demoIsGoingEvent(parts[3]) && parts[4] === "going") {
     return { value: demoSetGoing(parts[3], method !== "DELETE") };

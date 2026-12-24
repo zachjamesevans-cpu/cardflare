@@ -1188,6 +1188,10 @@ function RoomScreen({
   const openPlayer = (playerId: string) =>
     navigation.navigate("NightPlayer", { code, playerId });
 
+  /* Every one of yours, whatever game is picked, so an offer on one
+     can never hide behind the filter (Manage). */
+  const yourFlares = allFlares.filter((f) => f.playerSessionId === youId);
+
   /* The people, as the redesigned room draws them. */
   const peopleById = new Map<string, RoomPerson>(
     participants.map((p) => [
@@ -1217,7 +1221,7 @@ function RoomScreen({
     (person.playerId ? (matchesByPlayer[person.playerId] ?? 0) : 0) * 1000 +
     (person.open ? 100 : 0) +
     (groups.get(person.sessionId)?.flares.length ?? 0);
-  const sectionPeople = [
+  const posted = [
     ...[...groups.keys()]
       .filter((id) => id !== youId)
       .map(
@@ -1230,14 +1234,19 @@ function RoomScreen({
             open: openIds.has(id),
           },
       ),
-    ...(boardGame === ALL_GAMES
-      ? presentPeople.filter((p) => p.sessionId !== youId && !groups.has(p.sessionId))
-      : []),
   ].sort((a, b) => weight(b) - weight(a));
+  const sectionPeople = [
+    ...posted,
+    ...(boardGame === ALL_GAMES
+      ? presentPeople
+          .filter((p) => p.sessionId !== youId && !groups.has(p.sessionId))
+          .sort((a, b) => weight(b) - weight(a))
+      : []),
+  ];
 
   /* A card is a match when you hold what they want, or they offer what
      you want (your Flares here, or the matcher's They have). */
-  const yourWants = new Set((own?.flares ?? []).filter((f) => f.intent !== "showcase").map((f) => f.cardId));
+  const yourWants = new Set(yourFlares.filter((f) => f.intent !== "showcase").map((f) => f.cardId));
   for (const entry of matches?.theyHave ?? []) {
     for (const { card } of entry.cards) yourWants.add(card.cardId);
   }
@@ -1342,7 +1351,7 @@ function RoomScreen({
               <View ref={tourYours} collapsable={false}>
                 <PresenceBar
                   open={youOpen}
-                  count={(own?.flares ?? []).length}
+                  count={yourFlares.length}
                   expanded={manageOpen}
                   onToggleOpen={() => act(() => setOpenToTrades(code, !youOpen))}
                   onToggleExpanded={() => {
@@ -1351,11 +1360,11 @@ function RoomScreen({
                   }}
                 >
                   <View style={{ gap: spacing(2) }}>
-                    {(own?.flares ?? []).length === 0 ? (
+                    {yourFlares.length === 0 ? (
                       <Muted>{NOTHING_POSTED}</Muted>
                     ) : (
                       <View>
-                        {(own?.flares ?? []).map((flare) => (
+                        {yourFlares.map((flare) => (
                           <FlareRow
                             key={flare.id}
                             flare={flare}

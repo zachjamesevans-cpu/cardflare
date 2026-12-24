@@ -38,6 +38,7 @@ import { colors, gutter, radius, spacing } from "../theme";
 import {
   ActionButton,
   FaceStack,
+  HomeStoreToggle,
   LiveDot,
   LivePreview,
   PaneHeading,
@@ -422,6 +423,13 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
           </View>
         ) : null}
       </View>
+
+      {/* Your home store, apart from following; signed in only. */}
+      {signedIn && store.home !== undefined && !store.unclaimed ? (
+        <View style={{ paddingHorizontal: STORE_INSET, marginTop: -spacing(2) }}>
+          <HomeStoreToggle key={`${store.storeId}:${store.home}`} storeId={store.storeId} initial={store.home} />
+        </View>
+      ) : null}
 
       {/* The room, while one is on (LivePreview): why walk in. */}
       {store.board?.liveNow && store.board.joinCode ? (

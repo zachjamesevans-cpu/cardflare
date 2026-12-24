@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { FlareFab } from "@/components/events/flare-fab";
+import { OPEN_COMPOSER_EVENT } from "@/components/events/trade-room-data";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -35,6 +36,14 @@ export function RoomComposerDoor({
 }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+
+  /* The live room's Manage panel has its own Post a Flare, which asks
+     this door to open rather than drawing a second composer. */
+  useEffect(() => {
+    const onAsk = () => setOpen(true);
+    window.addEventListener(OPEN_COMPOSER_EVENT, onAsk);
+    return () => window.removeEventListener(OPEN_COMPOSER_EVENT, onAsk);
+  }, []);
 
   /* The button floats at the foot of the screen and the composer opens
      near the top of the page, so the page comes to it. */

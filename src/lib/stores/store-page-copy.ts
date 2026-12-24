@@ -287,6 +287,11 @@ export const GOING = "Going";
 export const NO_SHOWCASE = "Nothing in the case yet.";
 export const SHOWCASE_HINT = "Cards the store is featuring this week.";
 export const NOTHING_LISTED = "Nothing listed yet.";
+
+/* Home store (2026-12-24): the one shop you call home, apart from the
+   stores you follow. Only you see it. */
+export const HOME_STORE = "Your home store";
+export const MAKE_HOME_STORE = "Make this my home store";
 export const VERIFIED_EXPLAINER =
   "cardflare Verified means cardflare has confirmed that this profile is controlled by the listed business. It is not an endorsement or guarantee of the business.";
 

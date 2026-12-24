@@ -3,8 +3,11 @@ import { useFocusEffect } from "@react-navigation/native";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 
 import {
+  clearHomeStore,
+  setHomeStore,
   getNightMatches,
   getRoom,
   getStorePeek,
@@ -20,7 +23,9 @@ import { colors, radius, spacing } from "./theme";
 import {
   CHECK_IN_TO_SEE,
   ENTER_TRADE_ROOM,
+  HOME_STORE,
   LIVE_AT,
+  MAKE_HOME_STORE,
   NO_FLARES_YET,
   PLAYERS_LOOKING_FOR,
   ROOM_QUIET,
@@ -442,5 +447,43 @@ export function PaneHeading({ children }: { children: string }) {
     >
       {children}
     </Text>
+  );
+}
+
+/**
+ * "Your home store" or "Make this my home store" (2026-12-24): the one
+ * shop you call home, apart from following. Only you see it. Flips on
+ * the tap and settles on the server's answer.
+ */
+export function HomeStoreToggle({ storeId, initial }: { storeId: string; initial: boolean }) {
+  const [home, setHome] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Tap
+      disabled={busy}
+      onPress={async () => {
+        const next = !home;
+        setHome(next);
+        setBusy(true);
+        Haptics.selectionAsync().catch(() => {});
+        try {
+          const answer = next ? await setHomeStore(storeId) : await clearHomeStore();
+          setHome(answer.ok ? answer.home : !next);
+        } catch {
+          setHome(!next);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: home, busy }}
+      accessibilityLabel={home ? HOME_STORE : MAKE_HOME_STORE}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing(2), alignSelf: "flex-start", minHeight: 32 }}
+    >
+      <Ionicons name={home ? "home" : "home-outline"} size={16} color={home ? colors.accent : colors.textSecondary} />
+      <Text style={{ color: home ? colors.accent : colors.textSecondary, fontSize: 14, fontWeight: "600" }}>
+        {home ? HOME_STORE : MAKE_HOME_STORE}
+      </Text>
+    </Tap>
   );
 }

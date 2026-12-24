@@ -953,6 +953,12 @@ export const removeLocal = (storeId: string) =>
  * Same row as a local saved by joining a room; `removeLocal` is the
  * unfollow.
  */
+/** Your home store (2026-12-24): one shop, apart from following. */
+export const setHomeStore = (storeId: string) =>
+  call<{ ok: boolean; home: boolean; message?: string }>("PUT", "/api/v1/home-store", { storeId });
+export const clearHomeStore = () =>
+  call<{ ok: boolean; home: boolean; message?: string }>("DELETE", "/api/v1/home-store");
+
 export const followStore = (storeId: string) =>
   call<{ ok: true; following: boolean }>("POST", "/api/v1/locals", { storeId });
 
@@ -4981,6 +4987,8 @@ export interface PublicStore {
   page?: StorePageExtras;
   /** Miles from the viewer, when a position was sent and the store has one. */
   miles?: number | null;
+  /** Whether this is the viewer's home store; absent for a guest or an older server. */
+  home?: boolean;
 }
 
 export interface StorePageExtras {

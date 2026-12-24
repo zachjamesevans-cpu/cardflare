@@ -7,6 +7,7 @@ import { storeBoard } from "@/lib/players/locals";
 import { absoluteAvatars } from "@/lib/api/absolute-avatars";
 import { storePageExtras } from "@/lib/stores/store-page-extras";
 import { storeMiles } from "@/lib/stores/nearby";
+import { homeStoreOf } from "@/lib/players/home-store";
 
 export const dynamic = "force-dynamic";
 
@@ -56,12 +57,14 @@ export async function GET(
       ? { latitude: lat, longitude: lng }
       : null;
 
-  const [following, board, page, miles] = await Promise.all([
+  const [following, board, page, miles, home] = await Promise.all([
     account ? hasLocal(account.playerId, store.storeId) : Promise.resolve(false),
     storeBoard(store.storeId),
     /* Stats, regulars, past nights and posts: the page's tabs (2026-12-01). */
     storePageExtras(store.storeId, account?.playerId ?? null),
     position ? storeMiles(store.storeId, position) : Promise.resolve(null),
+    /* Your home store, yours alone (2026-12-24). */
+    account ? homeStoreOf(account.playerId) : Promise.resolve(null),
   ]);
 
   const origin = siteUrl();
@@ -76,6 +79,7 @@ export async function GET(
       openNow: store.hours ? openNow(store.hours, new Date(), store.timeZone) : null,
       following,
       miles,
+      home: account ? home === store.storeId : undefined,
       /* The same line the website draws under the header: a room open
          right now, or the next night on the calendar. */
       board: board
