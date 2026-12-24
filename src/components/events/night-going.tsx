@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Users } from "lucide-react";
+import { Check, ChevronRight, Users } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
@@ -21,11 +21,19 @@ export function NightGoing({
   code,
   youGoing,
   goingCount,
+  compact = false,
+  signInHref = null,
 }: {
   eventId: string;
   code: string;
   youGoing: boolean;
   goingCount: number;
+  /** A store's event list (the minimal pass, 2026-12-24): "12 going ›"
+      first, a smaller button at the row's end. Same words, same taps.
+      The app's NightGoing compact. */
+  compact?: boolean;
+  /** Signed out: the button is the door to signing in, coming back here. */
+  signInHref?: string | null;
 }) {
   const [going, setGoing] = useState(youGoing);
   const [count, setCount] = useState(goingCount);
@@ -57,6 +65,49 @@ export function NightGoing({
       }
     });
   };
+
+  if (compact) {
+    const small = cn(
+      "flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-70",
+      going
+        ? "border-border bg-surface text-text-primary hover:bg-elevated"
+        : "border-accent bg-accent text-accent-contrast hover:bg-accent-hover",
+    );
+    return (
+      <>
+        {/* Tap for Who's going: everyone, and the binder they're bringing. */}
+        {code ? (
+          <Link
+            href={`/e/${code}/going`}
+            className="flex items-center gap-1 rounded-[var(--radius-control)] text-[13px] text-text-secondary tabular-nums hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            {`${count} going`}
+            <ChevronRight className="size-3 text-text-muted" aria-hidden="true" />
+          </Link>
+        ) : (
+          <span className="text-[13px] text-text-secondary tabular-nums">{`${count} going`}</span>
+        )}
+        <span className="flex-1" />
+        {signInHref ? (
+          <Link href={signInHref} className={small}>
+            I&rsquo;ll be there
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={toggle}
+            disabled={pending}
+            aria-pressed={going}
+            className={small}
+          >
+            {going ? <Check className="size-[15px]" aria-hidden="true" /> : null}
+            {going ? "Going" : "I'll be there"}
+          </button>
+        )}
+        {error ? <p className="w-full text-xs text-danger">{error}</p> : null}
+      </>
+    );
+  }
 
   return (
     <>

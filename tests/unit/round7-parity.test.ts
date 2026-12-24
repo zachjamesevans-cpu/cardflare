@@ -291,8 +291,9 @@ describe("a store page shows its upcoming nights", () => {
   it("in the app", () => {
     expect(app.storePage).toContain("<ProfileTabs<StoreTab>");
     /* The room opens from the store's page only for someone checked in
-       there, as Enter trade room (2026-12-24). */
-    expect(app.storePage).toContain("label={ENTER_TRADE_ROOM}");
+       there, as Enter trade room (2026-12-24): the live room's own
+       button since the minimal pass, held in store-page.test.ts. */
+    expect(app.storePage).toContain("here={hereNow}");
     expect(app.storePage).not.toContain("OPEN_TRADE_ROOM");
     expect(app.storePage).toContain("{STORE_NIGHTS_EMPTY}");
     expect(app.storePage).toContain("storeNightsEmptyHint(store.following === true)");

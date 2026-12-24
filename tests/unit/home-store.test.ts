@@ -51,8 +51,8 @@ describe("home store", () => {
     expect(read("mobile/src/screens/store-profile.tsx")).toContain(
       "home ? REMOVE_HOME_STORE : MAKE_HOME_STORE",
     );
-    expect(read("src/components/stores/home-store-toggle.tsx")).toContain(
-      "{home ? HOME_STORE : MAKE_HOME_STORE}",
+    expect(read("src/components/stores/store-more-menu.tsx")).toContain(
+      "home ? REMOVE_HOME_STORE : MAKE_HOME_STORE",
     );
   });
 });

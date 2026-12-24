@@ -369,7 +369,7 @@ describe("the public store page", () => {
     for (const source of [web, app]) {
       expect(source).toContain("openStatus(");
       expect(source).toContain("statItems(");
-      expect(source).toContain("regularsLine(");
+      expect(source).toContain("regularsParts(");
       expect(source).toContain("{VERIFIED_EXPLAINER}");
       expect(source).toContain("{SHOWCASE_HINT}");
       expect(source).toContain("NO_SHOWCASE");
@@ -381,8 +381,12 @@ describe("the public store page", () => {
     expect(header).toContain("{status.line}");
     expect(header).toContain("Unclaimed listing");
     expect(app).toContain("Unclaimed listing");
-    expect(header).toContain("cardflare <UltraMark /> store");
-    expect(app).toContain("Ultra</Text> store");
+    /* The minimal pass (2026-12-24): one small ULTRA word beside the
+       name instead of the "cardflare Ultra store" line, on both. */
+    expect(header).not.toContain("cardflare <UltraMark /> store");
+    expect(app).not.toContain("Ultra</Text> store");
+    expect(read("src/components/stores/ultra-info.tsx")).toContain(">ULTRA</span>");
+    expect(read("mobile/src/store-parts.tsx")).toMatch(/ULTRA\s*<\/Text>/);
     expect(header).toContain("<VerifiedMark");
     expect(app).toContain("<VerifiedMark");
     /* The two-letter monogram for a store with no logo, the same rule. */

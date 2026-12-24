@@ -1,34 +1,35 @@
 import type { ReactNode } from "react";
-import { MapPin, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { cardImagesEnabled } from "@/lib/cards/images";
 import {
   CHECK_IN_TO_SEE,
-  LIVE_AT,
-  NO_FLARES_YET,
+  LIVE_TRADE_ROOM,
   PLAYERS_LOOKING_FOR,
-  presenceLine,
-  ROOM_QUIET,
+  flaresCount,
 } from "@/lib/stores/store-page-copy";
 import type { PeekCard } from "@/lib/stores/store-peek";
 import { cn } from "@/lib/cn";
 
 /**
- * The store page's smaller pieces (2026-12-24), the website's half of
+ * The store page's smaller pieces, the website's half of
  * mobile/src/store-parts.tsx: the same sections with the same words.
+ * The minimal pass (2026-12-24) made the page Instagram's profile: the
+ * picture beside three numbers, a short bio, whose local it is, one row
+ * of actions, the live room, then the tabs.
  */
 
-/** "1,204 Followers   312 Trades   84 Locals": figures first. */
+/** "1,204 Followers · 312 Trades · 84 Locals": evenly across, figure over word. */
 export function StatRow({ items }: { items: { value: string; label: string }[] }) {
   if (items.length === 0) return null;
   return (
-    <dl className="flex gap-6">
+    <dl className="flex min-w-0 flex-1">
       {items.map((item) => (
-        <div key={item.label} className="flex flex-col-reverse">
-          <dt className="text-[13px] text-text-muted">{item.label}</dt>
-          <dd className="text-lg font-extrabold text-text-primary tabular-nums">
+        <div key={item.label} className="flex flex-1 flex-col-reverse items-center">
+          <dt className="text-[13px] text-text-secondary">{item.label}</dt>
+          <dd className="text-lg leading-tight font-semibold text-text-primary tabular-nums">
             {item.value}
           </dd>
         </div>
@@ -37,7 +38,7 @@ export function StatRow({ items }: { items: { value: string; label: string }[] }
   );
 }
 
-/** Faces, overlapping, the first few. */
+/** Faces, overlapping, the first few, at 22px. */
 export function FaceStack({
   faces,
   max = 3,
@@ -46,17 +47,23 @@ export function FaceStack({
   max?: number;
 }) {
   return (
-    <span className="flex shrink-0">
+    <span className="flex shrink-0" aria-hidden="true">
       {faces.slice(0, max).map((face, index) => (
         <span
           key={face.id}
-          className={cn("rounded-full border-2 border-canvas", index > 0 && "-ml-2")}
+          className={cn(
+            "flex rounded-full border-2 border-canvas",
+            index > 0 && "-ml-[7px]",
+          )}
         >
+          {/* 22px: important, because cn joins classes without
+              resolving them and the avatar's own size is "sm". */}
           <PlayerAvatar
             displayName={face.name}
             seed={face.id}
             avatarUrl={face.avatarUrl}
             size="sm"
+            className="!size-[22px] !text-[9px]"
           />
         </span>
       ))}
@@ -64,19 +71,54 @@ export function FaceStack({
   );
 }
 
-/** A small green dot that says "live", steady: no pulse to reduce. */
-export function LiveDot() {
+/**
+ * "**Kaito**, **Maya Chen** and 82 others call this their local", faces
+ * first (regularsParts): names a shade brighter, two lines at most. The
+ * app's LocalsRow.
+ */
+export function LocalsRow({
+  faces,
+  parts,
+}: {
+  faces: { id: string; name: string; avatarUrl: string | null }[];
+  parts: { text: string; name: boolean }[];
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_4px_var(--color-accent)]"
-    />
+    <div className="flex items-center gap-2.5">
+      {faces.length > 0 && <FaceStack faces={faces} />}
+      <p className="line-clamp-2 flex-1 text-[13px] leading-[17px] text-text-secondary">
+        {parts.map((part, index) =>
+          part.name ? (
+            <span key={index} className="font-semibold text-text-primary">
+              {part.text}
+            </span>
+          ) : (
+            <span key={index}>{part.text}</span>
+          ),
+        )}
+      </p>
+    </div>
   );
 }
 
-/** A section heading inside a pane: "Hours", "Contact". */
+/** A small lime dot that says "live", steady and flat on a store's
+    page: no pulse to reduce, no glow (the room keeps its glow). */
+export function LiveDot() {
+  return <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />;
+}
+
+/** A section heading inside a pane: "Hours", "Games". */
 export function PaneHeading({ children }: { children: ReactNode }) {
   return <h3 className="text-[15px] font-bold text-text-primary">{children}</h3>;
+}
+
+/** One group in About, a hairline above it, no box around it. */
+export function AboutGroup({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-border py-4 first:border-t-0">
+      {children}
+    </div>
+  );
 }
 
 /** A pane with nothing in it yet: an icon and a line, never a blank. */
@@ -99,16 +141,17 @@ export function EmptyPane({
 }
 
 /**
- * One night on a store's calendar: a date tile you can read across a
- * room, the name, when, and the Going control. Rows between hairlines,
- * not boxes in boxes. The app's EventRow.
+ * One night on a store's calendar (the minimal pass, 2026-12-24): the
+ * date in a narrow column, the name, the day and time, when the board
+ * opens if it is not open yet, and "12 going" with the button at the
+ * end. Hairlines between rows, no boxes; the rest lives on the night
+ * itself. The app's EventRow.
  */
 export function EventRow({
   name,
   startsAt,
   timeZone,
-  when,
-  next,
+  every,
   boardOpens,
   live,
   children,
@@ -116,8 +159,8 @@ export function EventRow({
   name: string;
   startsAt: string;
   timeZone: string;
-  when: string;
-  next: string | null;
+  /** groupNights' "Every Friday", or null for a dated night. */
+  every: string | null;
   boardOpens: ReactNode;
   live: boolean;
   children?: ReactNode;
@@ -126,29 +169,37 @@ export function EventRow({
     new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(
       new Date(startsAt),
     );
+  /* "6 PM", "6:30 PM": minutes only when there are some. */
+  const minutes = part({ minute: "numeric" });
+  const time = part({
+    hour: "numeric",
+    minute: Number(minutes) === 0 ? undefined : "2-digit",
+  });
+  const when = `${every ?? part({ weekday: "long" })} · ${time}`;
   return (
-    <li className="flex gap-3.5 border-t border-border py-4 first:border-t-0">
+    <li className="flex gap-4 border-t border-border py-3.5 first:border-t-0">
       <span
         aria-hidden="true"
-        className="flex w-13 shrink-0 flex-col items-center self-start rounded-[var(--radius-control)] bg-elevated py-1.5"
+        className="flex w-9 shrink-0 flex-col items-center pt-0.5"
       >
-        <span className="text-[11px] font-extrabold tracking-[0.8px] text-accent">
+        <span className="text-[11px] font-bold tracking-[0.6px] text-accent">
           {part({ month: "short" }).toUpperCase()}
         </span>
-        <span className="text-[22px] leading-tight font-extrabold text-text-primary tabular-nums">
+        <span className="text-xl leading-tight font-bold text-text-primary tabular-nums">
           {part({ day: "numeric" })}
         </span>
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3 className="flex items-center gap-2 text-[17px] font-bold text-text-primary">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h3 className="flex items-center gap-2 text-[15px] font-semibold text-text-primary">
           {live && <LiveDot />}
-          {name}
+          <span className="min-w-0">{name}</span>
         </h3>
-        <p className="text-sm text-text-secondary">{when}</p>
-        {next && <p className="text-[13px] text-text-muted">{next}</p>}
+        <p className="text-[13px] text-text-secondary">{when}</p>
         {boardOpens && <p className="text-[13px] text-text-muted">{boardOpens}</p>}
         {children && (
-          <div className="mt-2 flex flex-wrap items-center gap-3">{children}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {children}
+          </div>
         )}
       </div>
     </li>
@@ -156,21 +207,21 @@ export function EventRow({
 }
 
 /**
- * LIVE AT THE STORE: why walk in. From anywhere, the cards people there
- * are looking for and how many Flares are up. Never names, faces or a
- * headcount to someone who is not checked in (the founder, 2026-12-01:
- * a stacked room of people with expensive cards is a safety question).
+ * LIVE TRADE ROOM, the one thing on a store's profile that Instagram
+ * does not have (the minimal pass, 2026-12-24): a heading with the count
+ * on the right, the cards people there want in a row, and the way in.
  *
- * The website has no way to know a viewer is checked in at this store
- * and seated in its room, so it always draws the from-away version; the
- * people and Enter trade room are the app's, at the store.
+ * From away the count is Flares, never people, and never names or faces
+ * (the founder, 2026-12-01: a stacked room of people with expensive
+ * cards is a safety question). The website has no way to know a viewer
+ * is checked in at this store and seated in its room, so it always
+ * draws the from-away version; the players count and Enter trade room
+ * are the app's, at the store.
  */
 export function LivePreview({
-  storeName,
   flareCount,
   wants,
 }: {
-  storeName: string;
   flareCount: number;
   /** Wants only (storePeek's wantsOnly): never what anyone carries. */
   wants: PeekCard[];
@@ -181,50 +232,48 @@ export function LivePreview({
     cardNumber: "",
     direction: "want",
   }));
-  const line =
-    flareCount === 0 ? ROOM_QUIET : (presenceLine(null, flareCount) ?? NO_FLARES_YET);
   return (
-    <section
-      aria-label={LIVE_AT(storeName)}
-      className="flex flex-col gap-3 border-y border-border py-4"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 className="flex items-center gap-2 text-[17px] font-extrabold text-text-primary">
-          <LiveDot />
-          {LIVE_AT(storeName)}
+    <section aria-labelledby="live-trade-room" className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <LiveDot />
+        <h2
+          id="live-trade-room"
+          className="text-[15px] font-semibold text-text-primary"
+        >
+          {LIVE_TRADE_ROOM}
         </h2>
-        <p className="text-sm text-text-secondary">{line}</p>
+        <span className="flex-1" />
+        <span className="text-[13px] text-text-secondary tabular-nums">
+          {flaresCount(flareCount)}
+        </span>
       </div>
 
       {wants.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-[13px] font-semibold text-text-secondary">
-            {PLAYERS_LOOKING_FOR}
-          </p>
-          <ul className="-mx-2 flex gap-2.5 overflow-x-auto px-2 pb-1">
-            {wants.map((card, index) => (
-              <li key={card.id} className="w-24 shrink-0">
-                <CardImageZoom
-                  imageUrl={card.imageUrl}
-                  exactName={card.cardName}
-                  cardNumber=""
-                  enabled={cardImagesEnabled()}
-                  direction="want"
-                  siblings={shelf}
-                  position={index}
-                  thumbClassName="w-full"
-                  thumbSizes="96px"
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+        /* About four across, the fifth peeking so the row reads as a
+           row; on a phone it runs to the screen's right edge. */
+        <ul
+          aria-label={PLAYERS_LOOKING_FOR}
+          className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          {wants.map((card, index) => (
+            <li key={card.id} className="w-[22%] shrink-0">
+              <CardImageZoom
+                imageUrl={card.imageUrl}
+                exactName={card.cardName}
+                cardNumber=""
+                enabled={cardImagesEnabled()}
+                direction="want"
+                siblings={shelf}
+                position={index}
+                thumbClassName="w-full"
+                thumbSizes="(min-width: 672px) 140px, 22vw"
+              />
+            </li>
+          ))}
+        </ul>
       )}
 
-      <p className="flex items-center gap-2 text-[13px] text-text-muted">
-        <MapPin className="size-4 shrink-0" aria-hidden="true" />
-        {CHECK_IN_TO_SEE}
-      </p>
+      <p className="text-[13px] text-text-muted">{CHECK_IN_TO_SEE}</p>
     </section>
   );
 }

@@ -4,14 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   CalendarDays,
-  ChevronRight,
   GalleryVerticalEnd,
   Globe,
   MapPin,
   Megaphone,
-  Navigation,
   Phone,
-  Users,
 } from "lucide-react";
 
 import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
@@ -26,13 +23,13 @@ import {
   STORE_ACTION_QUIET,
 } from "@/components/stores/store-action-class";
 import { StorePageTabs } from "@/components/stores/store-page-tabs";
-import { StoreShareButton } from "@/components/stores/store-share-button";
-import { StorePageHeader } from "@/components/stores/store-page-header";
+import { StorePageHeader, StoreTopRow } from "@/components/stores/store-page-header";
 import {
+  AboutGroup,
   EmptyPane,
   EventRow,
-  FaceStack,
   LivePreview,
+  LocalsRow,
   PaneHeading,
   StatRow,
 } from "@/components/stores/store-parts";
@@ -47,7 +44,6 @@ import { gameShortName } from "@/lib/players/games-catalog";
 import { pageMeta } from "@/lib/page-meta";
 import { hasLocal, storeBoard } from "@/lib/players/locals";
 import { homeStoreOf } from "@/lib/players/home-store";
-import { HomeStoreToggle } from "@/components/stores/home-store-toggle";
 import { hoursLines } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
 import { publicStoreName } from "@/lib/stores/store-name";
@@ -61,8 +57,9 @@ import {
   NO_SHOWCASE,
   NOTHING_LISTED,
   openStatus,
-  regularsLine,
+  regularsParts,
   SHOWCASE_HINT,
+  SHOWCASE_TAB_ENABLED,
   statItems,
   firstStoreTab,
   VERIFIED_EXPLAINER,
@@ -138,12 +135,14 @@ function siteHost(url: string): string {
  * licence to reproduce. A generic mark, the address, and an honest label
  * saying nobody at the shop has claimed this yet.
  *
- * A CLAIMED store's page is the player's profile shape without the
- * cosmetics: banner, logo, name, the games it runs, its hours with
- * whether it is open right now, and the next nights on its calendar.
- * The header is `StorePageHeader`, the same block the console's wizard
- * previews, so what the owner saw while setting it up is what a player
- * sees here.
+ * A CLAIMED store's page is Instagram's mobile profile (the minimal
+ * pass, 2026-12-24), top to bottom as the app draws it: a slim row with
+ * the name, Share and the dots; the picture beside the numbers; the bio;
+ * whose local it is; Follow and Directions; the live room while one is
+ * on; then Posts · Events · About on a strip that pins as the page
+ * scrolls. No cover. The header is `StorePageHeader`, the same block
+ * the console's wizard previews, so what the owner saw while setting it
+ * up is what a player sees here.
  *
  * FOLLOWING is the same row the Room tab lists under "Following" -
  * joining a room signed in has always written it - with a button on
@@ -166,7 +165,9 @@ export default async function StoreProfilePage({
 }) {
   const { storeId } = await params;
   const asked = (await searchParams).tab;
-  const askedTab: StoreTab | null = isStoreTab(asked) ? asked : null;
+  /* A tab off the strip (an old ?tab=showcase) opens on the first. */
+  const askedTab: StoreTab | null =
+    isStoreTab(asked) && (asked !== "showcase" || SHOWCASE_TAB_ENABLED) ? asked : null;
 
   /*
    * The store's board asks nothing of the viewer, so it is read while
@@ -235,7 +236,8 @@ export default async function StoreProfilePage({
     trades: extras.stats.trades,
     locals: extras.regulars.total,
   });
-  const regulars = regularsLine(
+  /* Only with a name in it: a bare count is filler. */
+  const locals = regularsParts(
     extras.regulars.faces.map((face) => face.displayName),
     extras.regulars.total,
   );
@@ -246,103 +248,93 @@ export default async function StoreProfilePage({
   /* Distance is left out: the page has no position without asking for
      one, and opening a store's page never asks (the app's silentCoords). */
 
-  /* The page's own h1 is the store's name in the header; inside the
-     shell the shell already announces it, so the header steps down. */
+  /* The page's own h1 is the store's name in the top row; inside the
+     shell the shell already announces it, so the row steps down. */
   const content = (
-    <>
-      <StorePageHeader
-        name={store.name}
-        verified={store.verified}
-        ultra={store.ultra}
-        founding={false}
-        unclaimed={store.unclaimed}
-        city={store.city}
-        region={store.region}
-        status={status}
-        logoUrl={store.logoUrl}
-        coverUrl={store.coverUrl}
-        headingLevel={playerId ? "h2" : "h1"}
-        edges={playerId ? "shell" : "page"}
-      >
-        {/* "1.2k Followers  312 Trades  84 Locals", only numbers worth saying. */}
-        <StatRow items={stats} />
+    /* 16px from the screen's edges on a phone: the plain page's main
+       has px-4, the shell px-2, so the shell's copy adds the rest. */
+    <div className={cn("flex flex-col gap-5", playerId && "px-2 sm:px-0")}>
+      <div className="flex flex-col gap-2">
+        {/* The name with its mark, then Share and the dots: the app's
+            bar. Home store lives behind the dots (2026-12-24). */}
+        <StoreTopRow
+          storeId={store.storeId}
+          name={store.name}
+          verified={store.verified}
+          headingLevel={playerId ? "h2" : "h1"}
+          homeable={playerId !== null && !store.unclaimed}
+          home={homeId === store.storeId}
+        />
 
-        {/* Follow · Directions · Share, one row (2026-12-24). A guest's
-            Follow starts sign-up and comes back here. */}
-        <div className="flex gap-2">
-          {playerId ? (
-            <FollowStoreButton
-              storeId={store.storeId}
-              initial={following}
-              size="action"
+        <StorePageHeader
+          name={store.name}
+          ultra={store.ultra}
+          founding={false}
+          unclaimed={store.unclaimed}
+          description={store.description}
+          city={store.city}
+          region={store.region}
+          placeHref={store.address ? directionsUrl(store.address, false) : null}
+          status={status}
+          logoUrl={store.logoUrl}
+          stats={
+            /* "1.2k Followers  312 Trades  84 Locals", only numbers worth saying. */
+            <StatRow items={stats} />
+          }
+        >
+          {/* Whose local it is, only with a name in it: faces only for
+              people you already follow. */}
+          {locals && (
+            <LocalsRow
+              faces={extras.regulars.faces.map((face) => ({
+                id: face.playerId,
+                name: face.displayName,
+                avatarUrl: face.avatarUrl,
+              }))}
+              parts={locals}
             />
-          ) : (
-            <Link
-              href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}
-              className={cn(STORE_ACTION_BASE, STORE_ACTION_FILLED)}
-            >
-              Follow
-            </Link>
           )}
-          {store.address && (
-            <a
-              href={directionsUrl(store.address, false)}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
-            >
-              <Navigation className="size-4" aria-hidden />
-              {DIRECTIONS}
-            </a>
-          )}
-          <StoreShareButton
-            name={store.name}
-            path={`/s/${store.storeId}`}
-            size="action"
-          />
-        </div>
 
-        {/* The people who call it home (2026-12-24): faces only for
-            people you already follow. */}
-        {regulars && (
-          <div className="flex items-center gap-2.5">
-            {extras.regulars.faces.length > 0 ? (
-              <FaceStack
-                faces={extras.regulars.faces.map((face) => ({
-                  id: face.playerId,
-                  name: face.displayName,
-                  avatarUrl: face.avatarUrl,
-                }))}
+          {/* Follow and Directions, equal; Share is in the top row. A
+              guest's Follow starts sign-up and comes back here. */}
+          <div className="flex gap-1.5">
+            {playerId ? (
+              <FollowStoreButton
+                storeId={store.storeId}
+                initial={following}
+                size="action"
               />
             ) : (
-              <Users className="size-[18px] shrink-0 text-text-muted" aria-hidden />
+              <Link
+                href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}
+                className={cn(STORE_ACTION_BASE, STORE_ACTION_FILLED)}
+              >
+                Follow
+              </Link>
             )}
-            <p className="flex-1 text-sm text-text-secondary">{regulars}</p>
+            {store.address && (
+              <a
+                href={directionsUrl(store.address, false)}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
+              >
+                {DIRECTIONS}
+              </a>
+            )}
           </div>
-        )}
-        {/* Your home store, apart from following; signed in only. */}
-        {playerId && !store.unclaimed ? (
-          <HomeStoreToggle
-            key={`${store.storeId}:${homeId === store.storeId}`}
-            storeId={store.storeId}
-            initial={homeId === store.storeId}
-          />
-        ) : null}
-      </StorePageHeader>
+        </StorePageHeader>
+      </div>
 
       {/* The room, while one is on: why walk in. From here, only what
           people there are looking for: no clocks, no headcount, no
           names (2026-12-01). */}
       {board?.liveNow && board.joinCode && (
-        <LivePreview
-          storeName={store.name}
-          flareCount={peek?.flareCount ?? 0}
-          wants={wants}
-        />
+        <LivePreview flareCount={peek?.flareCount ?? 0} wants={wants} />
       )}
 
-      {/* Posts · Events · Showcase · About (2026-12-24): the profile's
-          own strip, swiped or tapped between. */}
+      {/* Posts · Events · About (2026-12-24): the profile's own strip,
+          swiped or tapped between, pinned as the page scrolls. */}
       <StorePageTabs
         initial={askedTab ?? first}
         first={first}
@@ -353,7 +345,7 @@ export default async function StoreProfilePage({
                 <EmptyPane icon={Megaphone} text={NO_POSTS} />
               ) : (
                 extras.posts.map((post) => (
-                  <StorePostCard key={post.postId} item={post} />
+                  <StorePostCard key={post.postId} item={post} quiet />
                 ))
               )}
             </section>
@@ -379,14 +371,7 @@ export default async function StoreProfilePage({
                         name={night.name}
                         startsAt={night.startsAt}
                         timeZone={timeZone}
-                        when={
-                          every
-                            ? `${every} · ${timeLabel(night.startsAt, timeZone)}`
-                            : nightLabel(night.startsAt, timeZone)
-                        }
-                        next={
-                          every ? `Next ${dayLabel(night.startsAt, timeZone)}` : null
-                        }
+                        every={every}
                         boardOpens={
                           !night.live && night.boardOpensAt
                             ? boardOpensLine(
@@ -397,23 +382,24 @@ export default async function StoreProfilePage({
                         }
                         live={night.live}
                       >
-                        {/* One Going control everywhere (2026-12-01): I'll be
-                          there, then Going, and "N going ›" into Who's going.
-                          The room itself opens in the app at the store. */}
-                        {night.phase !== null && playerId ? (
+                        {/* One Going control everywhere (2026-12-01), compact
+                          here: "N going ›" into Who's going, then I'll be
+                          there or Going at the end. A guest's button signs
+                          in first. The room itself opens in the app at the
+                          store. */}
+                        {night.phase !== null ? (
                           <NightGoing
+                            compact
                             eventId={night.eventId}
                             code={night.joinCode ?? ""}
                             youGoing={night.youGoing}
                             goingCount={night.goingCount}
+                            signInHref={
+                              playerId
+                                ? null
+                                : `/login?next=${encodeURIComponent(`/s/${store.storeId}?tab=events`)}`
+                            }
                           />
-                        ) : night.phase !== null ? (
-                          <Link
-                            href={`/login?next=${encodeURIComponent(`/s/${store.storeId}?tab=events`)}`}
-                            className={buttonStyles("primary", "sm")}
-                          >
-                            I&rsquo;ll be there
-                          </Link>
                         ) : null}
                       </EventRow>
                     ),
@@ -422,7 +408,9 @@ export default async function StoreProfilePage({
               )}
             </section>
           ),
-          showcase: (
+          /* Off the strip while SHOWCASE_TAB_ENABLED is false; the pane
+             comes back with it. */
+          showcase: SHOWCASE_TAB_ENABLED ? (
             <section className="flex flex-col gap-3 pt-4">
               {store.casePicks.length === 0 ? (
                 <EmptyPane icon={GalleryVerticalEnd} text={NO_SHOWCASE} />
@@ -454,23 +442,33 @@ export default async function StoreProfilePage({
                 </>
               )}
             </section>
-          ),
+          ) : null,
           about: (
-            <section className="flex flex-col gap-6 pt-4">
+            <section className="flex flex-col">
+              {/* Never a blank pane: an unclaimed listing may have none of it. */}
+              {!store.description &&
+                !store.hours &&
+                store.games.length === 0 &&
+                !store.address &&
+                !store.phone &&
+                !store.website && <EmptyPane icon={MapPin} text={NOTHING_LISTED} />}
+
               {store.description && (
-                <p className="text-[15px] leading-[22px] text-text-primary">
-                  {store.description}
-                </p>
+                <AboutGroup>
+                  <p className="text-[15px] leading-[21px] whitespace-pre-line text-text-primary">
+                    {store.description}
+                  </p>
+                </AboutGroup>
               )}
 
               {store.hours && (
-                <div className="flex flex-col gap-2">
+                <AboutGroup>
                   <div className="flex items-center justify-between gap-3">
                     <PaneHeading>Hours</PaneHeading>
                     {status && (
                       <p
                         className={cn(
-                          "text-sm font-semibold",
+                          "text-[13px]",
                           status.open ? "text-success" : "text-text-secondary",
                         )}
                       >
@@ -481,26 +479,25 @@ export default async function StoreProfilePage({
                   <dl className="grid grid-cols-[minmax(92px,auto)_1fr] gap-x-3 gap-y-1 text-sm">
                     {lines.map((line) => (
                       <div key={line.days} className="contents">
-                        <dt className="text-text-primary">{line.days}</dt>
-                        <dd className="text-text-secondary">{line.hours}</dd>
+                        <dt className="text-text-secondary">{line.days}</dt>
+                        <dd className="text-text-primary">{line.hours}</dd>
                       </div>
                     ))}
                   </dl>
-                </div>
+                </AboutGroup>
               )}
 
               {store.games.length > 0 && (
-                <div className="flex flex-col gap-2">
+                <AboutGroup>
                   <PaneHeading>Games</PaneHeading>
                   <p className="text-sm text-text-secondary">
                     {store.games.map((game) => gameShortName(game)).join(" · ")}
                   </p>
-                </div>
+                </AboutGroup>
               )}
 
               {(store.address || store.phone || store.website) && (
-                <div className="flex flex-col gap-1">
-                  <PaneHeading>Contact</PaneHeading>
+                <AboutGroup>
                   {store.address && (
                     <ContactRow
                       icon={<MapPin className="size-[18px]" aria-hidden />}
@@ -524,24 +521,17 @@ export default async function StoreProfilePage({
                       external
                     />
                   )}
-                </div>
+                </AboutGroup>
               )}
 
               {store.verified && (
-                <p className="flex items-start gap-2 text-xs leading-[17px] text-text-muted">
-                  <VerifiedMark className="mt-px size-3.5" />
-                  <span className="flex-1">{VERIFIED_EXPLAINER}</span>
-                </p>
+                <AboutGroup>
+                  <p className="flex items-start gap-2 text-xs leading-[17px] text-text-muted">
+                    <VerifiedMark className="mt-px size-3.5" />
+                    <span className="flex-1">{VERIFIED_EXPLAINER}</span>
+                  </p>
+                </AboutGroup>
               )}
-
-              {/* Never a blank pane: an unclaimed listing may have none of it. */}
-              {!store.description &&
-                !store.hours &&
-                store.games.length === 0 &&
-                !store.address &&
-                !store.phone &&
-                !store.website &&
-                !store.verified && <EmptyPane icon={MapPin} text={NOTHING_LISTED} />}
             </section>
           ),
         }}
@@ -571,7 +561,7 @@ export default async function StoreProfilePage({
       {store.attribution && (
         <p className="text-xs text-text-muted">Listing data: {store.attribution}</p>
       )}
-    </>
+    </div>
   );
 
   if (playerId) {
@@ -607,11 +597,10 @@ function ContactRow({
     <a
       href={href}
       {...(external ? { target: "_blank", rel: "noreferrer nofollow" } : {})}
-      className="flex min-h-10 items-center gap-3 text-[15px] text-text-primary hover:text-accent"
+      className="flex min-h-9 items-center gap-3 rounded-[var(--radius-control)] text-[15px] text-text-primary hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
     >
       <span className="shrink-0 text-text-muted">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{text}</span>
-      <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden />
     </a>
   );
 }

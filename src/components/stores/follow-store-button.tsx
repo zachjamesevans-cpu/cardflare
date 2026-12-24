@@ -38,9 +38,9 @@ export function FollowStoreButton({
   /** The room this sits in, when it does, so the room repaints too. */
   code?: string;
   /**
-   * "action": the store page's row of three (2026-12-24), filled lime
-   * while you do not follow, a quiet Following with a check once you
-   * do. The app's FollowStoreButton size="action" is the same.
+   * "action": the store page's action row (2026-12-24), filled lime
+   * while you do not follow, a quiet Following with a check after it once
+   * you do. The app's FollowStoreButton size="action" is the same.
    */
   size?: "default" | "action";
   className?: string;
@@ -81,11 +81,22 @@ export function FollowStoreButton({
           : followButtonClass(following, className)
       }
     >
-      {/* The action row's Follow is a word alone, like the app's. */}
-      {size === "action" && !following && !pending ? null : (
-        <Icon className={cn("size-4", pending && "animate-spin")} aria-hidden="true" />
+      {size === "action" ? (
+        <>
+          {/* A word alone, then a check once you follow: it flips on the
+              tap, with no spinner while the server agrees (the app's). */}
+          {following ? "Following" : "Follow"}
+          {following && <Check className="size-[15px]" aria-hidden="true" />}
+        </>
+      ) : (
+        <>
+          <Icon
+            className={cn("size-4", pending && "animate-spin")}
+            aria-hidden="true"
+          />
+          {following ? "Following" : "Follow"}
+        </>
       )}
-      {following ? "Following" : "Follow"}
     </button>
   );
 }

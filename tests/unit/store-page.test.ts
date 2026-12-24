@@ -28,15 +28,11 @@ const read = (path: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", path), "utf8");
 
 describe("the tabs", () => {
-  it("are Posts, Events, Showcase, About", () => {
+  it("are Posts, Events, About", () => {
     /* Posts first (2026-12-01), Events when a store has never posted.
-       The case became its own tab (2026-12-24). */
-    expect(STORE_TABS.map((tab) => tab.label)).toEqual([
-      "Posts",
-      "Events",
-      "Showcase",
-      "About",
-    ]);
+       The case became its own tab (2026-12-24), then left the strip in
+       the minimal pass while SHOWCASE_TAB_ENABLED is false. */
+    expect(STORE_TABS.map((tab) => tab.label)).toEqual(["Posts", "Events", "About"]);
     expect(firstStoreTab(3)).toBe("posts");
     expect(firstStoreTab(0)).toBe("events");
   });
@@ -152,9 +148,12 @@ describe("both platforms", () => {
       read("src/components/stores/store-parts.tsx"),
       read("mobile/src/store-parts.tsx"),
     ];
+    /* The minimal pass (2026-12-24): "Live trade room", the wanted
+       cards in a row, and the way in; no store name repeated. */
     for (const source of parts) {
-      expect(source).toContain("LIVE_AT(");
-      expect(source).toContain("{PLAYERS_LOOKING_FOR}");
+      expect(source).toContain("{LIVE_TRADE_ROOM}");
+      expect(source).not.toContain("LIVE_AT(");
+      expect(source).toContain("PLAYERS_LOOKING_FOR}");
       expect(source).toContain("{CHECK_IN_TO_SEE}");
     }
     for (const source of [
@@ -167,7 +166,8 @@ describe("both platforms", () => {
       expect(source).toMatch(/<StorePageTabs|<ProfileTabs<StoreTab>/);
       expect(source).toContain("<StorePostCard");
       expect(source).toContain("groupNights(");
-      expect(source).toContain("regularsLine(");
+      expect(source).toContain("regularsParts(");
+      expect(source).not.toContain("regularsLine(");
     }
   });
 });
@@ -222,7 +222,9 @@ describe("safety from away (2026-12-01)", () => {
   it("opens the room from a store's page only for someone checked in there", () => {
     const app = read("mobile/src/screens/store-profile.tsx");
     expect(app).toContain("const hereNow = hereStore?.storeId === storeId;");
-    expect(app).toContain("night.live && night.joinCode && hereNow ? (");
+    /* The minimal pass (2026-12-24) dropped the per-night Enter: the
+       live room's own Enter is the one way in, and only from here. */
+    expect(app).not.toContain("night.live && night.joinCode && hereNow ? (");
     /* The preview's people and its Enter button are for here only. */
     expect(app).toContain("here={hereNow}");
     const parts = read("mobile/src/store-parts.tsx");
@@ -233,7 +235,9 @@ describe("safety from away (2026-12-01)", () => {
   it("never draws who is in the room on the website, which cannot know you are there", () => {
     const parts = read("src/components/stores/store-parts.tsx");
     const preview = parts.slice(parts.indexOf("export function LivePreview"));
-    expect(preview).toContain("presenceLine(null, flareCount)");
+    /* Counted as Flares, never people (2026-12-24). */
+    expect(preview).toContain("{flaresCount(flareCount)}");
+    expect(preview).not.toContain("playersCount");
     expect(preview).not.toContain("<FaceStack");
     expect(preview).not.toContain("ENTER_TRADE_ROOM");
     expect(read("src/app/s/[storeId]/page.tsx")).not.toContain("participants");
@@ -326,13 +330,20 @@ describe("cardflare Ultra, explained (2026-12-01)", () => {
     expect(text).not.toMatch(/\$|trial/i);
   });
 
-  it("sits beside the Ultra line on both platforms", () => {
-    expect(read("src/components/stores/store-page-header.tsx")).toContain(
-      "<UltraInfo />",
+  it("opens from the small ULTRA word beside the name on both platforms", () => {
+    /* The minimal pass (2026-12-24): the subtitle went, the word stays. */
+    const header = read("src/components/stores/store-page-header.tsx");
+    expect(header).toContain("{ultra && <UltraInfo />}");
+    expect(header).not.toContain("cardflare <UltraMark /> store");
+    const info = read("src/components/stores/ultra-info.tsx");
+    expect(info).toContain("aria-label={ULTRA_HELP_LABEL}");
+    expect(info).toContain(">ULTRA</span>");
+    expect(read("mobile/src/store-parts.tsx")).toContain(
+      "accessibilityLabel={ULTRA_HELP_LABEL}",
     );
-    const app = read("mobile/src/screens/store-profile.tsx");
-    expect(app).toContain("accessibilityLabel={ULTRA_HELP_LABEL}");
-    expect(app).toContain("lines={ULTRA_HELP_LINES}");
+    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
+      "lines={ULTRA_HELP_LINES}",
+    );
   });
 });
 
