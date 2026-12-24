@@ -39,6 +39,7 @@ import {
   getNightMatches,
   getRoom,
   goingOf,
+  openDirectThread,
   joinRoom,
   storedSessionToken,
   lastRoom,
@@ -88,7 +89,21 @@ import { OpenToTradesTag } from "../open-to-trades-tag";
 import { ROOM_HELP_LABEL } from "../room-help-copy";
 import { takeArrival } from "../open-room";
 import { BoardGameChips } from "../board-game-chips";
-import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "../room-games";
+import { ALL_GAMES, defaultBoardGame, gamesOnBoard, showsOnBoard } from "../room-games";
+import {
+  CardGrid,
+  CompactTimers,
+  MatchList,
+  ModeBar,
+  PlayerSection,
+  PresenceBar,
+  ROOM_INSET,
+  RoomTopper,
+  type RoomMode,
+  type RoomPerson,
+  type RoomView,
+} from "../room-parts";
+import { NOTHING_POSTED, ONLY_YOU, POST_A_FLARE, type CardFilter } from "../trade-room-copy";
 import { gameShortName } from "../games";
 import { TournamentHelpModal } from "../tournament-help";
 import { PlayerAvatar } from "../player-avatar";
@@ -447,6 +462,8 @@ export function RoomTab() {
 
 /** The game chip a player picked, kept on the phone (room-games.ts). */
 const BOARD_GAME_KEY = "cf_room_board_game";
+/** Players or Cards, the room's view, kept on this phone. */
+const ROOM_VIEW_KEY = "cf_room_view";
 
 function RoomScreen({
   code,
@@ -527,6 +544,43 @@ function RoomScreen({
   /* Your own Flares on the board: null follows the default (open only
      while somebody has offered on one), a tap decides from then on. */
   const [yoursOpen, setYoursOpen] = useState<boolean | null>(null);
+
+  /*
+   * The redesigned room's own switches (2026-12-24): All Flares or
+   * Matches, players or a grid of cards (remembered on this phone), the
+   * grid's search and filter, and your Manage panel.
+   */
+  const [roomMode, setRoomMode] = useState<RoomMode>("all");
+  const [roomViewMode, setRoomViewMode] = useState<RoomView>("players");
+  const [cardQuery, setCardQuery] = useState("");
+  const [cardFilter, setCardFilter] = useState<CardFilter>("all");
+  const [manageOpen, setManageOpen] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(ROOM_VIEW_KEY)
+      .then((value) => {
+        if (value === "cards" || value === "players") setRoomViewMode(value);
+      })
+      .catch(() => {});
+  }, []);
+  const chooseRoomView = (view: RoomView) => {
+    setRoomViewMode(view);
+    AsyncStorage.setItem(ROOM_VIEW_KEY, view).catch(() => {});
+  };
+  /* Message: the same direct conversation a profile's Message opens.
+     Nothing is written for you; the thread opens empty. */
+  const messagePlayer = async (playerId: string) => {
+    setActionError(null);
+    try {
+      const result = await openDirectThread(playerId);
+      if (result.ok && result.threadId) {
+        navigation.navigate("LocalThread", { threadId: result.threadId });
+      } else {
+        setActionError(result.message ?? "Could not start the conversation.");
+      }
+    } catch (caught) {
+      setActionError(actionFailure(caught));
+    }
+  };
 
 
   /*
@@ -1133,6 +1187,102 @@ function RoomScreen({
   const matchesByPlayer = matches?.perPlayer ?? {};
   const openPlayer = (playerId: string) =>
     navigation.navigate("NightPlayer", { code, playerId });
+
+  /* The people, as the redesigned room draws them. */
+  const peopleById = new Map<string, RoomPerson>(
+    participants.map((p) => [
+      p.playerSessionId,
+      {
+        sessionId: p.playerSessionId,
+        playerId: p.playerId ?? null,
+        name: p.displayName ?? "A player",
+        avatarUrl: p.avatarUrl ?? null,
+        frame: p.frame ?? null,
+        ring: p.ring ?? null,
+        aura: p.aura ?? null,
+        open: p.openToTrades,
+      },
+    ]),
+  );
+  const presentPeople = participants
+    .filter((p) => p.present)
+    .map((p) => peopleById.get(p.playerSessionId)!)
+    .filter(Boolean);
+  /*
+   * Everybody else, in the order that helps: people who match you, then
+   * people open to trades, then whoever has the most up. People here with
+   * nothing posted come last, and only on the All board.
+   */
+  const weight = (person: RoomPerson) =>
+    (person.playerId ? (matchesByPlayer[person.playerId] ?? 0) : 0) * 1000 +
+    (person.open ? 100 : 0) +
+    (groups.get(person.sessionId)?.flares.length ?? 0);
+  const sectionPeople = [
+    ...[...groups.keys()]
+      .filter((id) => id !== youId)
+      .map(
+        (id) =>
+          peopleById.get(id) ?? {
+            sessionId: id,
+            playerId: null,
+            name: groups.get(id)?.name ?? "A player",
+            avatarUrl: null,
+            open: openIds.has(id),
+          },
+      ),
+    ...(boardGame === ALL_GAMES
+      ? presentPeople.filter((p) => p.sessionId !== youId && !groups.has(p.sessionId))
+      : []),
+  ].sort((a, b) => weight(b) - weight(a));
+
+  /* A card is a match when you hold what they want, or they offer what
+     you want (your Flares here, or the matcher's They have). */
+  const yourWants = new Set((own?.flares ?? []).filter((f) => f.intent !== "showcase").map((f) => f.cardId));
+  for (const entry of matches?.theyHave ?? []) {
+    for (const { card } of entry.cards) yourWants.add(card.cardId);
+  }
+  const isMatchFlare = (flare: RoomFlare) =>
+    flare.playerSessionId !== youId &&
+    (flare.intent === "showcase" ? yourWants.has(flare.cardId) : Boolean(flare.match));
+  const matchCount =
+    (matches?.mutual.length ?? 0) +
+    (matches?.theyWant.filter((m) => !matches.mutual.some((x) => x.player.playerId === m.player.playerId)).length ?? 0) +
+    (matches?.theyHave.filter((m) => !matches.mutual.some((x) => x.player.playerId === m.player.playerId)).length ?? 0);
+
+  /* The open card for any Flare: the offer for somebody else's want,
+     Found it and Take down for your own. The old rail's shelf, as one
+     function. */
+  const zoomFor = (f: RoomFlare): ZoomCard => {
+    const mine = f.playerSessionId === youId;
+    return {
+      imageUrl: f.imageUrl,
+      name: f.cardName,
+      cardNumber: f.cardNumber,
+      caption: f.printingLabel ?? "Any printing",
+      note: f.note,
+      lookingFor: f.quantity,
+      direction: f.intent,
+      stillNeeds: f.offers.length > 0 ? pledgeTally(f.offers, f.quantity).remaining : null,
+      pledges: f.offers.map((offer) => ({ name: offer.displayName ?? "A player", quantity: offer.quantity })),
+      youHave: f.match ? { kind: f.match, count: f.heldCount ?? 0 } : null,
+      offer:
+        mine || f.intent === "showcase"
+          ? null
+          : {
+              early: room.early,
+              quantity: f.quantity,
+              own: (() => {
+                const mineOffer = f.offers.find((o) => o.responderSessionId === youId);
+                return mineOffer ? { quantity: mineOffer.quantity, message: mineOffer.message } : null;
+              })(),
+              onOffer: (message, quantity) => act(() => offerOnFlare(code, f.id, message, quantity)),
+              onWithdraw: () => act(() => withdrawOffer(code, f.id)),
+            },
+      manage: mine
+        ? { found: () => act(() => removeFlare(code, f.id)), takeDown: () => takeDown(f.id) }
+        : null,
+    };
+  };
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
@@ -1154,6 +1304,158 @@ function RoomScreen({
           />
         }
       >
+        {inRoom && joined ? (
+          <>
+            {/* THE ROOM (2026-12-24): who is here and what they have. The
+                header says where, the clocks are one line each, you are
+                at the top, then the people. */}
+            <View style={{ marginHorizontal: -(gutter + spacing(1)), gap: spacing(4) }}>
+              <RoomTopper
+                storeName={room.storeName}
+                verified={Boolean(room.verified)}
+                roomName={room.name}
+                players={presentPeople.length}
+                flareCount={allFlares.length}
+                faces={presentPeople
+                  .filter((p) => p.sessionId !== youId)
+                  .map((p) => ({ id: p.sessionId, name: p.name, avatarUrl: p.avatarUrl }))}
+                onStore={
+                  room.storeId
+                    ? () => navigation.navigate("StoreProfile", { storeId: room.storeId! })
+                    : undefined
+                }
+                right={
+                  <>
+                    <RemoteEntry />
+                    <DoorIconButton
+                      icon="help-circle-outline"
+                      label={ROOM_HELP_LABEL}
+                      onPress={() => setTournamentHelp(true)}
+                    />
+                  </>
+                }
+              />
+              <TournamentHelpModal open={tournamentHelp} onClose={() => setTournamentHelp(false)} />
+
+              <CompactTimers timers={state.timers} prefer={boardGame === ALL_GAMES ? null : boardGame} />
+
+              <View ref={tourYours} collapsable={false}>
+                <PresenceBar
+                  open={youOpen}
+                  count={(own?.flares ?? []).length}
+                  expanded={manageOpen}
+                  onToggleOpen={() => act(() => setOpenToTrades(code, !youOpen))}
+                  onToggleExpanded={() => {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                    setManageOpen((value) => !value);
+                  }}
+                >
+                  <View style={{ gap: spacing(2) }}>
+                    {(own?.flares ?? []).length === 0 ? (
+                      <Muted>{NOTHING_POSTED}</Muted>
+                    ) : (
+                      <View>
+                        {(own?.flares ?? []).map((flare) => (
+                          <FlareRow
+                            key={flare.id}
+                            flare={flare}
+                            mine
+                            storeName={room.storeName}
+                            early={room.early}
+                            onOffer={() => {}}
+                            onRemove={() => act(() => removeFlare(code, flare.id))}
+                            onTakeDown={() => takeDown(flare.id)}
+                            onTraded={(partner) => void act(() => confirmTrade(code, flare.id, partner))}
+                          />
+                        ))}
+                      </View>
+                    )}
+                    {writable ? (
+                      <Button
+                        label={POST_A_FLARE}
+                        variant="secondary"
+                        onPress={() => navigation.navigate("PostFlare", { code, openToTrades: youOpen })}
+                      />
+                    ) : null}
+                  </View>
+                </PresenceBar>
+              </View>
+
+              <View style={{ gap: spacing(3) }}>
+                {boardGames.length > 1 ? (
+                  <View style={{ paddingHorizontal: ROOM_INSET }}>
+                    <BoardGameChips
+                      games={boardGames}
+                      total={allFlares.length}
+                      selected={boardGame}
+                      onPick={chooseBoardGame}
+                    />
+                  </View>
+                ) : null}
+                <ModeBar
+                  mode={roomMode}
+                  matchCount={matchCount}
+                  onMode={setRoomMode}
+                  view={roomViewMode}
+                  onView={chooseRoomView}
+                />
+              </View>
+
+              <View ref={tourBoard} collapsable={false}>
+                {roomViewMode === "cards" ? (
+                  <CardGrid
+                    flares={(roomMode === "matches" ? flares.filter(isMatchFlare) : flares).filter(
+                      (f) => f.playerSessionId !== youId,
+                    )}
+                    people={peopleById}
+                    isMatch={isMatchFlare}
+                    zoomFor={zoomFor}
+                    query={cardQuery}
+                    onQuery={setCardQuery}
+                    filter={cardFilter}
+                    onFilter={setCardFilter}
+                    onPlayer={(sessionId) => {
+                      const playerId = peopleById.get(sessionId)?.playerId;
+                      if (playerId) setPeek(playerId);
+                    }}
+                  />
+                ) : roomMode === "matches" ? (
+                  <MatchList
+                    matches={matches}
+                    onPlayer={openPlayer}
+                    onMessage={(playerId) => void messagePlayer(playerId)}
+                  />
+                ) : sectionPeople.length === 0 ? (
+                  <View style={{ alignItems: "center", gap: spacing(2), paddingVertical: spacing(8), paddingHorizontal: ROOM_INSET }}>
+                    <Body>
+                      {allFlares.length > 0 && boardGame !== ALL_GAMES
+                        ? `No ${gameShortName(boardGame)} Flares here yet.`
+                        : ONLY_YOU}
+                    </Body>
+                  </View>
+                ) : (
+                  <View style={{ gap: spacing(5) }}>
+                    {sectionPeople.map((person, index) => (
+                      <PlayerSection
+                        key={person.sessionId}
+                        first={index === 0}
+                        person={person}
+                        flares={groups.get(person.sessionId)?.flares ?? []}
+                        matches={person.playerId ? (matchesByPlayer[person.playerId] ?? 0) : 0}
+                        zoomFor={zoomFor}
+                        isMatch={isMatchFlare}
+                        onProfile={person.playerId ? () => setPeek(person.playerId!) : undefined}
+                        onMessage={person.playerId ? () => void messagePlayer(person.playerId!) : undefined}
+                        onBinder={person.playerId && eventId ? () => openPlayer(person.playerId!) : undefined}
+                      />
+                    ))}
+                  </View>
+                )}
+              </View>
+            </View>
+          </>
+        ) : (
+          <>
         {/*
          * THE HEADER. One compact block: the venue with its glyph and
          * the Follow chip, the night's name with the remote and the
@@ -1890,6 +2192,9 @@ function RoomScreen({
                   : undefined
               }
             />
+          </>
+        )}
+
           </>
         )}
 
