@@ -88,7 +88,7 @@ describe("demo mode, at the new prices", async () => {
   const front = () =>
     (demoAnswer("GET", "/api/v1/shop", null)?.value as { shop: Front }).shop;
 
-  it("prices the six on sale by the rule, and both sets at 450", () => {
+  it("prices the six on sale by the rule, both Fire & Ice sets at 450, and the drawn sets as their migrations do", () => {
     const shop = front();
     const expected: Record<string, number> = {
       "ring-inferno": 200,
@@ -99,10 +99,20 @@ describe("demo mode, at the new prices", async () => {
       "scene-falling-embers": 250,
     };
     for (const item of shop.items)
-      expect(item.price, item.slug).toBe(expected[item.slug]);
+      if (item.slug in expected)
+        expect(item.price, item.slug).toBe(expected[item.slug]);
+    /* The four drawn sets (20261225120000), at their migrations' prices. */
+    const sets: Record<string, number> = {
+      "inferno-set": 450,
+      "frost-set": 450,
+      "five-mana-gems": 560,
+      "heartbeat-set": 400,
+      "starfall-set": 700,
+      "storm-set": 620,
+    };
     for (const bundle of shop.bundles) {
-      expect(bundle.price, bundle.slug).toBe(450);
-      expect(savingLabel(bundle.price, bundle.fullPrice)).toBe("-25%");
+      expect(bundle.price, bundle.slug).toBe(sets[bundle.slug]);
+      expect(savingLabel(bundle.price, bundle.fullPrice)).toMatch(/^-2[56]%$/);
     }
   });
 
