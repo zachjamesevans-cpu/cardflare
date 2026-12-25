@@ -5,20 +5,20 @@ import { ALL_GAMES, ALL_GAMES_LABEL } from "@/lib/events/room-games";
 import { cn } from "@/lib/cn";
 
 /**
- * The room board's game chips: each game with Flares here and how many,
- * then All. The board opens on your games (lib/events/room-games.ts);
- * this row says what else is in the room. Links, so the board stays a
+ * The room board's game chips: each game with Flares here, then All.
+ * The board opens on your games (lib/events/room-games.ts); this row
+ * says what else is in the room. Links, so the board stays a
  * Server Component: `?game=` is the choice. The app draws the same row
  * (mobile/src/board-game-chips.tsx).
  */
 export function BoardGameChips({
   code,
   games,
-  total,
   selected,
 }: {
   code: string;
   games: readonly { game: string; count: number }[];
+  /** Every Flare on the board. The chips no longer count (2026-12-24). */
   total: number;
   selected: string;
 }) {
@@ -27,9 +27,11 @@ export function BoardGameChips({
   const chips = [
     ...games.map((entry) => ({
       key: entry.game,
-      label: `${gameShortName(entry.game)} · ${entry.count}`,
+      label: gameShortName(entry.game),
     })),
-    { key: ALL_GAMES, label: `${ALL_GAMES_LABEL} · ${total}` },
+    /* No counts (2026-12-24): the founder, on the room's top, "so much
+       info up top! how can we simplify?" */
+    { key: ALL_GAMES, label: ALL_GAMES_LABEL },
   ];
   return (
     <nav

@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarClock, MapPin, Timer } from "lucide-react";
 
 import { EventLobby } from "@/components/events/event-lobby";
+import { RoomHeader } from "@/components/events/night-header";
 import { RoomHelpButton } from "@/components/events/room-help";
 import { FollowStoreButton } from "@/components/stores/follow-store-button";
 import { VerifiedMark } from "@/components/stores/verified-mark";
@@ -82,6 +84,8 @@ export function RoomDoor({
   location,
   remoteHref,
   people,
+  inRoom = false,
+  clock = null,
 }: {
   storeId: string;
   storeName: string;
@@ -115,7 +119,38 @@ export function RoomDoor({
     youId: string;
     imagesEnabled: boolean;
   } | null;
+  /**
+   * The room view: the two lines every room header draws (RoomHeader),
+   * with the pulse as the players count. It is still the button that
+   * opens who is here and the leave form, so nothing goes missing.
+   */
+  inRoom?: boolean;
+  /** In the room, the clock beside the players count (RoomClockLine). */
+  clock?: ReactNode;
 }) {
+  if (inRoom) {
+    return (
+      <RoomHeader
+        storeId={storeId}
+        storeName={storeName}
+        storeVerified={storeVerified}
+        name={name}
+        remoteHref={remoteHref}
+        players={
+          people ? (
+            <EventLobby
+              code={code}
+              participants={dedupeParticipants(people.participants, people.youId)}
+              youId={people.youId}
+              imagesEnabled={people.imagesEnabled}
+            />
+          ) : null
+        }
+        clock={clock}
+      />
+    );
+  }
+
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1">

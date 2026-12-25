@@ -83,12 +83,12 @@ import {
 } from "../ui";
 import { inRailOrder } from "../rail-order";
 import { AccountPitch } from "../account-pitch";
-import { RoomTimersCard } from "../room-timers";
+import { RoomClockLine, RoomTimersCard } from "../room-timers";
 import { OpenToTradesTag } from "../open-to-trades-tag";
 import { ROOM_HELP_LABEL } from "../room-help-copy";
 import { takeArrival } from "../open-room";
 import { BoardGameChips } from "../board-game-chips";
-import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "../room-games";
+import { ALL_GAMES, defaultBoardGame, gamesOnBoard, showsOnBoard } from "../room-games";
 import { gameShortName } from "../games";
 import { TournamentHelpModal } from "../tournament-help";
 import { PlayerAvatar } from "../player-avatar";
@@ -527,6 +527,8 @@ function RoomScreen({
   /* Your own Flares on the board: null follows the default (open only
      while somebody has offered on one), a tap decides from then on. */
   const [yoursOpen, setYoursOpen] = useState<boolean | null>(null);
+  /* In the room the clocks are one line; this opens all of them. */
+  const [clocksOpen, setClocksOpen] = useState(false);
 
 
   /*
@@ -1123,6 +1125,22 @@ function RoomScreen({
   }
 
   /*
+   * Who matters to you first (2026-12-24): your own row, then players
+   * holding the most cards that ring for you, then everyone else in
+   * the board's order. The banner that used to say so is gone.
+   */
+  const ringCount = (group: { flares: RoomFlare[] }) =>
+    group.flares.filter((flare) => Boolean(flare.match)).length;
+  const sortedGroups = [...groups.entries()]
+    .map((entry, order) => ({ entry, order }))
+    .sort((a, b) => {
+      const aMine = a.entry[0] === youId ? 1 : 0;
+      const bMine = b.entry[0] === youId ? 1 : 0;
+      return bMine - aMine || ringCount(b.entry[1]) - ringCount(a.entry[1]) || a.order - b.order;
+    })
+    .map(({ entry }) => entry);
+
+  /*
    * Attendance, for the header's one line: the players count is the
    * roster's, and the roster is whoever the answer carries. No "here
    * now" any more (the founder, 2026-10-09): it counted people looking
@@ -1177,6 +1195,19 @@ function RoomScreen({
           playersCount={playersCount}
           inRoom={inRoom}
           youreIn={joined || Boolean(going?.youGoing)}
+          clock={
+            inRoom && (state.timers?.length ?? 0) > 0 ? (
+              <RoomClockLine
+                timers={state.timers}
+                prefer={boardGame === ALL_GAMES ? null : boardGame}
+                open={clocksOpen}
+                onToggle={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  setClocksOpen((value) => !value);
+                }}
+              />
+            ) : undefined
+          }
           onSettled={() => void refresh({ matches: true })}
           right={
             <>
@@ -1260,15 +1291,10 @@ function RoomScreen({
             <AccountPitch variant={joined ? "room" : "join"} />
           )
         ) : eventId && !finished ? (
-          inRoom ? (
-            /* In the room: one line, and only when somebody here
-               matters to you. Still first, directly under the header,
-               where the founder put matches (2026-10-03). */
-            <RoomMatchLine
-              line={roomMatchLine(matches?.summary)}
-              onPress={() => navigation.navigate("NightMatches", { code })}
-            />
-          ) : (
+          inRoom ? /* In the room the rings and the order say it
+               (2026-12-24): matched players come first and the cards
+               you hold are ringed, so no banner over the board. */
+          null : (
             <MatchesForYou
               matches={matches}
               onSeeAll={() => navigation.navigate("NightMatches", { code })}
@@ -1279,7 +1305,7 @@ function RoomScreen({
 
         {/* The wall's clocks, for a seat that cannot see the wall, or
             somebody who stepped out with the room in their pocket. */}
-        <RoomTimersCard timers={state.timers} />
+        {!inRoom || clocksOpen ? <RoomTimersCard timers={state.timers} /> : null}
 
         {/*
          * THE BOARD: every Flare at this Night, grouped under whoever
@@ -1304,13 +1330,16 @@ function RoomScreen({
             />
             {joined ? (
               <>
-                {/* Open to trades, here for everyone in the room
-                    (2026-12-22): it left the composer's foot, where it
-                    read as a second way to post. */}
-                <OpenTradesChip
-                  open={youOpen}
-                  onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
-                />
+                {/* Open to trades lives on your own row now
+                    (2026-12-24), not over the board: it is about you,
+                    not what you came to see. With no Flares up, it is
+                    the whole of your row. */}
+                {!youId || !groups.has(youId) ? (
+                  <OpenTradesChip
+                    open={youOpen}
+                    onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
+                  />
+                ) : null}
                 {groups.size === 0 && allFlares.length === 0 && (
                   <Body>
                     Nothing posted yet. Yours would be the first one on the board tonight.
@@ -1320,7 +1349,7 @@ function RoomScreen({
                   <Body>{`No ${gameShortName(boardGame)} Flares here yet.`}</Body>
                 )}
 
-                {[...groups.entries()].map(([sessionId, group], index) => {
+                {sortedGroups.map(([sessionId, group], index) => {
                   const mine = sessionId === youId;
 
                   /*
@@ -1338,16 +1367,22 @@ function RoomScreen({
                     (yoursOpen ??
                       group.flares.some((flare) => flare.offers.length > 0));
                   const yoursRow = mine ? (
-                    <YourFlaresRow
-                      count={group.flares.length}
-                      open={yoursShown}
-                      onToggle={() => {
-                        LayoutAnimation.configureNext(
-                          LayoutAnimation.Presets.easeInEaseOut,
-                        );
-                        setYoursOpen(!yoursShown);
-                      }}
-                    />
+                    <View>
+                      <YourFlaresRow
+                        count={group.flares.length}
+                        open={yoursShown}
+                        onToggle={() => {
+                          LayoutAnimation.configureNext(
+                            LayoutAnimation.Presets.easeInEaseOut,
+                          );
+                          setYoursOpen(!yoursShown);
+                        }}
+                      />
+                      <OpenTradesChip
+                        open={youOpen}
+                        onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
+                      />
+                    </View>
                   ) : null;
                   if (mine && !yoursShown) {
                     return (
@@ -1706,7 +1741,7 @@ function RoomScreen({
                                  */}
                                 <View style={{ flexShrink: 1, gap: spacing(1) }}>
                                   <Title>{group.name ?? "A player"}</Title>
-                                  {openIds.has(sessionId) && <OpenToTradesTag />}
+                                  {!mine && openIds.has(sessionId) && <OpenToTradesTag />}
                                 </View>
                               </View>
                             );

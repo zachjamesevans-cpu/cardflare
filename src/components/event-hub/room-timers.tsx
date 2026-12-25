@@ -27,6 +27,19 @@ export function RoomTimers({
   initial: RoomTimerWire[];
   code: string;
 }) {
+  const { timers, now } = useRoomTimers(initial, code);
+  return <RoomTimersCard timers={timers} now={now} />;
+}
+
+/**
+ * The reading behind every clock in the room: the poll and the tick.
+ * RoomTimers draws the card from it; the room's header draws its one
+ * clock line from it (components/events/room-clock.tsx).
+ */
+export function useRoomTimers(
+  initial: RoomTimerWire[],
+  code: string,
+): { timers: RoomTimerWire[]; now: number } {
   const [timers, setTimers] = useState(initial);
   const [now, setNow] = useState(() => Date.now());
 
@@ -62,6 +75,17 @@ export function RoomTimers({
     return () => clearInterval(id);
   }, [timers.length]);
 
+  return { timers, now };
+}
+
+/** The clocks card itself, read at `now`. Draws nothing with no timers. */
+export function RoomTimersCard({
+  timers,
+  now,
+}: {
+  timers: RoomTimerWire[];
+  now: number;
+}) {
   if (timers.length === 0) return null;
 
   return (

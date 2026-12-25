@@ -28,10 +28,17 @@ describe("the app's room while the night is on", () => {
     expect(header).toMatch(/phase !== "finished" && !\(inRoom && youreIn\)/);
   });
 
-  it("puts one match line first, and nothing when there is nothing", () => {
-    expect(room).toMatch(/inRoom \? \(\s*(\/\*[\s\S]*?\*\/\s*)?<RoomMatchLine/);
-    expect(room).toContain("line={roomMatchLine(matches?.summary)}");
-    expect(room).toMatch(/function RoomMatchLine[\s\S]*?if \(!line\) return null;/);
+  it("draws no match banner in the room: matched players come first instead", () => {
+    /* 2026-12-24, the founder on the room's top: "so much info up
+       top! how can we simplify?" */
+    expect(room).toMatch(
+      /inRoom \?\s*(\/\*[\s\S]*?\*\/\s*)?null : \(\s*<MatchesForYou/,
+    );
+    expect(room).not.toContain("<RoomMatchLine");
+    expect(room).toMatch(
+      /return bMine - aMine \|\| ringCount\(b\.entry\[1\]\) - ringCount\(a\.entry\[1\]\) \|\| a\.order - b\.order;/,
+    );
+    expect(room).toContain("{sortedGroups.map(([sessionId, group], index) => {");
   });
 
   it("leaves the planning blocks for before the night", () => {

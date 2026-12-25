@@ -14,7 +14,7 @@ import { FlaresAtNight, OffersNote } from "@/components/events/flares-at-night";
 import { AutoJoin } from "@/components/events/auto-join";
 import { BoardGameChips } from "@/components/events/board-game-chips";
 import { JoinEventForm } from "@/components/events/join-event-form";
-import { MatchesForYou, RoomMatchLine } from "@/components/events/matches-for-you";
+import { MatchesForYou } from "@/components/events/matches-for-you";
 import {
   NightHeader,
   NightShell,
@@ -24,6 +24,11 @@ import { OpenToTradesToggle } from "@/components/events/open-to-trades-toggle";
 import { dedupeRoster, PlayersGoing } from "@/components/events/players-going";
 import { ReadOnlyBoard } from "@/components/events/pre-start-room";
 import { RoomBoardCard } from "@/components/events/room-board-card";
+import {
+  RoomClockLine,
+  RoomClocks,
+  RoomClocksCard,
+} from "@/components/events/room-clock";
 import { RoomComposerDoor } from "@/components/events/room-composer-door";
 import { RoomDoor } from "@/components/events/room-door";
 import { RoomTicker } from "@/components/events/room-ticker";
@@ -35,7 +40,12 @@ import { TradedTonight } from "@/components/trades/traded-tonight";
 import { Card } from "@/components/ui/card";
 import { formatEventWindow } from "@/lib/events/format";
 import { isValidJoinCode, normalizeJoinCode } from "@/lib/events/join-code";
-import { defaultBoardGame, gamesOnBoard, showsOnBoard } from "@/lib/events/room-games";
+import {
+  ALL_GAMES,
+  defaultBoardGame,
+  gamesOnBoard,
+  showsOnBoard,
+} from "@/lib/events/room-games";
 import { yourGames } from "@/lib/players/game-mix";
 import {
   findParticipation,
@@ -635,14 +645,14 @@ async function RoomBody({
    */
   const boardFor = (entries: ListEntry[]) => {
     if (inRoom && session && !finished) {
+      /* Open to trades rides on your own row of the board (2026-12-24),
+         for a guest and an account alike: it is about you, not what
+         you came to see. The app's room does the same. */
+      const yourTrades = <OpenToTradesToggle code={normalized} open={youAreOpen} />;
       return (
         <RoomBoardCard
           empty={entries.length === 0 && openPlayers.length === 0}
-          guestTrades={
-            accountPlayerId ? null : (
-              <OpenToTradesToggle code={normalized} open={youAreOpen} />
-            )
-          }
+          yourTrades={yourTrades}
         >
           <FlareBoard
             entries={entries}
@@ -658,6 +668,7 @@ async function RoomBody({
             heldCounts={heldCounts}
             early={phase === "early"}
             yourFold={{ open: offersOnMine > 0 }}
+            yourTrades={yourTrades}
           />
         </RoomBoardCard>
       );
@@ -681,6 +692,15 @@ async function RoomBody({
    * stays the way in.
    */
   const seated = inRoom || Boolean(night?.youGoing);
+
+  /*
+   * In the room the clocks are one line in the header (2026-12-24),
+   * your game's or the first; with more than one, that line opens the
+   * full card under the header. Before the night is on they keep the
+   * card, as they always have.
+   */
+  const clockInHeader = Boolean(live && roomView);
+  const clock = clockInHeader ? <RoomClockLine /> : null;
 
   const header = scheduled ? (
     <NightHeader
@@ -707,6 +727,8 @@ async function RoomBody({
           : null
       }
       roomCount={roomView && seated && night ? night.goingCount : null}
+      inRoom={roomView}
+      clock={clock}
     />
   ) : (
     /*
@@ -745,18 +767,33 @@ async function RoomBody({
             }
           : null
       }
+      inRoom={roomView}
+      clock={clock}
     />
   );
 
   return (
     <NightShell wide={inRoom || browsing}>
-      {header}
-
       {/* The wall's clocks, for a seat that cannot see the wall.
           Self-polling, so a reset or a fresh tournament shows up
           without anybody refreshing anything; draws nothing when
-          there are no timers. */}
-      {live && <RoomTimers initial={roomTimers} code={normalized} />}
+          there are no timers. In the room, one line in the header and
+          the card only when that line is opened (RoomClocks). */}
+      {clockInHeader ? (
+        <RoomClocks
+          initial={roomTimers}
+          code={normalized}
+          prefer={boardGame === ALL_GAMES ? null : boardGame}
+        >
+          {header}
+          <RoomClocksCard />
+        </RoomClocks>
+      ) : (
+        <>
+          {header}
+          {live && <RoomTimers initial={roomTimers} code={normalized} />}
+        </>
+      )}
 
       {/* A resumed seat and a board that held fewer Flares than you
           have are explained behind the ? (RoomHelpButton), not said in
@@ -810,8 +847,9 @@ async function RoomBody({
            * button: a night page is for seeing the night, so the
            * composer opens in place when asked and folds away again.
            * It needs an account and a seat, so a guest keeps the pitch
-           * below and gets their open-to-trades row at the foot of the
-           * board instead.
+           * below. The composer's foot keeps the Open to trades toggle,
+           * as the app's composer does; on the board it rides on your
+           * own row, for a guest and an account alike (2026-12-24).
            */}
           {poster && writable && (
             <RoomComposerDoor
@@ -830,11 +868,11 @@ async function RoomBody({
 
           {/* Matches for you: the first section, for an account. A
               guest sees here the one thing they lose without one. In
-              the room it is one line, or nothing (2026-11-15). */}
+              the room the rings and the order say it (2026-12-24):
+              matched players come first and the cards you hold are
+              ringed, so no banner over the board. */}
           {accountPlayerId ? (
-            roomView ? (
-              <RoomMatchLine summary={matches.summary} code={normalized} />
-            ) : (
+            roomView ? null : (
               <MatchesForYou
                 matches={matches}
                 code={normalized}
