@@ -43,6 +43,7 @@ import {
   type TopSection,
 } from "@/lib/search/rank";
 import type { FoundStore } from "@/lib/stores/search";
+import { storeHandleLabel, storePath } from "@/lib/stores/store-handle";
 
 /**
  * One search for everything, from the Feed.
@@ -90,12 +91,12 @@ interface Found {
 const DEBOUNCE_MS = 250;
 const MIN_CHARS = 2;
 
-/* How each kind is matched: players by name and handle, stores by
-   name, cards by name and number. */
+/* How each kind is matched: players and stores by name and handle,
+   cards by name and number. */
 const playerScore = (text: string) => (person: FoundPlayer) =>
   matchScore(text, [person.displayName, person.handle]);
 const storeScore = (text: string) => (store: FoundStore) =>
-  matchScore(text, [store.name]);
+  matchScore(text, [store.name, store.handle]);
 const cardScore = (text: string) => (card: CardResult) =>
   matchScore(text, [card.exactName, card.canonicalCardNumber]);
 
@@ -174,9 +175,15 @@ export function EverythingSearch({
   );
 
   const { playersOnly } = readQuery(query);
-  /* "@" is a players search, whichever tab was open; adding cards to a
-     Flare is cards and nothing else. */
-  const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;
+  /* "@" is a handle search, whichever tab was open: handles are one pool
+     for players and stores (2026-12-25), so it asks both and never
+     cards, and the Cards tab rests. Adding cards to a Flare is cards and
+     nothing else. */
+  const shown: SearchTab = adding
+    ? "cards"
+    : playersOnly && tab === "cards"
+      ? "top"
+      : tab;
 
   const search = (value: string, inGame: GameSlug | null = game) => {
     setQuery(value);
@@ -197,7 +204,7 @@ export function EverythingSearch({
     const kinds: SearchKind[] = adding
       ? ["cards"]
       : onlyPlayers
-        ? ["players"]
+        ? ["players", "stores"]
         : ["cards", "players", "stores"];
     const controller = new AbortController();
     asked.current = controller;
@@ -411,7 +418,7 @@ export function EverythingSearch({
                   className="border-t border-border first:border-t-0"
                 >
                   <Link
-                    href={`/s/${store.storeId}`}
+                    href={storePath(store)}
                     onClick={opened}
                     className="flex min-w-0 flex-col py-2.5 underline-offset-4 hover:underline"
                   >
@@ -419,9 +426,16 @@ export function EverythingSearch({
                       {store.name}
                       {store.verified && <VerifiedMark className="size-4" />}
                     </span>
-                    {(store.city || store.region) && (
+                    {/* "@dragonslair · Austin, TX": the handle under the
+                        name, the way a player's sits under theirs. */}
+                    {(storeHandleLabel(store.handle) || store.city || store.region) && (
                       <span className="truncate text-xs text-text-muted">
-                        {[store.city, store.region].filter(Boolean).join(", ")}
+                        {[
+                          storeHandleLabel(store.handle),
+                          [store.city, store.region].filter(Boolean).join(", "),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     )}
                   </Link>
@@ -599,7 +613,7 @@ export function EverythingSearch({
         >
           {SEARCH_TABS.map(({ id, label }) => {
             const on = shown === id;
-            const off = playersOnly && id !== "players";
+            const off = playersOnly && id === "cards";
             return (
               <button
                 key={id}

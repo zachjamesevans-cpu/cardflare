@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { ClaimForm } from "@/components/stores/claim-form";
+import { storePath } from "@/lib/stores/store-handle";
 import { publicStore } from "@/lib/stores/public-profile";
 
 export const metadata: Metadata = {
@@ -46,7 +47,7 @@ export default async function ClaimStorePage({
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-10">
       <Link
-        href={`/s/${store.storeId}`}
+        href={storePath(store)}
         className="flex items-center gap-1 text-sm text-text-secondary underline-offset-4 hover:underline"
       >
         <ChevronLeft className="size-4" aria-hidden="true" />

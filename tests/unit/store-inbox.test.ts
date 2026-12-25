@@ -270,6 +270,9 @@ describe("the server", () => {
     expect(view?.lines.map((line) => line.body)).toEqual(["hi"]);
     expect(await inbox.storeInboxUnread("owner-user", CLAIMED)).toBe(0);
 
+    /* Apart by a tick: the fake table stamps in milliseconds, and two
+       lines in one would tie on created_at. */
+    await new Promise((resolve) => setTimeout(resolve, 5));
     expect(await inbox.storeReply("to-user", CLAIMED, thread, "We do!")).toEqual({
       ok: true,
     });
@@ -418,11 +421,9 @@ describe("the store page", () => {
     expect(row).toMatch(/store\.messageable \? \(/);
     expect(row.indexOf("{MESSAGE}")).toBeGreaterThan(-1);
     expect(row.indexOf("{DIRECTIONS}")).toBeGreaterThan(row.indexOf("{MESSAGE}"));
-    expect(row).toContain("`/s/${store.storeId}/message`");
+    expect(row).toContain("`${here}/message`");
     /* Signed out: the login, coming back to the conversation. */
-    expect(row).toContain(
-      "`/login?next=${encodeURIComponent(`/s/${store.storeId}/message`)}`",
-    );
+    expect(row).toContain("`/login?next=${encodeURIComponent(`${here}/message`)}`");
   });
 
   it("decides messageable the way it decides unclaimed", () => {

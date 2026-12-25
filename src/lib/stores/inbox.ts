@@ -3,6 +3,7 @@ import "server-only";
 import { notifyStoreReply } from "@/lib/notifications/notify";
 import { avatarSrc } from "@/lib/players/profile-image";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
+import { storeIdFor } from "@/lib/stores/store-lookup";
 
 import { STORE_MESSAGE_MAX } from "./store-inbox-copy";
 
@@ -114,9 +115,12 @@ export function storeTakesMessages(row: {
  * messages. Null for a store that does not exist or is not published.
  */
 export async function messageableStore(
-  storeId: string,
+  ref: string,
 ): Promise<{ store: StoreHeader; canWrite: boolean } | null> {
   if (!isSupabaseConfigured()) return null;
+  /* The uuid or the @handle (2026-12-25); the answer carries the uuid. */
+  const storeId = await storeIdFor(ref);
+  if (!storeId) return null;
   const { data, error } = await getSupabaseAdmin()
     .from("stores")
     .select("id, name, logo_image, verified_at, claim_status, listing_state, kind")

@@ -48,6 +48,12 @@ export type StoreRow = {
   id: string;
   created_at: string;
   name: string;
+  /**
+   * The @handle a store is found by and addressed at (/s/<handle>), in
+   * the one pool player handles share: no handle is ever both. Same
+   * shape as `players.handle`. See 20261225100000_store_handles.sql.
+   */
+  handle: string;
   /** Null for an unclaimed listing: nobody has told us one. */
   contact_email: string | null;
   city: string | null;
@@ -175,7 +181,10 @@ export type StoreInsert = Omit<
   | "gift_week_notice_at"
   | "gift_day_notice_at"
   | "gift_ended_at"
+  | "handle"
 > & {
+  /** Made from the name by a trigger when left out, unique across both pools. */
+  handle?: string;
   address_line?: string | null;
   postal_code?: string | null;
   country?: string | null;

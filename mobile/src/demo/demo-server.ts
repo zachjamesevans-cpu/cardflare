@@ -717,13 +717,14 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
           }));
         return { value: { players } };
       }
-      const lair = `${DEMO_STORE.storeName} austin tx`.toLowerCase();
+      const lair = `${DEMO_STORE.storeName} dragonslair austin tx`.toLowerCase();
       const stores =
         q.length > 0 && lair.includes(q)
           ? [
               {
                 storeId: DEMO_STORE.storeId,
                 name: DEMO_STORE.storeName,
+                handle: "dragonslair",
                 city: "Austin",
                 region: "TX",
                 verified: true,

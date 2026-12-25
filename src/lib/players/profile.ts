@@ -1783,6 +1783,11 @@ export async function setHandle(
  * A courtesy for the UI, never the gate — the unique index decides, and
  * `setHandle` reports what it decided. A plain `eq`: handles are stored
  * lowercase, so there is no case to fold and no pattern to escape.
+ *
+ * ONE POOL with stores (2026-12-25, the founder: "shared username pool"):
+ * a store's handle is as taken as another player's, so both tables are
+ * asked. The shared-pool trigger in 20261225100000_store_handles.sql is
+ * the gate on that side, raising the same 23505 the index does.
  */
 export async function isHandleFree(
   handle: string,
@@ -1790,19 +1795,25 @@ export async function isHandleFree(
 ): Promise<boolean> {
   if (!isSupabaseConfigured()) return true;
 
-  let query = getSupabaseAdmin()
-    .from("players")
-    .select("id")
-    .eq("handle", handle.trim().toLowerCase());
+  const wanted = handle.trim().toLowerCase();
+  const admin = getSupabaseAdmin();
+  let query = admin.from("players").select("id").eq("handle", wanted);
   if (exceptPlayerId) query = query.neq("id", exceptPlayerId);
 
-  const { data, error } = await query.limit(1);
+  const [{ data, error }, stores] = await Promise.all([
+    query.limit(1),
+    admin.from("stores").select("id").eq("handle", wanted).limit(1),
+  ]);
 
   if (error) {
     console.error("Could not check whether a handle is free", error);
     // Say yes and let the index decide; a false "taken" blocks a valid one.
     return true;
   }
+  /* 42703: before the store migration there are no store handles. */
+  if (stores.error && stores.error.code !== "42703") {
+    console.error("Could not check store handles", stores.error);
+  }
 
-  return (data ?? []).length === 0;
+  return (data ?? []).length === 0 && (stores.data ?? []).length === 0;
 }

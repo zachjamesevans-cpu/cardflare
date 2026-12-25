@@ -5,6 +5,7 @@ import { apiPlayer, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
 import { tooMany } from "@/lib/api/throttle";
 import { messageableStore, playerStoreThread, writeToStore } from "@/lib/stores/inbox";
+import { parseStoreRef } from "@/lib/stores/store-handle";
 import { COULD_NOT_SEND, STORE_MESSAGE_MAX } from "@/lib/stores/store-inbox-copy";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,10 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ storeId: string }> };
 
-const idSchema = z.guid();
+/* The store's uuid or its @handle (2026-12-25), in any case. Anything
+   that can be neither is a 404 without asking the database; the answer
+   always carries the real uuid as store.storeId. */
+const idSchema = z.string().refine((value) => parseStoreRef(value) !== null);
 const bodySchema = z.object({
   body: z.string().trim().min(1).max(STORE_MESSAGE_MAX),
 });

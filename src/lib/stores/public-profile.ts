@@ -10,6 +10,7 @@ import { caseFor } from "@/lib/stores/case";
 import type { CasePick } from "@/lib/stores/case-schema";
 import { parseHours, type StoreHours } from "@/lib/stores/hours";
 import { storeGamesFrom } from "@/lib/stores/page";
+import { storeHandleOf, storeIdFor } from "@/lib/stores/store-lookup";
 
 /**
  * A store as a player may see it.
@@ -24,7 +25,14 @@ import { storeGamesFrom } from "@/lib/stores/page";
  * without admin approval" true at the last hop as well as the first.
  */
 export interface PublicStore {
+  /** The real uuid, always, however the address spelled the store. */
   storeId: string;
+  /**
+   * The @handle, in the pool players share (2026-12-25), without the
+   * "@". Its id until the handle migration has run, which
+   * `storeHandleLabel` and `storePath` both decline to show as a handle.
+   */
+  handle: string;
   name: string;
   city: string | null;
   region: string | null;
@@ -161,14 +169,20 @@ export async function upcomingFor(
 }
 
 /**
+ * `ref` is what the address said: the store's uuid or its @handle, in
+ * any case. Everything after the lookup asks by the real id.
+ *
  * `viewerId` is the signed-in player, for `youGoing` on each night;
  * null for a guest, who sees the counts and no button of their own.
  */
 export async function publicStore(
-  storeId: string,
+  ref: string,
   viewerId: string | null = null,
 ): Promise<PublicStore | null> {
   if (!isSupabaseConfigured()) return null;
+
+  const storeId = await storeIdFor(ref);
+  if (!storeId) return null;
 
   const admin = getSupabaseAdmin();
 
@@ -183,9 +197,12 @@ export async function publicStore(
   if (error || !data) return null;
   if (data.listing_state !== "published") return null;
 
-  const [{ data: source }, { data: gameRows }] = await Promise.all([
-    admin.from("store_sources").select("attribution").eq("store_id", storeId).limit(1),
-    admin.from("store_games").select("game").eq("store_id", storeId),
+  const [{ data: source }, { data: gameRows }, handle] = await Promise.all([
+    admin.from("store_sources").select("attribution").eq("store_id", data.id).limit(1),
+    admin.from("store_games").select("game").eq("store_id", data.id),
+    /* Its own read, so a database without the column yet still draws
+       the page: the handle falls back to the id. */
+    storeHandleOf(data.id),
   ]);
 
   const address =
@@ -195,6 +212,7 @@ export async function publicStore(
 
   return {
     storeId: data.id,
+    handle,
     name: data.name,
     city: data.city,
     region: data.region,

@@ -7,6 +7,7 @@ import { TimeZonePicker } from "@/components/events/timezone-picker";
 import { AppShell } from "@/components/layout/app-shell";
 import { BillingCard, billingNotice } from "@/components/stores/billing-card";
 import { StoreBannerForm } from "@/components/stores/store-banner-form";
+import { StoreHandleForm } from "@/components/stores/store-handle-form";
 import { StoreLocationButton } from "@/components/stores/store-location-button";
 import { StoreLogoForm } from "@/components/stores/store-logo-form";
 import { StorePageForm } from "@/components/stores/store-page-form";
@@ -15,6 +16,8 @@ import { Card } from "@/components/ui/card";
 import { loadStoreConsole } from "@/lib/stores/console";
 import { giftForStore, ultraOfferFor } from "@/lib/stores/gifts";
 import { storePageFor } from "@/lib/stores/page";
+import { storeHandleLabel, storePath } from "@/lib/stores/store-handle";
+import { storeHandleOf } from "@/lib/stores/store-lookup";
 import { storePlan, ultraIsSellable } from "@/lib/stores/ultra";
 
 export const metadata: Metadata = {
@@ -40,12 +43,15 @@ export default async function StoreSettingsPage({
   /* Owner-only: `loadStoreConsole` has already turned an organizer
      away from this path, so everyone who gets here may write the page
      and see the plan. */
-  const [plan, page, offer, gift] = await Promise.all([
+  const [plan, page, offer, gift, handle] = await Promise.all([
     storePlan(store.id),
     storePageFor(store.id),
     ultraOfferFor(store.id),
     giftForStore(store.id),
+    storeHandleOf(store.id),
   ]);
+  /* Its id until the handle migration has run: no handle to edit yet. */
+  const hasHandle = storeHandleLabel(handle) !== null;
   /* A live Founding Store has nothing to start; an ended one keeps its
      price like any other beta store. */
   const founding = gift?.kind === "founding" && !gift.endedAt;
@@ -79,13 +85,20 @@ export default async function StoreSettingsPage({
                 </p>
               </div>
               <Link
-                href={`/s/${store.id}`}
+                href={storePath({ storeId: store.id, handle })}
                 className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
               >
                 View your page
                 <ExternalLink className="size-4" aria-hidden="true" />
               </Link>
             </div>
+            {/* The @handle (2026-12-25): one pool with players. Owner
+                only, like everything on this page. */}
+            {hasHandle && (
+              <div className="border-t border-border pt-4">
+                <StoreHandleForm storeId={store.id} handle={handle} />
+              </div>
+            )}
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               <p className="font-semibold text-text-primary">Pictures</p>
               <StoreLogoForm storeId={store.id} hasLogo={page.logoPath !== null} />

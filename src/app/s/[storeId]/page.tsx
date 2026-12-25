@@ -47,6 +47,7 @@ import { homeStoreOf } from "@/lib/players/home-store";
 import { hoursLines } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
 import { publicStoreName } from "@/lib/stores/store-name";
+import { parseStoreRef, storePath } from "@/lib/stores/store-handle";
 import { storePageExtras } from "@/lib/stores/store-page-extras";
 import {
   DIRECTIONS,
@@ -76,11 +77,13 @@ export async function generateMetadata({
   params: Promise<{ storeId: string }>;
 }): Promise<Metadata> {
   const { storeId } = await params;
-  const name = await publicStoreName(storeId);
-  if (!name) return { title: "Store", robots: { index: false, follow: false } };
+  const found = await publicStoreName(storeId);
+  if (!found) return { title: "Store", robots: { index: false, follow: false } };
+  const { name, path } = found;
 
+  /* Canonical at /s/<handle>, however the address spelled the store. */
   return pageMeta(
-    `/s/${storeId}`,
+    path,
     name,
     `Events at ${name} and the cards players there are looking for, on cardflare.`,
     { noindex: true, previewTitle: `${name} on cardflare` },
@@ -177,7 +180,19 @@ export default async function StoreProfilePage({
    * (`ahead`): for a store that is not there, or not published, the
    * page is still the 404 and nothing of either is drawn.
    */
-  const boardRead = ahead(storeBoard(storeId));
+  /*
+   * The address is the store's uuid or its @handle (2026-12-25), in any
+   * case. A uuid URL is not redirected to the handle: every link written
+   * before handles, and every notification already sent, would pay a
+   * second hop (and a streamed redirect under loading.tsx is not a real
+   * 3xx). Both are answered; the canonical URL and Share say the handle.
+   * The early reads below need a real id, so a handle skips them and is
+   * asked again by the id the store comes back with.
+   */
+  const ref = parseStoreRef(storeId);
+  if (!ref) notFound();
+  const earlyId = ref.kind === "id" ? ref.id : null;
+  const boardRead = ahead(earlyId ? storeBoard(earlyId) : Promise.resolve(null));
 
   /*
    * The optional account, never required. The same rule as the room
@@ -195,19 +210,21 @@ export default async function StoreProfilePage({
         : ((await playerForUser(viewer.user.id))?.id ?? null);
 
   const followingRead = ahead(
-    playerId ? hasLocal(playerId, storeId) : Promise.resolve(false),
+    playerId && earlyId ? hasLocal(playerId, earlyId) : Promise.resolve(false),
   );
   const store = await publicStore(storeId, playerId);
 
   if (!store) notFound();
 
   /*
-   * The two reads above asked by the id in the address, which is the
-   * store's own id letter for letter unless the address spells it
-   * another way (in capitals, say). Then they are asked again by the
-   * id the store came back with, the way they always were.
+   * The two reads above asked by the id in the address, lowercased,
+   * which is the store's own id. An address by handle had nothing to
+   * ask by yet, so they are asked again by the id the store came back
+   * with, the way they always were.
    */
-  const sameId = store.storeId === storeId;
+  const sameId = store.storeId === earlyId;
+  /* /s/<handle>: every link this page writes to itself. */
+  const here = storePath(store);
   const [following, board, extras, homeId] = await Promise.all([
     sameId ? followingRead : playerId ? hasLocal(playerId, store.storeId) : false,
     sameId ? boardRead : storeBoard(store.storeId),
@@ -260,6 +277,7 @@ export default async function StoreProfilePage({
             bar. Home store lives behind the dots (2026-12-24). */}
         <StoreTopRow
           storeId={store.storeId}
+          handle={store.handle}
           name={store.name}
           verified={store.verified}
           headingLevel={playerId ? "h2" : "h1"}
@@ -311,7 +329,7 @@ export default async function StoreProfilePage({
               />
             ) : (
               <Link
-                href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}
+                href={`/signup?next=${encodeURIComponent(here)}`}
                 className={cn(STORE_ACTION_BASE, STORE_ACTION_FILLED)}
               >
                 Follow
@@ -321,8 +339,8 @@ export default async function StoreProfilePage({
               <Link
                 href={
                   viewer.kind === "anonymous"
-                    ? `/login?next=${encodeURIComponent(`/s/${store.storeId}/message`)}`
-                    : `/s/${store.storeId}/message`
+                    ? `/login?next=${encodeURIComponent(`${here}/message`)}`
+                    : `${here}/message`
                 }
                 className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
               >
@@ -415,7 +433,7 @@ export default async function StoreProfilePage({
                             signInHref={
                               playerId
                                 ? null
-                                : `/login?next=${encodeURIComponent(`/s/${store.storeId}?tab=events`)}`
+                                : `/login?next=${encodeURIComponent(`${here}?tab=events`)}`
                             }
                           />
                         ) : null}
@@ -556,10 +574,7 @@ export default async function StoreProfilePage({
             Claiming lets you keep the details right and run rooms from your own counter
             code. cardflare confirms ownership before anything changes.
           </p>
-          <Link
-            href={`/s/${store.storeId}/claim`}
-            className={buttonStyles("secondary", "sm")}
-          >
+          <Link href={`${here}/claim`} className={buttonStyles("secondary", "sm")}>
             Claim this store
           </Link>
         </div>
@@ -585,7 +600,7 @@ export default async function StoreProfilePage({
     >
       {/* What cardflare is, for somebody signed out; an operator with
           no player account sees the page without it. */}
-      <JoinBar viewer={viewer} path={`/s/${store.storeId}`} />
+      <JoinBar viewer={viewer} path={here} />
       {content}
     </main>
   );

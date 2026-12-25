@@ -81,7 +81,7 @@ describe("where the JoinBar stands", () => {
       "<JoinBar viewer={viewer} path={`/p/${playerId}`} wordmark={false} />",
     );
     expect(read("src/app/s/[storeId]/page.tsx")).toContain(
-      "<JoinBar viewer={viewer} path={`/s/${store.storeId}`} />",
+      "<JoinBar viewer={viewer} path={here} />",
     );
   });
 });

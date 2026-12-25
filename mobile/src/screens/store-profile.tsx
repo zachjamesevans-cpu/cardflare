@@ -248,7 +248,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     if (!store) return;
     void Share.share({
       message: `${store.name} on cardflare`,
-      url: `${API_BASE}/s/${store.storeId}`,
+      url: `${API_BASE}/s/${store.handle ?? store.storeId}`,
     });
   }, [store]);
 
@@ -272,11 +272,13 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
      dots. Nothing else up there. */
   const storeName = store?.name;
   const storeVerified = store?.verified ?? false;
+  /* The bar says the @handle, Instagram's way; the bio says the name. */
+  const storeHandle = store?.handle ? `@${store.handle}` : storeName;
   useEffect(() => {
     if (!storeName) return;
     navigation.setOptions({
       title: storeName,
-      headerTitle: () => <StoreTitle name={storeName} verified={storeVerified} />,
+      headerTitle: () => <StoreTitle name={storeHandle ?? storeName} verified={storeVerified} />,
       headerRight: () => (
         <View style={{ flexDirection: "row" }}>
           <HeaderButton icon="share-outline" label={SHARE_PROFILE} onPress={share} />
@@ -284,7 +286,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
         </View>
       ),
     });
-  }, [navigation, storeName, storeVerified, share, hasMenu, openMenu]);
+  }, [navigation, storeName, storeHandle, storeVerified, share, hasMenu, openMenu]);
 
   /* PULL TO REFRESH: the same read the screen makes on arriving. */
   const [refreshing, setRefreshing] = useState(false);

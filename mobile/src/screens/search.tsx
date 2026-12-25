@@ -56,8 +56,9 @@ import { VerifiedMark } from "../verified-mark";
  * handle, stores by name, cards by name and number), and Top puts a
  * player or store whose name IS the search, or starts with it, above
  * the cards. Top shows a few of each (TOP_LIMITS) with "See all", which
- * opens that tab. A search starting "@" asks for players and nothing
- * else.
+ * opens that tab. A search starting "@" is a handle, and handles are
+ * one pool for players and stores (2026-12-25): it asks both, never
+ * cards.
  *
  * Before anything is typed, the recent searches on this phone, newest
  * first, with a Clear. A search is remembered when a result is opened
@@ -117,7 +118,7 @@ export function leadArt(card: CardHit): string | null {
 const playerScore = (text: string) => (person: FoundPlayer) =>
   matchScore(text, [person.displayName, person.handle]);
 const storeScore = (text: string) => (store: FoundStore) =>
-  matchScore(text, [store.name]);
+  matchScore(text, [store.name, store.handle ?? ""]);
 const cardScore = (text: string) => (card: CardHit) =>
   matchScore(text, [card.name, card.cardNumber]);
 
@@ -149,8 +150,8 @@ export function SearchScreen() {
   }, []);
 
   const { playersOnly } = readQuery(query);
-  /* "@" is a players search, whichever tab was open. */
-  const shown: SearchTab = playersOnly ? "players" : tab;
+  /* "@" is a handle search: Cards has nothing to say, so it shows Top. */
+  const shown: SearchTab = playersOnly && tab === "cards" ? "top" : tab;
 
   const searchFor = (raw: string) => {
     if (timer.current) clearTimeout(timer.current);
@@ -231,11 +232,9 @@ export function SearchScreen() {
       ),
       settle(
         "stores",
-        onlyPlayers
-          ? Promise.resolve([])
-          : searchStores(trimmed).then((result) =>
-              rankBy(result.stores, storeScore(trimmed)),
-            ),
+        searchStores(trimmed).then((result) =>
+          rankBy(result.stores, storeScore(trimmed)),
+        ),
       ),
     ]);
   };
@@ -449,12 +448,17 @@ export function SearchScreen() {
                     </Text>
                     {store.verified ? <VerifiedMark size={14} /> : null}
                   </View>
-                  {store.city || store.region ? (
+                  {store.handle || store.city || store.region ? (
                     <Text
                       numberOfLines={1}
                       style={{ color: colors.textMuted, fontSize: 12 }}
                     >
-                      {[store.city, store.region].filter(Boolean).join(", ")}
+                      {[
+                        store.handle ? `@${store.handle}` : null,
+                        [store.city, store.region].filter(Boolean).join(", ") || null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </Text>
                   ) : null}
                 </View>
@@ -536,7 +540,7 @@ export function SearchScreen() {
         >
           {SEARCH_TABS.map(({ id, label }) => {
             const on = shown === id;
-            const off = playersOnly && id !== "players";
+            const off = playersOnly && id === "cards";
             return (
               <Pressable
                 key={id}

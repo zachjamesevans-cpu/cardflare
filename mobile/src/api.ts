@@ -4807,6 +4807,8 @@ export const searchPlayersByName = (query: string) =>
 export interface FoundStore {
   storeId: string;
   name: string;
+  /** Its @handle; absent from an older server. */
+  handle?: string;
   city: string | null;
   region: string | null;
   verified: boolean;
@@ -4936,6 +4938,9 @@ export const savePostalCodeFromCoords = (latitude: number, longitude: number) =>
 export interface PublicStore {
   storeId: string;
   name: string;
+  /** The store's @handle, from the same pool as players' (2026-12-25).
+      Absent from an older server. */
+  handle?: string;
   /** Where it is, for the line under the name. Absent from an older server. */
   city?: string | null;
   region?: string | null;

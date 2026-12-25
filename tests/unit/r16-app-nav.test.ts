@@ -260,24 +260,28 @@ describe("full-height sheets close like a screen", () => {
 });
 
 describe("search: tabs, Top, See all, @, recent", () => {
-  it("draws SEARCH_TABS once something is typed, and @ forces Players", () => {
+  /* "@" is a handle, one pool for players and stores (2026-12-25): it
+     asks both, never cards, and only the Cards tab is off. */
+  it("draws SEARCH_TABS once something is typed, and @ asks players and stores", () => {
     expect(search).toContain("SEARCH_TABS.map(({ id, label }) =>");
-    expect(search).toContain('const shown: SearchTab = playersOnly ? "players" : tab;');
-    expect(search).toContain('const off = playersOnly && id !== "players";');
+    expect(search).toContain(
+      'const shown: SearchTab = playersOnly && tab === "cards" ? "top" : tab;',
+    );
+    expect(search).toContain('const off = playersOnly && id === "cards";');
+    expect(search).not.toMatch(
+      /onlyPlayers\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*searchStores/,
+    );
     expect(search).toContain("disabled={off}");
     expect(search).toContain('accessibilityRole="tab"');
-    /* "@" asks only for players. */
+    /* "@" never asks for cards. */
     expect(search).toMatch(
       /onlyPlayers\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*searchCards/,
-    );
-    expect(search).toMatch(
-      /onlyPlayers\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*searchStores/,
     );
   });
 
   it("ranks each kind by its own names, and Top orders and limits the sections", () => {
     expect(search).toContain("matchScore(text, [person.displayName, person.handle])");
-    expect(search).toContain("matchScore(text, [store.name])");
+    expect(search).toContain('matchScore(text, [store.name, store.handle ?? ""])');
     expect(search).toContain("matchScore(text, [card.name, card.cardNumber])");
     expect(search).toContain("rankBy(result.cards, cardScore(trimmed))");
     expect(search).toContain("rankBy(result.players, playerScore(trimmed))");
