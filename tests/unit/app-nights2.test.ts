@@ -246,12 +246,13 @@ describe("the night's page", () => {
   });
 
   it("draws Matches for you for a signed-in viewer, the pitch for a guest, nothing when finished", () => {
-    /* Before the night, the full section; in the room, one line
-       (room-view.ts, the founder 2026-11-15). Both first under the header. */
+    /* Before the night, the full section, first under the header. In
+       the room, nothing (2026-12-24): matched players come first on the
+       board and the cards you hold are ringed. */
     expect(room).toMatch(
-      /\{guest \? \(\s*finished \? null : \(\s*<AccountPitch variant=\{joined \? "room" : "join"\} \/>\s*\)\s*\) : eventId && !finished \? \(\s*inRoom \? \(/,
+      /\{guest \? \(\s*finished \? null : \(\s*<AccountPitch variant=\{joined \? "room" : "join"\} \/>\s*\)\s*\) : eventId && !finished \? \(\s*inRoom \?\s*(\/\*[\s\S]*?\*\/\s*)?null : \(\s*<MatchesForYou/,
     );
-    expect(room).toContain("<RoomMatchLine");
+    expect(room).not.toContain("<RoomMatchLine");
     expect(room).toContain("<MatchesForYou");
     expect(room).toContain(
       'onSeeAll={() => navigation.navigate("NightMatches", { code })}',

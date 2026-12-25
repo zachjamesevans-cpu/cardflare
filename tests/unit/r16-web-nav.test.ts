@@ -145,7 +145,7 @@ describe("search", () => {
     expect(web.search).toContain(
       "matchScore(text, [person.displayName, person.handle])",
     );
-    expect(web.search).toContain("matchScore(text, [store.name])");
+    expect(web.search).toContain("matchScore(text, [store.name, store.handle])");
     expect(web.search).toContain(
       "matchScore(text, [card.exactName, card.canonicalCardNumber])",
     );
@@ -160,13 +160,16 @@ describe("search", () => {
     expect(web.search).toMatch(/>\s*See all\s*</);
   });
 
-  it("reads '@' as players only, asking for nothing else", () => {
+  /* "@" is a handle, and handles are one pool for players and stores
+     (2026-12-25): it asks both, never cards. */
+  it("reads '@' as a handle search, players and stores, never cards", () => {
     expect(web.search).toContain("readQuery(value)");
-    expect(web.search).toContain(
-      'const shown: SearchTab = adding ? "cards" : playersOnly ? "players" : tab;',
-    );
     expect(web.search.replace(/\s+/g, " ")).toContain(
-      'adding ? ["cards"] : onlyPlayers ? ["players"] : ["cards", "players", "stores"]',
+      'const shown: SearchTab = adding ? "cards" : playersOnly && tab === "cards" ? "top" : tab;',
+    );
+    expect(web.search).toContain('const off = playersOnly && id === "cards";');
+    expect(web.search.replace(/\s+/g, " ")).toContain(
+      'adding ? ["cards"] : onlyPlayers ? ["players", "stores"] : ["cards", "players", "stores"]',
     );
   });
 

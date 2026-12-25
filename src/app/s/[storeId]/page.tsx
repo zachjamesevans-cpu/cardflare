@@ -47,6 +47,7 @@ import { homeStoreOf } from "@/lib/players/home-store";
 import { hoursLines } from "@/lib/stores/hours";
 import { publicStore } from "@/lib/stores/public-profile";
 import { publicStoreName } from "@/lib/stores/store-name";
+import { parseStoreRef, storePath } from "@/lib/stores/store-handle";
 import { storePageExtras } from "@/lib/stores/store-page-extras";
 import {
   DIRECTIONS,
@@ -65,6 +66,12 @@ import {
   VERIFIED_EXPLAINER,
   type StoreTab,
 } from "@/lib/stores/store-page-copy";
+import { MESSAGE } from "@/lib/stores/store-inbox-copy";
+import {
+  CLAIM_IT,
+  IS_THIS_YOURS,
+  STORE_START_PATH,
+} from "@/lib/stores/store-start-copy";
 import { storePeek } from "@/lib/stores/store-peek";
 import { cn } from "@/lib/cn";
 
@@ -75,11 +82,13 @@ export async function generateMetadata({
   params: Promise<{ storeId: string }>;
 }): Promise<Metadata> {
   const { storeId } = await params;
-  const name = await publicStoreName(storeId);
-  if (!name) return { title: "Store", robots: { index: false, follow: false } };
+  const found = await publicStoreName(storeId);
+  if (!found) return { title: "Store", robots: { index: false, follow: false } };
+  const { name, path } = found;
 
+  /* Canonical at /s/<handle>, however the address spelled the store. */
   return pageMeta(
-    `/s/${storeId}`,
+    path,
     name,
     `Events at ${name} and the cards players there are looking for, on cardflare.`,
     { noindex: true, previewTitle: `${name} on cardflare` },
@@ -176,7 +185,19 @@ export default async function StoreProfilePage({
    * (`ahead`): for a store that is not there, or not published, the
    * page is still the 404 and nothing of either is drawn.
    */
-  const boardRead = ahead(storeBoard(storeId));
+  /*
+   * The address is the store's uuid or its @handle (2026-12-25), in any
+   * case. A uuid URL is not redirected to the handle: every link written
+   * before handles, and every notification already sent, would pay a
+   * second hop (and a streamed redirect under loading.tsx is not a real
+   * 3xx). Both are answered; the canonical URL and Share say the handle.
+   * The early reads below need a real id, so a handle skips them and is
+   * asked again by the id the store comes back with.
+   */
+  const ref = parseStoreRef(storeId);
+  if (!ref) notFound();
+  const earlyId = ref.kind === "id" ? ref.id : null;
+  const boardRead = ahead(earlyId ? storeBoard(earlyId) : Promise.resolve(null));
 
   /*
    * The optional account, never required. The same rule as the room
@@ -194,19 +215,21 @@ export default async function StoreProfilePage({
         : ((await playerForUser(viewer.user.id))?.id ?? null);
 
   const followingRead = ahead(
-    playerId ? hasLocal(playerId, storeId) : Promise.resolve(false),
+    playerId && earlyId ? hasLocal(playerId, earlyId) : Promise.resolve(false),
   );
   const store = await publicStore(storeId, playerId);
 
   if (!store) notFound();
 
   /*
-   * The two reads above asked by the id in the address, which is the
-   * store's own id letter for letter unless the address spells it
-   * another way (in capitals, say). Then they are asked again by the
-   * id the store came back with, the way they always were.
+   * The two reads above asked by the id in the address, lowercased,
+   * which is the store's own id. An address by handle had nothing to
+   * ask by yet, so they are asked again by the id the store came back
+   * with, the way they always were.
    */
-  const sameId = store.storeId === storeId;
+  const sameId = store.storeId === earlyId;
+  /* /s/<handle>: every link this page writes to itself. */
+  const here = storePath(store);
   const [following, board, extras, homeId] = await Promise.all([
     sameId ? followingRead : playerId ? hasLocal(playerId, store.storeId) : false,
     sameId ? boardRead : storeBoard(store.storeId),
@@ -259,6 +282,7 @@ export default async function StoreProfilePage({
             bar. Home store lives behind the dots (2026-12-24). */}
         <StoreTopRow
           storeId={store.storeId}
+          handle={store.handle}
           name={store.name}
           verified={store.verified}
           headingLevel={playerId ? "h2" : "h1"}
@@ -295,8 +319,12 @@ export default async function StoreProfilePage({
             />
           )}
 
-          {/* Follow and Directions, equal; Share is in the top row. A
-              guest's Follow starts sign-up and comes back here. */}
+          {/* Follow and Message, equal; Share is in the top row. A
+              guest's Follow starts sign-up and comes back here.
+              Message (the store inbox, 2026-12-25) is for a claimed
+              store; an unclaimed listing has nobody to answer, so it
+              keeps Directions. Directions stays on the bio's place
+              link and About's address row either way. */}
           <div className="flex gap-1.5">
             {playerId ? (
               <FollowStoreButton
@@ -306,21 +334,34 @@ export default async function StoreProfilePage({
               />
             ) : (
               <Link
-                href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}
+                href={`/signup?next=${encodeURIComponent(here)}`}
                 className={cn(STORE_ACTION_BASE, STORE_ACTION_FILLED)}
               >
                 Follow
               </Link>
             )}
-            {store.address && (
-              <a
-                href={directionsUrl(store.address, false)}
-                target="_blank"
-                rel="noreferrer"
+            {store.messageable ? (
+              <Link
+                href={
+                  viewer.kind === "anonymous"
+                    ? `/login?next=${encodeURIComponent(`${here}/message`)}`
+                    : `${here}/message`
+                }
                 className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
               >
-                {DIRECTIONS}
-              </a>
+                {MESSAGE}
+              </Link>
+            ) : (
+              store.address && (
+                <a
+                  href={directionsUrl(store.address, false)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
+                >
+                  {DIRECTIONS}
+                </a>
+              )
             )}
           </div>
         </StorePageHeader>
@@ -397,7 +438,7 @@ export default async function StoreProfilePage({
                             signInHref={
                               playerId
                                 ? null
-                                : `/login?next=${encodeURIComponent(`/s/${store.storeId}?tab=events`)}`
+                                : `/login?next=${encodeURIComponent(`${here}?tab=events`)}`
                             }
                           />
                         ) : null}
@@ -529,20 +570,18 @@ export default async function StoreProfilePage({
         }}
       />
 
+      {/* The one door for shop owners (2026-12-25): it opens straight
+          on this shop. /s/<store>/claim still works and lands there. */}
       {store.unclaimed && (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-elevated p-4">
-          <p className="text-sm font-semibold text-text-primary">
-            Own or manage this store?
-          </p>
-          <p className="text-xs text-text-muted">
-            Claiming lets you keep the details right and run rooms from your own counter
-            code. cardflare confirms ownership before anything changes.
+        <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-elevated p-4">
+          <p className="min-w-0 flex-1 text-sm font-semibold text-text-primary">
+            {IS_THIS_YOURS}
           </p>
           <Link
-            href={`/s/${store.storeId}/claim`}
-            className={buttonStyles("secondary", "sm")}
+            href={`${STORE_START_PATH}?claim=${store.storeId}`}
+            className={buttonStyles("primary", "sm")}
           >
-            Claim this store
+            {CLAIM_IT}
           </Link>
         </div>
       )}
@@ -567,7 +606,7 @@ export default async function StoreProfilePage({
     >
       {/* What cardflare is, for somebody signed out; an operator with
           no player account sees the page without it. */}
-      <JoinBar viewer={viewer} path={`/s/${store.storeId}`} />
+      <JoinBar viewer={viewer} path={here} />
       {content}
     </main>
   );

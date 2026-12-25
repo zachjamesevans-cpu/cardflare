@@ -409,11 +409,12 @@ describe("the night page", () => {
     expect(web.matchesForYou).toContain("href={`/e/${code}/matches`}");
     expect(web.matchesForYou).toContain("export const INLINE_MUTUAL = 3;");
     expect(web.matchesForYou).toContain("slice(0, INLINE_MUTUAL)");
-    /* In full while planning; in the room (2026-11-15) one line,
-       pinned in tests/unit/room-view-web.test.ts. */
+    /* In full while planning; in the room nothing (2026-12-24), the
+       order and the rings say it. Pinned in room-view-web.test.ts. */
     expect(web.room).toMatch(
-      /\{accountPlayerId \? \(\s*roomView \? \(\s*<RoomMatchLine[\s\S]*?\) : \(\s*<MatchesForYou/,
+      /\{accountPlayerId \? \(\s*roomView \? null : \(\s*<MatchesForYou/,
     );
+    expect(web.room).not.toContain("<RoomMatchLine");
     expect(web.room).toMatch(/\) : \(\s*<AccountPitch/);
     expect(web.room).toContain("nightMatches(event.id, accountPlayerId)");
   });

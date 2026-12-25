@@ -17,7 +17,23 @@ import { joinQrSvg, joinUrl } from "@/lib/events/qr";
 import { listEventsForStore } from "@/lib/events/repository";
 import { sweepStaleRooms } from "@/lib/events/rooms";
 import { singlesSyncFor } from "@/lib/singles/repository";
-import { consoleHref, isOwnerOnlyPath, loadStoreConsole } from "@/lib/stores/console";
+import { ClaimStatus } from "@/components/stores/start/claim-status";
+import { areasForUser } from "@/lib/auth/areas";
+import { getViewer } from "@/lib/auth/session";
+import { claimsForUser } from "@/lib/stores/claims";
+import {
+  consoleHref,
+  consoleStoreIds,
+  isOwnerOnlyPath,
+  loadStoreConsole,
+} from "@/lib/stores/console";
+import {
+  CLAIM_APPROVED_BODY,
+  CLAIM_APPROVED_TITLE,
+  CLAIM_SENT_TITLE,
+  GET_SET_UP,
+  STORE_START_PATH,
+} from "@/lib/stores/store-start-copy";
 import {
   storeOnboardingCompletedAt,
   storePageFor,
@@ -58,6 +74,39 @@ export default async function StorePage({
   searchParams: Promise<{ as?: string }>;
 }) {
   const params = await searchParams;
+
+  /*
+   * A claim waiting on a person (the store signup pass, 2026-12-25).
+   * The account runs no store yet, so the console would turn a player
+   * away to their profile; instead it says, calmly, where the claim
+   * stands.
+   */
+  const who = await getViewer();
+  if (
+    who.kind !== "anonymous" &&
+    who.kind !== "admin" &&
+    consoleStoreIds(who).length === 0
+  ) {
+    const waiting = (await claimsForUser(who.user.id)).find(
+      (claim) => claim.state === "pending" || claim.state === "more-info",
+    );
+    if (waiting) {
+      return (
+        <AppShell
+          area="Store"
+          email={who.user.email ?? ""}
+          title={CLAIM_SENT_TITLE}
+          description={waiting.storeName}
+          areas={await areasForUser(who.user.id, false)}
+        >
+          <div className="mx-auto w-full max-w-lg">
+            <ClaimStatus claim={waiting} />
+          </div>
+        </AppShell>
+      );
+    }
+  }
+
   const console = await loadStoreConsole(params.as, "/store");
   const { viewer, store, areas, currentArea } = console;
 
@@ -99,10 +148,12 @@ export default async function StorePage({
               <strong className="font-semibold text-text-primary">
                 Want to put your store on cardflare?
               </strong>{" "}
-              <Link href="/ultra" className="text-accent hover:text-accent-hover">
-                Start with cardflare Ultra
+              <Link
+                href={STORE_START_PATH}
+                className="text-accent hover:text-accent-hover"
+              >
+                {GET_SET_UP}
               </Link>
-              .
             </li>
             <li>
               <strong className="font-semibold text-text-primary">Still stuck?</strong>{" "}
@@ -127,14 +178,16 @@ export default async function StorePage({
   const owner = store.role === "owner";
   const hasUltra = tierHasFeature("flarecast", store.tier);
 
-  const [events, displays, sync, counterQr, page, onboardedAt] = await Promise.all([
-    listEventsForStore(store.id),
-    listDisplays(store.id),
-    singlesSyncFor(store.id),
-    store.join_code ? joinQrSvg(store.join_code) : Promise.resolve(null),
-    storePageFor(store.id),
-    owner ? storeOnboardingCompletedAt(store.id) : Promise.resolve(null),
-  ]);
+  const [events, displays, sync, counterQr, page, onboardedAt, claims] =
+    await Promise.all([
+      listEventsForStore(store.id),
+      listDisplays(store.id),
+      singlesSyncFor(store.id),
+      store.join_code ? joinQrSvg(store.join_code) : Promise.resolve(null),
+      storePageFor(store.id),
+      owner ? storeOnboardingCompletedAt(store.id) : Promise.resolve(null),
+      owner ? claimsForUser(viewer.user.id) : Promise.resolve([]),
+    ]);
 
   const steps: SetupStep[] = [
     /*
@@ -208,6 +261,10 @@ export default async function StorePage({
           (owner || !isOwnerOnlyPath(step.href)),
       );
   const settingUp = visibleSteps.some((step) => !step.done);
+  /* Their claim on this shop was just approved: say so, then set up. */
+  const justClaimed =
+    offerWizard &&
+    claims.some((claim) => claim.storeId === store.id && claim.state === "approved");
 
   return (
     <AppShell
@@ -233,8 +290,22 @@ export default async function StorePage({
         />
       )}
 
-      {/* The wizard, until the owner has finished or skipped it. */}
-      {offerWizard && (
+      {/* The wizard, until the owner has finished or skipped it. A
+          freshly approved claim says "It's yours" on the way in. */}
+      {justClaimed && (
+        <Card className="flex flex-wrap items-center gap-4 border-accent">
+          <Sparkles className="size-6 shrink-0 text-accent" aria-hidden="true" />
+          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+            <p className="font-semibold text-text-primary">{CLAIM_APPROVED_TITLE}</p>
+            <p className="text-sm text-text-secondary">{CLAIM_APPROVED_BODY}</p>
+          </div>
+          <ButtonLink href={consoleHref("/store/setup", store.id)}>
+            Set up your shop
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </ButtonLink>
+        </Card>
+      )}
+      {offerWizard && !justClaimed && (
         <Card className="flex flex-wrap items-center gap-4 border-accent">
           <Sparkles className="size-6 shrink-0 text-accent" aria-hidden="true" />
           <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">

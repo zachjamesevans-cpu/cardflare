@@ -48,6 +48,12 @@ export type StoreRow = {
   id: string;
   created_at: string;
   name: string;
+  /**
+   * The @handle a store is found by and addressed at (/s/<handle>), in
+   * the one pool player handles share: no handle is ever both. Same
+   * shape as `players.handle`. See 20261225100000_store_handles.sql.
+   */
+  handle: string;
   /** Null for an unclaimed listing: nobody has told us one. */
   contact_email: string | null;
   city: string | null;
@@ -175,7 +181,10 @@ export type StoreInsert = Omit<
   | "gift_week_notice_at"
   | "gift_day_notice_at"
   | "gift_ended_at"
+  | "handle"
 > & {
+  /** Made from the name by a trigger when left out, unique across both pools. */
+  handle?: string;
   address_line?: string | null;
   postal_code?: string | null;
   country?: string | null;
@@ -1423,15 +1432,27 @@ type StoreClaimRow = {
   reviewed_at: string | null;
   reviewed_by: string | null;
   review_note: string | null;
+  /** The account that made the claim; null for an anonymous one. See 20261225110000_store_signup.sql. */
+  claimant_user_id: string | null;
+  /** Approved by a proven address at the shop's own domain, not by an admin. */
+  auto_approved: boolean;
 };
 
-type StoreClaimInsert = Omit<
+export type StoreClaimInsert = Omit<
   StoreClaimRow,
-  "id" | "created_at" | "state" | "reviewed_at" | "reviewed_by" | "review_note"
+  | "id"
+  | "created_at"
+  | "state"
+  | "reviewed_at"
+  | "reviewed_by"
+  | "review_note"
+  | "claimant_user_id"
+  | "auto_approved"
 > & {
   id?: string;
   created_at?: string;
   state?: StoreClaimState;
+  claimant_user_id?: string | null;
 };
 
 /**
@@ -1448,6 +1469,7 @@ type StoreClaimUpdate = {
   reviewed_at?: string | null;
   reviewed_by?: string | null;
   review_note?: string | null;
+  auto_approved?: boolean;
 };
 
 type StoreCandidateRejectionRow = {
@@ -1907,6 +1929,33 @@ export type SupportMessageRow = {
   context: Record<string, unknown> | null;
   read_at: string | null;
 };
+
+/** One conversation between a player and a store (20261225090000_store_inbox.sql). */
+export type StoreThreadRow = {
+  id: string;
+  store_id: string;
+  player_id: string;
+  created_at: string;
+  last_message_at: string;
+};
+
+export type StoreThreadInsert = Pick<StoreThreadRow, "store_id" | "player_id"> &
+  Partial<Omit<StoreThreadRow, "store_id" | "player_id">>;
+
+/** One line in it: the player's, or the store's (any of its staff). */
+export type StoreMessageRow = {
+  id: string;
+  thread_id: string;
+  created_at: string;
+  from_store: boolean;
+  /** The staff auth user behind a store line; null for the player's. */
+  sender_user_id: string | null;
+  body: string;
+  read_at: string | null;
+};
+
+export type StoreMessageInsert = Pick<StoreMessageRow, "thread_id" | "body"> &
+  Partial<Omit<StoreMessageRow, "thread_id" | "body">>;
 
 export type BinderPickupRow = {
   id: string;
@@ -2378,7 +2427,8 @@ export type NotificationRow = {
     | "support-reply"
     | "support-new"
     | "referral-reward"
-    | "gift-received";
+    | "gift-received"
+    | "store-reply";
   title: string;
   body: string | null;
   /** A site-relative path (the room to open), never an absolute URL. */
@@ -2659,6 +2709,12 @@ export type Database = {
         SupportMessageRow,
         Partial<SupportMessageRow> & { thread_id: string; body: string },
         Partial<SupportMessageRow>
+      >;
+      store_threads: Table<StoreThreadRow, StoreThreadInsert, Partial<StoreThreadRow>>;
+      store_messages: Table<
+        StoreMessageRow,
+        StoreMessageInsert,
+        Partial<StoreMessageRow>
       >;
       player_reports: Table<PlayerReportRow, PlayerReportInsert>;
       shows: Table<ShowRow, ShowInsert>;

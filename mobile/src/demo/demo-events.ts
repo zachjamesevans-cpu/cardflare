@@ -847,6 +847,8 @@ export function demoStoreProfile(): PublicStore {
   return {
     storeId: DEMO_STORE.storeId,
     name: DEMO_STORE.storeName,
+    /* Its @handle (2026-12-25), from the pool players share. */
+    handle: "dragonslair",
     city: "Austin",
     region: "TX",
     address: "2438 W Anderson Ln, Austin, TX 78757",

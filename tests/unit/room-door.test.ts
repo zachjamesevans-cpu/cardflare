@@ -24,9 +24,6 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 
 const page = read("src/app/e/[code]/page.tsx");
-/* The planning page: everything but the live seated room, which returns
-   early with the 2026-12-24 layout (tests/unit/trade-room-web.test.ts). */
-const planning = page.slice(page.indexOf("const header = scheduled ?"));
 const door = read("src/components/events/room-door.tsx");
 const lobby = read("src/components/events/event-lobby.tsx");
 const board = read("src/components/events/room-board-card.tsx");
@@ -34,6 +31,7 @@ const composerDoor = read("src/components/events/room-composer-door.tsx");
 const fab = read("src/components/events/flare-fab.tsx");
 const flaresAtNight = read("src/components/events/flares-at-night.tsx");
 const toggle = read("src/components/events/open-to-trades-toggle.tsx");
+const flareBoard = read("src/components/lists/list-entries.tsx");
 
 describe("the door card", () => {
   it("is one card: the store's line, the night's name, the pulse", () => {
@@ -189,11 +187,21 @@ describe("the board", () => {
     expect(board).not.toContain("{foot}");
   });
 
-  it("gives a guest, and only a guest, the trades toggle at the foot", () => {
-    expect(page).toMatch(
-      /guestTrades=\{\s*accountPlayerId \? null : \(\s*<OpenToTradesToggle/,
+  it("puts the trades toggle on your own row, for everyone (2026-12-24)", () => {
+    /* It is about you, not what you came to see: under your folded
+       row, or first on the board when you have no Flares up, and
+       above the empty line on an empty board. The app's order. */
+    expect(page).toContain(
+      "const yourTrades = <OpenToTradesToggle code={normalized} open={youAreOpen} />;",
     );
-    expect(board).toContain("{guestTrades}");
+    expect(page).toMatch(/<RoomBoardCard[\s\S]*?yourTrades=\{yourTrades\}/);
+    expect(page).toMatch(/<FlareBoard[\s\S]*?yourTrades=\{yourTrades\}/);
+    expect(page).not.toContain("guestTrades");
+    expect(board).toMatch(/\{empty \? \(\s*<>\s*\{yourTrades && \(/);
+    expect(flareBoard).toMatch(
+      /<YourFlaresFold[\s\S]*?<\/YourFlaresFold>\s*\{yourTrades\}/,
+    );
+    expect(flareBoard).toContain("{yourTrades && !yoursPosted && (");
   });
 });
 
@@ -208,9 +216,9 @@ describe("the one button", () => {
     expect(composerDoor).not.toMatch(/^\s*trades,\s*$/m);
     expect(composerDoor).not.toContain('from "@/components/ui/card"');
     /* The door's props, up to the matches: no `trades` slot. */
-    const doorBlock = planning.slice(
-      planning.indexOf("<RoomComposerDoor"),
-      planning.indexOf("<MatchesForYou"),
+    const doorBlock = page.slice(
+      page.indexOf("<RoomComposerDoor"),
+      page.indexOf("<MatchesForYou"),
     );
     expect(doorBlock).toContain("composer={");
     expect(doorBlock).not.toMatch(/\btrades=/);
@@ -247,7 +255,7 @@ describe("what stays, in order", () => {
       "<EventDetails",
       "<TradedTonight",
     ];
-    const positions = order.map((marker) => planning.indexOf(marker));
+    const positions = order.map((marker) => page.indexOf(marker));
     for (const position of positions) expect(position).toBeGreaterThan(-1);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });

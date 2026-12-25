@@ -27,9 +27,11 @@ export function BoardGameChips({
   const chips = [
     ...games.map((entry) => ({
       key: entry.game,
-      label: `${gameShortName(entry.game)} · ${entry.count}`,
+      label: gameShortName(entry.game),
     })),
-    { key: ALL_GAMES, label: `${ALL_GAMES_LABEL} · ${total}` },
+    /* No counts (2026-12-24): the founder, on the room's top, "so much
+       info up top! how can we simplify?" */
+    { key: ALL_GAMES, label: ALL_GAMES_LABEL },
   ];
   return (
     <ScrollView

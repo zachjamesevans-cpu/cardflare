@@ -139,10 +139,12 @@ describe("the store console", () => {
     expect(web.location).toContain('"use client"');
     expect(web.location).toContain("saveStoreLocationAction(");
     expect(web.location).toContain("enableHighAccuracy: true");
-    expect(web.location).toContain("{SET_STORE_LOCATION}");
-    expect(web.location).toContain("{STORE_LOCATION_HINT}");
+    /* The console's words by default; the setup wizard passes its own
+       title, line and button words for the same button (2026-12-25). */
+    expect(web.location).toContain("label = SET_STORE_LOCATION");
+    expect(web.location).toContain("hint = STORE_LOCATION_HINT");
     expect(web.location).toContain("STORE_LOCATION_SAVED");
-    expect(web.location).toContain(">Location</p>");
+    expect(web.location).toContain('title = "Location"');
     expect(web.settings).toContain("<StoreLocationButton storeId={store.id} />");
   });
 

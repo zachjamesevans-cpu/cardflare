@@ -32,6 +32,11 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FeedViewPicker } from "@/components/feed/feed-view-picker";
 import { AutoPostToggle } from "@/components/players/auto-post-toggle";
+import {
+  GET_SET_UP,
+  RUN_A_STORE,
+  STORE_START_PATH,
+} from "@/lib/stores/store-start-copy";
 import { showInRoomsFor } from "@/lib/stores/room-presence";
 import { BackdropToggle } from "@/components/players/backdrop-toggle";
 import { LOOK_HEADING } from "@/lib/players/backdrop";
@@ -399,9 +404,16 @@ export async function SettingsContent({
       </Card>
     ) : (
       <Card key="stores">
-        <p className="text-sm text-text-secondary">
-          You do not run a store on cardflare.
-        </p>
+        <Link
+          href={STORE_START_PATH}
+          className="flex items-center justify-between gap-3 text-sm"
+        >
+          <span className="flex flex-col gap-0.5">
+            <span className="font-semibold text-text-primary">{RUN_A_STORE}</span>
+            <span className="text-text-muted">{GET_SET_UP}</span>
+          </span>
+          <ChevronRight className="size-4 text-text-muted" aria-hidden="true" />
+        </Link>
       </Card>
     );
 
@@ -522,6 +534,29 @@ export async function SettingsContent({
                   })}
                 </ul>
               </nav>
+
+              {/* Someone who runs no store: the one door for shop owners
+                  (2026-12-25), as the app's Settings has it. */}
+              {storeAreas.length === 0 && (
+                <Link
+                  href={STORE_START_PATH}
+                  className="flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3.5 transition-colors hover:bg-elevated"
+                >
+                  <Store className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-semibold text-text-primary">
+                      {RUN_A_STORE}
+                    </span>
+                    <span className="truncate text-xs text-text-muted">
+                      {GET_SET_UP}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-text-muted"
+                    aria-hidden="true"
+                  />
+                </Link>
+              )}
 
               <div className="flex flex-wrap items-center gap-4">
                 <SignOutForm action={signOut}>

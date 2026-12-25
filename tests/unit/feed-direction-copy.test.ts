@@ -256,9 +256,7 @@ describe("Follow, one look for players and stores", () => {
     expect(player).toContain(
       "href={`/signup?next=${encodeURIComponent(`/p/${playerId}`)}`}",
     );
-    expect(store).toContain(
-      "href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}",
-    );
+    expect(store).toContain("href={`/signup?next=${encodeURIComponent(here)}`}");
     for (const source of [player, store]) {
       expect(source).not.toContain("Sign in to follow");
       expect(source).not.toMatch(/your locals/i);

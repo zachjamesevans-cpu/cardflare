@@ -20,15 +20,12 @@ import {
   ApiError,
   clearHomeStore,
   setHomeStore,
-  claimStore,
   describeError,
   getStore,
   joinRoom,
   likePost,
   rememberRoom,
   storedAccessToken,
-  CLAIM_ROLES,
-  type ClaimFields,
   type PublicStore,
 } from "../api";
 import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "../empty-copy";
@@ -53,15 +50,14 @@ import {
   StoreTitle,
 } from "../store-parts";
 import { ActionSheet, type ActionItem } from "../action-menu";
-import { validateClaimFields, type ClaimErrors } from "../claim-validation";
+import { CLAIM_IT, GET_SET_UP, IS_THIS_YOURS, STORE_START_PATH } from "../store-start-copy";
+import { MESSAGE } from "../store-inbox-copy";
 import {
   AsyncButton,
-  Body,
   Button,
   Card,
   CardImage,
   ErrorLine,
-  Input,
   Loading,
   Muted,
   Tap,
@@ -159,7 +155,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     }).format(new Date(iso));
   const whenAt = (iso: string) => `${dayOf(iso)} · ${timeOf(iso)}`;
   const [failed, setFailed] = useState(false);
-  const [claiming, setClaiming] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [ultraHelp, setUltraHelp] = useState(false);
   /* Checked in at this store: the banner's store is this one. */
@@ -247,7 +242,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     if (!store) return;
     void Share.share({
       message: `${store.name} on cardflare`,
-      url: `${API_BASE}/s/${store.storeId}`,
+      url: `${API_BASE}/s/${store.handle ?? store.storeId}`,
     });
   }, [store]);
 
@@ -271,11 +266,13 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
      dots. Nothing else up there. */
   const storeName = store?.name;
   const storeVerified = store?.verified ?? false;
+  /* The bar says the @handle, Instagram's way; the bio says the name. */
+  const storeHandle = store?.handle ? `@${store.handle}` : storeName;
   useEffect(() => {
     if (!storeName) return;
     navigation.setOptions({
       title: storeName,
-      headerTitle: () => <StoreTitle name={storeName} verified={storeVerified} />,
+      headerTitle: () => <StoreTitle name={storeHandle ?? storeName} verified={storeVerified} />,
       headerRight: () => (
         <View style={{ flexDirection: "row" }}>
           <HeaderButton icon="share-outline" label={SHARE_PROFILE} onPress={share} />
@@ -283,7 +280,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
         </View>
       ),
     });
-  }, [navigation, storeName, storeVerified, share, hasMenu, openMenu]);
+  }, [navigation, storeName, storeHandle, storeVerified, share, hasMenu, openMenu]);
 
   /* PULL TO REFRESH: the same read the screen makes on arriving. */
   const [refreshing, setRefreshing] = useState(false);
@@ -592,7 +589,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             />
           ) : null}
 
-          {/* Follow and Directions, equal; everything else is behind the
+          {/* Follow and Message, equal; everything else is behind the
               dots in the bar. A guest's Follow starts sign-up. */}
           <View style={{ flexDirection: "row", gap: spacing(1.5) }}>
             {signedIn === null ? (
@@ -621,7 +618,23 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                 <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "700" }}>Follow</Text>
               </Tap>
             )}
-            {store.address ? <ActionButton label={DIRECTIONS} onPress={openDirections} /> : null}
+            {/* Message, not Directions (2026-12-25, the store inbox): the
+                founder, "directions should just be message". The way
+                there stays on the bio's place and About's address. An
+                unclaimed listing has nobody to answer, so it keeps
+                Directions. */}
+            {!store.unclaimed ? (
+              <ActionButton
+                label={MESSAGE}
+                onPress={() =>
+                  signedIn
+                    ? navigation.navigate("StoreChat", { storeId: store.storeId })
+                    : navigation.navigate("SignIn")
+                }
+              />
+            ) : store.address ? (
+              <ActionButton label={DIRECTIONS} onPress={openDirections} />
+            ) : null}
           </View>
         </View>
 
@@ -653,22 +666,20 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
 
         {store.unclaimed ? (
           <View style={{ paddingHorizontal: gutter }}>
+            {/* One door for shop owners (2026-12-25, the store signup
+                pass): the website's flow opens straight on this shop,
+                and the claim belongs to an account from the start. */}
             <Card>
-              <Title>Own or manage this store?</Title>
-              <Muted>
-                Claiming lets you keep the details right and run rooms from your own counter
-                code. cardflare confirms ownership before anything changes.
-              </Muted>
-
-              {claiming ? (
-                <ClaimForm
-                  storeId={store.storeId}
-                  onCancel={() => setClaiming(false)}
-                  onSent={() => void load(() => true)}
-                />
-              ) : (
-                <Button label="Claim this store" onPress={() => setClaiming(true)} />
-              )}
+              <Title>{IS_THIS_YOURS}</Title>
+              <Muted>{GET_SET_UP}</Muted>
+              <Button
+                label={CLAIM_IT}
+                onPress={() =>
+                  void Linking.openURL(
+                    `${API_BASE}${STORE_START_PATH}?claim=${encodeURIComponent(store.storeId)}`,
+                  )
+                }
+              />
             </Card>
           </View>
         ) : null}
@@ -822,163 +833,3 @@ function EventRow({
     </View>
   );
 }
-
-/**
- * The claim form, same five fields as the website's.
- *
- * Two required, all five answerable from memory at a counter. Anything
- * needing paperwork belongs in the email an admin sends, not in the
- * form that decides whether somebody bothers at all.
- */
-function ClaimForm({
-  storeId,
-  onCancel,
-  onSent,
-}: {
-  storeId: string;
-  onCancel: () => void;
-  onSent: () => void;
-}) {
-  const [fields, setFields] = useState<ClaimFields>({
-    claimantName: "",
-    claimantEmail: "",
-    claimantRole: CLAIM_ROLES[0],
-    businessEmail: "",
-    notes: "",
-  });
-  const [error, setError] = useState<string | null>(null);
-  /* Per field, drawn against the input it belongs to. One line at the
-     bottom is how a junk STORE email once read as the founder's own,
-     correct email being rejected. */
-  const [fieldErrors, setFieldErrors] = useState<ClaimErrors>({});
-  const [sent, setSent] = useState(false);
-
-  const set = (key: keyof ClaimFields) => (value: string) => {
-    setFields((current) => ({ ...current, [key]: value }));
-    /* A field being retyped is a field being fixed. */
-    setFieldErrors((current) =>
-      current[key] ? { ...current, [key]: undefined } : current,
-    );
-  };
-
-  const send = async () => {
-    setError(null);
-
-    const problems = validateClaimFields(fields);
-    setFieldErrors(problems);
-    if (Object.keys(problems).some((key) => problems[key as keyof ClaimErrors])) {
-      return;
-    }
-
-    try {
-      await claimStore(storeId, fields);
-      setSent(true);
-      onSent();
-    } catch (problem) {
-      setError(
-        problem instanceof Error && problem.message
-          ? problem.message
-          : "Could not send that claim.",
-      );
-    }
-  };
-
-  if (sent) {
-    return (
-      <View style={{ gap: spacing(2) }}>
-        <Body>We have your claim.</Body>
-        <Muted>
-          {`Someone will email ${fields.claimantEmail}. Nothing on the listing has changed yet.`}
-        </Muted>
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ gap: spacing(2.5) }}>
-      <Muted>
-        A person at cardflare reads this and emails you back. Nothing changes until
-        we&rsquo;ve confirmed you work there, and it stays free.
-      </Muted>
-
-      <Input
-        value={fields.claimantName}
-        onChangeText={set("claimantName")}
-        placeholder="Your name"
-        autoCapitalize="words"
-        accessibilityLabel="Your name"
-      />
-      <ErrorLine message={fieldErrors.claimantName ?? null} />
-      <Input
-        value={fields.claimantEmail}
-        onChangeText={set("claimantEmail")}
-        placeholder="Your email"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        accessibilityLabel="Your email"
-      />
-      <ErrorLine message={fieldErrors.claimantEmail ?? null} />
-
-      {/* A row of taps rather than a picker: five options fit, and a
-          native picker on a phone is a modal for no reason. */}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(1.5) }}>
-        {CLAIM_ROLES.map((role) => {
-          const on = fields.claimantRole === role;
-
-          return (
-            <Text
-              key={role}
-              onPress={() => set("claimantRole")(role)}
-              style={{
-                color: on ? colors.accentContrast : colors.textSecondary,
-                backgroundColor: on ? colors.accent : colors.elevated,
-                borderColor: on ? colors.accent : colors.border,
-                borderWidth: 1,
-                borderRadius: 999,
-                paddingHorizontal: spacing(2.5),
-                paddingVertical: spacing(1.5),
-                fontSize: 13,
-                fontWeight: "600",
-                overflow: "hidden",
-              }}
-            >
-              {role}
-            </Text>
-          );
-        })}
-      </View>
-
-      <Input
-        value={fields.businessEmail}
-        onChangeText={set("businessEmail")}
-        placeholder="Store email (optional)"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        accessibilityLabel="Store email, optional"
-      />
-      <ErrorLine message={fieldErrors.businessEmail ?? null} />
-      <Muted>
-        An address at the shop&rsquo;s own domain is the fastest way for us to confirm
-        this. A personal one is fine too.
-      </Muted>
-
-      <ErrorLine message={fieldErrors.notes ?? null} />
-      <Input
-        value={fields.notes}
-        onChangeText={set("notes")}
-        placeholder="Anything else (optional)"
-        multiline
-        maxLength={500}
-        accessibilityLabel="Anything else, optional"
-      />
-
-      <AsyncButton label="Send this claim" pendingLabel="Sending…" onPress={send} />
-      <Button label="Cancel" variant="secondary" onPress={onCancel} />
-
-      <ErrorLine message={error} />
-    </View>
-  );
-}
-

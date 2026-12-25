@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, MapPin } from "lucide-react";
 
 import { buttonStyles } from "@/components/ui/button";
@@ -25,8 +26,23 @@ export const STORE_LOCATION_OFF =
  * because the pin is compared with a phone at the counter rather than
  * with a ZIP code. A store imported with an address already has a rough
  * pin; this is the one that counts.
+ *
+ * The setup wizard draws the same button with its own title, one
+ * line on why and its own button words (`title`, `hint`, `label`), and refreshes the page after a save so
+ * its "pinned" state is the store's own.
  */
-export function StoreLocationButton({ storeId }: { storeId: string }) {
+export function StoreLocationButton({
+  storeId,
+  title = "Location",
+  hint = STORE_LOCATION_HINT,
+  label = SET_STORE_LOCATION,
+}: {
+  storeId: string;
+  title?: string;
+  hint?: string;
+  label?: string;
+}) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -45,13 +61,14 @@ export function StoreLocationButton({ storeId }: { storeId: string }) {
           position.coords.latitude,
           position.coords.longitude,
         )
-          .then((result) =>
+          .then((result) => {
             setLine(
               result.ok
                 ? { text: STORE_LOCATION_SAVED, ok: true }
                 : { text: PLAN_REFUSALS.unavailable, ok: false },
-            ),
-          )
+            );
+            if (result.ok) router.refresh();
+          })
           .catch(() => setLine({ text: PLAN_REFUSALS.unavailable, ok: false }))
           .finally(() => setBusy(false));
       },
@@ -68,8 +85,8 @@ export function StoreLocationButton({ storeId }: { storeId: string }) {
       <div className="flex items-start gap-3">
         <MapPin className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
         <div className="flex flex-col gap-1">
-          <p className="font-semibold text-text-primary">Location</p>
-          <p className="text-sm text-text-secondary">{STORE_LOCATION_HINT}</p>
+          <p className="font-semibold text-text-primary">{title}</p>
+          <p className="text-sm text-text-secondary">{hint}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -80,7 +97,7 @@ export function StoreLocationButton({ storeId }: { storeId: string }) {
           className={buttonStyles("secondary", "md")}
         >
           {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-          {SET_STORE_LOCATION}
+          {label}
         </button>
         {line && (
           <p

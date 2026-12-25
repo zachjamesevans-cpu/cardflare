@@ -59,13 +59,25 @@ describe("which view the page draws", () => {
     expect(pageCode.match(/roomViewFor\(/g)).toHaveLength(1);
   });
 
-  it("draws the room top to bottom: header, clocks, the match line, the board", () => {
+  it("draws the room top to bottom: the header with its clock, then the board", () => {
+    /* 2026-12-24, "so much info up top! how can we simplify?": in the
+       room the clocks are one line in the header and the card opens
+       under it; before the night the card stays. No match banner. */
     expectInOrder(pageCode, [
+      "<RoomClocks",
       "{header}",
+      "<RoomClocksCard />",
       "{live && <RoomTimers",
-      "<RoomMatchLine",
       "<FlaresAtNight",
     ]);
+    expect(pageCode).toMatch(/<>\s*\{header\}\s*\{live && <RoomTimers/);
+    expect(pageCode).toContain("const clockInHeader = Boolean(live && roomView);");
+    expect(pageCode).toContain(
+      "const clock = clockInHeader ? <RoomClockLine /> : null;",
+    );
+    expect(pageCode).toContain("prefer={boardGame === ALL_GAMES ? null : boardGame}");
+    expect(pageCode.match(/inRoom=\{roomView\}\s*clock=\{clock\}/g)).toHaveLength(2);
+    expect(pageCode).not.toContain("<RoomMatchLine");
     /* The + Flare button is still the composer's door, for a seat. */
     expect(pageCode).toMatch(/\{poster && writable && \(\s*<RoomComposerDoor/);
   });
@@ -85,9 +97,9 @@ describe("which view the page draws", () => {
     }
   });
 
-  it("swaps Matches for you for one line in the room, and keeps the guest's pitch", () => {
+  it("draws Matches for you only while planning, and keeps the guest's pitch", () => {
     expect(pageCode).toMatch(
-      /\{accountPlayerId \? \(\s*roomView \? \(\s*<RoomMatchLine summary=\{matches\.summary\} code=\{normalized\} \/>\s*\) : \(\s*<MatchesForYou/,
+      /\{accountPlayerId \? \(\s*roomView \? null : \(\s*<MatchesForYou/,
     );
     expect(pageCode).toMatch(/\) : \(\s*<AccountPitch/);
   });
@@ -223,9 +235,13 @@ describe("the board, in both views", () => {
     expect(pageCode).toContain("anchor={`#flares-${session.id}`}");
     expect(board).toContain("const headingId = `flares-${group.playerSessionId}`;");
     expect(code(board)).toMatch(
-      /\{isYou && yourFold \? \(\s*<YourFlaresFold\s+count=\{entries\.length\}\s+initialOpen=\{yourFold\.open\}\s+anchorId=\{headingId\}\s*>\s*\{groupView\}\s*<\/YourFlaresFold>\s*\) : \(\s*groupView\s*\)\}/,
+      /\{isYou && yourFold \? \(\s*<>\s*<YourFlaresFold\s+count=\{entries\.length\}\s+initialOpen=\{yourFold\.open\}\s+anchorId=\{headingId\}\s*>\s*\{groupView\}\s*<\/YourFlaresFold>\s*\{yourTrades\}\s*<\/>\s*\) : \(\s*groupView\s*\)\}/,
     );
-    /* In its place on the board, still the tour's "yours" stop. */
+    /* First on the room's board (2026-12-24), then the players whose
+       cards ring for you; still the tour's "yours" stop. */
+    expect(board).toContain(
+      "const groups = yourFold ? matchedFirst(grouped, youId, matches) : grouped;",
+    );
     expect(board).toContain('tour={isYou ? "room:yours" : undefined}');
     /* Every other board (the store's, the admin's) draws it open. */
     expect(board).toContain("yourFold = null,");

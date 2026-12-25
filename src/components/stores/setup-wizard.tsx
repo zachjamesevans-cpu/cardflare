@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, MonitorPlay } from "lucide-react";
+import { ArrowRight, MonitorPlay, type LucideIcon } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import {
   setupHref,
   type SetupStep,
 } from "@/lib/stores/setup-schema";
+import { YOURE_LIVE } from "@/lib/stores/store-start-copy";
 
 /**
  * The frame every step of the wizard sits in.
@@ -30,6 +31,7 @@ export function StepFrame({
   storeId: string;
   step: SetupStep;
   title: string;
+  /** One or two short sentences: what this step is for. */
   lede: string;
   children: ReactNode;
 }) {
@@ -37,10 +39,10 @@ export function StepFrame({
   const next = nextSetupStep(step);
 
   return (
-    <section className="flex flex-col gap-5" aria-labelledby="step-heading">
-      <div className="flex flex-col gap-2">
+    <section className="flex min-w-0 flex-col gap-5" aria-labelledby="step-heading">
+      <div className="flex flex-col gap-1.5">
         <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
-          Step {at} of {SETUP_STEPS.length}
+          {next ? `Step ${at} of ${SETUP_STEPS.length}` : "All set"}
         </p>
         <h2
           id="step-heading"
@@ -54,7 +56,7 @@ export function StepFrame({
       {children}
 
       {next && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
           <Link
             href={setupHref(storeId, next)}
             className="text-sm text-text-muted underline-offset-4 hover:text-text-secondary hover:underline"
@@ -74,25 +76,33 @@ export function StepFrame({
   );
 }
 
-/** The dots along the top: where you are, and a way back to any step. */
+/**
+ * The dots along the top: where you are, and a way back to any step.
+ * Each dot sits in a 24px target so a thumb can hit it on a phone.
+ */
 export function StepDots({ storeId, step }: { storeId: string; step: SetupStep }) {
   const at = SETUP_STEPS.indexOf(step);
   return (
-    <ol className="flex items-center gap-2" aria-label="Setup steps">
+    <ol className="flex items-center gap-1" aria-label="Setup steps">
       {SETUP_STEPS.map((name, index) => (
         <li key={name}>
           <Link
             href={setupHref(storeId, name)}
             aria-current={index === at ? "step" : undefined}
             aria-label={`Step ${index + 1}: ${STEP_TITLES[name]}`}
-            className={
-              index === at
-                ? "block h-2 w-6 rounded-full bg-accent"
-                : index < at
-                  ? "block size-2 rounded-full bg-accent/50"
-                  : "block size-2 rounded-full bg-border-strong"
-            }
-          />
+            className="flex h-6 items-center rounded-full px-1 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className={
+                index === at
+                  ? "block h-2 w-6 rounded-full bg-accent transition-all"
+                  : index < at
+                    ? "block size-2 rounded-full bg-accent/50 transition-all"
+                    : "block size-2 rounded-full bg-border-strong transition-all"
+              }
+            />
+          </Link>
         </li>
       ))}
     </ol>
@@ -105,8 +115,35 @@ export const STEP_TITLES: Record<SetupStep, string> = {
   screens: "Your screens",
   event: "Your first event night",
   team: "Your team",
-  done: "Done",
+  done: YOURE_LIVE,
 };
+
+/**
+ * One of the finish line's three actions: an icon, a line on why, and
+ * the control itself, which carries the action's name. Equal weight,
+ * side by side from a tablet up and stacked on a phone.
+ */
+export function FinishAction({
+  icon: Icon,
+  line,
+  children,
+}: {
+  icon: LucideIcon;
+  line: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card as="li" className="flex min-w-0 flex-col gap-4 p-5">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15">
+          <Icon className="size-5 text-accent" aria-hidden="true" />
+        </span>
+        <p className="text-sm text-text-secondary">{line}</p>
+      </div>
+      <div className="mt-auto flex min-w-0 flex-col gap-2">{children}</div>
+    </Card>
+  );
+}
 
 /**
  * One television, with the link that goes on it. What to do with the

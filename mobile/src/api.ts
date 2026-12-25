@@ -4807,6 +4807,8 @@ export const searchPlayersByName = (query: string) =>
 export interface FoundStore {
   storeId: string;
   name: string;
+  /** Its @handle; absent from an older server. */
+  handle?: string;
   city: string | null;
   region: string | null;
   verified: boolean;
@@ -4936,6 +4938,9 @@ export const savePostalCodeFromCoords = (latitude: number, longitude: number) =>
 export interface PublicStore {
   storeId: string;
   name: string;
+  /** The store's @handle, from the same pool as players' (2026-12-25).
+      Absent from an older server. */
+  handle?: string;
   /** Where it is, for the line under the name. Absent from an older server. */
   city?: string | null;
   region?: string | null;
@@ -6103,3 +6108,48 @@ export const confirmAppleCosmetic = (
     "/api/v1/shop/apple",
     { transactionId, ...(target ?? {}), ...(environment ? { environment } : {}) },
   );
+
+/* ------------------------------------------------------------------ */
+/* The store inbox (2026-12-25): a player messages a store from its    */
+/* page; the store's staff answer from the console, as the store.      */
+/* ------------------------------------------------------------------ */
+
+export interface StoreChatLine {
+  id: string;
+  createdAt: string;
+  /** Said by the store (any of its staff), or by you. */
+  fromStore: boolean;
+  body: string;
+}
+
+export interface StoreChat {
+  store: { storeId: string; name: string; logoUrl: string | null; verified: boolean };
+  /** False for an unclaimed listing: nobody there to answer. */
+  canWrite: boolean;
+  lines: StoreChatLine[];
+}
+
+export interface StoreConversation {
+  storeId: string;
+  storeName: string;
+  logoUrl: string | null;
+  verified: boolean;
+  lastBody: string | null;
+  lastMessageAt: string;
+  unread: number;
+}
+
+/** Your conversation with one store, oldest first; reading it marks the store's lines read. */
+export const getStoreChat = (storeId: string) =>
+  call<StoreChat>("GET", `/api/v1/stores/${encodeURIComponent(storeId)}/messages`);
+
+export const sendStoreMessage = (storeId: string, body: string) =>
+  call<{ ok: boolean; line?: StoreChatLine; message?: string }>(
+    "POST",
+    `/api/v1/stores/${encodeURIComponent(storeId)}/messages`,
+    { body },
+  );
+
+/** Every store you have written to, newest first, for your Messages. */
+export const listStoreConversations = () =>
+  call<{ conversations: StoreConversation[] }>("GET", "/api/v1/store-messages");

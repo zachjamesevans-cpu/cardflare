@@ -222,8 +222,13 @@ describe("the one button", () => {
     expect(flareButton).toContain('position: "absolute"');
     /* The undo rides above the floating button. */
     expect(joined).toContain("bottom={FAB_HEIGHT + bottomClear + spacing(6)}");
-    /* One toggle on the whole screen: the chip on the board. */
-    expect(joined.split("<OpenTradesChip")).toHaveLength(2);
+    /* One toggle on the screen at a time: the chip on your own row
+       (2026-12-24), or, with no Flares of yours up, alone in its place
+       at the top of the board. Two sites, never both drawn. */
+    expect(joined.split("<OpenTradesChip")).toHaveLength(3);
+    expect(joined).toMatch(
+      /\{!youId \|\| !groups\.has\(youId\) \? \(\s*<OpenTradesChip/,
+    );
   });
 
   it("has the toggle in the composer's foot, from a route param", () => {

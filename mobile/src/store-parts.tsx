@@ -114,7 +114,13 @@ export function StoreHero({ store }: { store: PublicStore }) {
  * The store's picture, Instagram's profile circle: the logo, or two
  * letters on charcoal when there is none.
  */
-export function StoreAvatar({ store, size = 86 }: { store: PublicStore; size?: number }) {
+export function StoreAvatar({
+  store,
+  size = 86,
+}: {
+  store: Pick<PublicStore, "name" | "logoUrl">;
+  size?: number;
+}) {
   return (
     <View
       style={{
@@ -379,7 +385,7 @@ export function FaceStack({
 
 /** A small green dot that says "live", steady (no pulse: Reduce Motion
     needs nothing from it). */
-export function LiveDot({ glow = false }: { glow?: boolean }) {
+export function LiveDot() {
   return (
     <View
       accessibilityElementsHidden
@@ -388,10 +394,6 @@ export function LiveDot({ glow = false }: { glow?: boolean }) {
         height: 8,
         borderRadius: 4,
         backgroundColor: colors.accent,
-        /* The trade room keeps its glow; the store profile is flat. */
-        ...(glow
-          ? { shadowColor: colors.accent, shadowOpacity: 0.6, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } }
-          : null),
       }}
     />
   );

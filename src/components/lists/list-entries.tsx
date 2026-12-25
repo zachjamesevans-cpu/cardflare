@@ -27,6 +27,7 @@ import {
 } from "@/components/matching/offer-controls";
 import { GroupView } from "@/components/lists/group-view";
 import { YourFlaresFold } from "@/components/lists/your-flares-fold";
+import { matchedFirst } from "@/lib/events/matched-first";
 import { inRailOrder, pledgeTally } from "@/lib/matching/schema";
 import { OpenToTradesTag } from "@/components/players/open-to-trades-tag";
 import { PlayerAvatar } from "@/components/players/player-avatar";
@@ -561,6 +562,7 @@ export function FlareBoard({
   heldCounts,
   early = false,
   yourFold = null,
+  yourTrades = null,
 }: {
   entries: ListEntry[];
   code: string;
@@ -620,10 +622,21 @@ export function FlareBoard({
    * Null draws the group open, as every other board does.
    */
   yourFold?: { open: boolean } | null;
+  /**
+   * The room's Open to trades toggle (2026-12-24), on your own row
+   * under the fold: it is about you, not what you came to see. With no
+   * Flares of yours up it is the whole of your place, first on the
+   * board. Only the room passes it, with `yourFold`; the room also
+   * puts your row first and then the players whose cards ring for you
+   * (matchedFirst), as the app does.
+   */
+  yourTrades?: ReactNode;
 }) {
   const openIds = new Set(openToTrades.map((player) => player.playerSessionId));
-  const groups = groupByPlayer(entries);
+  const grouped = groupByPlayer(entries);
+  const groups = yourFold ? matchedFirst(grouped, youId, matches) : grouped;
   const posted = new Set(groups.map((group) => group.playerSessionId));
+  const yoursPosted = posted.has(youId);
 
   /*
    * Somebody open to trades who has also posted Flares already has a group;
@@ -631,7 +644,7 @@ export function FlareBoard({
    */
   const browsing = openToTrades.filter((player) => !posted.has(player.playerSessionId));
 
-  if (groups.length === 0 && browsing.length === 0) {
+  if (groups.length === 0 && browsing.length === 0 && !yourTrades) {
     return (
       <Empty icon={Flame}>
         No Flares yet. Post the first one, or say you are open to trades and let people
@@ -642,6 +655,14 @@ export function FlareBoard({
 
   return (
     <ul className="flex flex-col gap-2">
+      {yourTrades && !yoursPosted && (
+        <Card
+          as="li"
+          className="flex flex-col px-3 pt-2.5 pb-2 [&>div]:border-t-0 [&>div]:pt-0"
+        >
+          {yourTrades}
+        </Card>
+      )}
       {groups.map((group) => {
         const isYou = group.playerSessionId === youId;
         const headingId = `flares-${group.playerSessionId}`;
@@ -1135,13 +1156,16 @@ export function FlareBoard({
              * its place on the board, folded or not.
              */}
             {isYou && yourFold ? (
-              <YourFlaresFold
-                count={entries.length}
-                initialOpen={yourFold.open}
-                anchorId={headingId}
-              >
-                {groupView}
-              </YourFlaresFold>
+              <>
+                <YourFlaresFold
+                  count={entries.length}
+                  initialOpen={yourFold.open}
+                  anchorId={headingId}
+                >
+                  {groupView}
+                </YourFlaresFold>
+                {yourTrades}
+              </>
             ) : (
               groupView
             )}

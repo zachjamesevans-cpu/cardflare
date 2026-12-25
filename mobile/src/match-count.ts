@@ -3,8 +3,7 @@ import type { NightMatches } from "./api";
 /**
  * How many people in a room match you: each two-way trade once, then
  * everyone else who wants yours or has yours, nobody counted twice.
- * The room's "Matches · 3" and the store profile's "3 matches" are this
- * one number, so the two never disagree.
+ * The store profile's "3 matches" beside its live room.
  */
 export function roomMatchCount(matches: NightMatches | null | undefined): number {
   if (!matches) return 0;

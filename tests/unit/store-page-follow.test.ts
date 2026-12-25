@@ -187,9 +187,7 @@ describe("following a store", () => {
        sign-up with the store page as the way back: the founder's one
        look for Follow, whoever is being followed. */
     const page = read("src/app/s/[storeId]/page.tsx");
-    expect(page).toContain(
-      "href={`/signup?next=${encodeURIComponent(`/s/${store.storeId}`)}`}",
-    );
+    expect(page).toContain("href={`/signup?next=${encodeURIComponent(here)}`}");
     expect(page).not.toContain("Sign in to follow");
     expect(read("mobile/src/screens/store-profile.tsx")).not.toContain(
       "Sign in to follow",

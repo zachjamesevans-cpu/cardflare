@@ -7,6 +7,7 @@ import { StoreShareButton } from "@/components/stores/store-share-button";
 import { UltraInfo } from "@/components/stores/ultra-info";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { cn } from "@/lib/cn";
+import { storeHandleLabel, storePath } from "@/lib/stores/store-handle";
 
 /** Two letters for a store with no logo: "Dragon's Lair" is "DL". The
     app's monogram() in mobile/src/store-parts.tsx. */
@@ -57,13 +58,20 @@ export function StoreAvatar({
 
 /**
  * The slim row at the top of a store's page, standing in for the app's
- * bar (the minimal pass, 2026-12-24): the name with the Verified mark on
- * the left, Share and the three dots on the right. Nothing else up here.
- * The dots hold only what the viewer can do, and are not drawn when
- * that is nothing.
+ * bar (the minimal pass, 2026-12-24): the @handle with the Verified mark
+ * on the left (Instagram's pattern, 2026-12-25; the bio below keeps the
+ * name in bold), Share and the three dots on the right. Nothing else up
+ * here. The dots hold only what the viewer can do, and are not drawn
+ * when that is nothing.
+ *
+ * The heading's accessible name is still the store's name: a screen
+ * reader hears "Dragon's Lair, @dragonslair", so the page announces the
+ * shop first and the handle as what it is. A store with no handle yet
+ * (before the migration) shows its name here, as it always did.
  */
 export function StoreTopRow({
   storeId,
+  handle = null,
   name,
   verified,
   headingLevel,
@@ -71,6 +79,8 @@ export function StoreTopRow({
   home,
 }: {
   storeId: string;
+  /** The @handle without the "@"; share links use it. */
+  handle?: string | null;
   name: string;
   verified: boolean;
   /** The public page owns its h1; inside the player shell it is an h2. */
@@ -81,14 +91,22 @@ export function StoreTopRow({
   home: boolean;
 }) {
   const Heading = headingLevel;
+  const label = storeHandleLabel(handle);
   return (
     <div className="flex min-h-11 items-center gap-2">
       <Heading className="flex min-w-0 flex-1 items-center gap-1.5 text-[17px] font-bold text-text-primary">
-        <span className="truncate">{name}</span>
+        {label ? (
+          <>
+            <span className="sr-only">{name}, </span>
+            <span className="truncate">{label}</span>
+          </>
+        ) : (
+          <span className="truncate">{name}</span>
+        )}
         {verified && <VerifiedMark className="size-[15px] shrink-0" />}
       </Heading>
       <div className="-mr-2.5 flex shrink-0 items-center">
-        <StoreShareButton name={name} path={`/s/${storeId}`} />
+        <StoreShareButton name={name} path={storePath({ storeId, handle })} />
         {homeable && (
           <StoreMoreMenu
             key={`${storeId}:${home}`}

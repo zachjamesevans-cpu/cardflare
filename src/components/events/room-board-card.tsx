@@ -19,14 +19,16 @@ export const EMPTY_BOARD =
  * Empty, it says so in one line rather than handing the page a second
  * block to say "nothing". Nothing of the viewer's waits at the foot:
  * joining a room posts their Flares to it (src/lib/events/auto-post.ts).
- * A guest's open-to-trades row lives at the foot, because a guest has
- * no composer to carry it.
+ * The viewer's Open to trades toggle rides on their own row of the
+ * board (FlareBoard's `yourTrades`, 2026-12-24); on an empty board,
+ * where there are no rows, it stands above the empty line, the app's
+ * order.
  */
 export function RoomBoardCard({
   empty,
   emptyLine = EMPTY_BOARD,
   children,
-  guestTrades = null,
+  yourTrades = null,
 }: {
   /** No Flares and nobody open to trades: say so instead of drawing the board. */
   empty: boolean;
@@ -34,13 +36,18 @@ export function RoomBoardCard({
   emptyLine?: string;
   /** The FlareBoard, when there is one to draw. */
   children?: ReactNode;
-  /** A guest's open-to-trades toggle; a player's rides in the composer. */
-  guestTrades?: ReactNode;
+  /** The Open to trades toggle, drawn here only while the board is empty. */
+  yourTrades?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-4">
       {empty ? (
-        <p className="text-sm leading-5 text-text-secondary">{emptyLine}</p>
+        <>
+          {yourTrades && (
+            <div className="[&>div]:border-t-0 [&>div]:pt-0">{yourTrades}</div>
+          )}
+          <p className="text-sm leading-5 text-text-secondary">{emptyLine}</p>
+        </>
       ) : (
         /*
          * FlareBoard draws a <ul> of per-player <Card as="li">s. Each
@@ -52,8 +59,6 @@ export function RoomBoardCard({
           {children}
         </div>
       )}
-
-      {guestTrades}
     </div>
   );
 }

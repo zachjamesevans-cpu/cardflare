@@ -7,6 +7,7 @@ import {
   Home,
   Gem,
   Megaphone,
+  MessageCircle,
   MonitorPlay,
   PackageSearch,
   Settings,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { MESSAGES } from "@/lib/stores/store-inbox-copy";
 
 /**
  * The console's tabs, drawn.
@@ -37,6 +39,7 @@ export type StoreTabId =
   | "event-hub"
   | "events"
   | "posts"
+  | "messages"
   | "case"
   | "singles"
   | "organizers"
@@ -47,6 +50,7 @@ const TABS = {
   "event-hub": { href: "/store/event-hub", label: "FlareCast", icon: MonitorPlay },
   events: { href: "/store/events", label: "Events", icon: CalendarDays },
   posts: { href: "/store/posts", label: "Posts", icon: Megaphone },
+  messages: { href: "/store/messages", label: MESSAGES, icon: MessageCircle },
   case: { href: "/store/case", label: "Case", icon: Gem },
   singles: { href: "/store/singles", label: "Singles", icon: PackageSearch },
   organizers: { href: "/store/organizers", label: "Organizers", icon: Users },
@@ -56,9 +60,12 @@ const TABS = {
 export function StoreTabsNav({
   storeId,
   tabs,
+  counts = {},
 }: {
   storeId: string;
   tabs: StoreTabId[];
+  /** A small number on a tab: unread messages, say. Zero draws nothing. */
+  counts?: Partial<Record<StoreTabId, number>>;
 }) {
   const pathname = usePathname();
 
@@ -85,6 +92,11 @@ export function StoreTabsNav({
               >
                 <tab.icon className="size-4" aria-hidden="true" />
                 {tab.label}
+                {(counts[id] ?? 0) > 0 && (
+                  <span className="rounded-full bg-accent px-1.5 text-xs font-bold text-accent-contrast tabular-nums">
+                    {counts[id]}
+                  </span>
+                )}
               </Link>
             </li>
           );

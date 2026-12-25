@@ -31,6 +31,10 @@ export const dynamic = "force-dynamic";
  * learned that one face at a time. And `openNow` is decided here, in
  * the store's zone, so the phone never has to know what a time zone
  * is to print the word.
+ *
+ * `[storeId]` is the store's uuid or its @handle, in any case
+ * (2026-12-25); `publicStore` resolves either. The answer always carries
+ * the real uuid as `store.storeId`, and the handle as `store.handle`.
  */
 export async function GET(
   request: Request,

@@ -38,6 +38,12 @@ import {
   demoWriteIn,
 } from "./demo-support";
 import {
+  demoIsChatStore,
+  demoSendStoreMessage,
+  demoStoreChat,
+  demoStoreConversations,
+} from "./demo-store-chat";
+import {
   demoAnswerOffer,
   demoCreateOffer,
   demoCreateThreadOffer,
@@ -665,6 +671,13 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
     }
     /* The store the phone is standing in, its room and the banner's look
        inside it (demo-events.ts). */
+    /* Messaging Dragon's Lair (demo-store-chat.ts). */
+    if (route === "/api/v1/store-messages") {
+      return { value: { conversations: demoStoreConversations() } };
+    }
+    if (parts.length === 5 && parts[2] === "stores" && parts[4] === "messages" && demoIsChatStore(parts[3])) {
+      return { value: demoStoreChat() };
+    }
     /* CardFlare Support (demo-support.ts): yours, and the two inboxes. */
     if (route === "/api/v1/support") return { value: demoSupportState() };
     if (route === "/api/v1/support/inbox") {
@@ -704,13 +717,14 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
           }));
         return { value: { players } };
       }
-      const lair = `${DEMO_STORE.storeName} austin tx`.toLowerCase();
+      const lair = `${DEMO_STORE.storeName} dragonslair austin tx`.toLowerCase();
       const stores =
         q.length > 0 && lair.includes(q)
           ? [
               {
                 storeId: DEMO_STORE.storeId,
                 name: DEMO_STORE.storeName,
+                handle: "dragonslair",
                 city: "Austin",
                 region: "TX",
                 verified: true,
@@ -1051,6 +1065,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
 
   if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
+  /* A message to Dragon's Lair (demo-store-chat.ts). */
+  if (parts.length === 5 && parts[2] === "stores" && parts[4] === "messages" && demoIsChatStore(parts[3])) {
+    return { value: demoSendStoreMessage(typeof input.body === "string" ? input.body : "") };
+  }
   /* Your home store, in memory (2026-12-24). */
   if (route === "/api/v1/home-store") {
     demoSetHome(method !== "DELETE");

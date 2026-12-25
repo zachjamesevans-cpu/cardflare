@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Timer } from "lucide-react";
 
@@ -91,6 +92,8 @@ export function NightHeader({
   remoteHref,
   line,
   roomCount = null,
+  inRoom = false,
+  clock = null,
 }: {
   storeId: string;
   storeName: string;
@@ -120,7 +123,41 @@ export function NightHeader({
    * `line`. Null (the default) draws `line` as it always was.
    */
   roomCount?: number | null;
+  /** The room view: two lines (RoomHeader) in place of four. */
+  inRoom?: boolean;
+  /** In the room, the clock beside the players count (RoomClockLine). */
+  clock?: ReactNode;
 }) {
+  if (inRoom) {
+    return (
+      <RoomHeader
+        storeId={storeId}
+        storeName={storeName}
+        storeVerified={storeVerified}
+        name={name}
+        remoteHref={remoteHref}
+        going={
+          roomCount === null && line && !line.youGoing ? (
+            <GoingButton
+              eventId={line.eventId}
+              youGoing={false}
+              goingCount={line.goingCount}
+              signedIn={line.signedIn}
+              next={`/e/${code}`}
+              compact
+            />
+          ) : null
+        }
+        players={
+          <span className="tabular-nums">
+            {playersLine(roomCount ?? line?.goingCount ?? 0)}
+          </span>
+        }
+        clock={clock}
+      />
+    );
+  }
+
   return (
     <header className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -175,6 +212,80 @@ export function NightHeader({
           </p>
         )
       )}
+    </header>
+  );
+}
+
+/**
+ * IN THE ROOM, two lines (2026-12-24). The founder, on the room's top:
+ * "so much info up top! how can we simplify?" The store is the title,
+ * its page behind it and the Verified mark beside it, with the room's
+ * round controls at the right. No Follow chip (the store's page has
+ * it) and no shouting night name: a named night keeps its name at the
+ * head of the second line, then the players and the clock. A walk-in
+ * room's "Walk-in ..." name says nothing the room does not, so it is
+ * left off. Both the scheduled header and the walk-in door draw this;
+ * the app's night-header.tsx draws the same two lines.
+ */
+export function RoomHeader({
+  storeId,
+  storeName,
+  storeVerified,
+  name,
+  remoteHref,
+  going = null,
+  players,
+  clock = null,
+}: {
+  storeId: string;
+  storeName: string;
+  storeVerified: boolean;
+  name: string;
+  remoteHref: string | null;
+  /** The Going chip, for somebody not yet going or seated; null otherwise. */
+  going?: ReactNode;
+  /** "7 players", or the walk-in door's button that opens who is here. */
+  players: ReactNode;
+  clock?: ReactNode;
+}) {
+  const named = !/^walk-in/i.test(name.trim());
+  return (
+    <header className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0">
+          <Link
+            href={`/s/${storeId}`}
+            className="inline-flex max-w-full items-center gap-1.5 text-xl font-bold tracking-tight text-text-primary underline-offset-4 hover:underline"
+          >
+            <span className="truncate">{storeName}</span>
+            {storeVerified && <VerifiedMark className="size-4 shrink-0" />}
+          </Link>
+        </h1>
+        <div className="flex shrink-0 items-center gap-2">
+          {remoteHref && (
+            <RoundLink href={remoteHref} label="Timer remote" tone="accent">
+              <Timer className="size-4" aria-hidden="true" />
+            </RoundLink>
+          )}
+          <RoomHelpButton />
+        </div>
+      </div>
+
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
+        {going}
+        <span className="flex items-center gap-x-2">
+          {named && (
+            <>
+              <span>{name}</span>
+              <span aria-hidden="true" className="text-text-muted">
+                ·
+              </span>
+            </>
+          )}
+          {players}
+        </span>
+        {clock}
+      </div>
     </header>
   );
 }

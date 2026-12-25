@@ -61,6 +61,7 @@ export function groupForKind(kind: string): PushGroup {
     case "message-received":
     case "support-reply":
     case "support-new":
+    case "store-reply":
       return "messages";
     case "early-board":
     case "board-open":

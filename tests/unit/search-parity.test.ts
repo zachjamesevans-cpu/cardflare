@@ -143,7 +143,7 @@ describe("search, from the Feed", () => {
     expect(players).toContain("formatHandle(person.handle)");
 
     const stores = between(web.search, 'heading="Stores"', "function Section(");
-    expect(stores).toContain("href={`/s/${store.storeId}`}");
+    expect(stores).toContain("href={storePath(store)}");
     expect(stores).toContain("store.verified && <VerifiedMark");
     expect(stores).toContain("[store.city, store.region]");
   });
