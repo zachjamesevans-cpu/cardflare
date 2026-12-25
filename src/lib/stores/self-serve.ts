@@ -50,6 +50,44 @@ export async function createStoreAccount(input: {
 
   const userId = created.user.id;
 
+  const store = await createStoreForUser(userId, {
+    storeName: input.storeName,
+    email: input.email,
+    city: input.city,
+    region: input.region,
+  });
+
+  if (!store.ok) {
+    await admin.auth.admin.deleteUser(userId);
+    return { ok: false, reason: "failed" };
+  }
+
+  return { ok: true, storeId: store.storeId, userId };
+}
+
+/**
+ * A store, made by and owned by an account that already exists.
+ *
+ * The "Add your shop" step of /stores/start (2026-12-25): a signed-in
+ * player, an Apple sign-in, or the account the trial form above just
+ * made. FREE and PUBLISHED: players can find it tonight, and Ultra is
+ * offered from the console afterwards. No Stripe anywhere on this path.
+ * The store is its own claimant, so it is claimed from birth.
+ */
+export async function createStoreForUser(
+  userId: string,
+  input: {
+    storeName: string;
+    email: string | null;
+    city?: string;
+    region?: string;
+    addressLine?: string;
+  },
+): Promise<{ ok: true; storeId: string } | { ok: false }> {
+  if (!isSupabaseConfigured()) return { ok: false };
+
+  const admin = getSupabaseAdmin();
+
   let storeId: string | null = null;
   let storeError: { code?: string; message: string } | null = null;
 
@@ -61,10 +99,16 @@ export async function createStoreAccount(input: {
         contact_email: input.email,
         city: input.city || null,
         region: input.region || null,
+        ...(input.addressLine ? { address_line: input.addressLine } : {}),
         kind: "lgs",
         status: "active",
         /* A self-serve store is its own claimant. */
         claim_status: "claimed",
+        /* Free until the owner turns Ultra on from the console. */
+        tier: "free",
+        /* Findable from the first minute: the owner is the authority on
+           their own shop, the way a claimed listing is. */
+        listing_state: "published",
         /* Not a pilot: this is the door the public comes through. */
         is_pilot: false,
         join_code: generateStoreCode(),
@@ -79,8 +123,7 @@ export async function createStoreAccount(input: {
 
   if (!storeId) {
     console.error("Could not create the store", storeError?.message);
-    await admin.auth.admin.deleteUser(userId);
-    return { ok: false, reason: "failed" };
+    return { ok: false };
   }
 
   const { error: memberError } = await admin
@@ -90,14 +133,13 @@ export async function createStoreAccount(input: {
   if (memberError) {
     console.error("Could not make the owner a member", memberError.message);
     await admin.from("stores").delete().eq("id", storeId);
-    await admin.auth.admin.deleteUser(userId);
-    return { ok: false, reason: "failed" };
+    return { ok: false };
   }
 
-  return { ok: true, storeId, userId };
+  return { ok: true, storeId };
 }
 
-function isAlreadyRegistered(
+export function isAlreadyRegistered(
   error: { message: string; status?: number } | null,
 ): boolean {
   if (!error) return false;

@@ -76,6 +76,7 @@ import {
 } from "../backdrop";
 import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { restorePro } from "../pro";
+import { GET_SET_UP, RUN_A_STORE, STORE_START_PATH } from "../store-start-copy";
 import { APPLE_SUBSCRIPTIONS_URL, CLAIMED_MESSAGE } from "../pro-copy";
 import {
   PUSH_GROUPS,
@@ -287,7 +288,7 @@ export function SettingsScreen() {
         ))}
       </View>
     ) : (
-      <Muted>You do not run a store on cardflare.</Muted>
+      <Muted>No store bar to show.</Muted>
     );
 
   /*
@@ -580,6 +581,39 @@ export function SettingsScreen() {
           </Tap>
         ))}
       </View>
+
+      {/* The way in for a shop owner (2026-12-25, the store signup pass):
+          for anyone who runs no store yet, one row into the website's
+          door. Free to set up; the flow lives there. */}
+      {(me?.staff ?? []).length === 0 ? (
+        <Tap
+          onPress={() => void Linking.openURL(`${API_BASE}${STORE_START_PATH}`)}
+          accessibilityRole="link"
+          accessibilityLabel={`${RUN_A_STORE} ${GET_SET_UP}`}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing(3),
+            paddingHorizontal: spacing(4),
+            paddingVertical: spacing(3.5),
+            borderRadius: radius.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Ionicons name="storefront-outline" size={20} color={colors.accent} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
+              {RUN_A_STORE}
+            </Text>
+            <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
+              {GET_SET_UP}
+            </Text>
+          </View>
+          <Ionicons name="open-outline" size={17} color={colors.textMuted} />
+        </Tap>
+      ) : null}
 
       {/* Tooling under the menu: the Design lab in a development build
           only; Demo mode there and for admins, to show the app off in

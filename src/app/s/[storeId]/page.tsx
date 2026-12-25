@@ -67,6 +67,11 @@ import {
   type StoreTab,
 } from "@/lib/stores/store-page-copy";
 import { MESSAGE } from "@/lib/stores/store-inbox-copy";
+import {
+  CLAIM_IT,
+  IS_THIS_YOURS,
+  STORE_START_PATH,
+} from "@/lib/stores/store-start-copy";
 import { storePeek } from "@/lib/stores/store-peek";
 import { cn } from "@/lib/cn";
 
@@ -565,17 +570,18 @@ export default async function StoreProfilePage({
         }}
       />
 
+      {/* The one door for shop owners (2026-12-25): it opens straight
+          on this shop. /s/<store>/claim still works and lands there. */}
       {store.unclaimed && (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-elevated p-4">
-          <p className="text-sm font-semibold text-text-primary">
-            Own or manage this store?
+        <div className="flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-elevated p-4">
+          <p className="min-w-0 flex-1 text-sm font-semibold text-text-primary">
+            {IS_THIS_YOURS}
           </p>
-          <p className="text-xs text-text-muted">
-            Claiming lets you keep the details right and run rooms from your own counter
-            code. cardflare confirms ownership before anything changes.
-          </p>
-          <Link href={`${here}/claim`} className={buttonStyles("secondary", "sm")}>
-            Claim this store
+          <Link
+            href={`${STORE_START_PATH}?claim=${store.storeId}`}
+            className={buttonStyles("primary", "sm")}
+          >
+            {CLAIM_IT}
           </Link>
         </div>
       )}

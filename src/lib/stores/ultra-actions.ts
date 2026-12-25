@@ -17,6 +17,7 @@ import { siteUrl } from "@/lib/site";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { giftCheckoutTerms } from "./gifts";
 import { createStoreAccount } from "./self-serve";
+import { STORE_START_PATH } from "./store-start-copy";
 import {
   ULTRA_TRIAL_DAYS,
   ultraSignupSchema,
@@ -90,7 +91,7 @@ export async function startStoreTrialAction(
       status: "error",
       message:
         created.reason === "already-registered"
-          ? "That address already has an account. Sign in, then start Ultra from your store console."
+          ? `That address already has an account. Add your shop free at ${STORE_START_PATH} (you will be signed in there), then start Ultra from your console.`
           : GENERIC,
       values: shown,
     };

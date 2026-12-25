@@ -248,7 +248,11 @@ describe("the wizard", () => {
   it("prints the counter code on Done with the console's own sheet", () => {
     const page = read("src/app/store/setup/page.tsx");
     const done = page.slice(page.indexOf("async function DoneStep"));
-    expect(done).toContain("<CounterCode");
+    /* The poster CounterCode draws, without its explainer cards: the
+       finish line keeps its words short (2026-12-25). */
+    expect(done).toContain("<JoinPoster");
+    expect(done).toContain('kind="counter"');
+    expect(read("src/components/events/counter-code.tsx")).toContain("<JoinPoster");
     expect(done).not.toContain("dangerouslySetInnerHTML");
     /* The event step no longer draws it: it is one step away. */
     const event = page.slice(
@@ -256,6 +260,7 @@ describe("the wizard", () => {
       page.indexOf("async function TeamStep"),
     );
     expect(event).not.toContain("<CounterCode");
+    expect(event).not.toContain("<JoinPoster");
   });
 
   it("stamps onboarding_completed_at from Later and from Done", () => {

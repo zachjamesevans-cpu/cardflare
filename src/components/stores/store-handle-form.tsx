@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Loader2, X } from "lucide-react";
 
 import { TextInput } from "@/components/ui/controls";
@@ -19,7 +20,9 @@ type Availability = "idle" | "checking" | "free" | "taken" | "bad" | "yours";
  * The store's @handle, in Settings (2026-12-25): the address its page
  * lives at and the name players find it by, in one pool with player
  * handles. Live availability the way the player setup's handle field
- * has it; the save is validated again on the server.
+ * has it; the save is validated again on the server. The setup wizard
+ * draws it too, and a save refreshes the page so its preview shows the
+ * new @handle at once.
  */
 export function StoreHandleForm({
   storeId,
@@ -33,6 +36,10 @@ export function StoreHandleForm({
     setStoreHandleAction,
     STORE_PAGE_IDLE,
   );
+  const router = useRouter();
+  useEffect(() => {
+    if (state.status === "done") router.refresh();
+  }, [state, router]);
   const [handle, setHandle] = useState(current);
   const trimmed = handle.trim();
   const tooShort = trimmed.length < HANDLE_MIN;

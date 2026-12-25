@@ -45,11 +45,11 @@ export function WelcomeHero({
   onUltra: boolean;
 }) {
   return (
-    <Card className="flex flex-col gap-3 border-accent">
+    <Card className="flex flex-col gap-3 border-accent p-5 sm:p-6">
       <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">
         {fresh ? "You are in" : "Getting set up"}
       </p>
-      <h2 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
+      <h2 className="text-2xl font-bold tracking-tight text-balance text-text-primary sm:text-4xl">
         Welcome to {SITE.name}
         {onUltra && (
           <>
@@ -60,8 +60,8 @@ export function WelcomeHero({
       </h2>
       <p className="max-w-2xl text-text-secondary">
         {onUltra
-          ? `${storeName} is live on ${SITE.name}. Your counter code is ready to print, and the next four steps put the rest of Ultra to work: your page, your screens, your first night and your team.`
-          : `${storeName} is on ${SITE.name}: players scan your counter code and find the cards they need from each other, right in your store. Start your Ultra trial to put FlareCast on your TV with Auto Mode running the rounds, match your singles to every Flare and post to your followers.`}
+          ? `${storeName} is on ${SITE.name} with Ultra. A few quick steps and the shop is ready for tonight.`
+          : `${storeName} is on ${SITE.name}. Players scan your counter code and find the cards they need from each other, right in your store.`}
         {trialUntil &&
           ` Your free trial runs until ${trialUntil}; nothing is charged before then.`}
       </p>

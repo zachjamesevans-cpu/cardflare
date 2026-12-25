@@ -1432,15 +1432,27 @@ type StoreClaimRow = {
   reviewed_at: string | null;
   reviewed_by: string | null;
   review_note: string | null;
+  /** The account that made the claim; null for an anonymous one. See 20261225110000_store_signup.sql. */
+  claimant_user_id: string | null;
+  /** Approved by a proven address at the shop's own domain, not by an admin. */
+  auto_approved: boolean;
 };
 
-type StoreClaimInsert = Omit<
+export type StoreClaimInsert = Omit<
   StoreClaimRow,
-  "id" | "created_at" | "state" | "reviewed_at" | "reviewed_by" | "review_note"
+  | "id"
+  | "created_at"
+  | "state"
+  | "reviewed_at"
+  | "reviewed_by"
+  | "review_note"
+  | "claimant_user_id"
+  | "auto_approved"
 > & {
   id?: string;
   created_at?: string;
   state?: StoreClaimState;
+  claimant_user_id?: string | null;
 };
 
 /**
@@ -1457,6 +1469,7 @@ type StoreClaimUpdate = {
   reviewed_at?: string | null;
   reviewed_by?: string | null;
   review_note?: string | null;
+  auto_approved?: boolean;
 };
 
 type StoreCandidateRejectionRow = {

@@ -21,7 +21,6 @@ import {
   type Point,
 } from "@/components/marketing/ultra-pitch";
 import { UltraMark } from "@/components/stores/ultra-mark";
-import { UltraSignupForm } from "@/components/stores/ultra-signup-form";
 import {
   AutoModePreview,
   FlareCastPreview,
@@ -36,6 +35,7 @@ import { roundReadyLine } from "@/lib/event-hub/voice";
 import { pageMeta } from "@/lib/page-meta";
 import { SITE } from "@/lib/site";
 import { ultraIsSellable } from "@/lib/stores/ultra";
+import { STORE_START_PATH } from "@/lib/stores/store-start-copy";
 import { startUltraCheckoutAction } from "@/lib/stores/ultra-actions";
 import { ULTRA_PRICE_LABEL, ULTRA_TRIAL_DAYS } from "@/lib/stores/ultra-schema";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -200,8 +200,8 @@ export default async function ForStoresPage() {
               <span className="text-text-muted"> · {ULTRA_TRIAL_DAYS} days free</span>
             </p>
             <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
-              <ButtonLink href="#start" size="lg">
-                Start your free trial
+              <ButtonLink href={memberStoresHref(memberStores.length > 0)} size="lg">
+                {memberStores.length > 0 ? "Start your free trial" : "Get started free"}
               </ButtonLink>
               <ButtonLink href="#auto-mode" size="lg" variant="secondary">
                 See Auto Mode
@@ -330,30 +330,40 @@ export default async function ForStoresPage() {
                 </>
               ) : (
                 <>
+                  {/* Free first, Ultra after (the store signup pass,
+                      2026-12-25). Anyone, a signed-in player included,
+                      goes through the one door: find or add the shop,
+                      free, then the trial from the console. */}
                   <div className="flex flex-col gap-1">
                     <h3 className="text-xl font-bold text-text-primary">
-                      Start your free trial
+                      Get your shop on {SITE.name}
                     </h3>
                     <p className="text-sm text-text-secondary">
-                      Your counter code is ready the moment you finish. Already have a
-                      store account?{" "}
-                      <Link
-                        href="/login?next=/ultra"
-                        className="text-accent underline-offset-4 hover:underline"
-                      >
-                        Sign in
-                      </Link>
-                      . Invited by email? Use the button in that email, or{" "}
-                      <Link
-                        href="/login/reset"
-                        className="text-accent underline-offset-4 hover:underline"
-                      >
-                        get a fresh setup link
-                      </Link>
-                      .
+                      Find your shop or add it, free, and be live tonight. Turn on the{" "}
+                      {ULTRA_TRIAL_DAYS}-day trial from your console whenever you are
+                      ready.
                     </p>
                   </div>
-                  <UltraSignupForm sellable={sellable} />
+                  <ButtonLink href={STORE_START_PATH} size="lg" className="w-full">
+                    Get started free
+                  </ButtonLink>
+                  <p className="text-sm text-text-muted">
+                    Already run a store on {SITE.name}?{" "}
+                    <Link
+                      href="/login?next=/ultra"
+                      className="text-accent underline-offset-4 hover:underline"
+                    >
+                      Sign in
+                    </Link>
+                    . Invited by email? Use the button in that email, or{" "}
+                    <Link
+                      href="/login/reset"
+                      className="text-accent underline-offset-4 hover:underline"
+                    >
+                      get a fresh setup link
+                    </Link>
+                    .
+                  </p>
                 </>
               )}
             </Card>
@@ -368,4 +378,9 @@ export default async function ForStoresPage() {
       <SiteFooter />
     </>
   );
+}
+
+/** The hero's button: the trial card for a store, the one door for anyone else. */
+function memberStoresHref(hasStore: boolean): string {
+  return hasStore ? "#start" : STORE_START_PATH;
 }

@@ -63,7 +63,8 @@ describe("the /ultra page is one pass, not two", () => {
     expect(ultra).toContain("<FlareCastPreview />");
     expect(ultra).toContain("<AutoModePreview />");
     expect(ultra).toContain("<InventoryPreview />");
-    expect(ultra).toContain("<UltraSignupForm");
+    /* The door is the one shop owners share now (2026-12-25). */
+    expect(ultra).toContain("<ButtonLink href={STORE_START_PATH}");
   });
 });
 

@@ -2,6 +2,11 @@ import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
 import { SITE } from "@/lib/site";
+import {
+  GET_SET_UP,
+  RUN_A_STORE,
+  STORE_START_PATH,
+} from "@/lib/stores/store-start-copy";
 
 /*
  * The store sign-in lives in the header now — the founder moved it there so
@@ -31,6 +36,16 @@ export function SiteFooter() {
         <div className="flex flex-col gap-3">
           <Logo size={32} />
           <p className="text-sm text-text-muted">{SITE.domain}</p>
+          {/* The one door for shop owners (2026-12-25). */}
+          <Link
+            href={STORE_START_PATH}
+            className="group flex flex-col gap-0.5 rounded-[var(--radius-control)]"
+          >
+            <span className="text-sm font-semibold text-text-primary group-hover:text-accent">
+              {RUN_A_STORE}
+            </span>
+            <span className="text-xs text-text-muted">{GET_SET_UP}</span>
+          </Link>
         </div>
 
         <nav

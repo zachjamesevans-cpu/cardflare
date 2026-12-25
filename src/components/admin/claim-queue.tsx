@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { BadgeCheck, Mail, Store } from "lucide-react";
+import { BadgeCheck, Mail, Store, UserRound, Zap } from "lucide-react";
 
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,12 @@ function ClaimRow({ claim }: { claim: StoreClaim }) {
             Matches the shop&rsquo;s domain
           </Badge>
         )}
+        {claim.autoApproved && (
+          <Badge tone="accent">
+            <Zap className="size-3.5" aria-hidden="true" />
+            Auto-approved
+          </Badge>
+        )}
         <span className="text-xs text-text-muted tabular-nums">{when}</span>
       </div>
 
@@ -101,6 +107,12 @@ function ClaimRow({ claim }: { claim: StoreClaim }) {
           >
             {claim.claimantEmail}
           </a>
+        </p>
+        <p className="flex items-center gap-1.5 text-xs text-text-muted">
+          <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
+          {claim.claimantUserId
+            ? `Signed in as ${claim.claimantAccountEmail ?? "an account"}: approving makes this account the owner.`
+            : "No account: approving invites this address and emails a setup link."}
         </p>
         {claim.businessEmail && claim.businessEmail !== claim.claimantEmail && (
           <p className="text-xs text-text-muted">
@@ -120,7 +132,7 @@ function ClaimRow({ claim }: { claim: StoreClaim }) {
             <input type="hidden" name="claimId" value={claim.claimId} readOnly />
             <Textarea
               name="reviewNote"
-              placeholder="Why (for our records — the claimant never sees this)"
+              placeholder="A note. If you ask for more information, the claimant sees it."
               className="min-h-16"
             />
             <div className="flex flex-wrap gap-2">
@@ -137,9 +149,10 @@ function ClaimRow({ claim }: { claim: StoreClaim }) {
               </Button>
             </div>
             <p className="text-xs text-text-muted">
-              Approving marks the listing claimed and makes this the contact address. It
-              does not verify them and does not change their tier — those stay separate
-              decisions.
+              Approving marks the listing claimed, makes this the contact address, makes
+              the claimant an owner (or invites them) and emails them a way into setup.
+              It does not verify them and does not change their tier: those stay
+              separate decisions.
             </p>
           </form>
         ) : (
@@ -172,8 +185,8 @@ export function ClaimQueue({ claims }: { claims: StoreClaim[] }) {
     return (
       <Card className="p-4">
         <p className="text-sm text-text-secondary">
-          No claims yet. They arrive from the &ldquo;Own or manage this store?&rdquo;
-          button on an unclaimed listing.
+          No claims yet. They arrive from the &ldquo;Is this your shop?&rdquo; button on
+          an unclaimed listing, and from the shop search at /stores/start.
         </p>
       </Card>
     );

@@ -133,8 +133,10 @@ describe("the claim page is not a way around approval", () => {
        and pointed at nothing for as long as it took to notice. */
     const fs = await import("node:fs/promises");
 
+    /* The button opens /stores/start on this shop (2026-12-25); the old
+       /claim address still works and redirects there. */
     const listing = await fs.readFile("src/app/s/[storeId]/page.tsx", "utf8");
-    expect(listing).toContain("/claim");
+    expect(listing).toContain("?claim=");
 
     await expect(
       fs.access("src/app/s/[storeId]/claim/page.tsx"),
@@ -158,8 +160,11 @@ describe("both platforms carry the claim flow", () => {
     expect(api).toContain("getStore");
     expect(api).toContain("claimStore");
 
+    /* Claiming opens the one door for shop owners on the website, on
+       this shop (2026-12-25), so the claim belongs to an account. */
     const screen = await fs.readFile("mobile/src/screens/store-profile.tsx", "utf8");
-    expect(screen).toContain("Claim this store");
+    expect(screen).toContain("{CLAIM_IT}");
+    expect(screen).toContain("${API_BASE}${STORE_START_PATH}?claim=");
 
     /* Reachable: registered in the stack, and tapped from a Nearby row. */
     const app = await fs.readFile("mobile/App.tsx", "utf8");

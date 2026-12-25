@@ -109,7 +109,7 @@ export async function decideClaimAction(
     status: "done",
     message:
       decision === "approved"
-        ? "Approved. The listing is theirs and their address is now the contact."
+        ? "Approved. The listing is theirs, they own it in the console (or have an invitation waiting), and we emailed them a way into setup."
         : decision === "rejected"
           ? "Rejected. Nothing about the listing changed."
           : "Marked as needing more information.",
