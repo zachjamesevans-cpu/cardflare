@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
-import { ApiError, getWhosGoing, type GoingList, type GoingPerson } from "../api";
+import * as Haptics from "expo-haptics";
+import { ApiError, getWhosGoing, setGoing, type GoingList, type GoingPerson } from "../api";
+import { markFeedStale } from "../feed-refresh";
 import { useLabFlag } from "../lab-flags";
 import { LabGroupHeading, labGoingGroups, useNightMatches } from "../lab/events-lab";
 import { BinderCover } from "../binder-cover";
@@ -19,7 +21,7 @@ import {
 } from "../going-copy";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, radius, spacing } from "../theme";
-import { Button, Card, ErrorLine, Muted, Tap, Title } from "../ui";
+import { AsyncButton, Button, Card, ErrorLine, Muted, Tap, Title } from "../ui";
 
 type Nav = NativeStackNavigationProp<StackParams>;
 
@@ -34,6 +36,9 @@ export function WhosGoingScreen({ code }: { code: string }) {
   const navigation = useNavigation<Nav>();
   const [list, setList] = useState<GoingList | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "guest" | "failed">("loading");
+  /* Bumped after "I'll be there", so the list is read again, unlocked. */
+  const [attempt, setAttempt] = useState(0);
+  const [goingError, setGoingError] = useState<string | null>(null);
   /* Experiment "events": grouped by how you could trade. */
   const labEvents = useLabFlag("events");
   const labMatches = useNightMatches(list?.event.id ?? null, labEvents && !list?.locked);
@@ -53,7 +58,7 @@ export function WhosGoingScreen({ code }: { code: string }) {
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, attempt]);
 
   return (
     <ScrollView
@@ -74,10 +79,28 @@ export function WhosGoingScreen({ code }: { code: string }) {
           {/* Not going yourself: how many, and nobody named (2026-12-01). */}
           {list.locked ? (
             <Card>
-              <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
+              <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
                 {`${list.count ?? 0} going`}
               </Text>
               <Muted>{GOING_LOCKED}</Muted>
+              {/* Say it here and the list opens (2026-12-24): no trip
+                  back to the event to find the button. */}
+              <AsyncButton
+                label="I'll be there"
+                pendingLabel="Saving…"
+                onPress={async () => {
+                  setGoingError(null);
+                  try {
+                    await setGoing(list.event.id, true);
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                    markFeedStale();
+                    setAttempt((n) => n + 1);
+                  } catch {
+                    setGoingError("Could not save that. Try again.");
+                  }
+                }}
+              />
+              <ErrorLine message={goingError} />
             </Card>
           ) : list.people.length === 0 ? (
             <Muted>{NOBODY_GOING_YET}</Muted>

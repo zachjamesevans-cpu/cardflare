@@ -953,6 +953,12 @@ export const removeLocal = (storeId: string) =>
  * Same row as a local saved by joining a room; `removeLocal` is the
  * unfollow.
  */
+/** Your home store (2026-12-24): one shop, apart from following. */
+export const setHomeStore = (storeId: string) =>
+  call<{ ok: boolean; home: boolean; message?: string }>("PUT", "/api/v1/home-store", { storeId });
+export const clearHomeStore = () =>
+  call<{ ok: boolean; home: boolean; message?: string }>("DELETE", "/api/v1/home-store");
+
 export const followStore = (storeId: string) =>
   call<{ ok: true; following: boolean }>("POST", "/api/v1/locals", { storeId });
 
@@ -4979,6 +4985,10 @@ export interface PublicStore {
   attribution: string | null;
   /** The page's tabs (2026-12-01): stats, regulars, posts. Absent from an older server. */
   page?: StorePageExtras;
+  /** Miles from the viewer, when a position was sent and the store has one. */
+  miles?: number | null;
+  /** Whether this is the viewer's home store; absent for a guest or an older server. */
+  home?: boolean;
 }
 
 export interface StorePageExtras {
@@ -5009,8 +5019,22 @@ export interface UpcomingNight {
   phase?: NightPhase | null;
 }
 
-export const getStore = (storeId: string) =>
-  call<{ store: PublicStore }>("GET", `/api/v1/stores/${encodeURIComponent(storeId)}`);
+/**
+ * One store. A position goes only when the phone already had permission
+ * (the caller's `silentCoords`), rounded to about a kilometre, for the
+ * header's "2.4 mi away"; the answer carries the distance, never the
+ * store's coordinate.
+ */
+export const getStore = (
+  storeId: string,
+  position?: { latitude: number; longitude: number } | null,
+) =>
+  call<{ store: PublicStore }>(
+    "GET",
+    position
+      ? `/api/v1/stores/${encodeURIComponent(storeId)}?lat=${position.latitude.toFixed(2)}&lng=${position.longitude.toFixed(2)}`
+      : `/api/v1/stores/${encodeURIComponent(storeId)}`,
+  );
 
 /* ------------------------------------------------------------------ */
 /* Store days: the store is the room and a day is the time             */

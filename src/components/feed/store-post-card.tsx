@@ -55,7 +55,15 @@ export function goingLabel(count: number): string {
   return `${count} going`;
 }
 
-export function StorePostCard({ item }: { item: StorePostItem }) {
+export function StorePostCard({
+  item,
+  quiet = false,
+}: {
+  item: StorePostItem;
+  /** On the store's own page (2026-12-24): "posted an update" goes
+      without saying there. The app's StorePostCard quiet. */
+  quiet?: boolean;
+}) {
   return (
     /* No panel: the post sits on the Feed's own green with a hairline
        under it, the app's FEED_LOOK "open". The founder (2026-10-11):
@@ -92,14 +100,16 @@ export function StorePostCard({ item }: { item: StorePostItem }) {
               </span>
               {item.verified && <VerifiedMark className="size-4" />}
             </span>
-            <span className="flex items-center gap-1.5 text-sm font-semibold text-accent">
-              <Megaphone
-                className="size-[17px] shrink-0"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              posted an update
-            </span>
+            {!quiet && (
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-accent">
+                <Megaphone
+                  className="size-[17px] shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                posted an update
+              </span>
+            )}
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 text-[13px] text-text-muted">

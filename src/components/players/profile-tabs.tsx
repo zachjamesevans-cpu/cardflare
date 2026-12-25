@@ -141,6 +141,8 @@ export function ProfileTabs({
   custom,
   defaultTab,
   listLabel,
+  labelled = false,
+  sticky = false,
 }: {
   /** The owner's tabs, or a visitor's. */
   yours: boolean;
@@ -154,6 +156,14 @@ export function ProfileTabs({
   defaultTab?: string;
   /** What a screen reader calls the strip. */
   listLabel?: string;
+  /** Each tab's word beside its icon: a store's strip (2026-12-24). */
+  labelled?: boolean;
+  /**
+   * The strip pins to the top of the window as the page scrolls past
+   * it, so the header and the live room scroll away and the tabs stay:
+   * a store's strip (2026-12-24), the app's ProfileTabs sticky.
+   */
+  sticky?: boolean;
 }) {
   const tabs: string[] = custom ? custom.map((tab) => tab.key) : profileTabsFor(yours);
   const home = defaultTab ?? DEFAULT_PROFILE_TAB;
@@ -269,7 +279,10 @@ export function ProfileTabs({
         data-tour={custom ? undefined : "profile:tabs"}
         aria-label={listLabel ?? (yours ? "Your profile" : "This profile")}
         onKeyDown={onKeyDown}
-        className="relative flex w-full border-b border-border"
+        className={cn(
+          "relative flex w-full border-b border-border",
+          sticky && "sticky top-0 z-10 bg-canvas",
+        )}
       >
         {tabs.map((tab) => {
           const on = tab === active;
@@ -289,11 +302,18 @@ export function ProfileTabs({
               tabIndex={on ? 0 : -1}
               onClick={() => select(tab)}
               className={cn(
-                "flex h-11 flex-1 cursor-pointer items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset",
+                "flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset",
                 on ? "text-text-primary" : "text-text-muted hover:text-text-secondary",
               )}
             >
-              <Icon className="size-5" aria-hidden="true" />
+              {labelled ? (
+                <>
+                  <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="text-[13px] font-semibold">{info(tab).label}</span>
+                </>
+              ) : (
+                <Icon className="size-5" aria-hidden="true" />
+              )}
             </button>
           );
         })}

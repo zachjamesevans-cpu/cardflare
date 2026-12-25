@@ -1,13 +1,16 @@
 "use client";
 
-import { Check, Share2 } from "lucide-react";
+import { Check, Share } from "lucide-react";
 import { useState } from "react";
 
-import { buttonStyles } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
-import { SHARE } from "@/lib/stores/store-page-copy";
+import { HEADER_BUTTON, HEADER_ICON } from "@/components/ui/header-button";
+import { SHARE_PROFILE } from "@/lib/stores/store-page-copy";
 
-/** Share a store's page: the phone's share sheet, else the link copied. */
+/**
+ * Share a store's page: the phone's share sheet, else the link copied.
+ * An icon in the page's top row (the minimal pass, 2026-12-24), where
+ * the app keeps share-outline in its bar.
+ */
 export function StoreShareButton({ name, path }: { name: string; path: string }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
@@ -28,14 +31,15 @@ export function StoreShareButton({ name, path }: { name: string; path: string })
     <button
       type="button"
       onClick={() => void share()}
-      className={cn(buttonStyles("secondary", "sm"), "cursor-pointer gap-1.5")}
+      aria-label={copied ? "Link copied" : SHARE_PROFILE}
+      title={copied ? "Link copied" : SHARE_PROFILE}
+      className={HEADER_BUTTON}
     >
       {copied ? (
-        <Check className="size-4" aria-hidden />
+        <Check className={HEADER_ICON} aria-hidden="true" />
       ) : (
-        <Share2 className="size-4" aria-hidden />
+        <Share className={HEADER_ICON} aria-hidden="true" />
       )}
-      {copied ? "Link copied" : SHARE}
     </button>
   );
 }

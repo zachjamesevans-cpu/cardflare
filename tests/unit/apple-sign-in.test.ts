@@ -49,7 +49,9 @@ describe("the server", () => {
   it("has Supabase check Apple's token and nonce, rate-limited, then makes the player once", () => {
     expect(route).toContain('action: z.literal("apple")');
     expect(route).toContain("grant_type=id_token");
-    expect(route).toMatch(/provider: "apple",\s*id_token: body\.idToken,\s*nonce: body\.nonce/);
+    expect(route).toMatch(
+      /provider: "apple",\s*id_token: body\.idToken,\s*nonce: body\.nonce/,
+    );
     expect(route).toContain("`app-apple:${await clientKey()}`");
     expect(route).toContain(
       "ensureProviderPlayer(result.user, body.displayName ?? null)",

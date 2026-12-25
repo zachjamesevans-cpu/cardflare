@@ -291,19 +291,15 @@ async function PageStep({
             </p>
             <StorePageHeader
               name={page.name}
-              verified={false}
               ultra={tier === "ultra"}
               founding={founding}
               unclaimed={false}
+              description={page.description}
               city={page.city}
               region={page.region}
               logoUrl={avatarSrc(page.logoPath)}
-              coverUrl={avatarSrc(page.coverPath)}
-              headingLevel="h2"
+              frame
             >
-              {page.description && (
-                <p className="text-sm text-text-secondary">{page.description}</p>
-              )}
               {page.games.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Games">
                   {page.games.map((game) => (

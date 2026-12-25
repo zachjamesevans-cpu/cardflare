@@ -1,16 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Linking, Platform, RefreshControl, ScrollView, Share, Text, View } from "react-native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import {
+  Linking,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  Share,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 
 import type { StackParams } from "../../App";
 import {
   ApiError,
+  clearHomeStore,
+  setHomeStore,
   claimStore,
   describeError,
   getStore,
-  getStorePeek,
   joinRoom,
   likePost,
   rememberRoom,
@@ -18,17 +30,29 @@ import {
   CLAIM_ROLES,
   type ClaimFields,
   type PublicStore,
-  type StorePeek,
 } from "../api";
 import { STORE_NIGHTS_EMPTY, storeNightsEmptyHint } from "../empty-copy";
 import { FollowStoreButton } from "../follow-store-button";
 import { gameShortName } from "../games";
-import { RemoteImage } from "../remote-image";
-import { CoverBanner } from "../showcase-zoom";
+import { silentCoords } from "../location";
 import { openRoom } from "../open-room";
 import { refreshTick } from "../refresh-tick";
 import { hoursLines } from "../store-hours";
 import { colors, gutter, radius, spacing } from "../theme";
+import {
+  ACTION_HEIGHT,
+  ActionButton,
+  LiveDot,
+  LivePreview,
+  LocalsRow,
+  PaneHeading,
+  StatRow,
+  STORE_INSET,
+  StoreAvatar,
+  StoreBio,
+  StoreTitle,
+} from "../store-parts";
+import { ActionSheet, type ActionItem } from "../action-menu";
 import { validateClaimFields, type ClaimErrors } from "../claim-validation";
 import {
   AsyncButton,
@@ -42,13 +66,14 @@ import {
   Muted,
   Tap,
   Title,
+  type ZoomCard,
 } from "../ui";
 import { API_BASE } from "../config";
+import { HeaderButton } from "../header";
 import { VerifiedMark } from "../verified-mark";
 import { CommentsSheet } from "../comments-sheet";
-import { PlayerAvatar } from "../player-avatar";
 import { NightGoing } from "../night-going";
-import { ProfileTabs } from "../profile-tabs";
+import { ProfileTabs, type ProfilePane } from "../profile-tabs";
 import { StorePostCard } from "../store-post-card";
 import { TournamentHelpModal } from "../tournament-help";
 import { useStoreHere } from "../youre-here";
@@ -56,27 +81,25 @@ import {
   DIRECTIONS,
   directionsUrl,
   groupNights,
+  MAKE_HOME_STORE,
+  MORE_ACTIONS,
   NO_POSTS,
-  OPEN_TRADE_ROOM,
-  regularsLine,
-  SHARE,
-  statsLine,
+  NO_SHOWCASE,
+  NOTHING_LISTED,
+  openStatus,
+  regularsParts,
+  REMOVE_HOME_STORE,
+  SHARE_PROFILE,
+  SHOWCASE_HINT,
+  SHOWCASE_TAB_ENABLED,
+  statItems,
   firstStoreTab,
-  openLine,
-  ROOM_AT_THE_STORE,
   STORE_TAB_ICONS,
-  TRADE_ROOM_OPEN,
-  ULTRA_HELP_LABEL,
   ULTRA_HELP_LINES,
   ULTRA_HELP_TITLE,
+  VERIFIED_EXPLAINER,
   type StoreTab,
 } from "../store-page-copy";
-
-/** The header's banner: a strip the logo overlaps, the website's short cover. */
-const COVER_HEIGHT = 144;
-/** How far the header sits down the card, so the logo straddles the cover's edge. */
-const HEADER_TOP = 88;
-const LOGO = 64;
 
 /**
  * A store, as a player sees it — claimed or not.
@@ -110,102 +133,31 @@ const LOGO = 64;
  *
  * Pulling down reads the store again.
  */
-/**
- * The room behind the page, while one is on (2026-12-01). From anywhere:
- * the cards people there are looking for, and nothing else - no clocks,
- * no headcount, no names, no showcases. The founder: "may be a safety
- * issue if someone sees theres a stacked room of people with expensive
- * cards". The door is only for someone checked in at this store.
- */
-function LiveStrip({
-  storeId,
-  code,
-  here,
-  onOpen,
-}: {
-  storeId: string;
-  code: string;
-  here: boolean;
-  onOpen: () => void;
-}) {
-  const [peek, setPeek] = useState<StorePeek | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      let live = true;
-      const load = () =>
-        getStorePeek(storeId, code, true)
-          .then((next) => {
-            if (live) setPeek(next);
-          })
-          .catch(() => {});
-      load();
-      const id = setInterval(load, 30_000);
-      return () => {
-        live = false;
-        clearInterval(id);
-      };
-    }, [storeId, code]),
-  );
-  const wants = (peek?.cards ?? []).filter((card) => card.intent === "want");
-  return (
-    <View
-      style={{
-        gap: spacing(3),
-        borderRadius: radius.panel,
-        borderWidth: 1,
-        borderColor: colors.accent,
-        backgroundColor: colors.surface,
-        padding: spacing(3),
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
-        <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 16, fontWeight: "800" }}>
-          {TRADE_ROOM_OPEN}
-        </Text>
-      </View>
-      {wants.length > 0 ? (
-        <View style={{ gap: spacing(1.5) }}>
-          <Muted>{`Looking for · ${peek?.flareCount ?? wants.length} Flares`}</Muted>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: spacing(1.5) }}
-          >
-            {wants.map((card) => (
-              <CardImage key={card.id} imageUrl={card.imageUrl} width={52} name={card.cardName} cardNumber="" />
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-      {here ? (
-        <Button label={`${OPEN_TRADE_ROOM} →`} onPress={onOpen} />
-      ) : (
-        <Muted>{ROOM_AT_THE_STORE}</Muted>
-      )}
-    </View>
-  );
-}
-
 export function StoreProfileScreen({ storeId }: { storeId: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
+  const { width } = useWindowDimensions();
   const [store, setStore] = useState<PublicStore | null>(null);
   /* The case as one shelf, so the zoom swipes along it. */
-  const caseShelf = (store?.casePicks ?? []).map((pick) => ({
+  const caseShelf: ZoomCard[] = (store?.casePicks ?? []).map((pick) => ({
     imageUrl: pick.imageUrl,
     name: pick.cardName,
     cardNumber: pick.cardNumber,
   }));
-  /* "Fri, Sep 25, 6:30 PM" in the store's own zone, for the nights list. */
-  const whenAt = (iso: string) =>
+  /* "Fri, Dec 25 · 5:00 PM" in the store's own zone. */
+  const dayOf = (iso: string) =>
     new Intl.DateTimeFormat("en-US", {
       weekday: "short",
       month: "short",
       day: "numeric",
+      timeZone: store?.timeZone ?? undefined,
+    }).format(new Date(iso));
+  const timeOf = (iso: string) =>
+    new Intl.DateTimeFormat("en-US", {
       hour: "numeric",
       minute: "2-digit",
       timeZone: store?.timeZone ?? undefined,
     }).format(new Date(iso));
+  const whenAt = (iso: string) => `${dayOf(iso)} · ${timeOf(iso)}`;
   const [failed, setFailed] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
@@ -213,11 +165,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
   /* Checked in at this store: the banner's store is this one. */
   const hereStore = useStoreHere();
   const hereNow = hereStore?.storeId === storeId;
-  /* The store's name in the bar, once it is known. */
-  const storeName = store?.name;
-  useEffect(() => {
-    if (storeName) navigation.setOptions({ title: storeName });
-  }, [navigation, storeName]);
   const [joinError, setJoinError] = useState<string | null>(null);
 
   /*
@@ -248,8 +195,11 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
   const load = useCallback(
     async (alive: () => boolean) => {
       try {
+        /* A position only if one was already allowed: never a prompt
+           for opening a page (location.ts). */
+        const position = await silentCoords().catch(() => null);
         const [fresh, token] = await Promise.all([
-          getStore(storeId),
+          getStore(storeId, position),
           storedAccessToken(),
         ]);
         if (alive()) {
@@ -274,6 +224,67 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
     }, [load]),
   );
 
+  /* Home store, apart from following (2026-12-24): behind the dots
+     now, flipped on the tap and settled on the server's answer. */
+  const [home, setHome] = useState<boolean | undefined>(undefined);
+  useEffect(() => {
+    setHome(store?.home);
+  }, [store?.home]);
+  const toggleHome = useCallback(async () => {
+    if (!store || home === undefined) return;
+    const next = !home;
+    setHome(next);
+    Haptics.selectionAsync().catch(() => {});
+    try {
+      const answer = next ? await setHomeStore(store.storeId) : await clearHomeStore();
+      setHome(answer.ok ? answer.home : !next);
+    } catch {
+      setHome(!next);
+    }
+  }, [store, home]);
+
+  const share = useCallback(() => {
+    if (!store) return;
+    void Share.share({
+      message: `${store.name} on cardflare`,
+      url: `${API_BASE}/s/${store.storeId}`,
+    });
+  }, [store]);
+
+  /* What the three dots hold: only what this viewer can do here. */
+  const [menu, setMenu] = useState<ActionItem[] | null>(null);
+  const menuItems: ActionItem[] = [];
+  if (signedIn && home !== undefined && store && !store.unclaimed) {
+    menuItems.push({
+      key: "home",
+      label: home ? REMOVE_HOME_STORE : MAKE_HOME_STORE,
+      icon: home ? "home" : "home-outline",
+      onPress: () => void toggleHome(),
+    });
+  }
+  const hasMenu = menuItems.length > 0;
+  const menuRef = useRef(menuItems);
+  menuRef.current = menuItems;
+  const openMenu = useCallback(() => setMenu(menuRef.current), []);
+
+  /* The bar, Instagram's: back, the name with its mark, share and the
+     dots. Nothing else up there. */
+  const storeName = store?.name;
+  const storeVerified = store?.verified ?? false;
+  useEffect(() => {
+    if (!storeName) return;
+    navigation.setOptions({
+      title: storeName,
+      headerTitle: () => <StoreTitle name={storeName} verified={storeVerified} />,
+      headerRight: () => (
+        <View style={{ flexDirection: "row" }}>
+          <HeaderButton icon="share-outline" label={SHARE_PROFILE} onPress={share} />
+          {hasMenu ? <HeaderButton icon="ellipsis-horizontal" label={MORE_ACTIONS} onPress={openMenu} /> : null}
+        </View>
+      ),
+    });
+  }, [navigation, storeName, storeVerified, share, hasMenu, openMenu]);
+
   /* PULL TO REFRESH: the same read the screen makes on arriving. */
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
@@ -285,6 +296,19 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
       setRefreshing(false);
     }
   };
+
+  /* The page's scroll, for the strip that pins under the bar. */
+  const scroller = useRef<Animated.ScrollView>(null);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+  const [viewport, setViewport] = useState(0);
+  const scrollTo = useCallback((y: number) => {
+    scroller.current?.scrollTo({ y, animated: false });
+  }, []);
 
   if (failed) {
     return (
@@ -312,465 +336,489 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
   }
 
   const page = store.page;
-  const hoursLine = openLine(store.hours ?? null, store.timeZone ?? "UTC");
-  const stats = page ? statsLine(page.stats) : null;
-  const zone = store.timeZone ?? undefined;
+  /* ONE answer to "is it open", for the bio and About alike. */
+  const status = openStatus(store.hours ?? null, store.timeZone ?? "UTC");
+  const stats = page
+    ? statItems({
+        followers: page.stats.followers,
+        trades: page.stats.trades,
+        locals: page.regulars.total,
+      })
+    : [];
+  const place = [store.city, store.region].filter(Boolean).join(", ") || null;
+  /* Only with a name in it: a bare count is filler. */
+  const locals = page
+    ? regularsParts(page.regulars.faces.map((f) => f.displayName), page.regulars.total)
+    : null;
+  /* Three across in the case, edge inset on both sides. */
+  const caseWidth = Math.floor((width - STORE_INSET * 2 - spacing(3) * 2) / 3);
+  const openDirections = () =>
+    void Linking.openURL(directionsUrl(store.address ?? "", Platform.OS === "ios"));
 
-  return (
-    <View style={{ flex: 1 }}>
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        paddingHorizontal: gutter,
-        paddingVertical: spacing(4),
-        gap: spacing(4),
-      }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          tintColor={colors.accent}
-          onRefresh={() => void refresh()}
-        />
-      }
-    >
-      <Card style={{ paddingTop: spacing(6), overflow: "hidden" }}>
-        {/* The banner carries down behind the logo and the name, then
-            fades into the card: the player cover's short strip. With no
-            photo, the store's own green wash instead of an empty box. */}
-        {store.coverUrl ? (
-          <CoverBanner coverUrl={store.coverUrl} height={COVER_HEIGHT} fade />
-        ) : (
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: 0,
-              height: COVER_HEIGHT,
-              backgroundColor: "rgba(206,252,132,0.10)",
-              borderBottomWidth: 1,
-              borderBottomColor: colors.border,
-            }}
-          />
-        )}
-
-        <View style={{ marginTop: HEADER_TOP, gap: spacing(1) }}>
-          <View
-            style={{
-              width: LOGO,
-              height: LOGO,
-              borderRadius: radius.card,
-              borderWidth: 4,
-              borderColor: colors.surface,
-              backgroundColor: colors.elevated,
-              overflow: "hidden",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {store.logoUrl ? (
-              <RemoteImage uri={store.logoUrl} style={{ width: "100%", height: "100%" }} />
-            ) : (
-              <MaterialCommunityIcons
-                name="storefront-outline"
-                size={28}
-                color={colors.textMuted}
-              />
-            )}
-          </View>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: spacing(2),
-              marginTop: spacing(2),
-            }}
-          >
-            <Title>{store.name}</Title>
-            {/* Two marks, never one inferred from the other: Verified is
-                trust, Ultra is a product tier. */}
-            {store.verified ? <VerifiedMark size={20} /> : null}
-          </View>
-
-          {/* Ultra stays; the founding badge is off the page (2026-12-01). */}
-          {store.ultra ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: spacing(2),
-              }}
-            >
-              {store.ultra ? (
-                <Text
-                  style={{
-                    color: colors.textSecondary,
-                    fontSize: 11,
-                    fontWeight: "600",
-                    letterSpacing: 1.5,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  cardflare <Text style={{ color: colors.accent }}>Ultra</Text> store
-                </Text>
-              ) : null}
-              {/* What Ultra means, quickly (2026-12-01). */}
-              <Tap
-                onPress={() => setUltraHelp(true)}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={ULTRA_HELP_LABEL}
-              >
-                <Ionicons name="help-circle-outline" size={16} color={colors.textMuted} />
-              </Tap>
-            </View>
-          ) : null}
-
-          {store.city || store.region ? (
-            <Body>{[store.city, store.region].filter(Boolean).join(", ")}</Body>
-          ) : null}
-          {/* "Open now · closes 9 pm", without opening About. */}
-          {hoursLine ? (
-            <Text
-              style={{
-                color: hoursLine.startsWith("Open") ? colors.success : colors.textSecondary,
-                fontSize: 14,
-                fontWeight: "600",
-              }}
-            >
-              {hoursLine}
-            </Text>
-          ) : null}
-          {store.unclaimed ? <Muted>Unclaimed listing</Muted> : null}
-          {/* "1.2k followers · 312 trades here", only numbers worth saying. */}
-          {stats ? <Muted>{stats}</Muted> : null}
-        </View>
-
-        {/* Follow on its own row; Directions and Share under it. A
-            guest's Follow starts sign-up. */}
-        {signedIn === null ? null : signedIn && store.following !== undefined ? (
-          <FollowStoreButton
-            key={`${store.storeId}:${store.following}`}
-            storeId={store.storeId}
-            initial={store.following}
-            size="wide"
-          />
-        ) : (
-          <Button label="Follow" onPress={() => navigation.navigate("CreateAccount")} />
-        )}
-        <View style={{ flexDirection: "row", gap: spacing(2) }}>
-          {store.address ? (
-            <View style={{ flex: 1 }}>
-              <Button
-                label={DIRECTIONS}
-                variant="secondary"
-                onPress={() =>
-                  void Linking.openURL(directionsUrl(store.address ?? "", Platform.OS === "ios"))
-                }
-              />
-            </View>
-          ) : null}
-          <View style={{ flex: 1 }}>
-            <Button
-              label={SHARE}
-              variant="secondary"
-              onPress={() =>
-                void Share.share({
-                  message: `${store.name} on cardflare`,
-                  url: `${API_BASE}/s/${store.storeId}`,
-                })
-              }
-            />
-          </View>
-        </View>
-      </Card>
-
-      {/* The room, while one is on: what people there are looking for,
-          and the door only for someone checked in here. Never who is
-          inside or what they carry (2026-12-01). */}
-      {store.board?.liveNow && store.board.joinCode ? (
-        <LiveStrip
-          storeId={store.storeId}
-          code={store.board.joinCode}
-          here={hereNow}
-          onOpen={() => void join(store.board?.joinCode ?? "")}
-        />
-      ) : null}
-      <ErrorLine message={joinError} />
-
-      {/* Posts · Events · About (2026-12-01): the profile's own strip,
-          swiped or tapped between. Posts first, Events when the store
-          has never posted. */}
-      <ProfileTabs<StoreTab>
-        tour={false}
-        initial={firstStoreTab(page?.posts.length ?? 0)}
-        panes={[
-          {
-            key: "posts",
-            label: "Posts",
-            icon: STORE_TAB_ICONS.posts,
-            content: (
-        <View style={{ gap: spacing(3) }}>
-          {(page?.posts ?? []).length === 0 ? <Muted>{NO_POSTS}</Muted> : null}
+  const panes: ProfilePane<StoreTab>[] = [
+    {
+      key: "posts",
+      edgeToEdge: true,
+      label: "Posts",
+      icon: STORE_TAB_ICONS.posts,
+      content: (
+        <View style={{ gap: spacing(3), paddingHorizontal: STORE_INSET, paddingTop: spacing(4) }}>
+          {(page?.posts ?? []).length === 0 ? <EmptyPane icon="megaphone-outline" text={NO_POSTS} /> : null}
           {(page?.posts ?? []).map((post) => (
             <StorePostCard
               key={post.postId}
               item={post}
+              quiet
               onOpenStore={() => {}}
               onLike={(liked) => likePost(post.postId, liked)}
               onOpenThread={() => setCommentsFor(post.postId)}
             />
           ))}
         </View>
-            ),
-          },
-          {
-            key: "events",
-            label: "Events",
-            icon: STORE_TAB_ICONS.events,
-            content: (
-        <View style={{ gap: spacing(3) }}>
+      ),
+    },
+    {
+      key: "events",
+      edgeToEdge: true,
+      label: "Events",
+      icon: STORE_TAB_ICONS.events,
+      content: (
+        <View style={{ paddingHorizontal: STORE_INSET }}>
           {(store.upcoming ?? []).length === 0 ? (
             store.unclaimed ? (
-              <Muted>Nothing on the calendar.</Muted>
+              <EmptyPane icon="calendar-outline" text="Nothing on the calendar." />
             ) : (
-              <Card>
-                <Muted>{STORE_NIGHTS_EMPTY}</Muted>
-                <Muted>{storeNightsEmptyHint(store.following === true)}</Muted>
-              </Card>
+              <EmptyPane
+                icon="calendar-outline"
+                text={STORE_NIGHTS_EMPTY}
+                hint={storeNightsEmptyHint(store.following === true)}
+              />
             )
           ) : (
-            groupNights(store.upcoming ?? [], store.timeZone ?? "UTC").map(({ night, every }) => (
-              <Card key={night.eventId}>
-                <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
-                  {night.name}
-                </Text>
-                <Muted>
-                  {every ? `${every} · next ${whenAt(night.startsAt)}` : whenAt(night.startsAt)}
-                </Muted>
-                {!night.live && night.boardOpensAt ? (
-                  <Muted>{`Board opens ${whenAt(night.boardOpensAt)}`}</Muted>
-                ) : null}
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: spacing(3),
-                  }}
-                >
-                  {night.phase !== null ? (
-                    <NightGoing
-                      eventId={night.eventId}
-                      code={night.joinCode}
-                      youGoing={night.youGoing ?? false}
-                      goingCount={night.goingCount ?? 0}
-                    />
-                  ) : null}
-                </View>
-                {/* The room opens only for someone checked in here. */}
-                {night.live && night.joinCode && hereNow ? (
-                  <AsyncButton
-                    label={OPEN_TRADE_ROOM}
-                    pendingLabel="Opening…"
-                    onPress={async () => {
-                      if (night.joinCode) await join(night.joinCode);
-                    }}
+            groupNights(store.upcoming ?? [], store.timeZone ?? "UTC").map(({ night, every }, index) => (
+              <EventRow
+                key={night.eventId}
+                first={index === 0}
+                name={night.name}
+                startsAt={night.startsAt}
+                timeZone={store.timeZone ?? "UTC"}
+                every={every}
+                live={night.live}
+                boardOpens={
+                  !night.live && night.boardOpensAt ? `Board opens ${whenAt(night.boardOpensAt)}` : null
+                }
+              >
+                {night.phase !== null ? (
+                  <NightGoing
+                    compact
+                    eventId={night.eventId}
+                    code={night.joinCode}
+                    youGoing={night.youGoing ?? false}
+                    goingCount={night.goingCount ?? 0}
                   />
                 ) : null}
-              </Card>
+              </EventRow>
             ))
           )}
-
         </View>
+      ),
+    },
+    ...(SHOWCASE_TAB_ENABLED
+      ? [
+          {
+            key: "showcase" as const,
+            edgeToEdge: true,
+            label: "Showcase",
+            icon: STORE_TAB_ICONS.showcase,
+            content: (
+              <View style={{ paddingHorizontal: STORE_INSET, gap: spacing(3), paddingTop: spacing(4) }}>
+                {(store.casePicks ?? []).length === 0 ? (
+                  <EmptyPane icon="albums-outline" text={NO_SHOWCASE} />
+                ) : (
+                  <>
+                    <Text style={{ color: colors.textMuted, fontSize: 13 }}>{SHOWCASE_HINT}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(3) }}>
+                      {(store.casePicks ?? []).map((pick, index) => (
+                        <View key={pick.cardId} style={{ width: caseWidth, gap: spacing(1) }}>
+                          <CardImage
+                            imageUrl={pick.imageUrl}
+                            width={caseWidth}
+                            name={pick.cardName}
+                            cardNumber={pick.cardNumber}
+                            siblings={caseShelf}
+                            position={index}
+                          />
+                          <Text
+                            numberOfLines={1}
+                            style={{ color: colors.textPrimary, fontSize: 13, fontWeight: "600" }}
+                          >
+                            {pick.cardName}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </>
+                )}
+              </View>
             ),
           },
-          {
-            key: "about",
-            label: "About",
-            icon: STORE_TAB_ICONS.about,
-            content: (
-        <Card>
-          {store.description ? <Body>{store.description}</Body> : null}
+        ]
+      : []),
+    {
+      key: "about",
+      edgeToEdge: true,
+      label: "About",
+      icon: STORE_TAB_ICONS.about,
+      content: (
+        <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(1) }}>
+          {!store.hours &&
+          !(store.games ?? []).length &&
+          !store.address &&
+          !store.phone &&
+          !store.website ? (
+            <EmptyPane icon="information-circle-outline" text={NOTHING_LISTED} />
+          ) : null}
+          {/* No description here: the bio above already says it. */}
 
           {store.hours ? (
-            <View style={{ gap: spacing(0.5) }}>
-              <Text
-                style={{
-                  color: store.openNow ? colors.success : colors.textSecondary,
-                  fontWeight: "600",
-                  fontSize: 14,
-                }}
-              >
-                {store.openNow ? "Open now" : "Closed now"}
-              </Text>
+            <AboutGroup first>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <PaneHeading>Hours</PaneHeading>
+                {status ? (
+                  <Text
+                    style={{
+                      color: status.open ? colors.success : colors.textSecondary,
+                      fontSize: 13,
+                    }}
+                  >
+                    {status.line}
+                  </Text>
+                ) : null}
+              </View>
               {hoursLines(store.hours).map((line) => (
                 <View key={line.days} style={{ flexDirection: "row", gap: spacing(3) }}>
-                  <Text style={{ color: colors.textPrimary, fontSize: 14, minWidth: 92 }}>
-                    {line.days}
-                  </Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-                    {line.hours}
-                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 14, minWidth: 92 }}>{line.days}</Text>
+                  <Text style={{ color: colors.textPrimary, fontSize: 14 }}>{line.hours}</Text>
                 </View>
               ))}
-            </View>
+            </AboutGroup>
           ) : null}
 
           {store.games && store.games.length > 0 ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(1.5) }}>
-              {store.games.map((game) => (
-                <Text
-                  key={game}
-                  style={{
-                    color: colors.textSecondary,
-                    backgroundColor: colors.elevated,
-                    borderColor: colors.border,
-                    borderWidth: 1,
-                    borderRadius: 999,
-                    paddingHorizontal: spacing(2.5),
-                    paddingVertical: spacing(0.5),
-                    fontSize: 12,
-                    fontWeight: "600",
-                    overflow: "hidden",
-                  }}
-                >
-                  {gameShortName(game)}
-                </Text>
-              ))}
-            </View>
+            <AboutGroup first={!store.hours}>
+              <PaneHeading>Games</PaneHeading>
+              <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+                {store.games.map((game) => gameShortName(game)).join(" · ")}
+              </Text>
+            </AboutGroup>
           ) : null}
 
-          {/* Regulars: faces only for people you already follow. */}
-          {page && regularsLine(page.regulars.faces.map((f) => f.displayName), page.regulars.total) ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-              <View style={{ flexDirection: "row" }}>
-                {page.regulars.faces.slice(0, 4).map((face, index) => (
-                  <View key={face.playerId} style={{ marginLeft: index === 0 ? 0 : -8 }}>
-                    <PlayerAvatar
-                      displayName={face.displayName}
-                      seed={face.playerId}
-                      avatarUrl={face.avatarUrl}
-                      size={28}
-                    />
-                  </View>
-                ))}
-              </View>
-              <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 13 }}>
-                {regularsLine(page.regulars.faces.map((f) => f.displayName), page.regulars.total)}
-              </Text>
-            </View>
-          ) : null}
-
-          {store.casePicks && store.casePicks.length > 0 ? (
-            <View style={{ gap: spacing(1.5) }}>
-              <Text style={{ color: colors.textPrimary, fontWeight: "600", fontSize: 14 }}>
-                In the case this week
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: spacing(2) }}
-              >
-                {store.casePicks.map((pick, index) => (
-                  <CardImage
-                    key={pick.cardId}
-                    imageUrl={pick.imageUrl}
-                    width={64}
-                    name={pick.cardName}
-                    cardNumber={pick.cardNumber}
-                    siblings={caseShelf}
-                    position={index}
-                  />
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          {store.address ? (
-            <Tap
-              onPress={() =>
-                void Linking.openURL(directionsUrl(store.address ?? "", Platform.OS === "ios"))
-              }
-              accessibilityRole="link"
-              style={{ flexDirection: "row", gap: spacing(2), alignItems: "flex-start" }}
-            >
-              <Ionicons name="location-outline" size={16} color={colors.textMuted} />
-              <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 14 }}>
-                {store.address}
-              </Text>
-            </Tap>
-          ) : null}
-          {store.phone ? (
-            <Text
-              style={{ color: colors.accent }}
-              onPress={() => void Linking.openURL(`tel:${store.phone}`)}
-            >
-              {store.phone}
-            </Text>
-          ) : null}
-          {store.website ? (
-            <Text
-              style={{ color: colors.accent }}
-              onPress={() => void Linking.openURL(store.website!)}
-            >
-              {store.website}
-            </Text>
+          {store.address || store.phone || store.website ? (
+            <AboutGroup first={!store.hours && !(store.games ?? []).length}>
+              {store.address ? (
+                <ContactRow icon="location-outline" text={store.address} onPress={openDirections} />
+              ) : null}
+              {store.phone ? (
+                <ContactRow
+                  icon="call-outline"
+                  text={store.phone}
+                  onPress={() => void Linking.openURL(`tel:${store.phone}`)}
+                />
+              ) : null}
+              {store.website ? (
+                <ContactRow
+                  icon="globe-outline"
+                  text={store.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  onPress={() => void Linking.openURL(store.website!)}
+                />
+              ) : null}
+            </AboutGroup>
           ) : null}
 
           {store.verified ? (
-            <Muted>
-              cardflare Verified means cardflare has confirmed that this profile is
-              controlled by the listed business. It is not an endorsement or guarantee
-              of the business.
-            </Muted>
+            <AboutGroup>
+              <View style={{ flexDirection: "row", gap: spacing(2), alignItems: "flex-start" }}>
+                <VerifiedMark size={14} />
+                <Text style={{ flex: 1, color: colors.textMuted, fontSize: 12, lineHeight: 17 }}>
+                  {VERIFIED_EXPLAINER}
+                </Text>
+              </View>
+            </AboutGroup>
           ) : null}
-        </Card>
-            ),
-          },
-        ]}
-      />
+        </View>
+      ),
+    },
+  ];
 
-      {store.unclaimed ? (
-        <Card>
-          <Title>Own or manage this store?</Title>
-          <Muted>
-            Claiming lets you keep the details right and run rooms from your own counter
-            code. cardflare confirms ownership before anything changes.
-          </Muted>
+  return (
+    <View style={{ flex: 1 }}>
+      <Animated.ScrollView
+        ref={scroller}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onLayout={(event) => setViewport(Math.round(event.nativeEvent.layout.height))}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: spacing(10), gap: spacing(5) }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={() => void refresh()} />
+        }
+      >
+        {/* The profile: picture and numbers, the bio, whose local it is,
+            and one row of actions. */}
+        <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(2), gap: spacing(3) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(4) }}>
+            <StoreAvatar store={store} />
+            <StatRow items={stats} />
+          </View>
 
-          {claiming ? (
-            <ClaimForm
-              storeId={store.storeId}
-              onCancel={() => setClaiming(false)}
-              onSent={() => void load(() => true)}
+          <StoreBio
+            name={store.name}
+            ultra={store.ultra}
+            onUltra={() => setUltraHelp(true)}
+            description={store.unclaimed ? "Unclaimed listing" : (store.description ?? null)}
+            place={place}
+            onPlace={store.address ? openDirections : null}
+            status={status}
+          />
+
+          {page && locals ? (
+            <LocalsRow
+              faces={page.regulars.faces.map((face) => ({
+                id: face.playerId,
+                name: face.displayName,
+                avatarUrl: face.avatarUrl,
+              }))}
+              parts={locals}
             />
-          ) : (
-            <Button label="Claim this store" onPress={() => setClaiming(true)} />
-          )}
-        </Card>
-      ) : null}
+          ) : null}
 
-      {/* Attribution travels with the record. Overture Places is a mix
-          of licences, so the line comes from the row, not a constant. */}
-      {store.attribution ? <Muted>{`Listing data: ${store.attribution}`}</Muted> : null}
-    </ScrollView>
-    <TournamentHelpModal
-      open={ultraHelp}
-      onClose={() => setUltraHelp(false)}
-      title={ULTRA_HELP_TITLE}
-      lines={ULTRA_HELP_LINES}
-    />
-    {/* A post's comments, the Feed's own sheet. */}
-    <CommentsSheet
-      postId={commentsFor}
-      onClose={() => setCommentsFor(null)}
-      onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
-    />
+          {/* Follow and Directions, equal; everything else is behind the
+              dots in the bar. A guest's Follow starts sign-up. */}
+          <View style={{ flexDirection: "row", gap: spacing(1.5) }}>
+            {signedIn === null ? (
+              <View style={{ flex: 1, height: ACTION_HEIGHT }} />
+            ) : signedIn && store.following !== undefined ? (
+              <FollowStoreButton
+                key={`${store.storeId}:${store.following}`}
+                storeId={store.storeId}
+                initial={store.following}
+                size="action"
+              />
+            ) : (
+              <Tap
+                onPress={() => navigation.navigate("CreateAccount")}
+                accessibilityRole="button"
+                accessibilityLabel="Follow"
+                style={{
+                  flex: 1,
+                  height: ACTION_HEIGHT,
+                  borderRadius: radius.control,
+                  backgroundColor: colors.accent,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "700" }}>Follow</Text>
+              </Tap>
+            )}
+            {store.address ? <ActionButton label={DIRECTIONS} onPress={openDirections} /> : null}
+          </View>
+        </View>
+
+        {/* The room, while one is on: the one thing Instagram has not got. */}
+        {store.board?.liveNow && store.board.joinCode ? (
+          <View>
+            <LivePreview
+              store={store}
+              code={store.board.joinCode}
+              here={hereNow}
+              onEnter={() => void join(store.board?.joinCode ?? "")}
+            />
+            {joinError ? (
+              <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(2) }}>
+                <ErrorLine message={joinError} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* Posts · Events · About, the strip pinned under the bar. A
+            direct child of the scroll content, which the pin measures. */}
+        <ProfileTabs<StoreTab>
+          tour={false}
+          initial={firstStoreTab(page?.posts.length ?? 0)}
+          sticky={viewport > 0 ? { y: scrollY, scrollTo, viewport } : undefined}
+          panes={panes}
+        />
+
+        {store.unclaimed ? (
+          <View style={{ paddingHorizontal: gutter }}>
+            <Card>
+              <Title>Own or manage this store?</Title>
+              <Muted>
+                Claiming lets you keep the details right and run rooms from your own counter
+                code. cardflare confirms ownership before anything changes.
+              </Muted>
+
+              {claiming ? (
+                <ClaimForm
+                  storeId={store.storeId}
+                  onCancel={() => setClaiming(false)}
+                  onSent={() => void load(() => true)}
+                />
+              ) : (
+                <Button label="Claim this store" onPress={() => setClaiming(true)} />
+              )}
+            </Card>
+          </View>
+        ) : null}
+
+        {/* Attribution travels with the record. Overture Places is a mix
+            of licences, so the line comes from the row, not a constant. */}
+        {store.attribution ? (
+          <View style={{ paddingHorizontal: STORE_INSET }}>
+            <Muted>{`Listing data: ${store.attribution}`}</Muted>
+          </View>
+        ) : null}
+      </Animated.ScrollView>
+      <TournamentHelpModal
+        open={ultraHelp}
+        onClose={() => setUltraHelp(false)}
+        title={ULTRA_HELP_TITLE}
+        lines={ULTRA_HELP_LINES}
+      />
+      <ActionSheet items={menu} onClose={() => setMenu(null)} />
+      {/* A post's comments, the Feed's own sheet. */}
+      <CommentsSheet
+        postId={commentsFor}
+        onClose={() => setCommentsFor(null)}
+        onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
+      />
+    </View>
+  );
+}
+
+/** A pane with nothing in it yet: an icon and a line, never a blank. */
+function EmptyPane({
+  icon,
+  text,
+  hint,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  text: string;
+  hint?: string;
+}) {
+  return (
+    <View style={{ alignItems: "center", gap: spacing(2), paddingVertical: spacing(8) }}>
+      <Ionicons name={icon} size={28} color={colors.textMuted} />
+      <Text style={{ color: colors.textSecondary, fontSize: 15, fontWeight: "600", textAlign: "center" }}>
+        {text}
+      </Text>
+      {hint ? <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: "center" }}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** One group in About, a hairline above it, no box around it. */
+function AboutGroup({ first = false, children }: { first?: boolean; children: React.ReactNode }) {
+  return (
+    <View
+      style={{
+        gap: spacing(2),
+        paddingVertical: spacing(4),
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** An address, a number or a site: the whole row is the tap. */
+function ContactRow({
+  icon,
+  text,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  text: string;
+  onPress: () => void;
+}) {
+  return (
+    <Tap
+      onPress={onPress}
+      accessibilityRole="link"
+      style={{ flexDirection: "row", gap: spacing(3), alignItems: "center", minHeight: 36 }}
+    >
+      <Ionicons name={icon} size={18} color={colors.textMuted} />
+      <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 15 }}>{text}</Text>
+    </Tap>
+  );
+}
+
+/**
+ * One night on a store's calendar (the minimal pass, 2026-12-24): the
+ * date in a narrow column, the name, the day and time, and "12 going"
+ * with the button at the end. Hairlines between rows, no boxes; the
+ * rest lives on the night itself.
+ */
+function EventRow({
+  first,
+  name,
+  startsAt,
+  timeZone,
+  every,
+  live,
+  boardOpens,
+  children,
+}: {
+  first: boolean;
+  name: string;
+  startsAt: string;
+  timeZone: string;
+  every: string | null;
+  live: boolean;
+  /** Said nowhere else: kept, quiet, until the board opens. */
+  boardOpens: string | null;
+  children?: React.ReactNode;
+}) {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(new Date(startsAt));
+  const minutes = part({ minute: "numeric" });
+  const time = part({ hour: "numeric", minute: Number(minutes) === 0 ? undefined : "2-digit" });
+  const when = `${every ?? part({ weekday: "long" })} · ${time}`;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        gap: spacing(4),
+        paddingVertical: spacing(3.5),
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      <View accessibilityElementsHidden style={{ width: 36, alignItems: "center", paddingTop: 2 }}>
+        <Text style={{ color: colors.accent, fontSize: 11, fontWeight: "700", letterSpacing: 0.6 }}>
+          {part({ month: "short" }).toUpperCase()}
+        </Text>
+        <Text
+          style={{ color: colors.textPrimary, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] }}
+        >
+          {part({ day: "numeric" })}
+        </Text>
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+          {live ? <LiveDot /> : null}
+          <Text style={{ flexShrink: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>{name}</Text>
+        </View>
+        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{when}</Text>
+        {boardOpens ? <Text style={{ color: colors.textMuted, fontSize: 13 }}>{boardOpens}</Text> : null}
+        {children ? (
+          <View style={{ flexDirection: "row", alignItems: "center", marginTop: spacing(2) }}>{children}</View>
+        ) : null}
+      </View>
     </View>
   );
 }

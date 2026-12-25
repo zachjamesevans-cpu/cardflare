@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 
 import type { StackParams } from "../App";
 import { setGoing, storedAccessToken } from "./api";
@@ -24,12 +24,16 @@ export function NightGoing({
   code,
   youGoing,
   goingCount,
+  compact = false,
 }: {
   eventId: string;
   /** The night's room code, for Who's going. */
   code: string | null;
   youGoing: boolean;
   goingCount: number;
+  /** A store's event list (2026-12-24): "12 going" first, a smaller
+      button at the row's end. Same words, same taps. */
+  compact?: boolean;
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const [going, setGoingState] = useState(youGoing);
@@ -69,8 +73,7 @@ export function NightGoing({
   };
 
   const label = `${count} going`;
-  return (
-    <>
+  const button = (
       <Tap
         onPress={() => void toggle()}
         disabled={busy}
@@ -85,36 +88,48 @@ export function NightGoing({
           borderWidth: 1,
           borderColor: going ? colors.border : colors.accent,
           backgroundColor: going ? colors.surface : colors.accent,
-          paddingHorizontal: spacing(4),
-          minHeight: 44,
+          paddingHorizontal: compact ? spacing(3) : spacing(4),
+          minHeight: compact ? 32 : 44,
           opacity: busy ? 0.7 : 1,
         }}
+        hitSlop={compact ? 6 : undefined}
       >
-        {going ? <Ionicons name="checkmark" size={17} color={colors.textPrimary} /> : null}
+        {going ? <Ionicons name="checkmark" size={compact ? 15 : 17} color={colors.textPrimary} /> : null}
         <Text
           style={{
             color: going ? colors.textPrimary : colors.accentContrast,
-            fontSize: 15,
-            fontWeight: "700",
+            fontSize: compact ? 14 : 15,
+            fontWeight: compact ? "600" : "700",
           }}
         >
           {going ? "Going" : "I'll be there"}
         </Text>
       </Tap>
-      {code ? (
+  );
+  const people = code ? (
         <Tap
           onPress={() => navigation.navigate("WhosGoing", { code })}
           accessibilityRole="button"
           accessibilityLabel={`${label}, see who's going`}
           style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
         >
-          <Ionicons name="people-outline" size={16} color={colors.textMuted} />
-          <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{label}</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+          {compact ? null : <Ionicons name="people-outline" size={16} color={colors.textMuted} />}
+          <Text style={{ color: colors.textSecondary, fontSize: compact ? 13 : 14 }}>{label}</Text>
+          <Ionicons name="chevron-forward" size={compact ? 12 : 14} color={colors.textMuted} />
         </Tap>
       ) : (
-        <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{label}</Text>
-      )}
+        <Text style={{ color: colors.textSecondary, fontSize: compact ? 13 : 14 }}>{label}</Text>
+      );
+  return compact ? (
+    <>
+      {people}
+      <View style={{ flex: 1 }} />
+      {button}
+    </>
+  ) : (
+    <>
+      {button}
+      {people}
     </>
   );
 }

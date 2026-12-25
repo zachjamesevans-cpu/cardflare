@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Text } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 
 import { followStore, removeLocal } from "./api";
 import { markFeedStale } from "./feed-refresh";
@@ -31,7 +32,7 @@ export function FollowStoreButton({
   initial: boolean;
   /** `chip` sits beside a store's name in a room; `full` is a button;
       `wide` spans its row, the store page's own (2026-12-01). */
-  size?: "chip" | "full" | "wide";
+  size?: "chip" | "full" | "wide" | "action";
 }) {
   const [following, setFollowing] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -55,6 +56,45 @@ export function FollowStoreButton({
 
   const chip = size === "chip";
   const wide = size === "wide";
+
+  /* The store page's action row (2026-12-24): Follow is the one filled
+     button until it is done, then Following goes quiet beside
+     Directions and Share. */
+  if (size === "action") {
+    return (
+      <Tap
+        disabled={busy}
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          toggle();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={following ? "Following" : "Follow"}
+        style={{
+          flex: 1,
+          height: 36,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing(1.5),
+          borderRadius: radius.control,
+          backgroundColor: following ? colors.elevated : colors.accent,
+        }}
+      >
+        <Text
+          style={{
+            color: following ? colors.textPrimary : colors.accentContrast,
+            fontWeight: following ? "600" : "700",
+            fontSize: 14,
+          }}
+        >
+          {following ? "Following" : "Follow"}
+        </Text>
+        {/* It flips on the tap; no spinner while the server agrees. */}
+        {following ? <MaterialCommunityIcons name="check" size={15} color={colors.textPrimary} /> : null}
+      </Tap>
+    );
+  }
 
   return (
     <Tap

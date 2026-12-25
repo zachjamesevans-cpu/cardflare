@@ -7,6 +7,7 @@ import type {
   FeedEntry,
   PostComment,
   PostDetail,
+  NightMatches,
   RoomFlare,
   RoomState,
   StoreHere,
@@ -16,6 +17,7 @@ import type { BinderCoverId } from "../binder-covers";
 import type { RoomTimerWire } from "../room-timer-wire";
 import { DEMO_CARDS, type DemoCardKey } from "./demo-cards";
 import { PEOPLE, type DemoPersonKey } from "./demo-people";
+import { DRAGONS_LAIR_LOGO } from "./demo-store-logo";
 
 /**
  * Demo mode's store night (2026-11-29): the founder, "show me a good demo
@@ -137,24 +139,54 @@ const flare = (
   };
 };
 
+/*
+ * The walk-in board (2026-12-24, the trade room redesign): wants and
+ * offers in two games, built so every kind of match is on it and they
+ * agree with demoRoomMatches below. Kaito wants your Shanks and is
+ * offering the Ace you want (a two-way trade); Maya is offering the
+ * Luffy you want; Maya wants a Robin you hold in another printing.
+ */
 const ROOM_FLARES: RoomFlare[] = [
   flare("kaito", "shanksSec", { match: "exact", heldCount: 1 }),
   flare("kaito", "zoroEb"),
   flare("kaito", "yamatoSec"),
+  flare("kaito", "aceEb", { intent: "showcase" }),
   flare("maya", "hancockEb"),
   flare("maya", "robinEb", { match: "other-printing", heldCount: 1 }),
   flare("maya", "charizardBase"),
+  flare("maya", "luffySr", { intent: "showcase" }),
+  flare("maya", "shanksSt", { intent: "showcase" }),
   flare("jordan", "pikachuBase"),
   flare("jordan", "umbreonCol"),
   flare("jordan", "mewtwoBase"),
+  flare("jordan", "charizardBw", { intent: "showcase" }),
   flare("priya", "sanjiSec"),
   flare("priya", "gengarBase"),
-  flare("you", "luffySr"),
+  flare("leo", "yamatoEb", { intent: "showcase" }),
+  flare("leo", "zoroSec", { intent: "showcase" }),
+  flare("hana", "rayquazaSl"),
+  flare("hana", "umbreonBw"),
+  /* Maya, who has it, offered on your Luffy: the room opens Manage on
+     arrival and says so above your status. */
+  flare("you", "luffySr", {
+    offers: [
+      {
+        responderSessionId: "demo-session-maya",
+        displayName: "Maya Chen",
+        message: "I have this one, here till close",
+        quantity: 1,
+        present: true,
+      },
+    ],
+  }),
   flare("you", "aceEb"),
   flare("you", "zoroSec"),
 ];
 
-const ROOM_PEOPLE: DemoPersonKey[] = ["kaito", "maya", "jordan", "priya"];
+const ROOM_PEOPLE: DemoPersonKey[] = ["kaito", "maya", "jordan", "priya", "leo", "hana"];
+
+/** The walk-in room's night, so the matcher has something to key on. */
+export const DEMO_WALKIN_EVENT = "demo-event-walkin";
 
 export function demoRoom(code: string): RoomState | null {
   if (!isDemoCode(code)) return null;
@@ -174,6 +206,7 @@ export function demoRoom(code: string): RoomState | null {
       phase: "live",
       goingCount: ROOM_PEOPLE.length + 1,
       youGoing: true,
+      eventId: DEMO_WALKIN_EVENT,
     },
     following: true,
     yourGames: ["one-piece"],
@@ -186,6 +219,7 @@ export function demoRoom(code: string): RoomState | null {
         playerSessionId: `demo-session-${key}`,
         displayName: PEOPLE[key].displayName,
         present: true,
+        /* Priya is here but browsing: not open to trades. */
         openToTrades: key !== "priya",
         avatarUrl: PEOPLE[key].avatarUrl,
         frame: PEOPLE[key].frame,
@@ -199,6 +233,82 @@ export function demoRoom(code: string): RoomState | null {
 }
 
 const takenDown = new Set<string>();
+
+/**
+ * Your matches in the walk-in room, from the board above and your trade
+ * binder (YOUR_TRADE): the same shape the server's matcher answers. A
+ * card you take down leaves its match too.
+ */
+export function demoRoomMatches(): NightMatches {
+  const live = (who: DemoPersonKey | "you", card: DemoCardKey, intent: "want" | "showcase") =>
+    ROOM_FLARES.some(
+      (f) =>
+        !takenDown.has(f.id) &&
+        f.playerSessionId === (who === "you" ? YOU_SESSION : `demo-session-${who}`) &&
+        f.cardId === DEMO_CARDS[card].cardId &&
+        f.intent === intent,
+    );
+  const player = (who: DemoPersonKey) => ({
+    playerId: PEOPLE[who].playerId,
+    playerSessionId: `demo-session-${who}`,
+    displayName: PEOPLE[who].displayName,
+    avatarUrl: PEOPLE[who].avatarUrl,
+    frame: PEOPLE[who].frame,
+    ring: PEOPLE[who].ring,
+    aura: PEOPLE[who].aura,
+  });
+  const card = (key: DemoCardKey, match: "exact" | "other-printing" = "exact") => ({
+    cardId: DEMO_CARDS[key].cardId,
+    name: DEMO_CARDS[key].cardName,
+    number: DEMO_CARDS[key].cardNumber,
+    imageUrl: DEMO_CARDS[key].imageUrl,
+    printingLabel: DEMO_CARDS[key].printingLabel,
+    match,
+  });
+  const kaitoWantsShanks = live("kaito", "shanksSec", "want");
+  const kaitoHasAce = live("kaito", "aceEb", "showcase") && live("you", "aceEb", "want");
+  const mayaHasLuffy = live("maya", "luffySr", "showcase") && live("you", "luffySr", "want");
+  const mayaWantsRobin = live("maya", "robinEb", "want");
+  const mutual =
+    kaitoWantsShanks && kaitoHasAce
+      ? [{ player: player("kaito"), youWant: [card("aceEb")], theyWant: [card("shanksSec")] }]
+      : [];
+  const theyHave = [
+    ...(kaitoHasAce
+      ? [{ player: player("kaito"), cards: [{ card: card("aceEb"), source: "flare" as const, fromYourFlare: true }] }]
+      : []),
+    ...(mayaHasLuffy
+      ? [{ player: player("maya"), cards: [{ card: card("luffySr"), source: "flare" as const, fromYourFlare: true }] }]
+      : []),
+  ];
+  const theyWant = [
+    ...(kaitoWantsShanks ? [{ player: player("kaito"), cards: [card("shanksSec")] }] : []),
+    ...(mayaWantsRobin ? [{ player: player("maya"), cards: [card("robinEb", "other-printing")] }] : []),
+  ];
+  const bring = [
+    ...(kaitoWantsShanks ? [{ card: card("shanksSec"), wantedBy: ["Kaito"], packed: false }] : []),
+    ...(mayaWantsRobin
+      ? [{ card: card("robinEb", "other-printing"), wantedBy: ["Maya Chen"], packed: false }]
+      : []),
+  ];
+  const perPlayer: Record<string, number> = {};
+  for (const entry of [...theyHave, ...theyWant]) {
+    perPlayer[entry.player.playerId] = (perPlayer[entry.player.playerId] ?? 0) + entry.cards.length;
+  }
+  return {
+    summary: {
+      total: theyHave.length + theyWant.length,
+      cardsHuntingHere: theyHave.reduce((n, entry) => n + entry.cards.length, 0),
+      playersWantYours: theyWant.length,
+      mutual: mutual.length,
+    },
+    mutual,
+    theyHave,
+    theyWant,
+    bring,
+    perPlayer,
+  };
+}
 
 /** Found it / Take down on your own demo card: off the board until relaunch. */
 export function demoTakeDown(code: string, flareId: string): boolean {
@@ -359,8 +469,9 @@ export function demoPickupPost(): PostDetail {
 /** The new kinds, at the top of Following, newest first. */
 export function demoEventFeed(): FeedEntry[] {
   const kaito = PEOPLE.kaito;
-  const saturday = new Date(now + 4 * 86_400_000);
-  saturday.setHours(19, 0, 0, 0);
+  /* The same Saturday the Events tab lists (2026-12-24: the post and
+     the tab used to name two different days). */
+  const saturday = new Date(nextDay(6, 19));
   const sunday = new Date(now + 5 * 86_400_000);
   sunday.setHours(13, 0, 0, 0);
   return [
@@ -392,10 +503,10 @@ export function demoEventFeed(): FeedEntry[] {
       postId: "demo-store-post-op12",
       storeId: DEMO_STORE.storeId,
       storeName: DEMO_STORE.storeName,
-      logoUrl: null,
+      logoUrl: DRAGONS_LAIR_LOGO,
       verified: true,
       title: "OP-12 Prerelease, Saturday",
-      body: "20 seats, 6 left. Sleeves on the house for anyone bringing a friend who's never played.",
+      body: "20 seats. Sleeves on the house for anyone bringing a friend who's never played.",
       imageUrl: null,
       postedAt: ago(90),
       event: {
@@ -674,6 +785,12 @@ export function demoGoingBinder(playerId: string, binderId: string): Binder | nu
 /* mode and see a fully fleshed out page"                             */
 /* ------------------------------------------------------------------ */
 
+/* Dragon's Lair as your home store, flipped by the store page. */
+let homeHere = false;
+export function demoSetHome(home: boolean): void {
+  homeHere = home;
+}
+
 export function demoIsStore(storeId: string): boolean {
   return storeId === DEMO_STORE.storeId;
 }
@@ -741,16 +858,18 @@ export function demoStoreProfile(): PublicStore {
     unclaimed: false,
     description:
       "Austin's home for One Piece and Pokémon. Locals every Friday, prereleases on launch weekend, and a trade table that never sleeps. Bring a binder.",
-    logoUrl: null,
+    logoUrl: DRAGONS_LAIR_LOGO,
     coverUrl: null,
+    /* Late nights run past midnight (2026-12-24), so the demo shows
+       overnight hours and is open whenever its room is live. */
     hours: [
-      { open: "12:00", close: "18:00" },
-      null,
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "23:00" },
-      { open: "10:00", close: "23:00" },
+      { open: "09:00", close: "01:00" },
+      { open: "09:00", close: "01:00" },
+      { open: "09:00", close: "01:00" },
+      { open: "09:00", close: "01:00" },
+      { open: "09:00", close: "01:00" },
+      { open: "09:00", close: "02:00" },
+      { open: "09:00", close: "02:00" },
     ],
     games: ["one-piece", "pokemon", "lorcana", "riftbound"],
     timeZone: "America/Chicago",
@@ -764,6 +883,7 @@ export function demoStoreProfile(): PublicStore {
       }),
     ),
     following: true,
+    home: homeHere,
     board: {
       liveNow: true,
       joinCode: DEMO_STORE.code,

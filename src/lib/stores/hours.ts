@@ -1,3 +1,4 @@
+import { openStatus } from "./store-page-copy";
 import type { StoreHoursJson } from "@/lib/supabase/types";
 
 /**
@@ -86,19 +87,7 @@ export function hoursLines(hours: StoreHours): { days: string; hours: string }[]
 
 /** Whether the store is open at this moment in its own time zone. */
 export function openNow(hours: StoreHours, now: Date, timeZone: string): boolean {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(now);
-  const weekday = parts.find((p) => p.type === "weekday")?.value ?? "";
-  const hour = parts.find((p) => p.type === "hour")?.value ?? "00";
-  const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
-  const day = DAY_NAMES.indexOf(weekday as (typeof DAY_NAMES)[number]);
-  const entry = day >= 0 ? hours[day] : null;
-  if (!entry) return false;
-  const clock = `${hour === "24" ? "00" : hour}:${minute}`;
-  return clock >= entry.open && clock < entry.close;
+  /* One answer for the header, About and the API (2026-12-24), overnight
+     hours included: store-page-copy.ts decides it. */
+  return openStatus(hours, timeZone, now)?.open ?? false;
 }

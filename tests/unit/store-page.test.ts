@@ -7,8 +7,11 @@ import {
   directionsUrl,
   firstStoreTab,
   groupNights,
+  milesAway,
+  openStatus,
   regularsLine,
   STAT_FLOOR,
+  statItems,
   statsLine,
   STORE_TABS,
 } from "@/lib/stores/store-page-copy";
@@ -26,7 +29,9 @@ const read = (path: string) =>
 
 describe("the tabs", () => {
   it("are Posts, Events, About", () => {
-    /* Posts first (2026-12-01), Events when a store has never posted. */
+    /* Posts first (2026-12-01), Events when a store has never posted.
+       The case became its own tab (2026-12-24), then left the strip in
+       the minimal pass while SHOWCASE_TAB_ENABLED is false. */
     expect(STORE_TABS.map((tab) => tab.label)).toEqual(["Posts", "Events", "About"]);
     expect(firstStoreTab(3)).toBe("posts");
     expect(firstStoreTab(0)).toBe("events");
@@ -47,14 +52,54 @@ describe("the stats line", () => {
     expect(statsLine({ followers: 12, trades: 3, nights: 0 })).toBe("12 followers");
     expect(statsLine({ followers: STAT_FLOOR - 1, trades: 0, nights: 0 })).toBeNull();
   });
+
+  it("draws the header's numbers as figure and label, hiding the small ones", () => {
+    expect(statItems({ followers: 1240, trades: 312, locals: 84 })).toEqual([
+      { value: "1.2k", label: "Followers" },
+      { value: "312", label: "Trades" },
+      { value: "84", label: "Locals" },
+    ]);
+    expect(statItems({ followers: 12, trades: 3, locals: 0 })).toEqual([
+      { value: "12", label: "Followers" },
+    ]);
+    expect(statItems({ followers: STAT_FLOOR - 1, trades: 0 })).toEqual([]);
+  });
+
+  it("is what both platforms draw, with locals as the regulars' total", () => {
+    for (const source of [
+      read("src/app/s/[storeId]/page.tsx"),
+      read("mobile/src/screens/store-profile.tsx"),
+    ]) {
+      expect(source).toContain("statItems({");
+      expect(source).toMatch(/locals: (extras|page)\.regulars\.total/);
+      expect(source).not.toContain("statsLine(");
+    }
+  });
+});
+
+describe("distance", () => {
+  it("says miles only from a real position", () => {
+    expect(milesAway(2.4)).toBe("2.4 mi away");
+    expect(milesAway(3)).toBe("3 mi away");
+    expect(milesAway(12.6)).toBe("13 mi away");
+    expect(milesAway(0.3)).toBe("Under 1 mi away");
+    expect(milesAway(null)).toBeNull();
+    expect(milesAway(undefined)).toBeNull();
+    expect(milesAway(Number.NaN)).toBeNull();
+  });
 });
 
 describe("regulars", () => {
   it("names at most two people you follow, then counts the rest", () => {
     expect(regularsLine(["Kaito", "Maya", "Hana"], 84)).toBe(
-      "Kaito, Maya + 82 others call this their local",
+      "Kaito, Maya and 82 others call this their local",
     );
+    expect(regularsLine(["Kaito", "Maya Chen"], 2)).toBe(
+      "Kaito and Maya Chen call this their local",
+    );
+    expect(regularsLine(["Kaito"], 2)).toBe("Kaito and 1 other call this their local");
     expect(regularsLine(["Kaito"], 1)).toBe("Kaito calls this their local");
+    expect(regularsLine([], 1)).toBe("1 player calls this their local");
     expect(regularsLine([], 40)).toBe("40 players call this their local");
     expect(regularsLine([], 0)).toBeNull();
   });
@@ -98,16 +143,31 @@ describe("directions", () => {
 });
 
 describe("both platforms", () => {
-  it("draw the live strip, the tabs, and the posts as Feed cards", () => {
+  it("draw the live preview, the tabs, and the posts as Feed cards", () => {
+    const parts = [
+      read("src/components/stores/store-parts.tsx"),
+      read("mobile/src/store-parts.tsx"),
+    ];
+    /* The minimal pass (2026-12-24): "Live trade room", the wanted
+       cards in a row, and the way in; no store name repeated. */
+    for (const source of parts) {
+      expect(source).toContain("{LIVE_TRADE_ROOM}");
+      expect(source).not.toContain("LIVE_AT(");
+      expect(source).toContain("PLAYERS_LOOKING_FOR}");
+      expect(source).toContain("{CHECK_IN_TO_SEE}");
+    }
     for (const source of [
       read("src/app/s/[storeId]/page.tsx"),
       read("mobile/src/screens/store-profile.tsx"),
     ]) {
-      expect(source).toContain("TRADE_ROOM_OPEN");
+      expect(source).toContain("<LivePreview");
+      expect(source).toContain("board?.liveNow");
+      expect(source).not.toContain("TRADE_ROOM_OPEN");
       expect(source).toMatch(/<StorePageTabs|<ProfileTabs<StoreTab>/);
       expect(source).toContain("<StorePostCard");
       expect(source).toContain("groupNights(");
-      expect(source).toContain("regularsLine(");
+      expect(source).toContain("regularsParts(");
+      expect(source).not.toContain("regularsLine(");
     }
   });
 });
@@ -147,9 +207,12 @@ describe("safety from away (2026-12-01)", () => {
     expect(read("src/app/api/v1/stores/peek/route.ts")).toContain(
       "wantsOnly ? { ...peek, timers: [] } : peek",
     );
-    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
-      "getStorePeek(storeId, code, true)",
+    expect(read("mobile/src/store-parts.tsx")).toContain(
+      "getStorePeek(store.storeId, code, true)",
     );
+    const web = read("src/app/s/[storeId]/page.tsx");
+    expect(web).toContain("storePeek(store.storeId, board.joinCode, [], true)");
+    expect(web).toContain('.filter((card) => card.intent === "want")');
     expect(read("src/app/s/[storeId]/page.tsx")).not.toContain("<RoomTimers");
     expect(read("mobile/src/screens/store-profile.tsx")).not.toContain(
       "<RoomTimersCard",
@@ -159,7 +222,25 @@ describe("safety from away (2026-12-01)", () => {
   it("opens the room from a store's page only for someone checked in there", () => {
     const app = read("mobile/src/screens/store-profile.tsx");
     expect(app).toContain("const hereNow = hereStore?.storeId === storeId;");
-    expect(app).toContain("night.live && night.joinCode && hereNow ? (");
+    /* The minimal pass (2026-12-24) dropped the per-night Enter: the
+       live room's own Enter is the one way in, and only from here. */
+    expect(app).not.toContain("night.live && night.joinCode && hereNow ? (");
+    /* The preview's people and its Enter button are for here only. */
+    expect(app).toContain("here={hereNow}");
+    const parts = read("mobile/src/store-parts.tsx");
+    expect(parts).toContain("if (here) {");
+    expect(parts).toMatch(/\{here \? \(\s*<Tap[\s\S]*?\{ENTER_TRADE_ROOM\}/);
+  });
+
+  it("never draws who is in the room on the website, which cannot know you are there", () => {
+    const parts = read("src/components/stores/store-parts.tsx");
+    const preview = parts.slice(parts.indexOf("export function LivePreview"));
+    /* Counted as Flares, never people (2026-12-24). */
+    expect(preview).toContain("{flaresCount(flareCount)}");
+    expect(preview).not.toContain("playersCount");
+    expect(preview).not.toContain("<FaceStack");
+    expect(preview).not.toContain("ENTER_TRADE_ROOM");
+    expect(read("src/app/s/[storeId]/page.tsx")).not.toContain("participants");
   });
 
   it("shows Who's going only to people going", () => {
@@ -169,29 +250,71 @@ describe("safety from away (2026-12-01)", () => {
   });
 });
 
-describe("the header", () => {
-  it("says whether it is open, without opening About", async () => {
-    const { openLine } = await import("@/lib/stores/store-page-copy");
-    const week = [
-      null,
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "21:00" },
-      { open: "12:00", close: "23:00" },
-      { open: "10:00", close: "23:00" },
-    ];
-    /* Friday 4 Dec 2026, in UTC. */
-    expect(openLine(week, "UTC", new Date("2026-12-04T15:00:00Z"))).toBe(
-      "Open now · closes 11 pm",
-    );
-    expect(openLine(week, "UTC", new Date("2026-12-04T09:00:00Z"))).toBe(
-      "Closed · opens 12 pm",
-    );
-    expect(openLine(week, "UTC", new Date("2026-12-04T23:30:00Z"))).toBe("Closed now");
-    expect(openLine(week, "UTC", new Date("2026-12-06T15:00:00Z"))).toBe(
-      "Closed today",
-    );
+describe("open or closed (2026-12-24)", () => {
+  const week = [
+    null,
+    { open: "12:00", close: "21:00" },
+    { open: "12:00", close: "21:00" },
+    { open: "12:00", close: "21:00" },
+    { open: "12:00", close: "21:00" },
+    { open: "18:00", close: "02:00" },
+    { open: "10:00", close: "23:00" },
+  ];
+  /* Thursday 3 Dec 2026, Friday 4 Dec, in UTC. */
+  const at = (iso: string) => openStatus(week, "UTC", new Date(iso));
+
+  it("says until when while open", () => {
+    expect(at("2026-12-03T15:00:00Z")).toEqual({ open: true, line: "Open until 9 pm" });
+  });
+
+  it("says the next opening, today, tomorrow, or by weekday", () => {
+    expect(at("2026-12-03T09:00:00Z")).toEqual({
+      open: false,
+      line: "Closed · opens 12 pm",
+    });
+    expect(at("2026-12-03T22:00:00Z")).toEqual({
+      open: false,
+      line: "Closed · opens tomorrow 6 pm",
+    });
+    /* Sunday is closed: after Saturday night the next is Monday. */
+    expect(at("2026-12-05T23:30:00Z")).toEqual({
+      open: false,
+      line: "Closed · opens Mon 12 pm",
+    });
+  });
+
+  it("runs overnight hours past midnight", () => {
+    /* Friday 18:00 to 02:00 is open at 01:00 Saturday. */
+    expect(at("2026-12-05T01:00:00Z")).toEqual({ open: true, line: "Open until 2 am" });
+    expect(at("2026-12-04T23:00:00Z")).toEqual({ open: true, line: "Open until 2 am" });
+    /* And closed again at 03:00, until Saturday's 10 am. */
+    expect(at("2026-12-05T03:00:00Z")).toEqual({
+      open: false,
+      line: "Closed · opens 10 am",
+    });
+  });
+
+  it("knows a store open all day, one with no hours, and the store's own zone", () => {
+    const allDay = Array.from({ length: 7 }, () => ({ open: "00:00", close: "00:00" }));
+    expect(openStatus(allDay, "UTC")?.line).toBe("Open 24 hours");
+    expect(openStatus(null, "UTC")).toBeNull();
+    /* 15:00 UTC is 7 am in Los Angeles. */
+    expect(at("2026-12-03T15:00:00Z")?.open).toBe(true);
+    expect(
+      openStatus(week, "America/Los_Angeles", new Date("2026-12-03T15:00:00Z")),
+    ).toEqual({ open: false, line: "Closed · opens 12 pm" });
+  });
+
+  it("is the one answer for the header and About on both platforms", () => {
+    for (const source of [
+      read("src/app/s/[storeId]/page.tsx"),
+      read("mobile/src/screens/store-profile.tsx"),
+    ]) {
+      expect(source).toContain("openStatus(store.hours");
+      expect(source.match(/openStatus\(/g)).toHaveLength(1);
+      expect(source).toContain("{status.line}");
+      expect(source).not.toContain("openNow(");
+    }
   });
 });
 
@@ -207,13 +330,20 @@ describe("cardflare Ultra, explained (2026-12-01)", () => {
     expect(text).not.toMatch(/\$|trial/i);
   });
 
-  it("sits beside the Ultra line on both platforms", () => {
-    expect(read("src/components/stores/store-page-header.tsx")).toContain(
-      "<UltraInfo />",
+  it("opens from the small ULTRA word beside the name on both platforms", () => {
+    /* The minimal pass (2026-12-24): the subtitle went, the word stays. */
+    const header = read("src/components/stores/store-page-header.tsx");
+    expect(header).toContain("{ultra && <UltraInfo />}");
+    expect(header).not.toContain("cardflare <UltraMark /> store");
+    const info = read("src/components/stores/ultra-info.tsx");
+    expect(info).toContain("aria-label={ULTRA_HELP_LABEL}");
+    expect(info).toContain(">ULTRA</span>");
+    expect(read("mobile/src/store-parts.tsx")).toContain(
+      "accessibilityLabel={ULTRA_HELP_LABEL}",
     );
-    const app = read("mobile/src/screens/store-profile.tsx");
-    expect(app).toContain("accessibilityLabel={ULTRA_HELP_LABEL}");
-    expect(app).toContain("lines={ULTRA_HELP_LINES}");
+    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
+      "lines={ULTRA_HELP_LINES}",
+    );
   });
 });
 

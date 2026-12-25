@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { GoingPeople } from "@/components/events/going-people";
+import { GoingUnlock } from "@/components/events/going-unlock";
 import { TabPageShell } from "@/components/players/tab-page-shell";
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
@@ -59,9 +60,14 @@ export default async function WhosGoingPage({ params }: Props) {
       </div>
       {/* Not going yourself: how many, and nobody named (2026-12-01). */}
       {list.locked ? (
-        <Card className="flex flex-col gap-1 p-4">
-          <p className="font-bold text-text-primary">{list.count} going</p>
-          <p className="text-sm text-text-secondary">{GOING_LOCKED}</p>
+        <Card className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-1">
+            <p className="text-2xl font-extrabold text-text-primary tabular-nums">
+              {list.count} going
+            </p>
+            <p className="text-sm text-text-secondary">{GOING_LOCKED}</p>
+          </div>
+          <GoingUnlock eventId={list.event.id} />
         </Card>
       ) : (
         <GoingPeople people={list.people} />

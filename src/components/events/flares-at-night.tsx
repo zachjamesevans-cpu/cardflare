@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 
 import { FLARES_AT_THIS_NIGHT } from "@/lib/events/night-copy";
+import { SEE_WHO, offersHeadline, takersLine } from "@/lib/events/trade-room-copy";
 
 /**
  * Flares at this Night: the wider board, under its label.
@@ -79,19 +80,15 @@ export function OffersNote({
       <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
       <span className="min-w-0 flex-1 basis-48 text-text-secondary">
         <strong className="font-semibold text-text-primary">
-          {offerCount === 1
-            ? "Someone offered to trade."
-            : `${offerCount} offers on your Flares.`}
+          {offersHeadline(offerCount)}
         </strong>{" "}
-        {flareCount === 1
-          ? "One of your Flares has a taker."
-          : `${flareCount} of your Flares have takers.`}
+        {takersLine(flareCount)}
       </span>
       <a
         href={anchor}
         className="shrink-0 font-medium text-accent underline underline-offset-4"
       >
-        See who
+        {SEE_WHO}
       </a>
     </p>
   );

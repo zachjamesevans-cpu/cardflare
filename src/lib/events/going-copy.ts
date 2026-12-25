@@ -42,5 +42,6 @@ export function moreBindersLine(n: number): string | null {
 }
 
 /* Who's going is for the people going (2026-12-01). */
-export const GOING_LOCKED =
-  "Only people going can see who else is. Say you'll be there to see the list.";
+/* Short, with the button right under it (2026-12-24): say you're going
+   and the list opens on the spot. */
+export const GOING_LOCKED = "Only people going can see who else is.";

@@ -1671,6 +1671,17 @@ export type PlayerLocalInsert = Omit<PlayerLocalRow, "id" | "created_at"> & {
   created_at?: string;
 };
 
+/** The one store a player calls home (20261224090000_player_home_store.sql). */
+export type PlayerHomeStoreRow = {
+  player_id: string;
+  store_id: string;
+  set_at: string;
+};
+
+export type PlayerHomeStoreInsert = Omit<PlayerHomeStoreRow, "set_at"> & {
+  set_at?: string;
+};
+
 /**
  * A trade the player wrote down themselves, outside any room. Their
  * word only: it earns no Embers and nobody else ever reads it.
@@ -2683,6 +2694,7 @@ export type Database = {
       night_packing: Table<NightPackingRow, NightPackingInsert>;
       night_binders: Table<NightBinderRow, NightBinderInsert>;
       player_locals: Table<PlayerLocalRow, PlayerLocalInsert>;
+      player_home_store: Table<PlayerHomeStoreRow, PlayerHomeStoreInsert>;
       announcements: Table<AnnouncementRow, AnnouncementInsert>;
       event_hub_displays: Table<EventHubDisplayRow, EventHubDisplayInsert>;
       event_hub_timers: Table<EventHubTimerRow, EventHubTimerInsert>;
