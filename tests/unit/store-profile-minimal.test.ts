@@ -83,13 +83,19 @@ describe("the app's store profile", () => {
     expect(screen).toMatch(/home \? REMOVE_HOME_STORE : MAKE_HOME_STORE/);
   });
 
-  it("draws Follow and Directions only in the action row", () => {
+  /* Message, not Directions, on a claimed store (2026-12-25); an
+     unclaimed listing has nobody to answer and keeps Directions. */
+  it("draws Follow and Message only in the action row", () => {
     const row = screen.slice(
-      screen.indexOf("{/* Follow and Directions"),
+      screen.indexOf("{/* Follow and Message"),
       screen.indexOf("{/* The room, while one is on"),
     );
     expect(row).toMatch(/FollowStoreButton/);
-    expect(row).toMatch(/label=\{DIRECTIONS\}/);
+    expect(row).toMatch(/label=\{MESSAGE\}/);
+    expect(row).toMatch(
+      /navigation\.navigate\("StoreChat", \{ storeId: store\.storeId \}\)/,
+    );
+    expect(row).toMatch(/!store\.unclaimed \?/);
     expect(row).not.toMatch(/SHARE/);
   });
 

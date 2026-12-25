@@ -22,6 +22,7 @@ import { NearbyLocationAsk } from "../nearby-location-ask";
 import { PlayerAvatar } from "../player-avatar";
 import { QuantityBadge } from "../quantity-badge";
 import { MySupportRows, SupportQueueView, SupportTabs, useSupport } from "../support";
+import { StoreConversationRows, useStoreConversations } from "../store-conversations";
 import type { InboxTab } from "../support-copy";
 import { colors, gutter, radius, spacing } from "../theme";
 import { useTabBarInset } from "../glass";
@@ -87,6 +88,8 @@ export function LocalScreen({
   /* Talking to cardflare (src/support.tsx): your conversations and, for
      support access, the Support and Suggestions inboxes. */
   const support = useSupport();
+  /* Stores you have written to (the store inbox, 2026-12-25). */
+  const storeRows = useStoreConversations();
   const [box, setBox] = useState<InboxTab>("inbox");
   /* True once the list is known - from the last visit's copy or a fresh
      read - so "no conversations yet" never flashes before the real list
@@ -260,6 +263,7 @@ export function LocalScreen({
         />
       ) : null}
       {box === "inbox" ? <MySupportRows rows={support.state?.conversations ?? []} /> : null}
+      {box === "inbox" ? <StoreConversationRows rows={storeRows} /> : null}
     </View>
   ) : null;
 

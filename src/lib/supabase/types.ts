@@ -1908,6 +1908,33 @@ export type SupportMessageRow = {
   read_at: string | null;
 };
 
+/** One conversation between a player and a store (20261225090000_store_inbox.sql). */
+export type StoreThreadRow = {
+  id: string;
+  store_id: string;
+  player_id: string;
+  created_at: string;
+  last_message_at: string;
+};
+
+export type StoreThreadInsert = Pick<StoreThreadRow, "store_id" | "player_id"> &
+  Partial<Omit<StoreThreadRow, "store_id" | "player_id">>;
+
+/** One line in it: the player's, or the store's (any of its staff). */
+export type StoreMessageRow = {
+  id: string;
+  thread_id: string;
+  created_at: string;
+  from_store: boolean;
+  /** The staff auth user behind a store line; null for the player's. */
+  sender_user_id: string | null;
+  body: string;
+  read_at: string | null;
+};
+
+export type StoreMessageInsert = Pick<StoreMessageRow, "thread_id" | "body"> &
+  Partial<Omit<StoreMessageRow, "thread_id" | "body">>;
+
 export type BinderPickupRow = {
   id: string;
   player_id: string;
@@ -2378,7 +2405,8 @@ export type NotificationRow = {
     | "support-reply"
     | "support-new"
     | "referral-reward"
-    | "gift-received";
+    | "gift-received"
+    | "store-reply";
   title: string;
   body: string | null;
   /** A site-relative path (the room to open), never an absolute URL. */
@@ -2659,6 +2687,12 @@ export type Database = {
         SupportMessageRow,
         Partial<SupportMessageRow> & { thread_id: string; body: string },
         Partial<SupportMessageRow>
+      >;
+      store_threads: Table<StoreThreadRow, StoreThreadInsert, Partial<StoreThreadRow>>;
+      store_messages: Table<
+        StoreMessageRow,
+        StoreMessageInsert,
+        Partial<StoreMessageRow>
       >;
       player_reports: Table<PlayerReportRow, PlayerReportInsert>;
       shows: Table<ShowRow, ShowInsert>;

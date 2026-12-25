@@ -114,7 +114,13 @@ export function StoreHero({ store }: { store: PublicStore }) {
  * The store's picture, Instagram's profile circle: the logo, or two
  * letters on charcoal when there is none.
  */
-export function StoreAvatar({ store, size = 86 }: { store: PublicStore; size?: number }) {
+export function StoreAvatar({
+  store,
+  size = 86,
+}: {
+  store: Pick<PublicStore, "name" | "logoUrl">;
+  size?: number;
+}) {
   return (
     <View
       style={{

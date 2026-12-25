@@ -65,6 +65,7 @@ import {
   VERIFIED_EXPLAINER,
   type StoreTab,
 } from "@/lib/stores/store-page-copy";
+import { MESSAGE } from "@/lib/stores/store-inbox-copy";
 import { storePeek } from "@/lib/stores/store-peek";
 import { cn } from "@/lib/cn";
 
@@ -295,8 +296,12 @@ export default async function StoreProfilePage({
             />
           )}
 
-          {/* Follow and Directions, equal; Share is in the top row. A
-              guest's Follow starts sign-up and comes back here. */}
+          {/* Follow and Message, equal; Share is in the top row. A
+              guest's Follow starts sign-up and comes back here.
+              Message (the store inbox, 2026-12-25) is for a claimed
+              store; an unclaimed listing has nobody to answer, so it
+              keeps Directions. Directions stays on the bio's place
+              link and About's address row either way. */}
           <div className="flex gap-1.5">
             {playerId ? (
               <FollowStoreButton
@@ -312,15 +317,28 @@ export default async function StoreProfilePage({
                 Follow
               </Link>
             )}
-            {store.address && (
-              <a
-                href={directionsUrl(store.address, false)}
-                target="_blank"
-                rel="noreferrer"
+            {store.messageable ? (
+              <Link
+                href={
+                  viewer.kind === "anonymous"
+                    ? `/login?next=${encodeURIComponent(`/s/${store.storeId}/message`)}`
+                    : `/s/${store.storeId}/message`
+                }
                 className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
               >
-                {DIRECTIONS}
-              </a>
+                {MESSAGE}
+              </Link>
+            ) : (
+              store.address && (
+                <a
+                  href={directionsUrl(store.address, false)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(STORE_ACTION_BASE, STORE_ACTION_QUIET)}
+                >
+                  {DIRECTIONS}
+                </a>
+              )
             )}
           </div>
         </StorePageHeader>

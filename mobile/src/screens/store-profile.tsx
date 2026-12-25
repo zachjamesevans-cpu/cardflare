@@ -53,6 +53,7 @@ import {
   StoreTitle,
 } from "../store-parts";
 import { ActionSheet, type ActionItem } from "../action-menu";
+import { MESSAGE } from "../store-inbox-copy";
 import { validateClaimFields, type ClaimErrors } from "../claim-validation";
 import {
   AsyncButton,
@@ -592,7 +593,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             />
           ) : null}
 
-          {/* Follow and Directions, equal; everything else is behind the
+          {/* Follow and Message, equal; everything else is behind the
               dots in the bar. A guest's Follow starts sign-up. */}
           <View style={{ flexDirection: "row", gap: spacing(1.5) }}>
             {signedIn === null ? (
@@ -621,7 +622,23 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
                 <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "700" }}>Follow</Text>
               </Tap>
             )}
-            {store.address ? <ActionButton label={DIRECTIONS} onPress={openDirections} /> : null}
+            {/* Message, not Directions (2026-12-25, the store inbox): the
+                founder, "directions should just be message". The way
+                there stays on the bio's place and About's address. An
+                unclaimed listing has nobody to answer, so it keeps
+                Directions. */}
+            {!store.unclaimed ? (
+              <ActionButton
+                label={MESSAGE}
+                onPress={() =>
+                  signedIn
+                    ? navigation.navigate("StoreChat", { storeId: store.storeId })
+                    : navigation.navigate("SignIn")
+                }
+              />
+            ) : store.address ? (
+              <ActionButton label={DIRECTIONS} onPress={openDirections} />
+            ) : null}
           </View>
         </View>
 

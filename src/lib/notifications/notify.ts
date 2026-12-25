@@ -155,7 +155,8 @@ async function record(entry: {
     | "support-reply"
     | "support-new"
     | "referral-reward"
-    | "gift-received";
+    | "gift-received"
+    | "store-reply";
   title: string;
   body: string | null;
   url: string;
@@ -1701,6 +1702,39 @@ export async function notifySupportReply(
     if (id) await deliverByPush(playerId, title, preview, path, "support-reply");
   } catch (error) {
     console.error("Could not announce the support reply", error);
+  }
+}
+
+/**
+ * A store answered the player (the store inbox, 2026-12-25). Titled with
+ * the store's name, never the person who typed it; a tap opens the
+ * conversation on the store's page. One notice per message.
+ */
+export async function notifyStoreReply(
+  playerId: string,
+  storeName: string,
+  body: string,
+  storeId: string,
+  messageId?: string,
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const title = storeName;
+    const preview = truncatePreview(body);
+    const path = `/s/${storeId}/message`;
+    const id = await record({
+      playerId,
+      kind: "store-reply",
+      title,
+      body: preview,
+      url: path,
+      /* Every answer is its own notice. */
+      dedupeKey: `store-reply:${playerId}:${messageId ?? Date.now()}`,
+      actorId: null,
+    });
+    if (id) await deliverByPush(playerId, title, preview, path, "store-reply");
+  } catch (error) {
+    console.error("Could not announce the store reply", error);
   }
 }
 

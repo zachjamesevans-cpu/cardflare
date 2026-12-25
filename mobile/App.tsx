@@ -66,6 +66,7 @@ import { SearchLabScreen } from "./src/screens/search-lab";
 import { TradersScreen } from "./src/screens/traders";
 import { UI_EXPERIMENT } from "./src/ui-experiment";
 import { StoreProfileScreen } from "./src/screens/store-profile";
+import { StoreChatScreen } from "./src/screens/store-chat";
 import { ContactUsScreen, SupportScreen } from "./src/screens/support";
 import { WhosGoingScreen } from "./src/screens/whos-going";
 import { TradeOfferScreen } from "./src/screens/trade-offer";
@@ -397,6 +398,8 @@ export type StackParams = {
    * into Safari, and it is also where an owner claims their listing.
    */
   StoreProfile: { storeId: string };
+  /** Your conversation with a store (the store inbox, 2026-12-25). */
+  StoreChat: { storeId: string };
   /**
    * The timer remote: a store's round clocks, run from a pocket. With
    * a storeId it opens on that store; without, it asks which counter
@@ -933,6 +936,8 @@ const linking: LinkingOptions<StackParams> = {
       /* The website's Who's going page. */
       WhosGoing: "e/:code/going",
       SupportThread: "support/t/:threadId",
+      /* A store's reply notice (the store inbox, 2026-12-25). */
+      StoreChat: "s/:storeId/message",
       Support: "support/:queue",
       /* A shared post's line (post-link.ts), when it is tapped
          somewhere other than a chat that draws it. */
@@ -1546,6 +1551,9 @@ function AppGates() {
           </Stack.Screen>
           <Stack.Screen name="StoreProfile" options={{ title: "Store" }}>
             {({ route }) => <StoreProfileScreen storeId={route.params.storeId} />}
+          </Stack.Screen>
+          <Stack.Screen name="StoreChat" options={{ title: "Message" }}>
+            {({ route }) => <StoreChatScreen storeId={route.params.storeId} />}
           </Stack.Screen>
           <Stack.Screen name="Remote" options={{ title: "Timer remote" }}>
             {({ route }) => <RemoteScreen storeId={route.params?.storeId} />}

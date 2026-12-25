@@ -123,6 +123,12 @@ export async function followHref(
       return;
     }
   }
+  /* A store's reply (the store inbox, 2026-12-25): its conversation. */
+  const storeChat = /^\/s\/([^/?#]+)\/message(?:[?#].*)?$/.exec(href);
+  if (storeChat) {
+    navigation.navigate("StoreChat", { storeId: decodeURIComponent(storeChat[1]) });
+    return;
+  }
   if (href.startsWith("/s/")) {
     const storeId = segmentAfter(href, "/s/");
     if (storeId) {

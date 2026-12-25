@@ -37,6 +37,12 @@ export interface PublicStore {
   founding: boolean;
   unclaimed: boolean;
   /**
+   * Whether a player can message the store (the store inbox,
+   * 2026-12-25): claimed, and not a show vendor. An unclaimed listing
+   * has nobody to answer, so its page keeps Directions instead.
+   */
+  messageable: boolean;
+  /**
    * What the store says about itself, or null. Only a claimed store can
    * have written one - the console's page form is behind ownership - so
    * an unclaimed listing stays factual by construction.
@@ -169,7 +175,7 @@ export async function publicStore(
   const { data, error } = await admin
     .from("stores")
     .select(
-      "id, name, city, region, address_line, postal_code, phone, website, claim_status, tier, verified_at, listing_state, description, logo_image, cover_image, hours, timezone, early_board_hours, gift_kind, gift_ended_at",
+      "id, name, city, region, address_line, postal_code, phone, website, claim_status, tier, verified_at, listing_state, description, logo_image, cover_image, hours, timezone, early_board_hours, gift_kind, gift_ended_at, kind",
     )
     .eq("id", storeId)
     .maybeSingle();
@@ -199,6 +205,7 @@ export async function publicStore(
     ultra: data.tier === "ultra",
     founding: data.gift_kind === "founding" && data.gift_ended_at === null,
     unclaimed: data.claim_status === "unclaimed",
+    messageable: data.claim_status !== "unclaimed" && data.kind !== "vendor",
     description: data.description,
     attribution: source?.[0]?.attribution ?? null,
     logoUrl: avatarSrc(data.logo_image),

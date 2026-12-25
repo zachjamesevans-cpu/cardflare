@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LocalScreen } from "@/components/local/local-screen";
+import { MyStoreRows } from "@/components/stores/store-conversation-rows";
 import { MySupportRows, QueueRows } from "@/components/support/support-rows";
 import { SupportTabs } from "@/components/support/support-tabs";
 import {
@@ -19,6 +20,7 @@ import { cardImagesEnabled } from "@/lib/cards/images";
 import { LOCAL_ENABLED } from "@/lib/local/enabled";
 import { localFeed } from "@/lib/local/feed";
 import { listThreads } from "@/lib/local/threads";
+import { myStoreConversations } from "@/lib/stores/inbox";
 import { playerForUser } from "@/lib/players/accounts";
 import { postalCodeForPlayer } from "@/lib/players/location";
 import { viewerGames } from "@/lib/players/viewer-games";
@@ -79,16 +81,19 @@ export default async function LocalPage({
   /* With Local off this page is the Messages page: the conversations
      people already had, and nothing near-you at all. */
   const params = await searchParams;
-  const [feed, threads, postalCode, games, access, mine, unread] = await Promise.all([
-    LOCAL_ENABLED ? localFeed(playerId, null) : null,
-    listThreads(playerId),
-    postalCodeForPlayer(playerId),
-    viewerGames(),
-    /* Inbox · Support · Suggestions (2026-11-29), for support access. */
-    hasSupportAccess(playerId),
-    myConversations(playerId),
-    supportUnread(playerId),
-  ]);
+  const [feed, threads, postalCode, games, access, mine, unread, stores] =
+    await Promise.all([
+      LOCAL_ENABLED ? localFeed(playerId, null) : null,
+      listThreads(playerId),
+      postalCodeForPlayer(playerId),
+      viewerGames(),
+      /* Inbox · Support · Suggestions (2026-11-29), for support access. */
+      hasSupportAccess(playerId),
+      myConversations(playerId),
+      supportUnread(playerId),
+      /* Your conversations with stores (the store inbox, 2026-12-25). */
+      myStoreConversations(playerId),
+    ]);
   const box: InboxTab =
     access && (params.box === "support" || params.box === "suggestions")
       ? params.box
@@ -128,6 +133,7 @@ export default async function LocalPage({
         <>
           {/* Your own conversations with cardflare, above the rest. */}
           <MySupportRows rows={mine} />
+          <MyStoreRows rows={stores} />
           <LocalScreen
             feed={feed}
             threads={threads}
