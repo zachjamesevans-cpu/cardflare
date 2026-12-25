@@ -27,8 +27,10 @@ export function useFilmsLive(): boolean {
 }
 
 /** One per list, for the screen's life. The screen feeds it the scroll. */
-export function useFilmWindow(): FilmWindow {
-  const [films] = useState(() => new FilmWindow(Dimensions.get("window").height));
+export function useFilmWindow(range?: { ahead: number; behind: number }): FilmWindow {
+  const [films] = useState(
+    () => new FilmWindow(Dimensions.get("window").height, range?.ahead, range?.behind),
+  );
   const awake = useAwake();
   useEffect(() => films.setAwake(awake), [films, awake]);
   return films;

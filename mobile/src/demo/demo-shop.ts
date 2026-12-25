@@ -18,6 +18,7 @@ import {
   type ShopKind,
 } from "../shop-rules";
 import { shippedRingArt } from "../wrap-rings";
+import { shippedArt } from "../shipped-art";
 
 /**
  * The shop in demo mode (2026-12-03). The founder shows the app off in
@@ -62,7 +63,7 @@ const FIRE_AND_ICE: Row[] = [
 /* For sale at launch (20261203170000 in_shop): the ring, border and
    scene of each set. Everything else is yours in demo, in the Locker,
    and off the shop floor, as the founder's own account has it. */
-const ON_SALE = new Set([
+const FIRE_AND_ICE_SALE = new Set([
   "ring-inferno",
   "border-lava-cracks",
   "scene-falling-embers",
@@ -70,25 +71,55 @@ const ON_SALE = new Set([
   "border-ice",
   "scene-snow",
 ]);
+
+/*
+ * The four drawn sets, on sale since 20261225120000_new_sets_live.sql:
+ * names, rarities and Embers as their migrations set them. Not yours in
+ * demo, so the shop shows them for sale, as the real shop does.
+ */
+const NEW_SETS: Row[] = [
+  ["border-white-pearl", "border", "White Pearl", 150, "epic", "Pearl, cool and bright, all the way round."],
+  ["border-sapphire", "border", "Sapphire", 150, "epic", "Deep blue facets catching the light."],
+  ["border-obsidian", "border", "Obsidian", 150, "epic", "Black glass with a hard shine."],
+  ["border-ruby", "border", "Ruby", 150, "epic", "Red stone, lit from inside."],
+  ["border-emerald", "border", "Emerald", 150, "epic", "Green facets, glowing at the cut."],
+  ["pattern-hearts", "pattern", "Hearts", 100, "rare", "Hearts across the face of your card."],
+  ["anim-heart-particles", "animation", "Heart Particles", 90, "rare", "Little hearts rising off the card."],
+  ["ring-heart", "ring", "Heart", 200, "epic", "Hearts beating round your picture."],
+  ["aura-hearts", "aura", "Hearts", 150, "epic", "Small hearts floating up around your picture."],
+  ["pattern-star-shapes", "pattern", "Star Shapes", 100, "rare", "Stars scattered across the face."],
+  ["anim-floating-stars", "animation", "Floating Stars", 90, "rare", "Stars rising slowly."],
+  ["border-starfield", "border", "Starfield", 150, "epic", "A field of stars round the card."],
+  ["ring-starfield", "ring", "Starfield", 200, "epic", "Stars in slow orbit round your picture."],
+  ["aura-stars", "aura", "Stars", 150, "epic", "Stars drifting around you."],
+  ["scene-shooting-stars", "scene", "Shooting Stars", 250, "legendary", "Streaks across the sky behind you."],
+  ["border-lightning", "border", "Lightning", 250, "legendary", "A frame of live current."],
+  ["ring-electric", "ring", "Electric", 200, "epic", "Small lightning arcs around the rim."],
+  ["aura-static", "aura", "Static", 110, "epic", "Little arcs jumping now and then."],
+  ["bg-lightning-storm", "background", "Lightning Storm", 80, "epic", "A storm behind your cards."],
+  ["pattern-lightning", "pattern", "Lightning", 100, "rare", "Bolts across the face."],
+  ["anim-electric-arcs", "animation", "Electric Arcs", 90, "rare", "Arcs jumping the edges."],
+];
+const NEW_SET_SLUGS = new Set(NEW_SETS.map((row) => row[0]));
+
+const ON_SALE = new Set([...FIRE_AND_ICE_SALE, ...NEW_SET_SLUGS]);
+/* Not yours until bought: the drop's six and the four new sets. */
 const DROP_SLUGS = ON_SALE;
-const IN_DROP = ON_SALE;
+/* In the Fire & Ice drop: only its own six. */
+const IN_DROP = FIRE_AND_ICE_SALE;
 
 /** The rest of the floor: real catalogue slugs, every kind. */
 const FLOOR: Row[] = [
   ["ring-galaxy", "ring", "Galaxy", 200, "legendary", "A slow purple and blue nebula."],
   ["ring-aurora", "ring", "Aurora", 200, "rare", "Green and blue, slowly shifting."],
   ["ring-sakura", "ring", "Sakura", 200, "common", "Petals drifting around the picture."],
-  ["ring-electric", "ring", "Electric", 200, "epic", "Small lightning arcs around the rim."],
   ["ring-gold-foil", "ring", "Gold Foil", 200, "uncommon", "Reflective gold, catching the light."],
   ["ring-black-flame", "ring", "Black Flame", 200, "legendary", "Flame in black, for the quietly frightening."],
   ["ring-crown", "ring", "Crown", 200, "rare", "A little crown above the picture."],
   ["ring-vaporwave", "ring", "Vaporwave", 200, "common", "Pink and cyan glow."],
   ["ring-diamond", "ring", "Diamond", 200, "epic", "Crystal facets catching the light."],
-  ["aura-hearts", "aura", "Hearts", 210, "legendary", "Small hearts floating up around your picture."],
   ["aura-sakura", "aura", "Sakura", 100, "rare", "Petals drifting around your picture."],
-  ["aura-stars", "aura", "Stars", 40, "common", "Stars in slow orbit."],
   ["aura-bubbles", "aura", "Bubbles", 150, "epic", "Bubbles wobbling upward."],
-  ["aura-static", "aura", "Static", 60, "uncommon", "Little arcs jumping now and then."],
   ["aura-holo-shards", "aura", "Holo Shards", 210, "legendary", "Shards of foil catching the light."],
   ["border-galaxy", "border", "Galaxy", 150, "uncommon", "Deep space wrapped around the card."],
   ["border-aurora", "border", "Aurora", 150, "legendary", "Green and blue, slowly shifting."],
@@ -97,8 +128,6 @@ const FLOOR: Row[] = [
   ["border-cosmic-flame", "border", "Cosmic Flame", 150, "epic", "Flame in the colours of deep space."],
   ["border-circuit-board", "border", "Circuit Board", 150, "uncommon", "Traces and solder points."],
   ["border-rainbow", "border", "Rainbow", 150, "legendary", "The whole spectrum, edge to edge."],
-  ["border-obsidian", "border", "Obsidian", 150, "rare", "Black glass with a hard shine."],
-  ["scene-shooting-stars", "scene", "Shooting Stars", 250, "common", "Streaks across the background."],
   ["scene-sakura-petals", "scene", "Sakura Petals", 250, "epic", "Petals drifting across."],
   ["scene-aurora", "scene", "Aurora", 250, "uncommon", "Green and blue across the top."],
   ["scene-lightning-flashes", "scene", "Lightning Flashes", 250, "legendary", "The page lights, occasionally."],
@@ -117,9 +146,7 @@ const FLOOR: Row[] = [
   ["pattern-oil-slick", "pattern", "Oil Slick", 210, "legendary", "Iridescent, unpredictable."],
   ["pattern-secret-rare", "pattern", "Secret Rare", 100, "rare", "Diagonal rainbow streaks."],
   ["anim-ember-sparks", "animation", "Ember Sparks", 210, "legendary", "Sparks rising off the card."],
-  ["anim-floating-stars", "animation", "Floating Stars", 100, "rare", "Stars rising slowly."],
   ["anim-holo-flare", "animation", "Holo Flare", 40, "common", "A flare travelling the face."],
-  ["anim-electric-arcs", "animation", "Electric Arcs", 150, "epic", "Arcs jumping the edges."],
   ["anim-sakura-petals", "animation", "Sakura Petals", 60, "uncommon", "Petals drifting past."],
   ["anim-light-sweep", "animation", "Light Sweep", 210, "legendary", "A bar of light crossing."],
   ["name-holographic-name", "nameplate", "Holographic", 210, "legendary", "Every colour, shifting."],
@@ -138,8 +165,19 @@ const FLOOR: Row[] = [
 ];
 
 
-const BUNDLES = [
+const BUNDLES: {
+  slug: string;
+  name: string;
+  tagline: string;
+  items: string[];
+  price: number;
+  priceCents: number;
+  /* Null: no App Store product yet (the four drawn sets), Embers only. */
+  appleProductId: string | null;
+  inDrop?: boolean;
+}[] = [
   {
+    inDrop: true,
     slug: "inferno-set",
     name: "Flame-Flame Collection",
     tagline: "Ring, card border and scene. Everything on fire.",
@@ -149,6 +187,7 @@ const BUNDLES = [
     appleProductId: "gg.cardflare.app.set.inferno",
   },
   {
+    inDrop: true,
     slug: "frost-set",
     name: "Frost Collection",
     tagline: "Ring, card border and scene. Everything frozen.",
@@ -157,9 +196,59 @@ const BUNDLES = [
     priceCents: 999,
     appleProductId: "gg.cardflare.app.set.frost",
   },
+  {
+    slug: "five-mana-gems",
+    name: "Five Mana Gems",
+    tagline: "Pearl, sapphire, obsidian, ruby and emerald. One for every colour.",
+    items: ["border-white-pearl", "border-sapphire", "border-obsidian", "border-ruby", "border-emerald"],
+    price: 560,
+    priceCents: 999,
+    appleProductId: null,
+  },
+  {
+    slug: "heartbeat-set",
+    name: "Heartbeat Collection",
+    tagline: "Hearts on your cards and round your picture. Wear your heart on your sleeve.",
+    items: ["pattern-hearts", "anim-heart-particles", "ring-heart", "aura-hearts"],
+    price: 400,
+    priceCents: 999,
+    appleProductId: null,
+  },
+  {
+    slug: "starfall-set",
+    name: "Starfall Collection",
+    tagline: "Stars on your cards, round your picture and across the sky behind you.",
+    items: [
+      "pattern-star-shapes",
+      "anim-floating-stars",
+      "border-starfield",
+      "ring-starfield",
+      "aura-stars",
+      "scene-shooting-stars",
+    ],
+    price: 700,
+    priceCents: 999,
+    appleProductId: null,
+  },
+  {
+    slug: "storm-set",
+    name: "Storm Collection",
+    tagline: "A frame of live current, a storm behind your cards and static in the air.",
+    items: [
+      "border-lightning",
+      "pattern-lightning",
+      "anim-electric-arcs",
+      "ring-electric",
+      "aura-static",
+      "bg-lightning-storm",
+    ],
+    price: 620,
+    priceCents: 999,
+    appleProductId: null,
+  },
 ];
 
-const ROWS: Row[] = [...FIRE_AND_ICE, ...FLOOR];
+const ROWS: Row[] = [...FIRE_AND_ICE, ...NEW_SETS, ...FLOOR];
 const ROW_BY_SLUG = new Map(ROWS.map((row) => [row[0], row]));
 
 /* --- The session's state -------------------------------------------- */
@@ -216,7 +305,7 @@ function itemOf(row: Row, index: number, worn: Record<string, string | null>): S
     money: null,
     /* Inferno and Frozen are drawings, as the wrap-rings migration
        makes them; the rest are catalogue art drawn by slug. */
-    art: shippedRingArt(slug),
+    art: shippedRingArt(slug) ?? shippedArt(slug),
   };
 }
 
@@ -230,7 +319,7 @@ function bundleOf(bundle: (typeof BUNDLES)[number]): ShopBundle {
     slug: bundle.slug,
     name: bundle.name,
     tagline: bundle.tagline,
-    dropSlug: DROP,
+    dropSlug: bundle.inDrop ? DROP : null,
     items: bundle.items,
     price: priced.price,
     fullPrice: priced.fullPrice,
@@ -279,11 +368,12 @@ export function demoShopFront(
       name: "Fire & Ice",
       tagline: "Molten or frozen. Pick a side, or wear both.",
       endsAt: "2027-01-15T00:00:00.000Z",
-      bundles: BUNDLES.map((bundle) => bundle.slug),
+      bundles: BUNDLES.filter((bundle) => bundle.inDrop).map((bundle) => bundle.slug),
       items: singles.map((item) => item.slug),
     },
     bundles: BUNDLES.map(bundleOf),
-    /* Only the six are on sale; the rest stay owned, in the Locker. */
+    /* The drop's six and the four new sets are on sale; the rest stay
+       owned, in the Locker. */
     items: items.filter((item) => ON_SALE.has(item.slug)),
     locker: [...items.filter((item) => item.owned), ...own],
     gifts: giftsSeen ? [] : [GIFT],

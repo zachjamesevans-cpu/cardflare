@@ -32,6 +32,11 @@ import {
 } from "../api";
 import { buyWithMoney, priceLabels, restoreSets, settleOnShopOpen, type MoneyOutcome } from "../cosmetic-iap";
 import { BundleArt, ItemArt, RARITY_COLOR, type Look, type ShopOwner } from "../shop-art";
+import { NearFilms, useFilmWindow } from "../near-films";
+import type { FilmWindow } from "../film-window";
+
+/** How near, in screens, a shop tile's art starts and stops playing. */
+const SHOP_FILM_RANGE = { ahead: 0.5, behind: 1 };
 import {
   BundleSheet,
   Heart,
@@ -118,6 +123,24 @@ export function ShopScreen() {
   const [kind, setKind] = useState<ShopKind | null>(null);
   const [sort, setSort] = useState<ShopSort>("for-you");
   const [seed, setSeed] = useState(0);
+  /*
+   * SHOP_FILMS (2026-12-25): every drawn cosmetic plays in a web view of
+   * its own, and the shop ran all of them at once. The founder: "the
+   * store graphics runs at like 5 frames per second". Now only art near
+   * the screen plays, the way the Feed does it (film-window.ts), with a
+   * tighter reach for a grid this dense: from half a screen ahead, let go
+   * a screen behind. `films` is the page's own sections; `gridFilms` the
+   * tiles of Find your style, whose places are measured inside the grid.
+   */
+  const films = useFilmWindow(SHOP_FILM_RANGE);
+  const gridFilms = useFilmWindow(SHOP_FILM_RANGE);
+  const [styleAt, setStyleAt] = useState(0);
+  /* The grid's place inside its section; with the section's place, where
+     the tiles start on the page. */
+  const gridAt = useRef(0);
+  useEffect(() => {
+    gridFilms.listAt(styleAt + gridAt.current);
+  }, [gridFilms, styleAt]);
   const [sorting, setSorting] = useState(false);
   const [giftGone, setGiftGone] = useState(false);
   /* The welcome popup, closed: once, whatever a refresh says after. */
@@ -404,6 +427,15 @@ export function ShopScreen() {
   }
 
   const all = KIND_OF_ITEM([...shop.locker, ...shop.items]);
+  /* Feeds both windows the page's scroll (see SHOP_FILMS). */
+  const scrolled = (top: number) => {
+    films.scrolledTo(top);
+    gridFilms.scrolledTo(top);
+  };
+  const sized = (height: number) => {
+    films.sized(height);
+    gridFilms.sized(height);
+  };
   const item = openItem ? (all.get(openItem) ?? null) : null;
   const bundle = openBundle ? (shop.bundles.find((each) => each.slug === openBundle) ?? null) : null;
   const piecesOf = (each: ShopBundle) =>
@@ -415,7 +447,12 @@ export function ShopScreen() {
   return (
     <MoneyLabel.Provider value={moneyLabel}>
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <ScrollView contentContainerStyle={{ paddingTop: spacing(2), paddingBottom: spacing(12), gap: spacing(5) }}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: spacing(2), paddingBottom: spacing(12), gap: spacing(5) }}
+        scrollEventThrottle={64}
+        onScroll={(event) => scrolled(event.nativeEvent.contentOffset.y)}
+        onLayout={(event) => sized(event.nativeEvent.layout.height)}
+      >
         {shop.gifts[0] && !giftGone ? (
           <GiftBanner
             line={giftedLine(shop.gifts[0].fromName, shop.gifts[0].name)}
@@ -434,6 +471,7 @@ export function ShopScreen() {
         ) : null}
 
         {shop.drop ? (
+          <NearFilms films={films} first>
           <DropHero
             shop={shop}
             owner={owner}
@@ -444,9 +482,16 @@ export function ShopScreen() {
             onBundle={(each) => setOpenBundle(each.slug)}
             onItem={(each) => setOpenItem(each.slug)}
           />
+          </NearFilms>
         ) : null}
 
+        <View onLayout={(event) => setStyleAt(event.nativeEvent.layout.y)}>
         <FindYourStyle
+          films={gridFilms}
+          onGridAt={(y) => {
+            gridAt.current = y;
+            gridFilms.listAt(styleAt + y);
+          }}
           items={shop.items}
           owner={owner}
           look={look}
@@ -463,7 +508,9 @@ export function ShopScreen() {
           onWish={(each) => actions.wish(each, !each.wished)}
           width={width}
         />
+        </View>
 
+        <NearFilms films={films}>
         <SetsRow
           bundles={shop.bundles.filter((each) => !shop.drop?.bundles.includes(each.slug))}
           owner={owner}
@@ -471,6 +518,7 @@ export function ShopScreen() {
           look={look}
           onBundle={(each) => setOpenBundle(each.slug)}
         />
+        </NearFilms>
 
         <RestoreRow onRestored={() => void refreshShop()} />
       </ScrollView>
@@ -822,6 +870,8 @@ function TileStatus({ item, worn }: { item: ShopItem; worn: boolean }) {
 
 /** The grid: sort, shuffle, kind chips, two tiles a row. */
 function FindYourStyle({
+  films,
+  onGridAt,
   items,
   owner,
   look,
@@ -835,6 +885,8 @@ function FindYourStyle({
   onWish,
   width,
 }: {
+  films: FilmWindow;
+  onGridAt: (y: number) => void;
   items: ShopItem[];
   owner: ShopOwner;
   look: Look;
@@ -915,10 +967,13 @@ function FindYourStyle({
           <Muted>{NOTHING_HERE}</Muted>
         </View>
       ) : (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap, paddingHorizontal: gutter }}>
-          {shown.map((item) => (
+        <View
+          style={{ flexDirection: "row", flexWrap: "wrap", gap, paddingHorizontal: gutter }}
+          onLayout={(event) => onGridAt(event.nativeEvent.layout.y)}
+        >
+          {shown.map((item, index) => (
+            <NearFilms key={item.slug} films={films} first={index < 6} style={{ width: tile }}>
             <Tap
-              key={item.slug}
               onPress={() => onOpen(item)}
               accessibilityLabel={item.name}
               style={{
@@ -974,6 +1029,7 @@ function FindYourStyle({
                 </View>
               </View>
             </Tap>
+            </NearFilms>
           ))}
         </View>
       )}

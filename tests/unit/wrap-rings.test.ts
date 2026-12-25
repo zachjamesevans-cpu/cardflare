@@ -107,7 +107,7 @@ describe("every preview draws the file", () => {
 
   it("shows them in demo mode", () => {
     expect(read("mobile/src/demo/demo-shop.ts")).toContain(
-      "art: shippedRingArt(slug),",
+      "art: shippedRingArt(slug) ?? shippedArt(slug),",
     );
     expect(read("mobile/src/demo/demo-server.ts")).toContain(
       "shippedRingArt(item.slug)",

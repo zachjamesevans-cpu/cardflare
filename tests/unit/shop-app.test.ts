@@ -189,6 +189,7 @@ describe("demo mode's shop", async () => {
     bundles: {
       slug: string;
       owned: boolean;
+      dropSlug: string | null;
       items: string[];
       money: { cents: number; appleProductId: string } | null;
     }[];
@@ -199,30 +200,47 @@ describe("demo mode's shop", async () => {
   const post = (body: Record<string, unknown>) =>
     demoAnswer("POST", "/api/v1/shop", body)?.value as Record<string, unknown>;
 
-  it("sells the six launch cosmetics, with Fire & Ice, 25,000 Embers and a gift", () => {
+  it("sells the six launch cosmetics and the four new sets, with Fire & Ice, 25,000 Embers and a gift", () => {
     const shop = front();
     expect(shop.drop?.name).toBe("Fire & Ice");
     expect(shop.drop?.bundles).toEqual(["inferno-set", "frost-set"]);
     expect(shop.balance).toBe(25_000);
     expect(shop.gifts).toHaveLength(1);
-    /* Launch: the ring, border and scene of each set (in_shop). */
-    expect(shop.items.map((item) => item.slug).sort()).toEqual(
-      [
-        "border-ice",
-        "border-lava-cracks",
-        "ring-frozen",
-        "ring-inferno",
-        "scene-falling-embers",
-        "scene-snow",
-      ].sort(),
-    );
-    for (const bundle of shop.bundles) expect(bundle.items).toHaveLength(3);
+    /* Launch: the ring, border and scene of each Fire & Ice set (in_shop),
+       and every piece of the four drawn sets (20261225120000). */
+    const launch = [
+      "border-ice",
+      "border-lava-cracks",
+      "ring-frozen",
+      "ring-inferno",
+      "scene-falling-embers",
+      "scene-snow",
+    ];
+    const slugs = shop.items.map((item) => item.slug);
+    for (const slug of launch) expect(slugs).toContain(slug);
+    expect(slugs).toHaveLength(launch.length + 21);
+    expect(shop.bundles.map((bundle) => bundle.slug)).toEqual([
+      "inferno-set",
+      "frost-set",
+      "five-mana-gems",
+      "heartbeat-set",
+      "starfall-set",
+      "storm-set",
+    ]);
+    for (const bundle of shop.bundles.slice(0, 2)) expect(bundle.items).toHaveLength(3);
+    /* The new sets sit outside the drop, and every piece is for sale. */
+    for (const bundle of shop.bundles.slice(2)) {
+      expect(bundle.dropSlug).toBeNull();
+      for (const slug of bundle.items) expect(slugs).toContain(slug);
+    }
     /* Everything else is yours already, so buying can be shown. */
     expect(shop.items.find((item) => item.slug === "ring-inferno")?.owned).toBe(false);
     expect(shop.locker.find((item) => item.slug === "ring-galaxy")?.owned).toBe(true);
-    /* Both sets at $9.99 while none of either is owned. */
-    for (const bundle of shop.bundles)
+    /* The Fire & Ice sets at $9.99 while none of either is owned; the
+       four drawn sets have no App Store product yet, Embers only. */
+    for (const bundle of shop.bundles.slice(0, 2))
       expect(bundle.money?.cents, bundle.slug).toBe(999);
+    for (const bundle of shop.bundles.slice(2)) expect(bundle.money).toBeNull();
   });
 
   it("draws every demo cosmetic from real art", () => {

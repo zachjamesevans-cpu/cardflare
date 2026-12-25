@@ -40,8 +40,14 @@ export class FilmWindow {
   private awake = true;
   private rows = new Set<() => void>();
 
-  constructor(height: number) {
+  private ahead: number;
+  private behind: number;
+
+  /** `ahead`/`behind` in screens; a dense grid (the shop) keeps it tight. */
+  constructor(height: number, ahead: number = AHEAD, behind: number = BEHIND) {
     this.height = height;
+    this.ahead = ahead;
+    this.behind = Math.max(behind, ahead);
   }
 
   /** Whether a row there draws its art, given whether it does now. */
@@ -51,7 +57,7 @@ export class FilmWindow {
     /* Points between the row and the screen; under 0 is on it. */
     const away = Math.max(above, below);
     if (!this.awake) return was && away < 0;
-    return away < this.height * (was ? BEHIND : AHEAD);
+    return away < this.height * (was ? this.behind : this.ahead);
   }
 
   /** The list moved: `top` is the scroll view's own offset. */
