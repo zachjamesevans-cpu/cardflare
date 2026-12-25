@@ -158,3 +158,17 @@ describe("the tab pager", () => {
     expect(tabs).toMatch(/Math\.max\(at, leftAt\.current\[after\.key\] \?\? at\)/);
   });
 });
+
+describe("About", () => {
+  /* The founder (2026-12-24): "no need to have the bio repeated on a
+     store page under about." The bio above the tabs says it once. */
+  it("does not repeat the bio on either platform", () => {
+    for (const path of [
+      "mobile/src/screens/store-profile.tsx",
+      "src/app/s/[storeId]/page.tsx",
+    ]) {
+      /* Handed to the bio as a prop, and drawn nowhere else. */
+      expect(read(path)).not.toMatch(/(>|\n)\s*\{store\.description\}/);
+    }
+  });
+});

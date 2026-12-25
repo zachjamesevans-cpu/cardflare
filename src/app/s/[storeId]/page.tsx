@@ -446,21 +446,13 @@ export default async function StoreProfilePage({
           about: (
             <section className="flex flex-col">
               {/* Never a blank pane: an unclaimed listing may have none of it. */}
-              {!store.description &&
-                !store.hours &&
+              {!store.hours &&
                 store.games.length === 0 &&
                 !store.address &&
                 !store.phone &&
                 !store.website && <EmptyPane icon={MapPin} text={NOTHING_LISTED} />}
 
-              {store.description && (
-                <AboutGroup>
-                  <p className="text-[15px] leading-[21px] whitespace-pre-line text-text-primary">
-                    {store.description}
-                  </p>
-                </AboutGroup>
-              )}
-
+              {/* No description here: the bio above already says it. */}
               {store.hours && (
                 <AboutGroup>
                   <div className="flex items-center justify-between gap-3">

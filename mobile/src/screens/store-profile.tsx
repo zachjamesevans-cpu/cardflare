@@ -471,22 +471,17 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
       icon: STORE_TAB_ICONS.about,
       content: (
         <View style={{ paddingHorizontal: STORE_INSET, paddingTop: spacing(1) }}>
-          {!store.description &&
-          !store.hours &&
+          {!store.hours &&
           !(store.games ?? []).length &&
           !store.address &&
           !store.phone &&
           !store.website ? (
             <EmptyPane icon="information-circle-outline" text={NOTHING_LISTED} />
           ) : null}
-          {store.description ? (
-            <AboutGroup first>
-              <Text style={{ color: colors.textPrimary, fontSize: 15, lineHeight: 21 }}>{store.description}</Text>
-            </AboutGroup>
-          ) : null}
+          {/* No description here: the bio above already says it. */}
 
           {store.hours ? (
-            <AboutGroup first={!store.description}>
+            <AboutGroup first>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <PaneHeading>Hours</PaneHeading>
                 {status ? (
@@ -510,7 +505,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
           ) : null}
 
           {store.games && store.games.length > 0 ? (
-            <AboutGroup first={!store.description && !store.hours}>
+            <AboutGroup first={!store.hours}>
               <PaneHeading>Games</PaneHeading>
               <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
                 {store.games.map((game) => gameShortName(game)).join(" · ")}
@@ -519,7 +514,7 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
           ) : null}
 
           {store.address || store.phone || store.website ? (
-            <AboutGroup first={!store.description && !store.hours && !(store.games ?? []).length}>
+            <AboutGroup first={!store.hours && !(store.games ?? []).length}>
               {store.address ? (
                 <ContactRow icon="location-outline" text={store.address} onPress={openDirections} />
               ) : null}
