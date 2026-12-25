@@ -66,8 +66,7 @@ const PINNED = {
   NO_TRADE_BINDER: "No trade binder",
   SIGN_IN_TO_SEE_GOING: "Sign in to see who's going and what they're bringing.",
   NOBODY_GOING_YET: "Nobody's said they're going yet.",
-  GOING_LOCKED:
-    "Only people going can see who else is.",
+  GOING_LOCKED: "Only people going can see who else is.",
 } as const;
 
 /** Every `export const NAME = "..."` in a copy file, strings only. */
