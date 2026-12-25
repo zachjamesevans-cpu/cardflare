@@ -114,11 +114,8 @@ describe("the app's store profile", () => {
     );
   });
 
-  it("counts matches the way the room does", () => {
+  it("counts matches with the shared counter", () => {
     expect(parts).toMatch(/matches = roomMatchCount\(found\)/);
-    expect(read("mobile/src/screens/room.tsx")).toMatch(
-      /const matchCount = roomMatchCount\(matches\)/,
-    );
   });
 
   it("shows three tabs with the strip pinned under the bar", () => {
@@ -126,11 +123,6 @@ describe("the app's store profile", () => {
       /sticky=\{viewport > 0 \? \{ y: scrollY, scrollTo, viewport \} : undefined\}/,
     );
     expect(screen).toMatch(/\.\.\.\(SHOWCASE_TAB_ENABLED/);
-  });
-
-  it("lets the room keep its glowing dot and the profile its flat one", () => {
-    expect(read("mobile/src/room-parts.tsx")).toMatch(/<LiveDot glow \/>/);
-    expect(parts).toMatch(/<LiveDot \/>/);
   });
 
   it("says posted an update only off the store's own page", () => {

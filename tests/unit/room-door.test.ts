@@ -24,9 +24,6 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 
 const page = read("src/app/e/[code]/page.tsx");
-/* The planning page: everything but the live seated room, which returns
-   early with the 2026-12-24 layout (tests/unit/trade-room-web.test.ts). */
-const planning = page.slice(page.indexOf("const header = scheduled ?"));
 const door = read("src/components/events/room-door.tsx");
 const lobby = read("src/components/events/event-lobby.tsx");
 const board = read("src/components/events/room-board-card.tsx");
@@ -208,9 +205,9 @@ describe("the one button", () => {
     expect(composerDoor).not.toMatch(/^\s*trades,\s*$/m);
     expect(composerDoor).not.toContain('from "@/components/ui/card"');
     /* The door's props, up to the matches: no `trades` slot. */
-    const doorBlock = planning.slice(
-      planning.indexOf("<RoomComposerDoor"),
-      planning.indexOf("<MatchesForYou"),
+    const doorBlock = page.slice(
+      page.indexOf("<RoomComposerDoor"),
+      page.indexOf("<MatchesForYou"),
     );
     expect(doorBlock).toContain("composer={");
     expect(doorBlock).not.toMatch(/\btrades=/);
@@ -247,7 +244,7 @@ describe("what stays, in order", () => {
       "<EventDetails",
       "<TradedTonight",
     ];
-    const positions = order.map((marker) => planning.indexOf(marker));
+    const positions = order.map((marker) => page.indexOf(marker));
     for (const position of positions) expect(position).toBeGreaterThan(-1);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });

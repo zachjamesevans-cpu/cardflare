@@ -379,7 +379,7 @@ export function FaceStack({
 
 /** A small green dot that says "live", steady (no pulse: Reduce Motion
     needs nothing from it). */
-export function LiveDot({ glow = false }: { glow?: boolean }) {
+export function LiveDot() {
   return (
     <View
       accessibilityElementsHidden
@@ -388,10 +388,6 @@ export function LiveDot({ glow = false }: { glow?: boolean }) {
         height: 8,
         borderRadius: 4,
         backgroundColor: colors.accent,
-        /* The trade room keeps its glow; the store profile is flat. */
-        ...(glow
-          ? { shadowColor: colors.accent, shadowOpacity: 0.6, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } }
-          : null),
       }}
     />
   );
