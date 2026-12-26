@@ -194,7 +194,9 @@ describe("the ring on a row that is all yours", () => {
       "mobile/src/flare-deck-pager.tsx",
       "mobile/src/flare-feed-card-compact.tsx",
       "mobile/src/wanted-near-you.tsx",
-      "mobile/src/screens/wanted.tsx",
+      /* Not Near you's 30pt row thumbnails (2026-12-26): at that size the
+         ring was the thick lime border the redesign took away; every card
+         on that screen is yours, which the tab already says. */
       "mobile/src/profile-flares.tsx",
       "mobile/src/screens/home.tsx",
       "mobile/src/screens/night-matches.tsx",

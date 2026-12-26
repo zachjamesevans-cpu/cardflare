@@ -3,12 +3,7 @@ import { Text, View } from "react-native";
 
 import type { NearbyMatch, WantedSummary } from "./api";
 import { HeldRing } from "./held-ring";
-import {
-  WANTED_HEADING,
-  WANTED_PRIVATE_LINE,
-  shortMiles,
-  wantedCountLine,
-} from "./nearby-shared";
+import { WANTED_HEADING, WANTED_PRIVATE_LINE, wantedCountLine } from "./nearby-shared";
 import { PlayerAvatar } from "./player-avatar";
 import { colors, spacing } from "./theme";
 import { Button, Card, CardImage, Tap } from "./ui";
@@ -176,78 +171,5 @@ export function MessageIcon({
         color={colors.accent}
       />
     </Tap>
-  );
-}
-
-/** A person row's face, in points. Lists that hold these leave room for
-    the ring around it (avatarOverhang). */
-export const PERSON_AVATAR = 32;
-
-/**
- * One person on "Wanted near you": face, name, how far, and the message
- * icon to the right. No "I have this" - the founder: "of course you
- * have it... that's the whole reason it's on your screen."
- */
-export function PersonRow({
-  person,
-  onOpenThread,
-  onCompose,
-}: {
-  person: NearbyMatch;
-  onOpenThread: (threadId: string) => void;
-  /** No conversation yet: open a new one, the first line written. */
-  onCompose: () => void;
-}) {
-  const first = person.wanter.displayName.split(" ")[0];
-
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}>
-      <PlayerAvatar
-        displayName={person.wanter.displayName}
-        seed={person.wanter.playerId}
-        avatarUrl={person.wanter.avatarUrl}
-        frame={person.wanter.frame}
-        ring={person.wanter.ring}
-        aura={person.wanter.aura}
-        ringArt={person.wanter.ringArt}
-        auraArt={person.wanter.auraArt}
-        size={PERSON_AVATAR}
-      />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          numberOfLines={1}
-          style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}
-        >
-          {person.wanter.displayName}
-        </Text>
-        {/* Why they want it, in their words: how a holder picks who to
-            message out of ten - the founder: "it should have their note
-            under it, so they can make the decision." */}
-        {person.note ? (
-          <Text
-            numberOfLines={2}
-            style={{ color: colors.textSecondary, fontSize: 13, fontStyle: "italic" }}
-          >
-            {`“${person.note}”`}
-          </Text>
-        ) : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Ionicons name="location-outline" size={12} color={colors.textMuted} />
-          {/* Short, and no "Messaged": the filled icon already says it. */}
-          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
-            {shortMiles(person.miles)}
-          </Text>
-        </View>
-      </View>
-      <MessageIcon
-        messaged={Boolean(person.threadId)}
-        label={
-          person.threadId
-            ? `Open your conversation with ${first}`
-            : `Message ${first} about ${person.card.cardName}`
-        }
-        onPress={() => (person.threadId ? onOpenThread(person.threadId) : onCompose())}
-      />
-    </View>
   );
 }

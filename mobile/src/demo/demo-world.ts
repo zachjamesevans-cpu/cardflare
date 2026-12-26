@@ -1363,6 +1363,7 @@ const notice = (
   body: string | null,
   minutes: number,
   read: boolean,
+  url: string | null = null,
 ): InboxItem => {
   const p = PEOPLE[who];
   return {
@@ -1370,7 +1371,7 @@ const notice = (
     kind,
     title,
     body,
-    url: null,
+    url,
     createdAt: ago(minutes),
     readAt: read ? ago(minutes - 1) : null,
     actor: {
@@ -1387,6 +1388,18 @@ const notice = (
 };
 
 const notices: InboxItem[] = [
+  /* The daily nearby digest (2026-12-26), as its push reads: tap it and
+     "Wanted near you" opens on the people who have cards you want. */
+  notice(
+    "0",
+    "maya",
+    "nearby-digest",
+    "Maya Chen and 2 others near you have cards you want",
+    "Monkey.D.Luffy and 3 more. Zoe P wants your Umbreon. Tap to message them.",
+    2,
+    false,
+    "/feed/wanted?show=have",
+  ),
   notice("1", "maya", "offer-received", "Maya Chen has the Roronoa Zoro you're looking for", "They said: “Mint, can bring it Friday”", 6, false),
   notice("2", "zoe", "nearby-match", "Zoe P is looking for your Umbreon", "3.9 mi away. It's in your binder.", 22, false),
   notice("3", "priya", "new-follower", "Priya followed you", "Follow back and you're trade partners.", 48, false),
@@ -1413,4 +1426,37 @@ export function demoMarkRead(ids: string[]) {
 
 export function demoPostCards(id: string): FeedCard[] {
   return posts.get(id)?.cards ?? [];
+}
+
+/**
+ * "Have cards you want" in demo mode (the daily digest's tap, 2026-12-26):
+ * people near you whose public trade binders or open Flares hold cards
+ * on your want list. Made up, on this phone only.
+ */
+export function demoHaveNearYou() {
+  const card = (key: DemoCardKey, minutes: number) => ({
+    cardId: DEMO_CARDS[key].cardId,
+    cardName: DEMO_CARDS[key].cardName,
+    imageUrl: DEMO_CARDS[key].imageUrl,
+    when: ago(minutes),
+  });
+  const person = (who: DemoPersonKey, miles: number, cards: ReturnType<typeof card>[]) => ({
+    player: {
+      playerId: PEOPLE[who].playerId,
+      displayName: PEOPLE[who].displayName,
+      avatarUrl: PEOPLE[who].avatarUrl,
+      frame: PEOPLE[who].frame,
+    },
+    miles,
+    milesLabel: `${miles} mi`,
+    cards,
+    newest: cards[0].when,
+  });
+  return {
+    people: [
+      person("maya", 1.2, [card("luffySr", 30), card("shanksSec", 90)]),
+      person("kaito", 2.4, [card("aceEb", 60)]),
+      person("jordan", 4.8, [card("luffy12", 200)]),
+    ],
+  };
 }

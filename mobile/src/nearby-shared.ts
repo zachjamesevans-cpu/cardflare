@@ -81,11 +81,28 @@ export function newMessageHref(ask: { kind: "want" | "flare"; id: string }): str
 /** A row whose Flare is gone by the time somebody answers it. */
 export const ANSWER_GONE = "They found it or took it down.";
 
-/** The phone buzzes for this many matches a day, then once more, then waits. */
-export const PUSHES_PER_DAY = 3;
-export const DIGEST_TITLE = "More people near you want cards from your binder";
-export const DIGEST_BODY = "See who in Wanted near you.";
+/**
+ * "Wanted near you". The phone no longer buzzes per match: one push a
+ * day, at six in the evening where the player is, says what is new
+ * (src/lib/nearby/digest-copy.ts) and taps through to here.
+ */
 export const WANTED_PATH = "/feed/wanted";
+
+/**
+ * The other way round, on the same screen: people near you whose
+ * PUBLIC trade binders or open "I have this" Flares hold cards you
+ * want. Only what they already show everybody; a private binder never
+ * counts. The daily push about them opens the screen with this section
+ * first, so the URL is still /feed/wanted.
+ */
+export const HAVE_PATH = `${WANTED_PATH}?show=have`;
+export const HAVE_HEADING = "Have cards you want";
+export const HAVE_LINE = "From their public trade binders and Flares.";
+
+/** Under a person in that section: "2 cards you want". */
+export function haveCardsLine(count: number): string {
+  return count === 1 ? "1 card you want" : `${count} cards you want`;
+}
 
 export type WantedSort = "most" | "closest" | "newest";
 
@@ -166,4 +183,28 @@ export function groupByCard<T extends GroupableMatch>(
 /** Everybody across the groups, once each. */
 export function distinctPeople(matches: GroupableMatch[]): number {
   return new Set(matches.map((match) => match.wanter.playerId)).size;
+}
+
+/* "Near you" (2026-12-26, the redesign): one list of people, two tabs.
+   The founder: "app needs to be sleek and sexy. unified design language." */
+export const NEAR_YOU_TITLE = "Near you";
+export const TAB_HAVE = "Have your wants";
+export const TAB_WANT = "Want your cards";
+export type NearYouTab = "have" | "want";
+export const HAVE_EMPTY = "Nobody near you has your wants up yet.";
+export const WANT_EMPTY = "Nobody near you is looking for your cards right now.";
+export const NOT_TRADING = (card: string) => `Not trading ${card} anymore`;
+
+/** "Luffy, Shanks · 1.2 mi": a person's cards and how far, one line. */
+export function personLine(cardNames: string[], miles: number): string {
+  const names =
+    cardNames.length > 2
+      ? `${cardNames.slice(0, 2).join(", ")} and ${cardNames.length - 2} more`
+      : cardNames.join(", ");
+  return `${names} · ${shortMiles(miles)}`;
+}
+
+/** "Have your wants · 3", the tab with its count when there is one. */
+export function tabLabel(label: string, count: number): string {
+  return count > 0 ? `${label} · ${count}` : label;
 }

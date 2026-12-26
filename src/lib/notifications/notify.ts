@@ -12,12 +12,7 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { avatarSrc } from "@/lib/players/profile-image";
 import { blockedBetween } from "@/lib/players/safety";
 import { isObjectionable } from "@/lib/moderation/objectionable";
-import {
-  DIGEST_BODY,
-  DIGEST_TITLE,
-  PUSHES_PER_DAY,
-  WANTED_PATH,
-} from "@/lib/nearby/shared";
+import { WANTED_PATH } from "@/lib/nearby/shared";
 import { siteUrl } from "@/lib/site";
 import { giftedLine } from "@/lib/shop/shop-rules";
 import {
@@ -156,7 +151,8 @@ async function record(entry: {
     | "support-new"
     | "referral-reward"
     | "gift-received"
-    | "store-reply";
+    | "store-reply"
+    | "nearby-digest";
   title: string;
   body: string | null;
   url: string;
@@ -190,6 +186,12 @@ async function record(entry: {
      nearest older kind rather than being lost. */
   if (error?.code === "23514" && entry.kind === "gift-received") {
     ({ data, error } = await write("referral-reward"));
+  }
+  /* The same for the daily digest before 20261226090000 has run: it
+     lands as a nearby notice, under its own dedupe key, which is what
+     stops a second one that day either way. */
+  if (error?.code === "23514" && entry.kind === "nearby-digest") {
+    ({ data, error } = await write("nearby-match"));
   }
 
   if (error) {
@@ -1081,9 +1083,9 @@ export async function notifyNearbyMatch(match: {
   milesLabel: string;
 }): Promise<void> {
   if (!isSupabaseConfigured()) return;
-  /* Never a lock-screen push naming somebody blocked, either way. The
-     match list already leaves them out; this is the check that fails
-     closed if the block table cannot be read. */
+  /* Never a notice naming somebody blocked, either way: it feeds the
+     daily digest's push. The match list already leaves them out; this
+     is the check that fails closed if the block table cannot be read. */
   if (await blockedBetween(match.holderId, match.wanterId)) return;
 
   try {
@@ -1092,7 +1094,14 @@ export async function notifyNearbyMatch(match: {
     /* "Wanted near you", where every one of them is, grouped by card. */
     const path = WANTED_PATH;
 
-    const id = await record({
+    /*
+     * Recorded, never pushed. The phone used to buzz for the first
+     * three a day and once more to say there were more; now nothing
+     * buzzes per match. The daily digest (src/app/api/cron/nearby-digest)
+     * reads these notices at six in the evening where the holder is
+     * and sends one push about everything new.
+     */
+    await record({
       playerId: match.holderId,
       kind: "nearby-match",
       title,
@@ -1101,47 +1110,53 @@ export async function notifyNearbyMatch(match: {
       dedupeKey: `nearby:${match.askKey}:${match.haveEntryId}`,
       actorId: match.wanterId,
     });
-    if (!id) return;
-
-    /*
-     * The phone buzzes for the first PUSHES_PER_DAY a day, once more to
-     * say there are more, and then stays quiet; the rest wait in the
-     * Inbox and in "Wanted near you". In a big city a binder can match a
-     * hundred people, and a hundred buzzes is how an app gets deleted.
-     * Counted per UTC day from the notices themselves, so there is no
-     * new table and no job to run.
-     */
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const { count } = await getSupabaseAdmin()
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("player_id", match.holderId)
-      .eq("kind", "nearby-match")
-      .gte("created_at", today.toISOString());
-    const todays = count ?? 1;
-
-    if (todays <= PUSHES_PER_DAY) {
-      await deliverByPush(
-        match.holderId,
-        title,
-        body,
-        path,
-        "nearby-match",
-        match.wanterId,
-      );
-    } else if (todays === PUSHES_PER_DAY + 1) {
-      await deliverByPush(
-        match.holderId,
-        DIGEST_TITLE,
-        DIGEST_BODY,
-        path,
-        "nearby-match",
-        null,
-      );
-    }
   } catch (error) {
     console.error("Could not notify the nearby match", error);
+  }
+}
+
+/**
+ * The daily nearby digest: one push, at six in the evening where the
+ * player is, about everything new near them (src/lib/nearby/digest-copy.ts
+ * has the words). Recorded first under a key that names the player's
+ * local day, so a second run of the job that day finds the notice
+ * already there and sends nothing. The face on the push is the person
+ * the title names first.
+ *
+ * True when it was recorded now (and so pushed, switches allowing).
+ */
+export async function notifyNearbyDigest(entry: {
+  playerId: string;
+  dedupeKey: string;
+  title: string;
+  body: string;
+  url: string;
+  actorId: string | null;
+}): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const id = await record({
+      playerId: entry.playerId,
+      kind: "nearby-digest",
+      title: entry.title,
+      body: entry.body,
+      url: entry.url,
+      dedupeKey: entry.dedupeKey,
+      actorId: entry.actorId,
+    });
+    if (!id) return false;
+    await deliverByPush(
+      entry.playerId,
+      entry.title,
+      entry.body,
+      entry.url,
+      "nearby-digest",
+      entry.actorId,
+    );
+    return true;
+  } catch (error) {
+    console.error("Could not send the nearby digest", error);
+    return false;
   }
 }
 

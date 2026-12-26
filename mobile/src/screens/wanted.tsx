@@ -1,70 +1,83 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useCallback, useEffect, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
-import { DotsButton, SheetBackdrop } from "../action-menu";
+import { ActionSheet, type ActionItem } from "../action-menu";
 import {
+  getHaveNearYou,
   getWantedNearYou,
+  openDirectThread,
   serverMessage,
   setLocalTrade,
+  storedAccessToken,
+  type HavePerson,
   type NearbyMatch,
   type WantedGroup,
   type WantedPage,
 } from "../api";
-import { HeldRing } from "../held-ring";
-import { answerDraft, WANTED_PRIVATE_LINE, wantedCountLine } from "../nearby-shared";
-import { SwipeToClose } from "../sheet-swipe";
-import { colors, gutter, radius, spacing } from "../theme";
-import { Button, Card, CardImage, ErrorLine, Loading, Muted, Tap } from "../ui";
 import { avatarOverhang } from "../avatar-geometry";
-import { PERSON_AVATAR, PersonRow } from "../wanted-near-you";
+import {
+  answerDraft,
+  HAVE_EMPTY,
+  NEAR_YOU_TITLE,
+  NOT_TRADING,
+  personLine,
+  TAB_HAVE,
+  TAB_WANT,
+  tabLabel,
+  WANT_EMPTY,
+  WANTED_PRIVATE_LINE,
+  type NearYouTab,
+} from "../nearby-shared";
+import { PlayerAvatar } from "../player-avatar";
+import { colors, gutter, spacing } from "../theme";
+import { CardImage, ErrorLine, Loading, Tap } from "../ui";
 
-/* Room for the widest thing a row's avatar can wear (PERSON_AVATAR),
-   up to the sheet's own padding: the list borrows that back, and the
-   last points of the widest glow are a whisper nobody misses. */
-const OVERHANG = Math.min(avatarOverhang(PERSON_AVATAR), spacing(4));
-
-const COLUMNS = 3;
-const GAP = spacing(3);
+/** A row's face, and the room its worn ring needs past the picture. */
+const FACE = 44;
+const OVERHANG = Math.min(avatarOverhang(FACE), spacing(3));
+/** The little cards at a row's end. */
+const THUMB = 30;
 
 /**
- * "Wanted near you", as your binder: the cards of yours somebody near
- * you wants, in a grid, each wearing how many people want it. Tap one
- * and its people slide up. The founder, of the list this replaced:
- * "seems like a lot of info for someone." The first screen is card art
- * and numbers; people appear only for the card you picked. The
- * website's page is the same (src/app/feed/wanted/page.tsx).
+ * NEAR YOU (2026-12-26, the redesign): one list of people, two tabs.
+ * The founder, of the people list stacked on a card grid it replaces:
+ * "this looks like hot ass", then "app needs to be sleek and sexy.
+ * unified design language."
  *
- * Most wanted first, and closest first inside a card: the order a
- * person would pick, so there is nothing to sort.
+ * "Have your wants": people near you whose public trade binders or open
+ * Flares hold cards you want. "Want your cards": people near you hunting
+ * cards from your binder, one row per person however many cards. Every
+ * row is the same: their face, their name, the cards and how far, the
+ * cards themselves small at the end. The ROW is the button: it opens the
+ * conversation (the one you have, or a new one about the card). The face
+ * opens their profile. "Not trading this anymore" is a long press.
  *
- * LIVE: read again every time the screen comes into view, so somebody
- * who took their Flare down is gone from it.
+ * The daily digest's tap lands on the tab it was about (`show`). The
+ * website's /feed/wanted is the same page with the same words.
  */
 export function WantedNearYouScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const route = useRoute<RouteProp<StackParams, "WantedNearYou">>();
-  const { width } = useWindowDimensions();
   const [page, setPage] = useState<WantedPage | null>(null);
+  const [have, setHave] = useState<HavePerson[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const [openCard, setOpenCard] = useState<string | null>(route.params?.cardId ?? null);
+  const [menu, setMenu] = useState<ActionItem[] | null>(null);
+  const [tab, setTab] = useState<NearYouTab>(route.params?.show === "have" ? "have" : "want");
+
+  useEffect(() => {
+    navigation.setOptions({ title: NEAR_YOU_TITLE });
+  }, [navigation]);
 
   const load = useCallback(async () => {
     setError(null);
+    void getHaveNearYou()
+      .then((result) => setHave(result.people))
+      .catch(() => setHave((current) => current ?? []));
     try {
       setPage(await getWantedNearYou("most", 0));
     } catch (caught) {
@@ -91,292 +104,291 @@ export function WantedNearYouScreen() {
     }
   };
 
-  const tile = Math.floor((width - gutter * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
-  const open = page?.groups.find((group) => group.card.cardId === openCard) ?? null;
+  const wanters = useMemo(() => peopleOf(page?.groups ?? []), [page]);
+
+  /* A row opens a conversation: the one you have, or a new one. */
+  const openWanter = (person: WantPerson) => {
+    const first = person.asks[0];
+    if (person.threadId) {
+      navigation.navigate("LocalThread", { threadId: person.threadId });
+      return;
+    }
+    navigation.navigate("NewMessage", {
+      ask: first.match.ask,
+      withName: person.wanter.displayName,
+      withPlayerId: person.wanter.playerId,
+      withAvatarUrl: person.wanter.avatarUrl,
+      cardName: first.match.card.cardName,
+      imageUrl: first.match.card.imageUrl,
+      draft: answerDraft(first.match.card.cardName),
+    });
+  };
+
+  const openHaver = async (person: HavePerson) => {
+    if (!(await storedAccessToken())) {
+      navigation.navigate("SignIn");
+      return;
+    }
+    try {
+      const result = await openDirectThread(person.player.playerId);
+      if (result.threadId) navigation.navigate("LocalThread", { threadId: result.threadId });
+    } catch (caught) {
+      setError(serverMessage(caught) ?? "Could not open the conversation.");
+    }
+  };
+
+  /* Long press: stop trading one of the cards they asked about. */
+  const manage = (person: WantPerson) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setMenu(
+      person.asks.map(({ match, group }) => ({
+        key: group.haveEntryId,
+        label: NOT_TRADING(match.card.cardName),
+        icon: "close-circle-outline",
+        onPress: () => {
+          void setLocalTrade(group.haveEntryId, false)
+            .then(() => load())
+            .catch((caught) => setError(serverMessage(caught) ?? "Could not save that."));
+        },
+      })),
+    );
+  };
+
+  const openProfile = (playerId: string) => navigation.navigate("PlayerProfile", { playerId });
+  const haveCount = have?.length ?? 0;
+  const loading = tab === "want" ? !page && !error : have === null;
 
   return (
-    <>
-      <ScrollView
-        style={{ flex: 1, backgroundColor: colors.canvas }}
-        contentContainerStyle={{ padding: gutter, gap: spacing(4), paddingBottom: spacing(10) }}
-      >
-        {page && page.totalPeople > 0 ? (
-          <View style={{ gap: 2 }}>
-            <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
-              {wantedCountLine(page.totalPeople)}
-            </Text>
-            <Muted>{WANTED_PRIVATE_LINE}</Muted>
-          </View>
-        ) : null}
-
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <TabStrip
+        tab={tab}
+        onTab={setTab}
+        haveLabel={tabLabel(TAB_HAVE, haveCount)}
+        wantLabel={tabLabel(TAB_WANT, wanters.length)}
+      />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: spacing(2), paddingBottom: spacing(10) }}>
         <ErrorLine message={error} />
-        {!page && !error ? <Loading /> : null}
+        {loading ? <Loading /> : null}
 
-        {page && page.groups.length === 0 ? (
-          <Card style={{ alignItems: "center", paddingVertical: spacing(10) }}>
-            <Ionicons name="location-outline" size={24} color={colors.textMuted} />
-            <Muted>
-              Nobody near you is looking for your cards right now. When someone is, they
-              show up here.
-            </Muted>
-          </Card>
-        ) : null}
+        {tab === "have" && have
+          ? have.length === 0
+            ? <Empty line={HAVE_EMPTY} />
+            : have.map((person) => (
+                <PersonListRow
+                  key={person.player.playerId}
+                  face={person.player}
+                  name={person.player.displayName}
+                  line={personLine(person.cards.map((card) => card.cardName), person.miles)}
+                  cards={person.cards.map((card) => ({ id: card.cardId, name: card.cardName, imageUrl: card.imageUrl }))}
+                  onPress={() => void openHaver(person)}
+                  onFace={() => openProfile(person.player.playerId)}
+                />
+              ))
+          : null}
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
-          {page?.groups.map((group) => (
-            <WantedTile
-              key={group.card.cardId}
-              group={group}
-              width={tile}
-              onPress={() => setOpenCard(group.card.cardId)}
-            />
-          ))}
-        </View>
+        {tab === "want" && page
+          ? wanters.length === 0
+            ? <Empty line={WANT_EMPTY} />
+            : wanters.map((person) => (
+                <PersonListRow
+                  key={person.wanter.playerId}
+                  face={person.wanter}
+                  name={person.wanter.displayName}
+                  line={personLine(person.asks.map(({ match }) => match.card.cardName), person.miles)}
+                  note={person.note}
+                  cards={person.asks.map(({ match }) => ({
+                    id: match.card.cardId,
+                    name: match.card.cardName,
+                    imageUrl: match.card.imageUrl,
+                  }))}
+                  onPress={() => openWanter(person)}
+                  onFace={() => openProfile(person.wanter.playerId)}
+                  onLongPress={() => manage(person)}
+                />
+              ))
+          : null}
 
-        {page && page.nextOffset !== null ? (
-          <Button
-            label="Show more cards"
-            variant="secondary"
-            busy={more}
+        {tab === "want" && page && page.nextOffset !== null ? (
+          <Tap
             onPress={() => void loadMore()}
-          />
+            disabled={more}
+            style={{ alignItems: "center", paddingVertical: spacing(4), opacity: more ? 0.5 : 1 }}
+          >
+            <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "600" }}>
+              Show more
+            </Text>
+          </Tap>
         ) : null}
+
+        <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: "center", marginTop: spacing(6) }}>
+          {WANTED_PRIVATE_LINE}
+        </Text>
       </ScrollView>
-
-      {open ? (
-        <PeopleForCard
-          group={open}
-          onClose={() => setOpenCard(null)}
-          onOpenThread={(threadId) => {
-            setOpenCard(null);
-            navigation.navigate("LocalThread", { threadId });
-          }}
-          onCompose={(person) => {
-            setOpenCard(null);
-            navigation.navigate("NewMessage", {
-              ask: person.ask,
-              withName: person.wanter.displayName,
-              withPlayerId: person.wanter.playerId,
-              withAvatarUrl: person.wanter.avatarUrl,
-              cardName: person.card.cardName,
-              imageUrl: person.card.imageUrl,
-              draft: answerDraft(person.card.cardName),
-            });
-          }}
-          onStopped={() => {
-            setOpenCard(null);
-            void load();
-          }}
-        />
-      ) : null}
-    </>
+      <ActionSheet items={menu} onClose={() => setMenu(null)} />
+    </View>
   );
 }
 
-/** One card in the grid: the art, ringed as yours, and how many want it. */
-function WantedTile({
-  group,
-  width,
-  onPress,
+/** One wanter, with every card of yours they asked about. */
+interface WantPerson {
+  wanter: NearbyMatch["wanter"];
+  miles: number;
+  note: string | null;
+  threadId: string | null;
+  asks: { match: NearbyMatch; group: WantedGroup }[];
+}
+
+/** The grid's groups (by card) turned into people, closest first. */
+function peopleOf(groups: WantedGroup[]): WantPerson[] {
+  const byPlayer = new Map<string, WantPerson>();
+  for (const group of groups) {
+    for (const match of group.people) {
+      const key = match.wanter.playerId;
+      const person =
+        byPlayer.get(key) ??
+        ({ wanter: match.wanter, miles: match.miles, note: null, threadId: null, asks: [] } as WantPerson);
+      person.asks.push({ match, group });
+      person.miles = Math.min(person.miles, match.miles);
+      person.note = person.note ?? match.note ?? null;
+      person.threadId = person.threadId ?? match.threadId;
+      byPlayer.set(key, person);
+    }
+  }
+  return [...byPlayer.values()].sort((a, b) => b.asks.length - a.asks.length || a.miles - b.miles);
+}
+
+/** The two tabs, the store page's strip: words and a lime underline. */
+function TabStrip({
+  tab,
+  onTab,
+  haveLabel,
+  wantLabel,
 }: {
-  group: WantedGroup;
-  width: number;
-  onPress: () => void;
+  tab: NearYouTab;
+  onTab: (tab: NearYouTab) => void;
+  haveLabel: string;
+  wantLabel: string;
 }) {
-  const count = group.people.length;
-  return (
-    <Tap
-      accessibilityLabel={`${group.card.cardName}, ${count} ${count === 1 ? "person wants" : "people want"} it`}
-      onPress={onPress}
-    >
-      <View>
-        <CardImage
-          imageUrl={group.card.imageUrl}
-          width={width}
-          name={group.card.cardName}
-          cardNumber={group.card.cardNumber}
-          youHave={{ kind: group.card.match, count: 0 }}
+  const one = (key: NearYouTab, label: string) => {
+    const on = tab === key;
+    return (
+      <Pressable
+        key={key}
+        onPress={() => {
+          if (!on) void Haptics.selectionAsync().catch(() => {});
+          onTab(key);
+        }}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        style={{ flex: 1, height: 44, alignItems: "center", justifyContent: "center" }}
+      >
+        <Text style={{ color: on ? colors.textPrimary : colors.textMuted, fontSize: 14, fontWeight: on ? "700" : "500" }}>
+          {label}
+        </Text>
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 2,
+            backgroundColor: on ? colors.accent : "transparent",
+          }}
         />
-        <HeldRing match={group.card.match} />
-        <CountBadge count={count} cardWidth={width} />
-      </View>
-    </Tap>
-  );
-}
-
-/**
- * The card's corner, the same curve CardImage draws (ui.tsx frame:
- * radius.control / 2). The badge takes it on every corner.
- */
-const CARD_CORNER = radius.control / 2;
-
-/**
- * How many people near you want it, tucked INTO the card's top-right
- * corner rather than perched on it. The founder: "i dont like ... how
- * the number of people is clipping into the card - maybe it can be a
- * rounded square instead of a circle. the curves on the corners should
- * match the exact curvature of a card." Flush to the corner, its own
- * corners the card's radius, so the outer one runs along the card's
- * curve and the badge reads as part of the card. The website's grid is
- * the same (src/components/nearby/wanted-list.tsx).
- */
-function CountBadge({ count, cardWidth }: { count: number; cardWidth: number }) {
-  const side = Math.max(24, Math.round(cardWidth * 0.24));
+      </Pressable>
+    );
+  };
   return (
     <View
-      style={{
-        position: "absolute",
-        top: 0,
-        right: 0,
-        minWidth: side,
-        height: side,
-        paddingHorizontal: 5,
-        borderRadius: CARD_CORNER,
-        backgroundColor: colors.accent,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      accessibilityRole="tablist"
+      style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.border }}
     >
-      <Text
-        style={{
-          color: colors.accentContrast,
-          fontSize: Math.round(side * 0.5),
-          fontWeight: "800",
-        }}
-      >
-        {count}
-      </Text>
+      {one("have", haveLabel)}
+      {one("want", wantLabel)}
     </View>
   );
 }
 
 /**
- * One card's people, sliding up from the bottom: closest first, the
- * ones already messaged at the foot. "Not trading this anymore" is
- * behind the three dots, out of the way of the thing you came to do.
+ * One person: face, name, their cards and how far, a line of their own
+ * words when they left one, and the cards small at the end. The row is
+ * the tap; the face is the profile.
  */
-function PeopleForCard({
-  group,
-  onClose,
-  onOpenThread,
-  onCompose,
-  onStopped,
+function PersonListRow({
+  face,
+  name,
+  line,
+  note,
+  cards,
+  onPress,
+  onFace,
+  onLongPress,
 }: {
-  group: WantedGroup;
-  onClose: () => void;
-  onOpenThread: (threadId: string) => void;
-  onCompose: (person: NearbyMatch) => void;
-  onStopped: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const [menu, setMenu] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const count = group.people.length;
-
-  /* A different card is a fresh sheet. */
-  useEffect(() => {
-    setMenu(false);
-    setError(null);
-  }, [group.card.cardId]);
-
-  const stop = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await setLocalTrade(group.haveEntryId, false);
-      onStopped();
-    } catch (caught) {
-      setError(serverMessage(caught) ?? "Could not save that.");
-    } finally {
-      setBusy(false);
-    }
+  face: {
+    playerId: string;
+    displayName: string;
+    avatarUrl: string | null;
+    frame: string | null;
+    ring?: string | null;
+    aura?: string | null;
+    ringArt?: NearbyMatch["wanter"]["ringArt"];
   };
-
+  name: string;
+  line: string;
+  note?: string | null;
+  cards: { id: string; name: string; imageUrl: string | null }[];
+  onPress: () => void;
+  onFace: () => void;
+  onLongPress?: () => void;
+}) {
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <SheetBackdrop />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <Pressable onPress={onClose} style={{ flex: 1, justifyContent: "flex-end" }}>
-          <SwipeToClose
-            onClose={onClose}
-            style={{
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: radius.panel,
-              borderTopRightRadius: radius.panel,
-              borderWidth: 1,
-              borderColor: colors.border,
-              padding: spacing(4),
-              paddingBottom: spacing(4) + insets.bottom,
-              gap: spacing(3),
-              maxHeight: "80%",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text
-                  numberOfLines={1}
-                  style={{ color: colors.textPrimary, fontSize: 17, fontWeight: "700" }}
-                >
-                  {group.card.cardName}
-                </Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {`${count} ${count === 1 ? "person wants" : "people want"} this`}
-                  {group.card.match === "other-printing" ? " · You have another printing" : ""}
-                </Text>
-              </View>
-              <DotsButton label="More for this card" onPress={() => setMenu(!menu)} />
-            </View>
+    <Tap
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}. ${line}. Message`}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing(3), paddingVertical: spacing(2.5) }}
+    >
+      <Tap onPress={onFace} accessibilityLabel={`${name}'s profile`} hitSlop={4} style={{ padding: OVERHANG / 2 }}>
+        <PlayerAvatar
+          displayName={face.displayName}
+          seed={face.playerId}
+          avatarUrl={face.avatarUrl}
+          frame={face.frame}
+          ring={face.ring ?? null}
+          aura={face.aura ?? null}
+          ringArt={face.ringArt ?? null}
+          size={FACE}
+        />
+      </Tap>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
+          {name}
+        </Text>
+        <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 13 }}>
+          {line}
+        </Text>
+        {note ? (
+          <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 13, fontStyle: "italic" }}>
+            {`“${note}”`}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: "row" }} pointerEvents="none">
+        {cards.slice(0, 3).map((card, index) => (
+          <View key={card.id} style={{ marginLeft: index === 0 ? 0 : -THUMB * 0.45 }}>
+            <CardImage imageUrl={card.imageUrl} width={THUMB} name={card.name} cardNumber="" />
+          </View>
+        ))}
+      </View>
+    </Tap>
+  );
+}
 
-            {menu ? (
-              <Tap
-                accessibilityLabel={`Not trading ${group.card.cardName} anymore`}
-                disabled={busy}
-                onPress={() => void stop()}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing(2),
-                  borderRadius: radius.control,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.elevated,
-                  padding: spacing(3),
-                }}
-              >
-                <Ionicons name="close-circle-outline" size={18} color={colors.textSecondary} />
-                <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>
-                  {busy ? "Saving…" : "Not trading this anymore"}
-                </Text>
-              </Tap>
-            ) : null}
-            <ErrorLine message={error} />
-
-            {/* A scroll view clips at its edge, and a worn ring or aura
-                reaches past the picture's: room for it on every side,
-                taken back from the margin so the faces still line up
-                with the card's name above. */}
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              style={{ marginHorizontal: -OVERHANG }}
-              contentContainerStyle={{ gap: spacing(3), padding: OVERHANG }}
-            >
-              {group.people.map((person) => (
-                <PersonRow
-                  key={`${person.ask.kind}-${person.ask.id}`}
-                  person={person}
-                  onOpenThread={onOpenThread}
-                  onCompose={() => onCompose(person)}
-                />
-              ))}
-            </ScrollView>
-          </SwipeToClose>
-        </Pressable>
-      </KeyboardAvoidingView>
-    </Modal>
+function Empty({ line }: { line: string }) {
+  return (
+    <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: "center", paddingVertical: spacing(12) }}>
+      {line}
+    </Text>
   );
 }

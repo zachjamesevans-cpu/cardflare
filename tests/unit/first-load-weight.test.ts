@@ -29,7 +29,6 @@ describe("card art loads as it nears the screen", () => {
     "src/components/binder/pockets.tsx",
     "src/components/binder/paste-list.tsx",
     "src/components/binder/binder-picker.tsx",
-    "src/components/nearby/wanted-list.tsx",
     "src/components/trades/history.tsx",
     "src/components/trades/flare-history-row.tsx",
     "src/components/trades/log-trade-sheet.tsx",

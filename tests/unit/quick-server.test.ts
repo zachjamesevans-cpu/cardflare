@@ -35,7 +35,7 @@ describe("a push wears the face of whoever did it", () => {
       '"new-follower", followerId);',
       '"message-received", senderId);',
       '"post-comment", commenterId);',
-      '"nearby-match", match.wanterId);',
+      '"nearby-digest", entry.actorId);',
       '"night-match", entry.goerId);',
       '"trade-confirmed", actorId);',
     ]) {
