@@ -103,6 +103,7 @@ import {
   demoTradeHistory,
   type DemoContact,
   demoNotifications,
+  demoHaveNearYou,
   demoOpenThread,
   demoPeople,
   demoWanted,
@@ -790,6 +791,8 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         },
       };
     }
+    /* Have cards you want, the digest's tap (demo-world.ts). */
+    if (route === "/api/v1/nearby/have") return { value: demoHaveNearYou() };
     if (route === "/api/v1/nearby/wanted") {
       const sort = /[?&]sort=(most|closest|newest)/.exec(path)?.[1] ?? "most";
       return { value: demoWanted(sort as WantedSort) };

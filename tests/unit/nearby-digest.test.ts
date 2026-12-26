@@ -574,14 +574,26 @@ describe("the words", () => {
 });
 
 describe("wiring", () => {
-  it("runs hourly from vercel.json, behind CRON_SECRET, fail-closed", async () => {
+  /* Hourly from Supabase's pg_cron, not vercel.json: the Hobby plan
+     runs a Vercel cron at most once a day (2026-12-26). */
+  it("runs hourly from Supabase, behind CRON_SECRET from Vault, fail-closed", async () => {
     const vercel = JSON.parse(readFileSync("vercel.json", "utf8")) as {
       crons: { path: string; schedule: string }[];
     };
-    expect(vercel.crons).toContainEqual({
-      path: "/api/cron/nearby-digest",
-      schedule: "0 * * * *",
-    });
+    expect(vercel.crons.some((cron) => cron.path === "/api/cron/nearby-digest")).toBe(
+      false,
+    );
+    const schedule = readFileSync(
+      "supabase/migrations/20261226100000_nearby_digest_schedule.sql",
+      "utf8",
+    );
+    expect(schedule).toContain("'nearby-digest-hourly',\n  '0 * * * *',");
+    expect(schedule).toContain(
+      "url := 'https://www.cardflare.gg/api/cron/nearby-digest'",
+    );
+    expect(schedule).toContain(
+      "from vault.decrypted_secrets where name = 'cron_secret'",
+    );
     const { GET } = await import("@/app/api/cron/nearby-digest/route");
     const before = process.env.CRON_SECRET;
     process.env.CRON_SECRET = "s3cret";
@@ -649,5 +661,26 @@ describe("wiring", () => {
     const web = readFileSync("src/app/feed/wanted/page.tsx", "utf8");
     expect(web).toContain('params.show === "have"');
     expect(web).toContain("<HaveList people={have} />");
+  });
+});
+
+describe("demo mode", () => {
+  /* The founder (2026-12-26): "put a notification in demo mode that
+     allows me to see the UI for this once its clicked". */
+  it("has a digest notice that opens Have cards you want, with people in it", async () => {
+    /* By a path TypeScript does not follow: pulling mobile/ into the
+       website's program swaps in React Native's globals (FormData). */
+    const DEMO_WORLD = "../../mobile/src/demo/demo-world";
+    const world = (await import(/* @vite-ignore */ DEMO_WORLD)) as {
+      demoNotifications: () => {
+        notifications: { kind: string; url: string | null; readAt: string | null }[];
+      };
+      demoHaveNearYou: () => { people: unknown[] };
+    };
+    const digest = world.demoNotifications().notifications[0];
+    expect(digest.kind).toBe("nearby-digest");
+    expect(digest.url).toBe("/feed/wanted?show=have");
+    expect(digest.readAt).toBeNull();
+    expect(world.demoHaveNearYou().people.length).toBeGreaterThan(0);
   });
 });
