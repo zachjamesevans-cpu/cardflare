@@ -1414,7 +1414,7 @@ const notices: InboxItem[] = [
     },
   },
   /* An offer on your Flare (2026-12-26): who offered, their note in quotes. */
-  notice("1", "maya", "offer-received", "Maya Chen offered on your Flare", "“Mint, can bring it Friday”", 6, false),
+  notice("1", "maya", "offer-received", "Maya Chen sent you an offer", "“Mint, can bring it Friday”", 6, false),
   notice("3", "priya", "new-follower", "Priya followed you", null, 48, false),
   notice("4", "kaito", "trade-confirmed", "Kaito confirmed your Umbreon trade", null, 70, true),
   notice("5", "ava", "post-comment", "Ava Kim commented on your Flare", "“I have the Robin, sent you an offer”", 160, true),

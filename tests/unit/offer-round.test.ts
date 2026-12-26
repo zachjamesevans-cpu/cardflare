@@ -39,7 +39,7 @@ describe("one notice for the offer", () => {
     const notify = read("src/lib/notifications/notify.ts");
     expect(notify).toContain("const title = offerTitle(responderName);");
     expect(read("src/lib/notifications/preview.ts")).toContain(
-      "`${responderName} offered on your Flare`",
+      "`${responderName} sent you an offer`",
     );
     /* Founder, 2026-12-16: nobody "has your" card they are hunting. */
     expect(notify).not.toMatch(/has your \$\{/);

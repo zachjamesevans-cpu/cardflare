@@ -71,7 +71,7 @@ describe("notices that read right", () => {
       notify.indexOf("export type TestNoticeKind"),
     );
     expect(samples).not.toContain("CHUNC");
-    expect(samples).toContain("Kaito offered on your Flare");
+    expect(samples).toContain("Kaito sent you an offer");
   });
 
   it("the follower notice is one line, with no advice under it (2026-12-25)", () => {

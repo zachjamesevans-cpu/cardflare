@@ -627,8 +627,15 @@ export function FlareBoard({
          * Newest first here, and only here; everybody else's section
          * keeps the order the room has always read.
          */
+        /* Yours with an offer waiting come first (2026-12-27), so
+           opening your row lands on what needs you. */
+        const offered = (entry: ListEntry) =>
+          (offers.get(entry.id) ?? []).length > 0 ? 0 : 1;
         const entries = isYou
-          ? [...group.entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          ? [...group.entries].sort(
+              (a, b) =>
+                offered(a) - offered(b) || b.createdAt.localeCompare(a.createdAt),
+            )
           : group.entries;
 
         /*
@@ -905,7 +912,9 @@ export function FlareBoard({
          */
         const bothKinds = showcases.length > 0 && wantEntries.length > 0;
         const kindLabel = (intent: "want" | "showcase") => (
-          <span className="text-xs text-text-muted">{roomCardsLabel(intent)}</span>
+          <span className="mb-1 block text-[13px] text-text-secondary">
+            {roomCardsLabel(intent)}
+          </span>
         );
         const nameLabel = bothKinds
           ? null
@@ -928,7 +937,7 @@ export function FlareBoard({
           <div className="flex flex-col pt-1">
             {kindLabel("want")}
             {railOf(inTileOrder(wantEntries))}
-            {kindLabel("showcase")}
+            <div className="mt-2.5">{kindLabel("showcase")}</div>
             {railOf(inTileOrder(showcases))}
           </div>
         ) : (

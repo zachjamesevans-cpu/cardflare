@@ -446,7 +446,7 @@ export async function notifyOfferReceived(
 
     /*
      * One sentence whatever was offered (2026-12-26): "Maya Chen
-     * offered on your Flare", their note under it in quotes. The
+     * sent you an offer", their note under it in quotes. The
      * card-naming sentences read like a nearby match, which this is
      * not: somebody answered your Flare. Several cards in one offer
      * are still one notice under one key.
@@ -753,7 +753,7 @@ export async function notifyNightChanged(entry: {
  */
 export const TEST_NOTICES = {
   "offer-received": {
-    title: "Kaito offered on your Flare",
+    title: "Kaito sent you an offer",
     body: "“I have the reverse holo, meet at table 4”",
   },
   "trade-confirmed": {

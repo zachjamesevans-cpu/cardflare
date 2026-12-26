@@ -1432,8 +1432,15 @@ function RoomScreen({
                    * Flare, and reading the two as one list is how somebody
                    * walks over about a card the owner was trying to move.
                    */
-                  const showcases = group.flares.filter((f) => f.intent === "showcase");
-                  const wants = group.flares.filter((f) => f.intent !== "showcase");
+                  /* Yours with an offer waiting come first (2026-12-27),
+                     so opening your row lands on what needs you. */
+                  const ordered = mine
+                    ? [...group.flares].sort(
+                        (a, b) => Number(b.offers.length > 0) - Number(a.offers.length > 0),
+                      )
+                    : group.flares;
+                  const showcases = ordered.filter((f) => f.intent === "showcase");
+                  const wants = ordered.filter((f) => f.intent !== "showcase");
                   const { folders, loose } = partitionByDeck(wants);
 
                   /* Headings only when both directions are in play; labelling a
@@ -1807,7 +1814,7 @@ function RoomScreen({
                                 {roomCardsLabel("want")}
                               </Text>
                               {railOf(orderedWants)}
-                              <Text style={[styles.kindLabel, { marginTop: spacing(1) }]}>
+                              <Text style={[styles.kindLabel, { marginTop: spacing(2.5) }]}>
                                 {roomCardsLabel("showcase")}
                               </Text>
                               {railOf(orderedShowcases)}
@@ -2705,11 +2712,14 @@ const styles = StyleSheet.create({
   },
   /* "Looking for" or "Offering": what a player's cards are, small and
      muted (2026-12-27). */
+  /* A touch bigger and brighter, with room under it (2026-12-27): it
+     says what the cards are, so it has to be read. Still no accent. */
   kindLabel: {
     get color() {
-      return colors.textMuted;
+      return colors.textSecondary;
     },
-    fontSize: 12,
+    fontSize: 13,
+    marginBottom: 4,
   },
   /* The fold's control in the rail: a tile's art box, dashed so it
      reads as a place rather than a card. */

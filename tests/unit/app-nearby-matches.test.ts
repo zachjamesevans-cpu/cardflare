@@ -68,7 +68,7 @@ describe("the app's Nearby matches", () => {
     );
     expect(world).toContain('line: "Kaito has Portgas.D.Ace and wants your Umbreon."');
     expect(world).toContain(
-      '"Maya Chen offered on your Flare", "“Mint, can bring it Friday”"',
+      '"Maya Chen sent you an offer", "“Mint, can bring it Friday”"',
     );
   });
 });

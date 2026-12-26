@@ -91,7 +91,7 @@ describe("notifyOfferReceived", () => {
     expect(calls.notifications.insert?.[0]?.[0]).toMatchObject({
       player_id: "player-1",
       kind: "offer-received",
-      title: "Kaito offered on your Flare",
+      title: "Kaito sent you an offer",
       body: "“table 2”",
       url: "/e/K3M9PZ",
       dedupe_key: "offer:f1:resp-sess",
@@ -99,7 +99,7 @@ describe("notifyOfferReceived", () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "owner@example.com",
-        subject: "Kaito offered on your Flare",
+        subject: "Kaito sent you an offer",
       }),
     );
     expect(calls.notifications.update).toHaveLength(1);

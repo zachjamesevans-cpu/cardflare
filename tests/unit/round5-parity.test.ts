@@ -113,9 +113,12 @@ describe("a Flare has two exits: Found it and Take down", () => {
     expect(app.room).toContain("Take down");
   });
 
-  it("leads your own section with what you just posted, on both", () => {
+  it("leads your own section with offers waiting, then what you just posted", () => {
     expect(web.board).toContain(
-      "[...group.entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt))",
+      "offered(a) - offered(b) || b.createdAt.localeCompare(a.createdAt),",
+    );
+    expect(app.room).toContain(
+      "(a, b) => Number(b.offers.length > 0) - Number(a.offers.length > 0),",
     );
     expect(app.room).toMatch(/createdAt/);
   });

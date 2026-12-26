@@ -92,12 +92,12 @@ describe("what a player's cards are, and an offer on yours", () => {
     }
     expect(entries).toContain("roomCardsLabel(");
     expect(room).toContain("roomCardsLabel(");
-    /* Muted, small, no accent. */
+    /* Quiet but readable (2026-12-27): secondary text, 13, no accent. */
     expect(entries).toContain(
-      '<span className="text-xs text-text-muted">{roomCardsLabel(intent)}</span>',
+      '<span className="mb-1 block text-[13px] text-text-secondary">',
     );
     expect(room).toMatch(
-      /kindLabel: \{\s*get color\(\) \{\s*return colors\.textMuted;/,
+      /kindLabel: \{\s*get color\(\) \{\s*return colors\.textSecondary;\s*\},\s*fontSize: 13,/,
     );
   });
 

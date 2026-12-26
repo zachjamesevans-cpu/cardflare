@@ -54,7 +54,7 @@ export function previewWithoutPostLink(preview: string): string {
  * Flare", whatever was offered and however many cards.
  */
 export function offerTitle(responderName: string): string {
-  return `${responderName} offered on your Flare`;
+  return `${responderName} sent you an offer`;
 }
 
 /** Their note under it, in quotes, or nothing when they wrote none. */
