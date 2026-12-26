@@ -1,12 +1,18 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { View } from "react-native";
 
 import { colors } from "./theme";
 
 /**
- * The one mark for "you match on this card": a small lime circle with a
- * dark check, in the card's top right corner, inset a little. It means
- * you have a card they want, or they have one you want.
+ * The one mark for "you match on this card": a small lime circle with
+ * dark trade arrows (swap-horizontal), in the card's top right corner,
+ * inset a little. It means a potential trade: you have a card they want,
+ * or they have one you want.
+ *
+ * Arrows, not a check: a check reads as "done" or "got it" and clashed
+ * with the white check on a FOUND card (found-veil.tsx). The two
+ * opposed arrows mean only this; a binder up for trade says so with a
+ * muted dot instead (binder-highlights.tsx), so the arrows stay "match".
  *
  * It replaced the thick lime outline (HeldRing) on every surface outside
  * the trade room: lime is kept for primary actions, the selected tab and
@@ -35,8 +41,8 @@ export function MatchMark({
   return (
     <View
       pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      accessible
+      accessibilityLabel="Trade match"
       style={{
         position: "absolute",
         top: inset,
@@ -50,7 +56,11 @@ export function MatchMark({
         zIndex: 5,
       }}
     >
-      <Ionicons name="checkmark" size={Math.round(size * 0.72)} color={colors.accentContrast} />
+      <MaterialCommunityIcons
+        name="swap-horizontal"
+        size={Math.round(size * 0.78)}
+        color={colors.accentContrast}
+      />
     </View>
   );
 }

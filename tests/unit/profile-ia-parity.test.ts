@@ -258,15 +258,19 @@ describe("the binder highlights row", () => {
     expect(app.highlights).toContain("OPEN_RADIUS = Math.round(BINDER.width * 0.1)");
   });
 
-  it("rings every binder with a hairline, one up for trade wearing a small muted swap mark", () => {
+  it("rings every binder with a hairline, one up for trade wearing a small muted dot", () => {
     expect(web.highlights).toContain("binder.forTrade");
     expect(web.highlights).not.toContain("binder.kind");
     expect(web.highlights).not.toContain("ring-2 ring-accent");
     expect(web.highlights).toContain("ring-1 ring-border-strong");
-    expect(web.highlights).toContain("<ArrowLeftRight");
+    /* A dot, not trade arrows: the arrows mean only "match". */
+    expect(web.highlights).not.toContain("<ArrowLeftRight");
+    expect(web.highlights).toContain("size-2 rounded-full bg-text-muted");
+    expect(web.highlights).toContain('<span className="sr-only">Up for trade</span>');
     expect(app.highlights).toContain("binder.forTrade");
     expect(app.highlights).not.toContain("binder.kind");
-    expect(app.highlights).toContain('"swap-horizontal"');
+    expect(app.highlights).not.toContain('"swap-horizontal"');
+    expect(app.highlights).toContain("backgroundColor: colors.textMuted");
   });
 
   it("ends with a dashed + for the owner, and is nothing for a visitor with no binders", () => {

@@ -48,3 +48,17 @@ export function previewWithoutPostLink(preview: string): string {
   if (cut === -1) return preview;
   return preview.slice(0, cut).trim() || "Sent a post";
 }
+
+/**
+ * An offer on your Flare (2026-12-26): "Maya Chen offered on your
+ * Flare", whatever was offered and however many cards.
+ */
+export function offerTitle(responderName: string): string {
+  return `${responderName} sent you an offer`;
+}
+
+/** Their note under it, in quotes, or nothing when they wrote none. */
+export function offerBody(message: string | null | undefined): string | null {
+  const note = message?.trim();
+  return note ? `“${note}”` : null;
+}

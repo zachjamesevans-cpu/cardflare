@@ -200,8 +200,19 @@ export function FlareButton({
 
 const subscribeNothing = () => () => {};
 
-/** Pages where the button would only be in the way. */
-const NO_FLARE_BUTTON = [/^\/flare(\/|$)/, /^\/local(\/|$)/, /^\/messages(\/|$)/];
+/**
+ * Pages where the button would only be in the way. /profile is your OWN
+ * profile (somebody else's is /p/...), and it has its own + for a new
+ * binder and for a showcase card, so a third + over it was one too many
+ * (the founder, 2026-12-25). The app hides it on its Profile tab
+ * (mobile/src/dock.tsx).
+ */
+const NO_FLARE_BUTTON = [
+  /^\/flare(\/|$)/,
+  /^\/local(\/|$)/,
+  /^\/messages(\/|$)/,
+  /^\/profile\/?$/,
+];
 
 /** What the button does here: a card's page flares that card. */
 export function flareTarget(pathname: string): { href: string; label: string } | null {

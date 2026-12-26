@@ -153,16 +153,20 @@ describe("the highlights: the binder itself, small", () => {
     expect(app.highlights).not.toContain("frontImageUrl");
   });
 
-  it("marks a binder up for trade with a small muted swap mark, no lime ring, in the owner's order", () => {
+  it("marks a binder up for trade with a small muted dot, no lime ring, in the owner's order", () => {
     expect(web.highlights).toContain("binder.forTrade");
     expect(web.highlights).not.toContain("ring-2 ring-accent");
     expect(web.highlights).toContain("ring-1 ring-border-strong");
-    expect(web.highlights).toContain("<ArrowLeftRight");
-    expect(web.highlights).toContain("bg-elevated text-text-secondary");
+    /* A dot, not trade arrows: the arrows mean only "match" (MatchMark). */
+    expect(web.highlights).not.toContain("<ArrowLeftRight");
+    expect(web.highlights).toContain("size-2 rounded-full bg-text-muted");
+    expect(web.highlights).toContain('title="Up for trade"');
     expect(app.highlights).toContain("binder.forTrade");
-    expect(app.highlights).toContain('"swap-horizontal"');
+    expect(app.highlights).not.toContain('"swap-horizontal"');
     expect(app.highlights).not.toContain("borderColor: trade ? colors.accent");
-    expect(app.highlights).toContain("size={10} color={colors.textSecondary}");
+    expect(app.highlights).toContain("width: 8,");
+    expect(app.highlights).toContain("backgroundColor: colors.textMuted");
+    expect(app.highlights).toContain("`${binder.name}, up for trade`");
     for (const [name, source] of platforms) {
       expect(source.highlights, name).not.toContain("kind");
       expect(source.highlights, name).not.toMatch(/trade first/i);

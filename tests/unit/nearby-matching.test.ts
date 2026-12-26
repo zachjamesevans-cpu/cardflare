@@ -19,14 +19,15 @@ const read = (path: string) =>
  * says roughly how far, never exactly, and never closer than two miles.
  */
 describe("the distance label", () => {
+  /* One distance style everywhere a person is (2026-12-26): shortMiles. */
   it("never says closer than two miles", () => {
-    expect(milesLabel(0)).toBe("Under 2 mi away");
-    expect(milesLabel(1.9)).toBe("Under 2 mi away");
+    expect(milesLabel(0)).toBe("Under 2 mi");
+    expect(milesLabel(1.9)).toBe("Under 2 mi");
   });
 
   it("rounds to whole miles", () => {
-    expect(milesLabel(2.8)).toBe("About 3 mi away");
-    expect(milesLabel(11.2)).toBe("About 11 mi away");
+    expect(milesLabel(2.8)).toBe("3 mi");
+    expect(milesLabel(11.2)).toBe("11 mi");
   });
 });
 

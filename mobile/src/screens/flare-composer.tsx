@@ -67,6 +67,7 @@ import { FadeIn } from "../fade-in";
 import { RemoteImage } from "../remote-image";
 import { Stepper } from "../stepper";
 import { colors, gutter, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import {
   AsyncButton,
   Body,
@@ -1524,36 +1525,15 @@ function TermsChips({
   ];
   return (
     <View style={{ flexDirection: "row", gap: spacing(2) }}>
-      {options.map((option) => {
-        const on = option.trade === trade && option.cash === cash;
-        return (
-          <Tap
-            key={option.label}
-            onPress={() => onChange(option.trade, option.cash)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={{
-              flex: 1,
-              alignItems: "center",
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: on ? colors.accent : colors.border,
-              backgroundColor: on ? colors.accent : "transparent",
-              paddingVertical: spacing(2),
-            }}
-          >
-            <Text
-              style={{
-                color: on ? colors.accentContrast : colors.textSecondary,
-                fontSize: 14,
-                fontWeight: "700",
-              }}
-            >
-              {option.label}
-            </Text>
-          </Tap>
-        );
-      })}
+      {options.map((option) => (
+        <FilterChip
+          key={option.label}
+          label={option.label}
+          selected={option.trade === trade && option.cash === cash}
+          onPress={() => onChange(option.trade, option.cash)}
+          style={{ flex: 1 }}
+        />
+      ))}
     </View>
   );
 }

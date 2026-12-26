@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowLeftRight } from "lucide-react";
 
 import { BinderCover } from "@/components/binder/binder-cover";
 import { CreateBinder } from "@/components/binder/create-binder";
@@ -20,9 +19,10 @@ import { cn } from "@/lib/cn";
  * actual binder as a curved rectangle like how it is under the binder
  * view." So it does. No picture on the cover: "it's tacky imo."
  *
- * A binder up for trade wears the lime ring and a tiny badge with
- * the trade arrows, because its cards are the ones anyone can ask
- * for; a private one has a hairline ring. The ring follows the
+ * A binder up for trade wears a small muted dot in its corner,
+ * because its cards are the ones anyone can ask for; every binder has
+ * the same hairline ring. A dot, not trade arrows: the arrows mean
+ * only "match" (match-mark.tsx). The ring follows the
  * binder's shape: nearly square on the spine side, rounded on the
  * open side. The row is in the owner's order. The owner's row ends
  * with a dashed binder outline and a "+" that starts a new one. A
@@ -81,7 +81,8 @@ function Highlight({ binder, href }: { binder: BinderSummary; href: string }) {
       {/* The same hairline ring on every binder. Up for trade used to be
           a 2px lime ring; lime is kept for primary actions, the selected
           tab and new activity counts, so a binder up for trade says so
-          with the small muted swap mark in its corner. The app's
+          with a small muted dot in its corner (not trade arrows, which
+          mean only "match"). The app's
           Highlight is the same. */}
       <span
         className={cn(
@@ -93,9 +94,8 @@ function Highlight({ binder, href }: { binder: BinderSummary; href: string }) {
         {binder.forTrade && (
           <span
             title="Up for trade"
-            className="absolute -right-1.5 -bottom-1.5 flex size-4 items-center justify-center rounded-full bg-elevated text-text-secondary ring-1 ring-border-strong"
+            className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-text-muted"
           >
-            <ArrowLeftRight className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
             <span className="sr-only">Up for trade</span>
           </span>
         )}

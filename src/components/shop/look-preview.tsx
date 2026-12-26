@@ -45,7 +45,9 @@ export function LookCard({
           className="relative block aspect-[63/88] w-full rounded-[5px] object-cover"
         />
       ) : (
-        <span className="relative block aspect-[63/88] w-full rounded-[5px] border border-border bg-elevated" />
+        /* No card on show: a flat card face, never an empty outline
+           (2026-12-25), so the worn border has something to frame. */
+        <span className="relative block aspect-[63/88] w-full rounded-[5px] bg-elevated" />
       )}
     </WornCardShell>
   );

@@ -1,8 +1,6 @@
-import Link from "next/link";
-
 import { gameShortName } from "@/lib/players/games-catalog";
 import { ALL_GAMES, ALL_GAMES_LABEL } from "@/lib/events/room-games";
-import { cn } from "@/lib/cn";
+import { FilterChipLink } from "@/components/ui/filter-chip";
 
 /**
  * The room board's game chips: each game with Flares here, then All.
@@ -41,20 +39,14 @@ export function BoardGameChips({
       {chips.map((chip) => {
         const on = chip.key === selected;
         return (
-          <Link
+          <FilterChipLink
             key={chip.key}
             href={`/e/${code}?game=${encodeURIComponent(chip.key)}`}
             scroll={false}
-            aria-current={on ? "true" : undefined}
-            className={cn(
-              "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-bold whitespace-nowrap tabular-nums",
-              on
-                ? "border-accent bg-accent text-accent-contrast"
-                : "border-border bg-elevated text-text-primary hover:border-border-strong",
-            )}
+            selected={on}
           >
             {chip.label}
-          </Link>
+          </FilterChipLink>
         );
       })}
     </nav>

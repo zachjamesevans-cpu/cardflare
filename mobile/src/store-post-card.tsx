@@ -5,6 +5,7 @@ import type { FeedEntry } from "./api";
 import { NightGoing } from "./night-going";
 import { agoFrom } from "./flare-feed-card";
 import { PostSocialRow } from "./post-social";
+import { titleRepeatsEvent } from "./post-title";
 import { RemoteImage } from "./remote-image";
 import { colors, FEED_LOOK, radius, spacing } from "./theme";
 import { Tap } from "./ui";
@@ -152,7 +153,8 @@ export function StorePostBody({
   body,
   imageUrl,
 }: {
-  title: string;
+  /** Null when the title only repeats the event card under it. */
+  title: string | null;
   body: string | null;
   imageUrl: string | null;
 }) {
@@ -171,23 +173,27 @@ export function StorePostBody({
           }}
         />
       ) : null}
+      {title || body ? (
       <View style={{ gap: spacing(1) }}>
-        <Text
-          style={{
-            color: colors.textPrimary,
-            fontSize: 16,
-            fontWeight: "700",
-            lineHeight: 21,
-          }}
-        >
-          {title}
-        </Text>
+        {title ? (
+          <Text
+            style={{
+              color: colors.textPrimary,
+              fontSize: 16,
+              fontWeight: "700",
+              lineHeight: 21,
+            }}
+          >
+            {title}
+          </Text>
+        ) : null}
         {body ? (
           <Text style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
             {body}
           </Text>
         ) : null}
       </View>
+      ) : null}
     </>
   );
 }
@@ -232,7 +238,11 @@ export function StorePostCard({
         onOpenStore={() => onOpenStore(item.storeId)}
       />
 
-      <StorePostBody title={item.title} body={item.body} imageUrl={item.imageUrl} />
+      <StorePostBody
+        title={titleRepeatsEvent(item.title, item.event?.name) ? null : item.title}
+        body={item.body}
+        imageUrl={item.imageUrl}
+      />
 
       {/* The event night it is about: "I'll be there" while the board is
           taking Flares, and when it will be until then. */}

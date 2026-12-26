@@ -6,6 +6,7 @@ import { PostSocial } from "@/components/feed/post-social";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { NightGoing } from "@/components/events/night-going";
 import type { StorePostItem } from "@/lib/feed/repository";
+import { titleRepeatsEvent } from "@/lib/feed/post-title";
 
 /**
  * A store's post on the Feed, drawn as the post a Flare is.
@@ -56,6 +57,7 @@ export function goingLabel(count: number): string {
 }
 
 export function StorePostCard({ item }: { item: StorePostItem }) {
+  const showTitle = !titleRepeatsEvent(item.title, item.event?.name);
   return (
     /* No panel: the post sits on the Feed's own green with a hairline
        under it, the app's FEED_LOOK "open". The founder (2026-10-11):
@@ -111,16 +113,20 @@ export function StorePostCard({ item }: { item: StorePostItem }) {
         />
       )}
 
-      <div className="flex flex-col gap-1">
-        <h3 className="text-base leading-snug font-bold text-text-primary">
-          {item.title}
-        </h3>
-        {item.body && (
-          <p className="text-sm leading-relaxed whitespace-pre-line text-text-secondary">
-            {item.body}
-          </p>
-        )}
-      </div>
+      {(showTitle || item.body) && (
+        <div className="flex flex-col gap-1">
+          {showTitle && (
+            <h3 className="text-base leading-snug font-bold text-text-primary">
+              {item.title}
+            </h3>
+          )}
+          {item.body && (
+            <p className="text-sm leading-relaxed whitespace-pre-line text-text-secondary">
+              {item.body}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* The event night it is about: "I'll be there" while the board is
           taking Flares, and when it will be until then. */}

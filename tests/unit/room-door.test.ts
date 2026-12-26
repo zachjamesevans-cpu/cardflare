@@ -324,7 +324,12 @@ describe("a long section folds", () => {
     expect(entries).toContain(
       "[...showcases, ...wantEntries].map((entry, index) => [entry.id, index])",
     );
-    expect(entries).toContain("{shelfEntries.map((entry, index) => (");
+    /* One kind of card: the whole shelf is one rail. Both kinds
+       (2026-12-27): a rail each, under its own word, each folding on
+       its own count. */
+    expect(entries).toContain("railOf(shelfEntries)");
+    expect(entries).toContain("{railOf(inTileOrder(wantEntries))}");
+    expect(entries).toContain("{railOf(inTileOrder(showcases))}");
     expect(entries).toContain("pastFold(index, entry.id, renderTile(entry))");
     expect(entries).toContain(
       "pastFold(stackedAt.get(entry.id) ?? 0, entry.id, renderRow(entry));",
@@ -335,14 +340,14 @@ describe("a long section folds", () => {
     expect(entries).toContain("{folder.entries.map(foldRow)}");
     expect(entries).toContain("{loose.map(foldRow)}");
     expect(entries).toContain("{showcases.map(foldRow)}");
-    /* The seam before the showcases folds with them. */
-    expect(entries).toContain(
-      'pastFold(index, "divider", <RailDivider key="divider" />)',
-    );
+    /* No seam any more: the two kinds are two labelled rails. */
+    expect(entries).not.toContain("RailDivider");
   });
 
   it("folds the rail and the stacked list alike", () => {
-    expect(entries).toContain('<SectionFold variant="rail" hidden={hidden}>');
+    expect(entries).toContain(
+      '<SectionFold variant="rail" hidden={list.length - SECTION_FOLD}>',
+    );
     expect(entries).toContain('<SectionFold variant="stacked" hidden={hidden}>');
     /* The rail's control is a tile: the card's box, a dashed ring. */
     expect(fold).toContain('variant === "rail" ? (');

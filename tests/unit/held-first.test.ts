@@ -207,14 +207,18 @@ describe("the ring on a row that is all yours", () => {
     }
   });
 
-  it("app: one mark, a small lime circle with a dark check, top right", () => {
+  it("app: one mark, a small lime circle with dark trade arrows, top right", () => {
     /* The thick lime outline (HeldRing) became one shared corner mark
        outside the trade room: lime is kept for primary actions, the
-       selected tab and new activity counts. */
+       selected tab and new activity counts. The glyph is trade arrows,
+       not a check: a check read as "done" and clashed with FOUND's
+       white check. */
     const mark = read("mobile/src/match-mark.tsx");
     expect(mark).toContain("export const MATCH_MARK_SIZE = 16;");
     expect(mark).toContain("backgroundColor: colors.accent");
-    expect(mark).toContain('name="checkmark"');
+    expect(mark).toContain('name="swap-horizontal"');
+    expect(mark).not.toContain('"checkmark"');
+    expect(mark).toContain('accessibilityLabel="Trade match"');
     expect(mark).toContain("color={colors.accentContrast}");
     expect(mark).toContain("top: inset,");
     expect(mark).toContain("right: inset,");
@@ -228,7 +232,9 @@ describe("the ring on a row that is all yours", () => {
     expect(mark).toContain("absolute top-1 right-1");
     expect(mark).toContain("size-4");
     expect(mark).toContain("bg-accent text-accent-contrast");
-    expect(mark).toContain("<Check");
+    expect(mark).toContain("<ArrowLeftRight");
+    expect(mark).not.toContain("<Check");
+    expect(mark).toContain('aria-label="Trade match"');
     for (const path of [
       "src/components/players/profile-flares.tsx",
       "src/components/feed/feed-tile.tsx",

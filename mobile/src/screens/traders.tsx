@@ -8,8 +8,8 @@ import { setNearbyMatching } from "../api";
 import { LAB_GAMES } from "../search-lab-games";
 import { TraderRow, TradersNotice } from "../trader-row";
 import { useTraders } from "../traders";
-import { Tap } from "../ui";
 import { colors, gutter, radius, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 
 /** The radii Nearby already offers (src/lib/local/shared.ts). */
 const RADII = [10, 25, 50, 100] as const;
@@ -144,32 +144,12 @@ function Chips({
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing(2) }}>
         {items.map((item) => (
-          <Tap
+          <FilterChip
             key={item.key}
+            label={item.label}
+            selected={item.on}
             onPress={() => onPick(item.key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: item.on }}
-            accessibilityLabel={item.label}
-            style={{
-              height: 34,
-              justifyContent: "center",
-              paddingHorizontal: spacing(3.5),
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: item.on ? colors.accent : colors.border,
-              backgroundColor: item.on ? colors.accent : colors.surface,
-            }}
-          >
-            <Text
-              style={{
-                color: item.on ? colors.accentContrast : colors.textPrimary,
-                fontSize: 13,
-                fontWeight: "700",
-              }}
-            >
-              {item.label}
-            </Text>
-          </Tap>
+          />
         ))}
       </ScrollView>
     </View>

@@ -47,6 +47,7 @@ import { Stepper } from "./stepper";
 import { RemoteImage } from "./remote-image";
 
 import { youHaveLabel } from "./held-label";
+import { MARK_IT_DONE } from "./room-view";
 import {
   CARD_NOTE_LABEL,
   CARD_NOTE_MAX,
@@ -297,7 +298,12 @@ export interface ZoomCard {
    * 'found it' then 'take down' below is just so trash." Nothing under
    * the tile; the card view is where a card is managed.
    */
-  manage?: { found: () => Promise<void>; takeDown: () => Promise<void> } | null;
+  manage?: {
+    found: () => Promise<void>;
+    takeDown: () => Promise<void>;
+    /** "Mark it done": a trade with nobody offering on the card. */
+    done?: () => Promise<void>;
+  } | null;
   /**
    * FOUND or OFFERED, so the open card says what its thumbnail said.
    * The founder: "when viewing a card in full view, it should still
@@ -1473,7 +1479,7 @@ export function CardImage({
                             : `Looking for ${lookingFor}${
                                 stillNeeds != null && stillNeeds !== lookingFor
                                   ? stillNeeds === 0
-                                    ? " · all spoken for"
+                                    ? " · all offered"
                                     : ` · still needs ${stillNeeds}`
                                   : ""
                               }`}
@@ -2732,7 +2738,11 @@ function ZoomManage({
   manage,
   onDone,
 }: {
-  manage: { found: () => Promise<void>; takeDown: () => Promise<void> };
+  manage: {
+    found: () => Promise<void>;
+    takeDown: () => Promise<void>;
+    done?: () => Promise<void>;
+  };
   onDone: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -2774,6 +2784,25 @@ function ZoomManage({
             </Text>
           </Tap>
           <View style={{ height: 1, backgroundColor: colors.border }} />
+          {/* "Mark it done" (2026-12-27): it was an underlined link
+              under every one of your rows in the room. */}
+          {manage.done ? (
+            <>
+              <Tap
+                onPress={() => void run(manage.done!)}
+                disabled={busy}
+                accessibilityLabel={MARK_IT_DONE}
+                style={styles.zoomMoreItem}
+              >
+                <Text
+                  style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}
+                >
+                  {MARK_IT_DONE}
+                </Text>
+              </Tap>
+              <View style={{ height: 1, backgroundColor: colors.border }} />
+            </>
+          ) : null}
           <Tap
             onPress={() => void run(manage.takeDown)}
             disabled={busy}

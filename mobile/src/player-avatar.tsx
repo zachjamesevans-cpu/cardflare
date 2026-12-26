@@ -152,6 +152,7 @@ export function PlayerAvatar({
   auraArt = null,
   size = 32,
   dimmed = false,
+  standIn = false,
 }: {
   displayName: string;
   /** Stable per player, so the colour never changes under them. */
@@ -180,6 +181,12 @@ export function PlayerAvatar({
   size?: number;
   /** Away players read as away, the same as on the website. */
   dimmed?: boolean;
+  /**
+   * Nobody's face yet: the shop's previews before the viewer's profile
+   * has loaded (2026-12-25). A plain dark circle, never an initial, so
+   * a "Y" for "You" does not stand in for a real picture.
+   */
+  standIn?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
   /* False only in a row of a long list nobody is near (near-films.tsx):
@@ -262,7 +269,7 @@ export function PlayerAvatar({
           onError={() => setBroken(true)}
           style={{ width: "100%", height: "100%" }}
         />
-      ) : (
+      ) : standIn ? null : (
         <Text
           style={{
             color: hue(seed),

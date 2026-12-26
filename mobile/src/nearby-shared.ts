@@ -10,10 +10,12 @@
  * of slack, and it is rounded again here so a number can never be
  * walked back to a street. Under two miles is "nearby" and nothing
  * finer: the founder's rule is approximate location, preserved.
+ *
+ * One distance style everywhere a person is (2026-12-26): "Under 2 mi",
+ * "4 mi", the same words as shortMiles.
  */
 export function milesLabel(miles: number): string {
-  if (miles < 2) return "Under 2 mi away";
-  return `About ${Math.round(miles)} mi away`;
+  return shortMiles(miles);
 }
 
 /**

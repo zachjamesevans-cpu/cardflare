@@ -7,10 +7,12 @@ import { Loader2, MoreHorizontal } from "lucide-react";
 import { showUndoToast, useTakeDown } from "@/components/feed/undo-toast";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { MARK_IT_DONE } from "@/lib/events/room-view";
 import { takeDownRoomFlareAction } from "@/lib/flares/withdraw-actions";
 import { removeListEntryAction } from "@/lib/lists/actions";
 import type { ListKind } from "@/lib/lists/schema";
 import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
+import { confirmTradeAction } from "@/lib/trades/actions";
 
 /**
  * A Flare's two exits, on the board, with the tap acknowledged.
@@ -267,10 +269,14 @@ export function RemoveEntry({
 }
 
 /**
- * Your own Flare's two exits in the open card, behind a ⋯ beside its
+ * Your own Flare's exits in the open card, behind a ⋯ beside its
  * close: the founder (2026-11-29), "having a 'found it' then 'take
  * down' below is just so trash." Nothing is drawn under the tile any
  * more. The app's open card has the same menu (ZoomManage in ui.tsx).
+ *
+ * "Mark it done" joined them (2026-12-27): a trade that happened with
+ * nobody offering on the card. It was an underlined "Traded it? Mark
+ * it done" under every one of your rows in the room.
  */
 export function ZoomManageMenu({
   code,
@@ -293,6 +299,15 @@ export function ZoomManageMenu({
       form.set("kind", "flare");
       form.set("entryId", flareId);
       await markFound(form);
+      onDone();
+    });
+
+  const done = () =>
+    startFinding(async () => {
+      const form = new FormData();
+      form.set("code", code);
+      form.set("flareId", flareId);
+      await confirmTradeAction(form);
       onDone();
     });
 
@@ -320,6 +335,15 @@ export function ZoomManageMenu({
             className="cursor-pointer px-4 py-3 text-left text-sm font-semibold text-text-primary hover:bg-surface disabled:cursor-wait"
           >
             Found it
+          </button>
+          <span className="h-px bg-border" aria-hidden="true" />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={done}
+            className="cursor-pointer px-4 py-3 text-left text-sm font-semibold text-text-primary hover:bg-surface disabled:cursor-wait"
+          >
+            {MARK_IT_DONE}
           </button>
           <span className="h-px bg-border" aria-hidden="true" />
           <button

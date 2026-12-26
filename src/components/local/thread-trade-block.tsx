@@ -26,6 +26,7 @@ import {
 } from "@/lib/trades/trade-binder-copy";
 import type { TradeBinderAction, TradeBinderState } from "@/lib/trades/trade-binders";
 import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /**
  * "We traded", inside a conversation.
@@ -291,7 +292,7 @@ function ProposeForm({
           <div
             role="radiogroup"
             aria-label="Which way the card went"
-            className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] border border-border bg-canvas p-1"
+            className="grid grid-cols-2 gap-2"
           >
             {(
               [
@@ -299,21 +300,16 @@ function ProposeForm({
                 ["gave", "I gave it"],
               ] as const
             ).map(([value, label]) => (
-              <button
+              <FilterChip
                 key={value}
-                type="button"
                 role="radio"
                 aria-checked={direction === value}
+                selected={direction === value}
                 onClick={() => setDirection(value)}
-                className={cn(
-                  "cursor-pointer rounded-[8px] py-2 text-sm font-semibold transition-colors",
-                  direction === value
-                    ? "bg-accent text-accent-contrast"
-                    : "text-text-secondary hover:text-text-primary",
-                )}
+                className="w-full"
               >
                 {label}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </>

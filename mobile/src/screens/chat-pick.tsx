@@ -20,6 +20,7 @@ import {
 } from "../chat-pick";
 import { RemoteImage } from "../remote-image";
 import { colors, gutter, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import { AsyncButton, Button, ErrorLine, Tap } from "../ui";
 import { BinderShelves } from "../binder-shelves";
 import { SearchLabScreen } from "./search-lab";
@@ -111,35 +112,20 @@ export function ChatPickScreen({
           }}
         >
           {(["binders", "search"] as const).map((kind) => (
-            <Tap
+            <FilterChip
               key={kind}
-              onPress={() => setSource(kind)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: source === kind }}
-              style={{
-                flex: 1,
-                alignItems: "center",
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: source === kind ? colors.accent : colors.border,
-                backgroundColor: source === kind ? colors.accentTint : "transparent",
-                paddingVertical: spacing(2),
-              }}
-            >
-              <Text
-                style={{
-                  color: source === kind ? colors.accent : colors.textSecondary,
-                  fontSize: 14,
-                  fontWeight: "700",
-                }}
-              >
-                {kind === "binders"
+              label={
+                kind === "binders"
                   ? theirs
                     ? CHAT_CARDS_COPY.theirBinders
                     : CHAT_CARDS_COPY.yourBinders
-                  : CHAT_CARDS_COPY.search}
-              </Text>
-            </Tap>
+                  : CHAT_CARDS_COPY.search
+              }
+              selected={source === kind}
+              onPress={() => setSource(kind)}
+              accessibilityRole="tab"
+              style={{ flex: 1 }}
+            />
           ))}
         </View>
       ) : null}

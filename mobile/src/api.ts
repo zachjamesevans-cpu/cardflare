@@ -2054,6 +2054,12 @@ export interface InboxItem {
    * left; absent from an older server, which reads the same way.
    */
   actor?: InboxActor | null;
+  /**
+   * The daily nearby digest's row (2026-12-26), on that kind only:
+   * everybody it counted, the lead's sentence shortened, up to three
+   * faces. Absent from an older server: the row then draws as before.
+   */
+  digest?: { count: number; line: string; faces: InboxActor[] } | null;
 }
 
 export const getNotifications = () =>

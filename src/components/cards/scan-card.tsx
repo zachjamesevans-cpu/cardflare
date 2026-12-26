@@ -5,6 +5,7 @@ import { scanCardAction } from "@/lib/cards/scan-actions";
 import { SCAN_LONG_EDGE, SCAN_MAX_BYTES } from "@/lib/cards/scan-rules";
 import { cardArt, printingLabel, type CardResult } from "@/lib/cards/schema";
 import { cn } from "@/lib/cn";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /**
  * The single scan's parts: the photo shrunk and read, and the pieces a
@@ -182,20 +183,13 @@ export function PrintingChips({
       {card.printings.map((printing) => {
         const on = printing.id === printingId;
         return (
-          <button
+          <FilterChip
             key={printing.id}
-            type="button"
-            aria-pressed={on}
+            selected={on}
             onClick={() => onPrinting(on ? null : printing.id)}
-            className={cn(
-              "cursor-pointer rounded-[var(--radius-control)] border px-3 py-1.5 text-xs font-semibold transition-colors",
-              on
-                ? "border-accent bg-accent/15 text-text-primary"
-                : "border-border bg-surface text-text-secondary hover:text-text-primary",
-            )}
           >
             {printingLabel(printing, card.exactName) ?? "Standard printing"}
-          </button>
+          </FilterChip>
         );
       })}
     </div>

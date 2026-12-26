@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 
 import { AnalyticsTracker } from "@/components/analytics-tracker";
-import { BACKDROP_SCRIPT } from "@/lib/players/backdrop";
+import { BACKDROP_SCRIPT, DEFAULT_BACKDROP } from "@/lib/players/backdrop";
 import { SITE, siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -51,7 +51,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e1116",
+  /* Pure black is the default backdrop (2026-12-26). */
+  themeColor: "#000000",
   colorScheme: "dark",
 };
 
@@ -67,12 +68,13 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
+      data-backdrop={DEFAULT_BACKDROP}
       className={`${sans.variable} ${mono.variable} h-full antialiased`}
-      // The head script below may set data-backdrop before React hydrates.
+      // The head script below may clear data-backdrop before React hydrates.
       suppressHydrationWarning
     >
       <head>
-        {/* The player's Pure black choice, before the first paint
+        {/* The player's green-black choice, before the first paint
             (lib/players/backdrop.ts). */}
         <script dangerouslySetInnerHTML={{ __html: BACKDROP_SCRIPT }} />
       </head>

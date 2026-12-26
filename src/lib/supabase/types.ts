@@ -2443,6 +2443,11 @@ export type NotificationRow = {
    * What lets the inbox lead with a face the way Instagram's does.
    */
   actor_id: string | null;
+  /**
+   * What a row draws beyond its words (20261226130000): the daily
+   * digest's { count, line, faceIds }. Null for every other notice.
+   */
+  meta: { count: number; line: string; faceIds: string[] } | null;
 };
 
 export type NotificationInsert = Omit<
@@ -2455,6 +2460,7 @@ export type NotificationInsert = Omit<
   | "read_at"
   | "emailed_at"
   | "actor_id"
+  | "meta"
 > & {
   id?: string;
   created_at?: string;
@@ -2464,6 +2470,7 @@ export type NotificationInsert = Omit<
   read_at?: string | null;
   actor_id?: string | null;
   emailed_at?: string | null;
+  meta?: NotificationRow["meta"];
 };
 
 export type PlayerDeviceRow = {

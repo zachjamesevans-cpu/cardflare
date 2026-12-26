@@ -37,6 +37,7 @@ import { originForPlayer } from "@/lib/players/location";
 import { storesNear } from "@/lib/stores/nearby";
 import { storePostsFor, storePostsForFollowers } from "@/lib/stores/posts";
 import { milesApart, pointForPostalCode, zipsWithin, type Point } from "@/lib/geo/zip";
+import { roundedMiles } from "@/lib/nearby/shared";
 import {
   DEFAULT_LOCAL_RADIUS,
   isLocalRadius,
@@ -1854,7 +1855,7 @@ async function areaHuntsFor(
     const postId = key.slice(authorId.length + 2);
     const posted = pointForPostalCode(group[0]?.posted_postal_code);
     const milesAway =
-      origin && posted ? Math.round(milesApart(origin, posted) * 10) / 10 : null;
+      origin && posted ? roundedMiles(milesApart(origin, posted)) : null;
     /* Cards you hold first, ordered BEFORE the cap below so a card in
        your binder is never the one the cap cuts. */
     const cards = heldFirst(
@@ -2086,7 +2087,7 @@ async function decorateHunts(
     hunt.offers = hands.size;
 
     const pin = hunt.storeId ? pinByStore.get(hunt.storeId) : undefined;
-    if (origin && pin) hunt.milesAway = Math.round(milesApart(origin, pin) * 10) / 10;
+    if (origin && pin) hunt.milesAway = roundedMiles(milesApart(origin, pin));
 
     /* The traded ones, after the open ones: crossed off, not cut out. */
     const shownCards = new Set(hunt.cards.map((card) => card.cardId));
@@ -3528,7 +3529,7 @@ export async function guestSampleFeed(origin: Point | null): Promise<FeedEntry[]
     const face = faces.get(authorId);
     const posted = pointForPostalCode(group[0]?.posted_postal_code);
     const milesAway =
-      origin && posted ? Math.round(milesApart(origin, posted) * 10) / 10 : null;
+      origin && posted ? roundedMiles(milesApart(origin, posted)) : null;
     const cards: FeedCard[] = firstPerCard(group, (flare) => flare.card_id).map(
       (flare) => {
         const fact = facts.get(flare.card_id);

@@ -31,6 +31,7 @@ import { formatHandle } from "../handle";
 import { PlayerAvatar } from "../player-avatar";
 import { Stepper } from "../stepper";
 import { colors, gutter, radius, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import { AsyncButton, Card, ErrorLine, Input, Muted, Tap } from "../ui";
 
 /**
@@ -375,35 +376,14 @@ function ChipRow({
 }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing(2) }}>
-      {options.map((option) => {
-        const on = current === option;
-        return (
-          <Tap
-            key={option}
-            onPress={() => onPick(option)}
-            accessibilityLabel={option}
-            style={{
-              paddingHorizontal: spacing(3),
-              paddingVertical: spacing(1),
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: on ? colors.accent : colors.borderStrong,
-              backgroundColor: on ? colors.accent : "transparent",
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 13,
-                fontWeight: "700",
-                color: on ? colors.accentContrast : colors.textSecondary,
-              }}
-            >
-              {option}
-            </Text>
-          </Tap>
-        );
-      })}
+      {options.map((option) => (
+        <FilterChip
+          key={option}
+          label={option}
+          selected={current === option}
+          onPress={() => onPick(option)}
+        />
+      ))}
     </View>
   );
 }

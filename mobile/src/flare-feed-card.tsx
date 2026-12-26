@@ -8,6 +8,7 @@ import { agoFrom } from "./ago";
 import type { FeedEntry } from "./api";
 import { cardsLabel } from "./flare-copy";
 import { HUNTS_ENABLED } from "./hunts-enabled";
+import { shortMiles } from "./nearby-shared";
 import { FlareStrip, remainingOf } from "./flare-deck-pager";
 import { GuestChip } from "./feed-person";
 import { inYourOfferLine } from "./offer-copy";
@@ -59,10 +60,12 @@ type Hunt = Extract<FeedEntry, { kind: "hunt" }>;
    here because the post's siblings already import it from the post. */
 export { agoFrom };
 
-/** "2.1 mi away", or "nearby" under a mile. */
+/**
+ * "Under 2 mi", "4 mi": the one distance style everywhere a person is
+ * (2026-12-26), shortMiles in src/nearby-shared.ts.
+ */
 export function awayLabel(miles: number): string {
-  if (miles < 1) return "nearby";
-  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi away`;
+  return shortMiles(miles);
 }
 
 /**
@@ -391,7 +394,7 @@ export function FlareFeedCard({
   /* Found cards at the far right (found-last.ts). */
   const cards = [...item.cards].sort(foundLast);
   const completed = item.completed ?? false;
-  /* "28m · 2.1 mi away": when it went up, and how far only on Nearby.
+  /* "28m · Under 2 mi": when it went up, and how far only on Nearby.
      The founder (2026-11-27): "no need to have location in the main
      feed section. that is for people you follow, dont really need to
      know how close they are to you." */

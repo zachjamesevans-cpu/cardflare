@@ -2,9 +2,16 @@ import "server-only";
 
 import { unreadCount } from "@/lib/notifications/inbox";
 import { nightDay } from "@/lib/notifications/night-day";
-import { messagePreview, postHref, truncatePreview } from "@/lib/notifications/preview";
+import {
+  messagePreview,
+  offerBody,
+  offerTitle,
+  postHref,
+  truncatePreview,
+} from "@/lib/notifications/preview";
 import { groupForKind } from "@/lib/notifications/push-prefs";
 import { pushPrefsFor } from "@/lib/notifications/push-prefs-server";
+import type { DigestRowMeta } from "@/lib/nearby/digest-copy";
 import type { NotificationRow } from "@/lib/supabase/types";
 
 import { sendEmail } from "@/lib/email/client";
@@ -124,6 +131,11 @@ async function flareContext(flareId: string): Promise<{
   };
 }
 
+/** PostgREST or Postgres saying a column is not there yet. */
+function isMissingColumn(error: { code?: string } | null): boolean {
+  return error?.code === "PGRST204" || error?.code === "42703";
+}
+
 /**
  * Records one notification, exactly once per underlying event.
  *
@@ -164,7 +176,14 @@ async function record(entry: {
    * Null for the notices nobody sends - a board opening at a store.
    */
   actorId: string | null;
+  /**
+   * What a row draws beyond its words, when it draws more: the daily
+   * digest's count, short line and faces (notifications.meta,
+   * 20261226130000).
+   */
+  meta?: NotificationRow["meta"];
 }): Promise<string | null> {
+  let withMeta = entry.meta !== undefined;
   const write = (kind: NotificationRow["kind"]) =>
     getSupabaseAdmin()
       .from("notifications")
@@ -176,11 +195,19 @@ async function record(entry: {
         url: entry.url,
         dedupe_key: entry.dedupeKey,
         actor_id: entry.actorId,
+        ...(withMeta ? { meta: entry.meta } : {}),
       })
       .select("id")
       .maybeSingle();
 
   let { data, error } = await write(entry.kind);
+  /* The meta column is newer than the notice (20261226130000): before
+     it has run, the notice still goes in, and the row falls back to
+     what its title and body say. */
+  if (withMeta && isMissingColumn(error)) {
+    withMeta = false;
+    ({ data, error } = await write(entry.kind));
+  }
   /* 23514: the database has not heard of this kind yet, because its
      migration (20261221100000) has not run. The notice goes in under the
      nearest older kind rather than being lost. */
@@ -401,8 +428,9 @@ export async function notifyOfferReceived(
   responderSessionId: string,
   responderName: string,
   message: string | null,
-  /** Several cards in one offer: the notice counts them, once. */
-  batch: { count: number } = { count: 1 },
+  /** Several cards in one offer: still one notice, once. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still say how many
+  _batch: { count: number } = { count: 1 },
 ): Promise<void> {
   if (!isSupabaseConfigured()) return;
 
@@ -417,30 +445,14 @@ export async function notifyOfferReceived(
     if (!recipient) return;
 
     /*
-     * The wording follows the card, not the button. On a Flare the
-     * responder HAS what the owner needs; on a showcase the owner has
-     * it and the responder WANTS it. One sentence for each, because
-     * "Kaito has the Perona you're looking for" sent to the person
-     * holding Perona reads as nonsense. Never "has your Perona": the
-     * founder (2026-12-16), "They don't have 'their' zoro... because
-     * it's a card they don't even have".
+     * One sentence whatever was offered (2026-12-26): "Maya Chen
+     * sent you an offer", their note under it in quotes. The
+     * card-naming sentences read like a nearby match, which this is
+     * not: somebody answered your Flare. Several cards in one offer
+     * are still one notice under one key.
      */
-    /*
-     * Several cards, one sentence. The founder: "CHUNC has 4 of the
-     * cards you're looking for", as one message, not four. The same
-     * problem posting several cards in one Flare solved on the way in.
-     */
-    const title =
-      batch.count > 1
-        ? context.intent === "showcase"
-          ? `${responderName} wants ${batch.count} of your cards`
-          : `${responderName} has ${batch.count} of the cards you're looking for`
-        : context.intent === "showcase"
-          ? `${responderName} wants your ${context.cardName}`
-          : `${responderName} has the ${context.cardName} you're looking for`;
-    /* One line (2026-12-25): their own words when they wrote some,
-       nothing else under the title. */
-    const body = message ? `They said: “${message}”` : null;
+    const title = offerTitle(responderName);
+    const body = offerBody(message);
     const path = `/e/${context.code}`;
 
     const id = await record({
@@ -741,8 +753,8 @@ export async function notifyNightChanged(entry: {
  */
 export const TEST_NOTICES = {
   "offer-received": {
-    title: "Kaito has the Charizard you're looking for",
-    body: "They said: “I have the reverse holo, meet at table 4”",
+    title: "Kaito sent you an offer",
+    body: "“I have the reverse holo, meet at table 4”",
   },
   "trade-confirmed": {
     title: "Kaito confirmed your Charizard trade",
@@ -1133,6 +1145,8 @@ export async function notifyNearbyDigest(entry: {
   body: string | null;
   url: string;
   actorId: string | null;
+  /** The Notifications row's count, short line and faces. */
+  meta?: DigestRowMeta;
 }): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
   try {
@@ -1144,6 +1158,7 @@ export async function notifyNearbyDigest(entry: {
       url: entry.url,
       dedupeKey: entry.dedupeKey,
       actorId: entry.actorId,
+      meta: entry.meta,
     });
     if (!id) return false;
     await deliverByPush(

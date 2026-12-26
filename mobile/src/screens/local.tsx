@@ -25,6 +25,7 @@ import { MySupportRows, SupportQueueView, SupportTabs, useSupport } from "../sup
 import { StoreConversationRows, useStoreConversations } from "../store-conversations";
 import type { InboxTab } from "../support-copy";
 import { colors, gutter, radius, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import { useTabBarInset } from "../glass";
 import {
   Body,
@@ -458,29 +459,14 @@ function RadiusRow({ current, onSaved }: { current: number; onSaved: () => void 
     <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
       <Muted>Within</Muted>
       {LOCAL_RADII.map((radius) => (
-        <Tap
+        <FilterChip
           key={radius}
-          onPress={() => void choose(radius)}
-          disabled={busy}
-          style={{
-            paddingHorizontal: spacing(3),
-            paddingVertical: spacing(1),
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: chosen === radius ? colors.accent : colors.borderStrong,
-            backgroundColor: chosen === radius ? colors.accent : "transparent",
+          label={`${radius} mi`}
+          selected={chosen === radius}
+          onPress={() => {
+            if (!busy) void choose(radius);
           }}
-        >
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "700",
-              color: chosen === radius ? colors.accentContrast : colors.textSecondary,
-            }}
-          >
-            {radius} mi
-          </Text>
-        </Tap>
+        />
       ))}
     </View>
   );

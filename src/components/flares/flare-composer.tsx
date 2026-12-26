@@ -42,6 +42,7 @@ import { publishPostAction } from "@/lib/flares/publish-actions";
 import { leftovers } from "@/lib/flares/post-leftovers";
 import { postSummary } from "@/lib/flares/post-summary";
 import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /**
  * One composer: select cards, compose one Flare, post.
@@ -605,21 +606,16 @@ function ComposerBody({
         {TERMS.map((option) => {
           const on = option.trade === terms.trade && option.cash === terms.cash;
           return (
-            <button
+            <FilterChip
               key={option.label}
-              type="button"
               role="radio"
               aria-checked={on}
+              selected={on}
               onClick={() => setTerms({ trade: option.trade, cash: option.cash })}
-              className={cn(
-                "flex-1 cursor-pointer rounded-full border py-2 text-sm font-bold transition-colors",
-                on
-                  ? "border-accent bg-accent text-accent-contrast"
-                  : "border-border text-text-secondary hover:text-text-primary",
-              )}
+              className="flex-1"
             >
               {option.label}
-            </button>
+            </FilterChip>
           );
         })}
       </div>

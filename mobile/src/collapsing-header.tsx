@@ -15,7 +15,7 @@ import { HeaderButton } from "./header";
 import { dockCompact } from "./dock";
 import { HEADER } from "./header-metrics";
 import { useSpotlightTarget } from "./spotlight";
-import { BRAND, colors } from "./theme";
+import { BRAND, colors, FEED_LOOK } from "./theme";
 
 /**
  * The name is the founder's ARTWORK, not text in a font. He supplied
@@ -94,6 +94,13 @@ function HeaderSurface({
       {children}
     </BlurView>
   );
+}
+
+/** What the bar sits on: the Feed's page colour (FEED_LOOK "open" is the
+    surface green, "blocks" the black canvas), read live so the black
+    backdrop setting reaches it too. */
+function headerGround(): string {
+  return FEED_LOOK === "open" ? colors.surface : colors.canvas;
 }
 
 /** The bar under the status bar: every header's height, src/header-metrics.ts. */
@@ -235,6 +242,28 @@ export function CollapsingHeader({
          the moment it starts to slide away. */
       pointerEvents="box-none"
     >
+      {/*
+       * THE BAR'S GROUND: the Feed page's own surface, solid, under the
+       * glass. Feed and Nearby are the same screen and the same bar, yet
+       * the founder saw the Feed's top bar charcoal and Nearby's black
+       * (2026-12-25): the material is see-through and takes its colour
+       * from whatever is under it, so it read lighter over the Feed's
+       * posts and pictures and near black over Nearby's plain rows, and
+       * changed again as the list scrolled. With the page's surface
+       * behind it the glass always has the same thing to sample, so
+       * both tabs wear one bar wherever the list is.
+       */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top + HEADER_CONTENT_HEIGHT,
+          backgroundColor: headerGround(),
+        }}
+      />
       <HeaderSurface
         style={{
           /*

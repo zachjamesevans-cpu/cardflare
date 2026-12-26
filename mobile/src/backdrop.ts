@@ -18,20 +18,28 @@ export const PURE_BLACK_LABEL = "Pure black";
 export const PURE_BLACK_LINE =
   "Backgrounds go pure black instead of green-black. The green highlights stay.";
 
-let current: Backdrop = "green";
+/*
+ * Pure black is where everybody starts (the founder, 2026-12-26: "make it
+ * so the default mode for the app is dark mode for all users"). Green-black
+ * is only for a player who turned Pure black off in Settings, which saves
+ * "green".
+ */
+export const DEFAULT_BACKDROP: Backdrop = "black";
+
+let current: Backdrop = DEFAULT_BACKDROP;
 let redraw: (() => void) | null = null;
 
 export function backdrop(): Backdrop {
   return current;
 }
 
-/** Read the saved choice and apply it. Never throws: green on any doubt. */
+/** Read the saved choice and apply it. Never throws: black on any doubt. */
 export async function loadBackdrop(): Promise<void> {
   try {
     const saved = await AsyncStorage.getItem(KEY);
-    current = saved === "black" ? "black" : "green";
+    current = saved === "green" ? "green" : DEFAULT_BACKDROP;
   } catch {
-    current = "green";
+    current = DEFAULT_BACKDROP;
   }
   applyBackdrop(current);
 }
@@ -70,7 +78,7 @@ export async function setBackdrop(next: Backdrop): Promise<void> {
   try {
     await AsyncStorage.setItem(KEY, next);
   } catch {
-    /* Applied for now; the next launch falls back to green. */
+    /* Applied for now; the next launch falls back to black. */
   }
   redraw?.();
 }

@@ -44,6 +44,7 @@ import {
   YOU_GET,
   YOU_GIVE,
 } from "@/lib/trades/trade-offer-copy";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /*
  * The Search tab's own search, loaded when "Search for a card" is
@@ -263,20 +264,13 @@ export function CardPickerSheet({
         {sources.length > 1 && (
           <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
             {sources.map((entry) => (
-              <button
+              <FilterChip
                 key={entry}
-                type="button"
+                selected={source === entry}
                 onClick={() => setSource(entry)}
-                aria-pressed={source === entry}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold",
-                  source === entry
-                    ? "border-accent bg-accent text-accent-contrast"
-                    : "border-border text-text-secondary hover:text-text-primary",
-                )}
               >
                 {label[entry]}
-              </button>
+              </FilterChip>
             ))}
           </div>
         )}

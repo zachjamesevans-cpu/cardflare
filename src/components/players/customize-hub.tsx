@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { useLookDraft } from "@/components/players/look-draft";
 import type { CustomizeSection, EquipKind } from "@/lib/players/equips";
 import { cn } from "@/lib/cn";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /**
  * The Look and Showcase tabs of Edit profile: what you own, one category
@@ -146,20 +147,13 @@ export function CustomizeHub({
         {sections.map((entry) => {
           const on = entry.kind === section?.kind;
           return (
-            <button
+            <FilterChip
               key={entry.kind}
-              type="button"
-              aria-pressed={on}
+              selected={on}
               onClick={() => setKind(entry.kind)}
-              className={cn(
-                "shrink-0 cursor-pointer rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors",
-                on
-                  ? "border-accent bg-accent/10 text-accent"
-                  : "border-border bg-elevated text-text-secondary hover:text-text-primary",
-              )}
             >
               {SECTION_COPY[entry.kind].title}
-            </button>
+            </FilterChip>
           );
         })}
       </div>

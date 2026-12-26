@@ -11,6 +11,7 @@ import {
   embersLabel,
   GIFT,
   KIND_SINGULAR,
+  NEW_TAG,
   OWNED,
   REMOVE_WISH,
   WEARING,
@@ -34,6 +35,7 @@ export function ItemTile({
   wished,
   worn,
   large = false,
+  fresh = false,
   onOpen,
   onGift,
   onWish,
@@ -43,6 +45,8 @@ export function ItemTile({
   wished: boolean;
   worn: boolean;
   large?: boolean;
+  /** Not opened yet and not in the drop above (shop-rules.ts showsNew). */
+  fresh?: boolean;
   onOpen: () => void;
   onGift: () => void;
   onWish: (wished: boolean) => void;
@@ -78,6 +82,13 @@ export function ItemTile({
           className="absolute inset-0 z-[1] cursor-pointer"
           aria-label={`${item.name}, ${KIND_SINGULAR[item.kind]}`}
         />
+
+        {/* Small and quiet: only on what you have not opened. */}
+        {fresh && (
+          <span className="pointer-events-none absolute top-2 left-2 z-[2] rounded-full bg-canvas/70 px-1.5 py-px text-[9px] font-extrabold tracking-wider text-accent backdrop-blur">
+            {NEW_TAG}
+          </span>
+        )}
 
         {!item.owned && (
           <div className="absolute inset-x-2 bottom-2 z-[2] flex translate-y-2 gap-1.5 opacity-0 transition-[opacity,transform] duration-[var(--duration-base)] group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 motion-reduce:transition-none">

@@ -1,6 +1,7 @@
-import { Handshake, MapPin } from "lucide-react";
+import { Handshake } from "lucide-react";
 
 import { HAVE_IT_COPY } from "@/lib/local/offer-message";
+import { offerNoteLine, offeredThisLine, VIEW_OFFER } from "@/lib/events/room-view";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -143,18 +144,24 @@ export function PledgeSummary({ offers, asked }: { offers: Offer[]; asked: numbe
     <p className="mt-1.5 text-sm font-medium text-accent">
       {remaining === 0
         ? asked > 1
-          ? `All ${asked} spoken for.`
-          : "Spoken for."
-        : `${asked - remaining} of ${asked} spoken for. Still needs ${remaining} more.`}
+          ? `All ${asked} offered.`
+          : "Offered."
+        : `${asked - remaining} of ${asked} offered. Still needs ${remaining} more.`}
     </p>
   );
 }
 
 /**
- * What the Flare's author sees once somebody has raised a hand — and the
- * button that closes the loop. "We traded" writes the trade with this
- * partner and closes the Flare; the offer row is the proof they said "I
- * have this", which is what entitles them to appear in the history.
+ * What the Flare's author sees once somebody has raised a hand, and the
+ * button that closes the loop.
+ *
+ * 2026-12-27: one line saying who offered, the note they left on its own
+ * line in quotes, and one quiet "View offer" button. "We traded" is
+ * inside what that opens: it writes the trade with this partner and
+ * closes the Flare, and the offer row is the proof they said "I have
+ * this", which is what entitles them to appear in the history. No
+ * Spoken for: nothing marks an offer accepted until that trade is
+ * logged. A native `<details>`, so the closed state ships no JavaScript.
  */
 export function OfferList({
   offers,
@@ -169,75 +176,57 @@ export function OfferList({
 }) {
   return (
     <ul className="mt-2 flex flex-col gap-1.5">
-      {offers.map((offer) => (
-        <li
-          key={offer.responderSessionId}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[var(--radius-control)] border border-accent/30 bg-accent/[0.07] px-3 py-2 text-sm"
-        >
-          <PlayerAvatar
-            displayName={offer.displayName ?? "?"}
-            seed={offer.responderSessionId}
-            size="sm"
-          />
-          <span className="font-semibold text-text-primary">
-            {offer.displayName ?? "A player"}
-          </span>
-          <span className="text-text-secondary">
-            {early
-              ? offer.quantity > 1
-                ? `is bringing ${offer.quantity} to the event.`
-                : "is bringing it to the event."
-              : offer.quantity > 1
-                ? `has ${offer.quantity} of them. Go find them.`
-                : "has this. Go find them."}
-          </span>
-
-          {offer.message && (
-            <span className="flex min-w-0 items-center gap-1 text-text-secondary">
-              <MapPin className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-              <span className="truncate italic">{offer.message}</span>
+      {offers.map((offer) => {
+        const note = offerNoteLine(offer.message);
+        return (
+          <li
+            key={offer.responderSessionId}
+            className="flex flex-col gap-1.5 rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-sm"
+          >
+            <span className="flex items-center gap-2">
+              <PlayerAvatar
+                displayName={offer.displayName ?? "?"}
+                seed={offer.responderSessionId}
+                size="sm"
+              />
+              <span className="min-w-0 text-text-primary">
+                {early
+                  ? `${offer.displayName ?? "A player"} ${
+                      offer.quantity > 1
+                        ? `is bringing ${offer.quantity} to the event.`
+                        : "is bringing it to the event."
+                    }`
+                  : offeredThisLine(offer.displayName, offer.quantity)}
+              </span>
             </span>
-          )}
 
-          {!offer.present && !early && (
-            <span className="text-xs text-text-muted">away right now</span>
-          )}
+            {note && <span className="text-text-secondary italic">{note}</span>}
 
-          <form action={confirmTradeAction} className="ml-auto shrink-0">
-            <input type="hidden" name="code" value={code} />
-            <input type="hidden" name="flareId" value={flareId} />
-            <input
-              type="hidden"
-              name="partnerSessionId"
-              value={offer.responderSessionId}
-            />
-            <Button type="submit" variant="secondary" size="sm">
-              We traded
-            </Button>
-          </form>
-        </li>
-      ))}
+            <details className="group">
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[var(--radius-control)] border border-border px-3 text-sm font-medium text-text-secondary group-open:hidden hover:border-border-strong hover:text-text-primary [&::-webkit-details-marker]:hidden">
+                {VIEW_OFFER}
+              </summary>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                {!offer.present && !early && (
+                  <span className="text-xs text-text-muted">away right now</span>
+                )}
+                <form action={confirmTradeAction}>
+                  <input type="hidden" name="code" value={code} />
+                  <input type="hidden" name="flareId" value={flareId} />
+                  <input
+                    type="hidden"
+                    name="partnerSessionId"
+                    value={offer.responderSessionId}
+                  />
+                  <Button type="submit" variant="secondary" size="sm">
+                    We traded
+                  </Button>
+                </form>
+              </div>
+            </details>
+          </li>
+        );
+      })}
     </ul>
-  );
-}
-
-/**
- * The tally for a trade that happened without an offer — somebody read the
- * board and just walked over, which is the core loop working as designed.
- * Quiet on purpose: it closes the Flare, so it should never look like the
- * row's main action.
- */
-export function MarkTraded({ code, flareId }: { code: string; flareId: string }) {
-  return (
-    <form action={confirmTradeAction} className="mt-1.5">
-      <input type="hidden" name="code" value={code} />
-      <input type="hidden" name="flareId" value={flareId} />
-      <button
-        type="submit"
-        className="text-sm text-text-muted underline underline-offset-4 transition-colors hover:text-text-secondary"
-      >
-        Traded it? Mark it done
-      </button>
-    </form>
   );
 }

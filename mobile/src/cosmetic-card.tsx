@@ -311,7 +311,9 @@ export function CosmeticCard({
           height: height - EDGE * 2,
           borderRadius: FACE_RADIUS,
           overflow: "hidden",
-          backgroundColor: colors.canvas,
+          /* No picture (yet): a flat card face, not a dark hole that
+             reads as an empty outline (the shop's previews, 2026-12-25). */
+          backgroundColor: imageUrl ? colors.canvas : colors.elevated,
         }}
       >
         {face(width - EDGE * 2, height - EDGE * 2, FACE_RADIUS)}

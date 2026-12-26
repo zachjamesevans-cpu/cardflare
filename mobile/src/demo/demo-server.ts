@@ -1,6 +1,6 @@
 import type { FeedCard } from "../api";
 import { cleanMentions } from "../card-mentions";
-import type { WantedSort } from "../nearby-shared";
+import { shortMiles, type WantedSort } from "../nearby-shared";
 import {
   DEMO_STORE,
   demoCheckIn,
@@ -388,7 +388,7 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       if (!page.holders?.length) {
         page.holders = (["maya", "kaito", "hana"] as const).map((key, index) => ({
           player: face(key),
-          milesLabel: `${index + 1} mi`,
+          milesLabel: shortMiles(index + 1),
         }));
       }
       if (!page.hunters?.length) {
@@ -833,7 +833,7 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
             avatarUrl: who.avatarUrl,
             frame: who.frame,
             miles: Math.max(1, Math.round(who.miles)),
-            milesLabel: who.miles < 2 ? "Under 2 mi away" : `About ${Math.round(who.miles)} mi away`,
+            milesLabel: shortMiles(who.miles),
             tradeCount: trade,
             matchCount: match,
           })),

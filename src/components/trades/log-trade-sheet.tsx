@@ -17,7 +17,6 @@ import {
   type CardPrinting,
   type CardResult,
 } from "@/lib/cards/schema";
-import { cn } from "@/lib/cn";
 import { formatHandle } from "@/lib/players/handle";
 import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { logTradeAction } from "@/lib/trades/logged-actions";
@@ -28,6 +27,7 @@ import {
   LOGGED_QUANTITY_MAX,
   todayISO,
 } from "@/lib/trades/logged-schema";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /*
  * The search is only drawn inside the open sheet, and it is the largest
@@ -229,7 +229,7 @@ export function LogTradeSheet({
         <div
           role="radiogroup"
           aria-label="Which way the card went"
-          className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] border border-border bg-canvas p-1"
+          className="grid grid-cols-2 gap-2"
         >
           {(
             [
@@ -237,21 +237,16 @@ export function LogTradeSheet({
               ["gave", "I gave a card"],
             ] as const
           ).map(([value, label]) => (
-            <button
+            <FilterChip
               key={value}
-              type="button"
               role="radio"
               aria-checked={direction === value}
+              selected={direction === value}
               onClick={() => setDirection(value)}
-              className={cn(
-                "cursor-pointer rounded-[8px] py-2 text-sm font-semibold transition-colors",
-                direction === value
-                  ? "bg-accent text-accent-contrast"
-                  : "text-text-secondary hover:text-text-primary",
-              )}
+              className="w-full"
             >
               {label}
-            </button>
+            </FilterChip>
           ))}
         </div>
 
@@ -585,17 +580,8 @@ function Chip({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
-        active
-          ? "border-accent bg-accent text-accent-contrast"
-          : "border-border-strong text-text-secondary hover:text-text-primary",
-      )}
-    >
-      {children}
-    </button>
+    <FilterChip selected={active} onClick={onClick} className="max-w-full">
+      <span className="truncate">{children}</span>
+    </FilterChip>
   );
 }
