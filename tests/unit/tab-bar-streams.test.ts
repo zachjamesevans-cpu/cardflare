@@ -41,9 +41,11 @@ describe("the count arrives on its own", () => {
   it("streams behind a boundary whose fallback is the bar itself", () => {
     expect(bar).toContain("<Suspense fallback={<TabsWhileCounting />}>");
     expect(bar).toContain("<CountedTabs playerId={playerId} />");
-    expect(bar).toContain(
-      "return <TabsWithCount unread={await unreadMessages(playerId)} />;",
-    );
+    /* The count and your face for the Profile tab (2026-12-25), together
+       behind the one boundary. */
+    expect(bar).toContain("unreadMessages(playerId),");
+    expect(bar).toContain("dockFaceFor(playerId)");
+    expect(bar).toContain("return <TabsWithCount unread={unread} face={face} />;");
   });
 
   it("is awaited nowhere in the bar's own body", () => {
@@ -62,8 +64,8 @@ describe("the count arrives on its own", () => {
 
 describe("the bar while it waits (counted-tabs.tsx)", () => {
   it("draws the same bar both times", () => {
-    expect(counted).toContain("return <PlayerTabs unread={lastUnread} />;");
-    expect(counted).toContain("return <PlayerTabs unread={unread} />;");
+    expect(counted).toContain("return <PlayerTabs unread={lastUnread} face={face} />;");
+    expect(counted).toContain("return <PlayerTabs unread={unread} face={face} />;");
   });
 
   it("starts from zero and only remembers a count in the browser", () => {

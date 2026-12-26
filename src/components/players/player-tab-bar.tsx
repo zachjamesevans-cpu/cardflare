@@ -5,8 +5,11 @@ import { getViewer } from "@/lib/auth/session";
 import { unreadMessages } from "@/lib/local/threads";
 import { playerForUser } from "@/lib/players/accounts";
 import { getPlayerSession } from "@/lib/players/session";
+import { avatarWearFor } from "@/lib/players/equips";
+import { avatarSrc } from "@/lib/players/profile-image";
+import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { TabsWhileCounting, TabsWithCount } from "./counted-tabs";
-import { PlayerTabs } from "./player-tabs";
+import { PlayerTabs, type DockFace } from "./player-tabs";
 
 /**
  * Decides whether the website is wearing its app face.
@@ -60,9 +63,39 @@ export async function PlayerTabBar() {
   );
 }
 
-/** The bar once the count is in: the same bar, with its dot. */
+/** The bar once the count is in: the same bar, with its dot and your face. */
 async function CountedTabs({ playerId }: { playerId: string }) {
-  return <TabsWithCount unread={await unreadMessages(playerId)} />;
+  const [unread, face] = await Promise.all([
+    unreadMessages(playerId),
+    dockFaceFor(playerId),
+  ]);
+  return <TabsWithCount unread={unread} face={face} />;
+}
+
+/** Your picture and worn border, for the Profile tab. Null on trouble. */
+async function dockFaceFor(playerId: string): Promise<DockFace | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const [{ data }, wear] = await Promise.all([
+      getSupabaseAdmin()
+        .from("players")
+        .select("display_name, avatar_url")
+        .eq("id", playerId)
+        .maybeSingle(),
+      avatarWearFor([playerId]),
+    ]);
+    if (!data) return null;
+    const worn = wear.get(playerId);
+    return {
+      playerId,
+      displayName: data.display_name,
+      avatarUrl: avatarSrc(data.avatar_url),
+      ring: worn?.ring ?? null,
+      ringArt: worn?.ringArt ?? null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**

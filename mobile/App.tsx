@@ -67,6 +67,8 @@ import { TradersScreen } from "./src/screens/traders";
 import { UI_EXPERIMENT } from "./src/ui-experiment";
 import { StoreProfileScreen } from "./src/screens/store-profile";
 import { StoreChatScreen } from "./src/screens/store-chat";
+import { loadMyFace, useMyFace, type MyFace } from "./src/my-face";
+import { PlayerAvatar } from "./src/player-avatar";
 import { ContactUsScreen, SupportScreen } from "./src/screens/support";
 import { WhosGoingScreen } from "./src/screens/whos-going";
 import { TradeOfferScreen } from "./src/screens/trade-offer";
@@ -526,10 +528,45 @@ function MessagesCount({ count }: { count: number }) {
   return <UnreadCount count={count} ring={colors.elevated} style={{ top: -6, right: -10 }} />;
 }
 
+/**
+ * The Profile tab as you (2026-12-25): your picture, with the profile
+ * border you wear drawn round it, animated ones included. A thin ring in
+ * the tab's colour says it is the open tab, the way the other icons fill.
+ */
+function TabFace({ face, focused, color }: { face: MyFace; focused: boolean; color: string }) {
+  const size = TAB_BAR.icon + 2;
+  return (
+    <View
+      style={{
+        width: size + 6,
+        height: size + 6,
+        borderRadius: (size + 6) / 2,
+        borderWidth: 1.5,
+        borderColor: focused ? color : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <PlayerAvatar
+        displayName={face.displayName}
+        seed={face.playerId}
+        avatarUrl={face.avatarUrl}
+        frame={face.frame}
+        ring={face.ring}
+        ringArt={face.ringArt}
+        size={size}
+      />
+    </View>
+  );
+}
+
 function Tabs() {
   /* Unread messages, for the dot on Messages. src/unread-messages.ts
      holds the one value; the notices' count is the Feed bell's. */
   const unreadMessages = useUnreadMessages();
+  /* Your picture and worn border on the Profile tab, saved on the phone
+     so it is there the moment the app opens (my-face.ts). */
+  const face = useMyFace();
 
   return (
     <Tab.Navigator
@@ -644,6 +681,9 @@ function Tabs() {
             idle: "add" as const,
           };
           const icon = focused ? (pair.focused ?? pair.idle) : pair.idle;
+          if (route.name === "Profile" && face) {
+            return <TabFace face={face} focused={focused} color={color} />;
+          }
           if (route.name === "Messages" && unreadMessages > 0) {
             return (
               <View>
@@ -1050,7 +1090,13 @@ function AppGates() {
          so an experiment on the welcome (the sign-in redesign) reads them
          too. Production reads nothing (lab-flags.ts). */
       if (__DEV__) void loadLabFlags();
-      const [seen, token] = await Promise.all([hasSeenWelcome(), storedAccessToken()]);
+      const [seen, token] = await Promise.all([
+        hasSeenWelcome(),
+        storedAccessToken(),
+        /* Your face for the Profile tab, from the phone, before the
+           first frame (my-face.ts). */
+        loadMyFace(),
+      ]);
       if (!live) return;
       /*
        * The front door's wall of cards, decoded while the launch screen

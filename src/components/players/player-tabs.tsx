@@ -5,8 +5,24 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, MapPin, MessageCircle, Search, UserCircle2 } from "lucide-react";
 
+import type { CosmeticArtFileRef } from "@/components/players/cosmetic-art";
+import { PlayerAvatar } from "@/components/players/player-avatar";
 import { cn } from "@/lib/cn";
 import { LOCAL_ENABLED } from "@/lib/local/enabled";
+
+/**
+ * Your face on the Profile tab (2026-12-25): your picture and the
+ * profile border you wear, animated ones included. The founder: "always
+ * make that ur profile pic and if u have an animated profile border".
+ * The app's tab bar draws the same (mobile/src/my-face.ts).
+ */
+export interface DockFace {
+  playerId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  ring: string | null;
+  ringArt: CosmeticArtFileRef | null;
+}
 
 /**
  * The app's bottom bar, on the website.
@@ -95,7 +111,13 @@ function isActive(label: string, href: string, pathname: string): boolean {
  * `unread` is the count of unread messages: the dot on Messages. The
  * notifications' dot is on the Feed's bell.
  */
-export function PlayerTabs({ unread = 0 }: { unread?: number }) {
+export function PlayerTabs({
+  unread = 0,
+  face = null,
+}: {
+  unread?: number;
+  face?: DockFace | null;
+}) {
   const pathname = usePathname();
   /* The Flare button, above the bar, for whatever this page is. On a
      profile wearing the trade bar (players/trade-bar.tsx) it rises
@@ -150,7 +172,29 @@ export function PlayerTabs({ unread = 0 }: { unread?: number }) {
                   )}
                 >
                   <span className="relative flex items-center justify-center">
-                    <Icon className="size-6.5" aria-hidden="true" />
+                    {tab.label === "Profile" && face ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "flex items-center justify-center rounded-full p-0.5 ring-[1.5px]",
+                          active ? "ring-accent" : "ring-transparent",
+                        )}
+                      >
+                        <PlayerAvatar
+                          displayName={face.displayName}
+                          seed={face.playerId}
+                          avatarUrl={face.avatarUrl}
+                          ring={face.ring}
+                          ringArt={face.ringArt}
+                          size="sm"
+                          /* 32px drawn, shown at the icons' 26: the ring's
+                             geometry stays the one it was drawn for. */
+                          className="scale-[0.82]"
+                        />
+                      </span>
+                    ) : (
+                      <Icon className="size-6.5" aria-hidden="true" />
+                    )}
 
                     {/* The count, Instagram's way: the founder, "show you how
                       many messages you have unread on the taskbar on bottom
