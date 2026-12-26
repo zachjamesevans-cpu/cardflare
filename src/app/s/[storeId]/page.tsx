@@ -292,7 +292,6 @@ export default async function StoreProfilePage({
 
         <StorePageHeader
           name={store.name}
-          ultra={store.ultra}
           founding={false}
           unclaimed={store.unclaimed}
           description={store.description}
@@ -386,7 +385,7 @@ export default async function StoreProfilePage({
                 <EmptyPane icon={Megaphone} text={NO_POSTS} />
               ) : (
                 extras.posts.map((post) => (
-                  <StorePostCard key={post.postId} item={post} quiet />
+                  <StorePostCard key={post.postId} item={post} />
                 ))
               )}
             </section>

@@ -1,41 +1,37 @@
 import { Flame } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { OR, savingLabel, type PricePoint } from "@/lib/shop/shop-rules";
+import { embersLabel, OR, type PricePoint } from "@/lib/shop/shop-rules";
 
 /**
- * A price in Embers, with the bundle saving in green when there is one,
- * and its money price beside it when it has one: "600 · $4.99".
+ * A price, said whole (2026-12-25): "450 Embers or $9.99", or
+ * "450 Embers" when money cannot buy it. It read "450 · $9.99 · -25%"
+ * and the design audit could not tell which number was which, so the
+ * saving is gone from here: a set's sheet says it in words
+ * (setSavingLine), with what it is measured against.
  */
 export function Price({
   price,
-  fullPrice,
   money,
   className,
 }: {
   price: number;
-  /** What it would cost piece by piece; shows "(-15%)" when cheaper. */
-  fullPrice?: number;
-  /** Its money price, shown after the Embers. */
+  /** Its money price, after the Embers. */
   money?: PricePoint | null;
   className?: string;
 }) {
-  const saving = fullPrice ? savingLabel(price, fullPrice) : null;
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 font-semibold text-text-primary tabular-nums",
+        "inline-flex flex-wrap items-center gap-x-1 font-semibold text-text-primary tabular-nums",
         className,
       )}
     >
       <Flame className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-      {price.toLocaleString("en-US")}
-      <span className="sr-only"> Embers</span>
-      {saving && <span className="text-success">({saving})</span>}
+      {embersLabel(price)}
       {money && (
         <span className="font-medium text-text-secondary">
-          <span aria-hidden="true">·</span>
-          <span className="sr-only">{OR}</span> {money.label}
+          {OR} {money.label}
         </span>
       )}
     </span>

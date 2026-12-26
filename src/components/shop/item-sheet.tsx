@@ -20,6 +20,7 @@ import {
   GIFT,
   GIFT_LOCKED,
   GIFT_NOTE,
+  giftedLine,
   giftSentLine,
   KIND_SINGULAR,
   lockedLine,
@@ -48,6 +49,12 @@ import { RARITY_TEXT } from "./rarity";
 import { bare, onlyThese, type ArtMap, type Look, type ShopOwner } from "./types";
 
 type Note = { tone: "good" | "bad"; text: string } | null;
+
+/** A gift this sheet was opened for: who sent it and what they said. */
+export interface GiftShown {
+  fromName: string;
+  note: string | null;
+}
 
 /** What a buy came back with, said plainly. */
 function buyNote(outcome: ShopBuyOutcome, item: ShopItem): Note {
@@ -83,6 +90,7 @@ export function ItemSheet({
   onWish,
   canGift = false,
   startWithGift = false,
+  gift = null,
   onClose,
 }: {
   item: ShopItem | null;
@@ -96,6 +104,12 @@ export function ItemSheet({
   /** May send a gift (shop.ts, canGift). Off: the button is, and says why. */
   canGift?: boolean;
   startWithGift?: boolean;
+  /**
+   * Opened from the gift row (2026-12-25): the sender and their note
+   * head the sheet, and the gift is worn from here, never from the
+   * shop floor.
+   */
+  gift?: GiftShown | null;
   onClose: () => void;
 }) {
   return (
@@ -118,6 +132,7 @@ export function ItemSheet({
           onWish={onWish}
           canGift={canGift}
           startWithGift={startWithGift}
+          gift={gift}
         />
       )}
     </Sheet>
@@ -134,6 +149,7 @@ function ItemBody({
   onWish,
   canGift,
   startWithGift,
+  gift,
 }: {
   item: ShopItem;
   owner: ShopOwner;
@@ -144,6 +160,7 @@ function ItemBody({
   onWish: (slug: string, wished: boolean) => void;
   canGift: boolean;
   startWithGift: boolean;
+  gift: GiftShown | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -206,6 +223,20 @@ function ItemBody({
 
   return (
     <div className="flex flex-col gap-4">
+      {gift && (
+        <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-border bg-elevated/50 p-3">
+          <Gift
+            className="mt-0.5 size-5 shrink-0 text-text-secondary"
+            aria-hidden="true"
+          />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="font-semibold text-text-primary">
+              {giftedLine(gift.fromName, item.name)}
+            </p>
+            {gift.note && <p className="text-sm text-text-secondary">“{gift.note}”</p>}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
           {TRY_IT_ON}
@@ -238,7 +269,11 @@ function ItemBody({
             {wornNow ? WEARING : OWNED}
           </span>
         ) : (
-          <Price price={item.price} money={item.money} className="shrink-0 text-lg" />
+          <Price
+            price={item.price}
+            money={item.money}
+            className="shrink-0 justify-end text-right text-lg"
+          />
         )}
       </div>
 

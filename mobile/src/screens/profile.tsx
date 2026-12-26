@@ -854,7 +854,6 @@ export function ProfileScreen() {
             pronouns={profile.pronouns ?? null}
             bio={profile.bio ?? null}
             equips={profile.equips ?? {}}
-            embersEarned={profile.embersEarned}
             stats={profile.stats}
             organizerAt={profile.organizerAt}
             onFollowers={() => setPeople("followers")}
@@ -866,7 +865,7 @@ export function ProfileScreen() {
             lives in Customize and behind the animated-picture door. */}
 
         {/* Your binders as a row of circles in your order, the ones up
-            for trade with the lime ring, and a dashed "+" at the end
+            for trade with a small muted swap mark, and a dashed "+" at the end
             that starts a new one. Tap one and it opens. */}
         <View ref={tourBinders} collapsable={false}>
           <BinderHighlights

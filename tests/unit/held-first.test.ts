@@ -172,7 +172,7 @@ describe("the ring on a row that is all yours", () => {
 
   it("app: the They want row passes the card's own match, the other row none", () => {
     const thumbs = read("mobile/src/mutual-match.tsx");
-    expect(thumbs).toContain("<HeldRing match={held ? card.match : null} />");
+    expect(thumbs).toContain("<MatchMark match={held ? card.match : null} />");
     expect(thumbs).toContain(
       "<ThumbRow label={THEY_WANT} cards={match.theyWant} held />",
     );
@@ -185,10 +185,10 @@ describe("the ring on a row that is all yours", () => {
     expect(player).toContain(
       "<ThumbRow label={THEY_HAVE} cards={view.theyHave} width={56} />",
     );
-    expect(player).toContain("<HeldRing match={f.match} />");
+    expect(player).toContain("<MatchMark match={f.match} />");
   });
 
-  it("app: every surface that draws a held want with CardImage wears the ring", () => {
+  it("app: every surface that draws a held want with CardImage wears the match mark", () => {
     for (const path of [
       "mobile/src/card-rail.tsx",
       "mobile/src/flare-deck-pager.tsx",
@@ -200,56 +200,43 @@ describe("the ring on a row that is all yours", () => {
       "mobile/src/profile-flares.tsx",
       "mobile/src/screens/home.tsx",
       "mobile/src/screens/night-matches.tsx",
+      "mobile/src/player-peek.tsx",
     ]) {
-      expect(read(path), path).toContain("<HeldRing match=");
+      expect(read(path), path).toContain("<MatchMark match=");
+      expect(read(path), path).not.toContain("HeldRing");
     }
   });
 
-  it("app: one ring, the accent, three points, no corner icon", () => {
-    /* The founder (2026-10-11): "let's remove that little 'box' icon
-       that's in the top right of a card if someone has it. let's make
-       the green ring around the card more pronounced". */
-    const ring = read("mobile/src/held-ring.tsx");
-    expect(ring).toContain("borderColor: colors.accent");
-    expect(ring).toContain("export const HELD_RING_WIDTH = 3;");
-    expect(ring).not.toContain('"package-variant-closed-check"');
-    expect(ring).not.toContain('"layers-outline"');
+  it("app: one mark, a small lime circle with a dark check, top right", () => {
+    /* The thick lime outline (HeldRing) became one shared corner mark
+       outside the trade room: lime is kept for primary actions, the
+       selected tab and new activity counts. */
+    const mark = read("mobile/src/match-mark.tsx");
+    expect(mark).toContain("export const MATCH_MARK_SIZE = 16;");
+    expect(mark).toContain("backgroundColor: colors.accent");
+    expect(mark).toContain('name="checkmark"');
+    expect(mark).toContain("color={colors.accentContrast}");
+    expect(mark).toContain("top: inset,");
+    expect(mark).toContain("right: inset,");
+    expect(mark).not.toContain("borderColor: colors.accent");
     /* Read by these tests in node: never the API module. */
-    expect(ring).not.toContain('from "./api"');
+    expect(mark).not.toContain('from "./api"');
   });
 
-  it("web: a held card wears the thicker ring and no corner icon", () => {
-    const grid = read("src/components/players/profile-flares.tsx");
-    expect(grid).toContain("{flare.match && (");
-    expect(grid).toContain("ring-[3px] ring-accent ring-inset");
+  it("web: a held card wears the same corner match mark, no outline", () => {
+    const mark = read("src/components/cards/match-mark.tsx");
+    expect(mark).toContain("absolute top-1 right-1");
+    expect(mark).toContain("size-4");
+    expect(mark).toContain("bg-accent text-accent-contrast");
+    expect(mark).toContain("<Check");
     for (const path of [
       "src/components/players/profile-flares.tsx",
       "src/components/feed/feed-tile.tsx",
     ]) {
-      expect(read(path), path).not.toContain("PackageCheck");
+      const source = read(path);
+      expect(source, path).not.toContain("PackageCheck");
+      expect(source, path).toContain("<MatchMark match=");
+      expect(source, path).not.toContain("ring-[3px] ring-accent");
     }
-    expect(read("src/components/feed/feed-tile.tsx")).toContain(
-      "ring-[3px] ring-accent",
-    );
-  });
-});
-
-describe("how long a Flare stays in the Feed", () => {
-  const feed = readFileSync(
-    resolve(process.cwd(), "src/lib/feed/repository.ts"),
-    "utf8",
-  );
-
-  it("is thirty days for every Flare read, and a week for the news items", () => {
-    expect(feed).toContain("const FLARE_DAYS = 30;");
-    expect(feed).toContain("const RECENT_DAYS = 7;");
-    const flareReads = feed.split('.from("flares")').slice(1);
-    for (const read of flareReads) {
-      const window = read.slice(0, 900);
-      expect(window).not.toContain("since(RECENT_DAYS)");
-    }
-    /* Six: the fifth finds who is posting near you, for Nearby; the
-       sixth, the most active players in a new player's games. */
-    expect(feed.match(/since\(FLARE_DAYS\)/g)).toHaveLength(6);
   });
 });

@@ -386,12 +386,11 @@ describe("the public store page", () => {
     expect(header).toContain("{status.line}");
     expect(header).toContain("Unclaimed listing");
     expect(app).toContain("Unclaimed listing");
-    /* The minimal pass (2026-12-24): one small ULTRA word beside the
-       name instead of the "cardflare Ultra store" line, on both. */
+    /* No plan label beside the name at all (2026-12-25), on both. */
     expect(header).not.toContain("cardflare <UltraMark /> store");
     expect(app).not.toContain("Ultra</Text> store");
-    expect(read("src/components/stores/ultra-info.tsx")).toContain(">ULTRA</span>");
-    expect(read("mobile/src/store-parts.tsx")).toMatch(/ULTRA\s*<\/Text>/);
+    expect(header).not.toContain("UltraInfo");
+    expect(read("mobile/src/store-parts.tsx")).not.toMatch(/ULTRA\s*<\/Text>/);
     expect(header).toContain("<VerifiedMark");
     expect(app).toContain("<VerifiedMark");
     /* The two-letter monogram for a store with no logo, the same rule. */

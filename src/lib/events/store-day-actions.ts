@@ -19,6 +19,13 @@ import { getPlayerSession, setPlayerCookie } from "@/lib/players/session";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientKey } from "@/lib/request-context";
 import { EMPTY_PEEK, storePeek, type StorePeek } from "@/lib/stores/store-peek";
+import { isValidJoinCode, normalizeJoinCode } from "@/lib/events/join-code";
+import {
+  countParticipants,
+  findParticipation,
+  sessionInEventForPlayer,
+} from "@/lib/events/participants";
+import { resolveCode } from "@/lib/events/rooms";
 import { yourGames } from "@/lib/players/game-mix";
 
 /**
@@ -114,4 +121,40 @@ export async function storePeekAction(
   if (!rate.allowed) return EMPTY_PEEK;
   const account = await accountIdentity(await getViewer());
   return storePeek(id.data, code, account ? await yourGames(account.playerId) : []);
+}
+
+/**
+ * How many players are in a store's room right now, for the store
+ * banner's "7 players · 22 Flares" (2026-12-25). Only for a viewer with
+ * a seat in that room, by this browser's cookie or by the account from
+ * any device: who is there is for the people in the room (2026-12-01),
+ * so anyone else gets null and the banner says only the Flares. The
+ * app's banner reads the same count off the room's own answer.
+ */
+export async function storeRoomPlayersAction(code: string): Promise<number | null> {
+  if (typeof code !== "string" || code.length > 32) return null;
+  const normalized = normalizeJoinCode(code);
+  if (!isValidJoinCode(normalized)) return null;
+  const rate = checkRateLimit(
+    `store-room-players:${await clientKey()}`,
+    120,
+    10 * 60 * 1000,
+  );
+  if (!rate.allowed) return null;
+
+  const resolved = await resolveCode(normalized).catch(() => null);
+  if (resolved?.outcome !== "room") return null;
+  const roomId = resolved.room.id;
+
+  const [cookie, account] = await Promise.all([
+    getPlayerSession(),
+    accountIdentity(await getViewer()),
+  ]);
+  const seated =
+    (cookie && (await findParticipation(roomId, cookie.id))) ||
+    (account && (await sessionInEventForPlayer(account.playerId, roomId)));
+  if (!seated) return null;
+
+  const counts = await countParticipants([roomId]);
+  return counts.get(roomId)?.present ?? 0;
 }

@@ -25,7 +25,7 @@ import {
   tradeCardsLine,
 } from "../night-copy";
 import { NightSection } from "../night-section";
-import { HeldRing } from "../held-ring";
+import { MatchMark } from "../match-mark";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, spacing } from "../theme";
 import {
@@ -291,7 +291,7 @@ function FlareTiles({
               siblings={shelf}
               position={position}
             />
-            <HeldRing match={f.match} />
+            <MatchMark match={f.match} />
           </View>
           <Text
             numberOfLines={1}

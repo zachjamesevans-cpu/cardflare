@@ -86,37 +86,25 @@ export function NightHeader({
     Boolean(eventId && going) && phase !== "finished" && !(inRoom && youreIn);
 
   /*
-   * IN THE ROOM, two lines (2026-12-24): the store as the title with the
-   * round buttons, then the players and the clock. The founder: "so much
-   * info up top! how can we simplify?" No Follow chip (the store's page
-   * has it) and no shouting night name; a named night keeps its name at
-   * the head of the second line.
+   * IN THE ROOM, one line (2026-12-25): the store is the navigation
+   * title (room.tsx sets it), so the page does not say it again. Under
+   * it, "7 players · One Piece R3 · 31:13", with the round buttons at
+   * the end of the line. No Follow chip (the store's page has it) and no
+   * night name: the founder, "so much info up top! how can we simplify?"
    */
   if (inRoom) {
-    const named = !/^walk-in/i.test(name.trim());
     return (
-      <View style={{ gap: spacing(1) }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-          <Tap
-            onPress={storeId ? () => navigation.navigate("StoreProfile", { storeId }) : undefined}
-            disabled={!storeId}
-            hitSlop={6}
-            accessibilityRole={storeId ? "link" : undefined}
-            accessibilityLabel={storeName}
-            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}
-          >
-            <Text
-              accessibilityRole="header"
-              numberOfLines={1}
-              style={{ color: colors.textPrimary, fontSize: 20, fontWeight: "700", flexShrink: 1 }}
-            >
-              {storeName}
-            </Text>
-            {verified ? <VerifiedMark size={16} /> : null}
-          </Tap>
-          {right ? <View style={{ flexDirection: "row", gap: spacing(2) }}>{right}</View> : null}
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing(2), minHeight: 24 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: spacing(2),
+            minHeight: 24,
+          }}
+        >
           {canGo && going && eventId && !going.youGoing ? (
             <GoingButton
               eventId={eventId}
@@ -128,12 +116,12 @@ export function NightHeader({
             />
           ) : null}
           <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-            {named ? `${name} · ` : ""}
             {playersLine(playersCount)}
           </Text>
           {clock ? <Text style={{ color: colors.textMuted, fontSize: 14 }}>·</Text> : null}
           {clock}
         </View>
+        {right ? <View style={{ flexDirection: "row", gap: spacing(2) }}>{right}</View> : null}
       </View>
     );
   }

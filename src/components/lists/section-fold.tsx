@@ -47,7 +47,9 @@ export function SectionFold({
       {children}
       {hidden > 0 &&
         (variant === "rail" ? (
-          <li className="flex w-14 shrink-0 flex-col">
+          /* A rail tile's width: four across the rail, one gutter
+             between each, the board's CarouselEntry (2026-12-25). */
+          <li className="flex w-[calc((100%-1.5rem)/4)] shrink-0 flex-col">
             <button
               type="button"
               aria-expanded={open}

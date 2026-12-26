@@ -59,10 +59,12 @@ import {
   boughtLine,
   buyMoneyLabel,
   embersLabel,
+  giftedLine,
   giftSentLine,
   lockedLine,
+  priceLine,
   restOfSet,
-  savingLabel,
+  setSavingLine,
   type PricePoint,
 } from "./shop-rules";
 import { GetTheRest } from "./shop-rest";
@@ -191,8 +193,10 @@ export function Price({ price, size = 15, muted = false }: { price: number; size
   );
 }
 
-/** Both prices, compactly: "🔥600 · $4.99". The money part only when
-    it can be bought outright. */
+/** Both prices, said whole (2026-12-25): "450 Embers or $9.99", or
+    "450 Embers" when money cannot buy it. It read "600 · $4.99" with a
+    "-25%" beside it, and the design audit could not tell which number
+    was which. The website's Price says the same words. */
 export function Prices({
   price,
   money,
@@ -204,19 +208,18 @@ export function Prices({
 }) {
   const label = useContext(MoneyLabel);
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
-      <Price price={price} size={size} />
+    <View
+      accessible
+      accessibilityLabel={priceLine(price, money ? label(money) : null)}
+      style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 3 }}
+    >
+      <Ionicons name="flame" size={size - 2} color={colors.accent} />
+      <Text style={{ color: colors.accent, fontSize: size, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+        {embersLabel(price)}
+      </Text>
       {money ? (
-        <Text
-          style={{
-            color: colors.textPrimary,
-            fontSize: size,
-            fontWeight: "800",
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          <Text style={{ color: colors.textMuted, fontWeight: "600" }}>{"· "}</Text>
-          {label(money)}
+        <Text style={{ color: colors.textSecondary, fontSize: size, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+          {` ${OR} ${label(money)}`}
         </Text>
       ) : null}
     </View>
@@ -401,12 +404,19 @@ export function ItemSheet({
   owner,
   look,
   actions,
+  gift = null,
   onClose,
 }: {
   item: ShopItem;
   owner: ShopOwner;
   look: Look;
   actions: ShopSheetActions;
+  /**
+   * Opened from the gift row (2026-12-25): the sender and their note
+   * head the sheet, and the gift is worn from here, never from the
+   * shop floor. The website's ItemSheet takes the same.
+   */
+  gift?: { fromName: string; note: string | null } | null;
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -472,6 +482,30 @@ export function ItemSheet({
         </Text>
         <SheetClose onPress={onClose} />
       </View>
+      {gift ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-start",
+            gap: spacing(3),
+            borderRadius: radius.control,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.elevated,
+            padding: spacing(3),
+          }}
+        >
+          <Ionicons name="gift-outline" size={20} color={colors.textSecondary} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>
+              {giftedLine(gift.fromName, item.name)}
+            </Text>
+            {gift.note ? (
+              <Text style={{ color: colors.textSecondary, fontSize: 14 }}>{`\u201c${gift.note}\u201d`}</Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       <LookPreview
         owner={bare(owner)}
         look={onlyThese([item])}
@@ -577,7 +611,7 @@ export function BundleSheet({
   const [message, setMessage] = useState<string | null>(null);
   const [good, setGood] = useState(false);
   const [notPro, setNotPro] = useState(false);
-  const saving = savingLabel(bundle.price, bundle.fullPrice);
+  const saving = setSavingLine(bundle.price, bundle.fullPrice);
   const allWorn = pieces.length > 0 && pieces.every((piece) => look[piece.kind] === piece.slug);
 
   const buy = async () => {
@@ -704,21 +738,12 @@ export function BundleSheet({
       </View>
 
       {!bundle.owned ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-          <Price price={bundle.price} size={20} />
+        <View style={{ gap: spacing(1) }}>
+          <Prices price={bundle.price} money={bundle.money} size={20} />
+          {/* The saving, said with what it is measured against: Embers,
+              over buying each piece on its own (setSavingLine). */}
           {saving ? (
-            <>
-              <Text
-                style={{
-                  color: colors.textMuted,
-                  fontSize: 14,
-                  textDecorationLine: "line-through",
-                }}
-              >
-                {bundle.fullPrice.toLocaleString("en-US")}
-              </Text>
-              <Text style={{ color: colors.success, fontSize: 14, fontWeight: "800" }}>{saving}</Text>
-            </>
+            <Text style={{ color: colors.success, fontSize: 14, fontWeight: "700" }}>{saving}</Text>
           ) : null}
         </View>
       ) : null}

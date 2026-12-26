@@ -218,8 +218,8 @@ export function wantsLine(
 
 /**
  * The conversation's first line, the cards as @ mentions (labels
- * already made by mentionLabel). Natural, room to negotiate, nothing
- * about value. Never sent until the player sends it.
+ * already made by mentionLabel). Short (2026-12-25), room to negotiate,
+ * nothing about value. Never sent until the player sends it.
  */
 export function matchDraft(
   first: string,
@@ -227,9 +227,9 @@ export function matchDraft(
   wantsLabel: string | null,
 ): string {
   if (hasLabel && wantsLabel)
-    return `Hey ${first}! I'm interested in your @${hasLabel}. I also have the @${wantsLabel} you're looking for. Want to work something out?`;
-  if (hasLabel) return `Hey ${first}! Is your @${hasLabel} still available?`;
+    return `Hey ${first}! Still have your @${hasLabel}? I've got the @${wantsLabel} you're after.`;
+  if (hasLabel) return `Hey ${first}! Still have your @${hasLabel}?`;
   if (wantsLabel)
-    return `Hey ${first}! I have the @${wantsLabel} you're looking for. Still interested?`;
+    return `Hey ${first}! I've got the @${wantsLabel} you're after. Still looking?`;
   return `Hey ${first}!`;
 }

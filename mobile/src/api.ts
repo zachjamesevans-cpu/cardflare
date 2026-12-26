@@ -6028,9 +6028,16 @@ export type GiftOutcome =
   | "too-new"
   | "failed";
 
-/** The whole floor for this player: GET /api/v1/shop. */
-export const getShop = () =>
-  call<{ ok: true; shop: ShopFront }>("GET", "/api/v1/shop").then((r) => r.shop);
+/**
+ * The whole floor for this player: GET /api/v1/shop. `settle` is the
+ * shop's opening read: newly reached milestones are paid before the
+ * balance is read, so it is the profile's number (the website's /shop
+ * does the same). A refresh after a buy leaves it off.
+ */
+export const getShop = (settle = false) =>
+  call<{ ok: true; shop: ShopFront }>("GET", settle ? "/api/v1/shop?settle=1" : "/api/v1/shop").then(
+    (r) => r.shop,
+  );
 
 export const shopBuy = (slug: string) =>
   call<{ ok: true; outcome: ShopBuyOutcome }>("POST", "/api/v1/shop", {
@@ -6101,9 +6108,9 @@ export const shopWear = (kind: ShopKind, slug: string | null) =>
 export const shopWearBundle = (bundle: string) =>
   call<{ ok: boolean }>("POST", "/api/v1/shop", { action: "wear-bundle", bundle });
 
-/** The gift banner, dismissed. */
-export const shopGiftsSeen = () =>
-  call<{ ok: true }>("POST", "/api/v1/shop", { action: "gifts-seen" });
+/** A gift seen: the one whose row was opened, or all with no id. */
+export const shopGiftsSeen = (id?: string) =>
+  call<{ ok: true }>("POST", "/api/v1/shop", id ? { action: "gifts-seen", id } : { action: "gifts-seen" });
 
 /** What a money purchase is for: one cosmetic, or one bundle. */
 export type CosmeticTarget = { slug: string } | { bundle: string };

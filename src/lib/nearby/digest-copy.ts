@@ -86,13 +86,10 @@ export interface DigestPerson {
 
 export interface DigestCopy {
   title: string;
-  body: string;
+  /** "And 2 more matches nearby.", or null when the title is everybody. */
+  body: string | null;
   url: string;
 }
-
-const TAP = "Tap to message them.";
-
-const others = (count: number) => (count === 1 ? "1 other" : `${count} others`);
 
 /** The lead sentence for one person. */
 function onePerson(person: DigestPerson): string {
@@ -100,49 +97,34 @@ function onePerson(person: DigestPerson): string {
     return `${person.name} has the ${person.has[0]} you want and is looking for your ${person.wants[0]}.`;
   }
   if (person.kind === "have") {
-    return `${person.name} has your wishlist card, ${person.has[0]}, nearby.`;
+    return `${person.name} has the ${person.has[0]} you're looking for.`;
   }
   return `${person.name} is looking for your ${person.wants[0]}.`;
 }
 
-const sentence = (...parts: string[]) => parts.filter(Boolean).join(" ");
+/** The body: how many more people than the title names. */
+function moreLine(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1 ? "And 1 more match nearby." : `And ${count} more matches nearby.`;
+}
 
 /**
  * The one push, or null when nothing is new. People come ranked the
  * list's way (mutual, have, want; then closest), so the lead is the
  * best trade: a two-way trade over a card you want over a card of
- * yours they want. Everybody who has something you want is one
- * sentence (the title); anybody who only wants yours gets the body's
- * aside. Always to Nearby matches.
+ * yours they want. The title names that one person and their cards;
+ * the body only counts the rest (2026-12-25), and is left off when
+ * there is nobody else. No line about messaging: the tap opens the
+ * Nearby matches list, not a conversation.
  */
 export function digestCopy(people: readonly DigestPerson[]): DigestCopy | null {
   const usable = people.filter((person) =>
     person.kind === "want" ? person.wants.length > 0 : person.has.length > 0,
   );
   if (usable.length === 0) return null;
-
-  const holders = usable.filter((person) => person.kind !== "want");
-  const wanters = usable.filter((person) => person.kind === "want");
-
-  if (holders.length === 0) {
-    const lead = wanters[0];
-    const title =
-      wanters.length === 1
-        ? onePerson(lead)
-        : `${lead.name} and ${others(wanters.length - 1)} nearby want your cards, including ${lead.wants[0]}.`;
-    return { title, body: TAP, url: WANTED_PATH };
-  }
-
-  const lead = holders[0];
-  const title =
-    holders.length === 1
-      ? onePerson(lead)
-      : `${lead.name} and ${others(holders.length - 1)} nearby have cards on your wishlist, including ${lead.has[0]}.`;
-  const aside =
-    wanters.length === 0
-      ? ""
-      : wanters.length === 1
-        ? onePerson(wanters[0])
-        : `${wanters.length} people nearby want your cards.`;
-  return { title, body: sentence(aside, TAP), url: WANTED_PATH };
+  return {
+    title: onePerson(usable[0]),
+    body: moreLine(usable.length - 1),
+    url: WANTED_PATH,
+  };
 }

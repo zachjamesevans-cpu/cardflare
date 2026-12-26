@@ -26,7 +26,7 @@ const BUTTON =
  * On a card, it puts the art on show in your Flare's draft without
  * leaving the page, says so in a toast with "View Flare (3)", and turns
  * into a ✓ that opens the Flare. Anywhere else it opens /flare, the full
- * cart, wearing the count. The app's is the same (mobile/src/flare-button.tsx,
+ * cart (its count in the label, not on the button). The app's is the same (mobile/src/flare-button.tsx,
  * mobile/src/flare-cart.ts). The label says what THIS click does, for a
  * screen reader; it carries the first-run spotlight.
  */
@@ -91,14 +91,19 @@ export function FlareButton({
     });
   }, [tally]);
 
+  /* Only on a card, its copies ("×4"). The floating + no longer wears
+     the cart's count: next to Messages it read as a second unread
+     counter. The count stays in the button's label, in the toast's
+     "View Flare (3)" and in the Flare page itself. The app's is the
+     same. */
   const badge =
-    tally > 0 ? (
+    cardId && copies > 0 ? (
       <span
         ref={badgeRef}
         aria-hidden="true"
         className="absolute -top-1 -right-1 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-accent bg-canvas px-1 text-xs font-extrabold text-accent tabular-nums"
       >
-        {cardId ? `×${copies}` : count > 99 ? "99+" : count}
+        {`×${copies}`}
       </span>
     ) : null;
   const plus = <Plus className="size-7" strokeWidth={2.75} aria-hidden="true" />;

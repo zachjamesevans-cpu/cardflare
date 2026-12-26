@@ -4,8 +4,9 @@ import { PostSocial } from "@/components/feed/post-social";
 import {
   binderPhrase,
   lookingForLine,
-  pickupLead,
+  PICKUP_LEAD,
   PICKUP_SHOWN,
+  pickupBinderName,
 } from "@/lib/feed/pickup-copy";
 import { BinderCover } from "@/components/binder/binder-cover";
 import type { ZoomCard } from "@/components/cards/card-image-zoom";
@@ -260,16 +261,16 @@ export function Item({
             ring={item.ring}
             detail={
               <>
-                {`${pickupLead(item.total)} `}
+                {`${PICKUP_LEAD} `}
                 {binderHref ? (
                   <Link
                     href={binderHref}
                     className="font-bold text-accent hover:underline"
                   >
-                    {binderPhrase(item.binderName)} ›
+                    {pickupBinderName(item.binderName)} ›
                   </Link>
                 ) : (
-                  binderPhrase(item.binderName)
+                  pickupBinderName(item.binderName)
                 )}
               </>
             }
@@ -520,7 +521,7 @@ export function Item({
           href={`/e/${item.nextEventCode ?? item.joinCode}`}
           className={buttonStyles("secondary", "sm")}
         >
-          {item.nextEventCode ? "See the board" : "Open the room"}
+          {item.nextEventCode ? "See the board" : "Trade room"}
         </Link>
       </Card>
     );
@@ -728,7 +729,7 @@ export function Item({
       )}
 
       <Link href={`/e/${item.code}`} className={buttonStyles("secondary", "sm")}>
-        {item.live ? "Open the room" : "See the board"}
+        {item.live ? "Trade room" : "See the board"}
       </Link>
     </Card>
   );

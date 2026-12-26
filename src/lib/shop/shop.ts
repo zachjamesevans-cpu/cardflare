@@ -497,14 +497,20 @@ export async function giftShopItem(
   return "sent";
 }
 
-/** The gift banner, dismissed. */
-export async function markGiftsSeen(playerId: string): Promise<void> {
+/**
+ * A gift seen: the one whose row was opened (2026-12-25, the gift row
+ * opens that gift's preview), or every unseen one when no id is given,
+ * which is what an older app build still sends.
+ */
+export async function markGiftsSeen(playerId: string, giftId?: string): Promise<void> {
   if (!isSupabaseConfigured()) return;
-  const { error } = await getSupabaseAdmin()
+  let seen = getSupabaseAdmin()
     .from("cosmetic_gifts")
     .update({ seen_at: new Date().toISOString() })
     .eq("to_player_id", playerId)
     .is("seen_at", null);
+  if (giftId) seen = seen.eq("id", giftId);
+  const { error } = await seen;
   if (error && !missing(error)) console.error("Could not mark gifts seen", error);
 }
 

@@ -74,16 +74,12 @@ describe("notices that read right", () => {
     expect(samples).toContain("Kaito has the Charizard you're looking for");
   });
 
-  it("the follower notice knows when this follow is the follow back", () => {
+  it("the follower notice is one line, with no advice under it (2026-12-25)", () => {
     const start = notify.indexOf("export async function notifyNewFollower(");
     const follower = notify.slice(start, notify.indexOf("\n}\n", start));
-    expect(follower).toContain('.from("player_follows")');
-    expect(follower).toContain('.eq("follower_id", followedId)');
-    expect(follower).toContain('.eq("followed_id", followerId)');
-    expect(follower).toContain(
-      '"You follow each other now, so you\'re trade partners."',
-    );
-    expect(follower).toContain('"Follow back and you\'re trade partners."');
+    expect(follower).toContain("const title = `${name} followed you`;");
+    expect(follower).toContain("const body = null;");
+    expect(follower).not.toContain("trade partners");
   });
 });
 

@@ -192,7 +192,7 @@ export function InboxScreen() {
       }
     >
       {/* No heading here: the navigation bar above already says
-          "Inbox", and printing it twice on one screen reads as a
+          "Notifications", and printing it twice on one screen reads as a
           mistake. The website has one because it has no nav bar. */}
 
       {items === null && loadError === null && <Loading />}

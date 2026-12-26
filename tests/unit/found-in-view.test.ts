@@ -73,7 +73,7 @@ describe("found in the full view", () => {
     );
   });
 
-  it("draws the found card in black and white with the green band", () => {
+  it("draws the found card in black and white under the dark veil, no lime", () => {
     const app = read("mobile/src/ui.tsx");
     expect(app).toContain("<StateBand state={state} large />");
     expect(app).toMatch(/state === "found" \? \(\s*<FoundArt/);
@@ -82,8 +82,19 @@ describe("found in the full view", () => {
     expect(app.match(/<ZoomArt/g)?.length).toBe(3);
     const web = read("src/components/cards/card-image-zoom.tsx");
     expect(web).toContain('"opacity-60 grayscale"');
-    expect(web).toContain(
-      'cardState === "found"\n                    ? "bg-accent text-accent-contrast"',
+    expect(web).toContain('{cardState === "found" && <FoundVeil large />}');
+    expect(web).not.toContain('"bg-accent text-accent-contrast"');
+    /* The veil itself, both platforms: dark, a white check, no accent. */
+    const veil = read("src/components/cards/found-veil.tsx");
+    expect(veil).toContain("bg-canvas/45");
+    expect(veil).toContain("text-text-primary");
+    expect(veil).not.toContain("accent");
+    const band = app.slice(
+      app.indexOf("export function StateBand("),
+      app.indexOf("export function FoundArt("),
     );
+    expect(band).toContain("backgroundColor: colors.veil");
+    expect(band).toContain('name="checkmark"');
+    expect(band).not.toContain("colors.accent");
   });
 });

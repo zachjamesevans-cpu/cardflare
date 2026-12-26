@@ -92,11 +92,12 @@ export function DockTabBar(props: BottomTabBarProps) {
         }}
       >
         {/* The full cart: opens your Flare with what you added from
-            cards so far, its count on the button (flare-cart.ts). */}
+            cards so far (flare-cart.ts). No count on the button: next
+            to Messages it read as a second unread counter. The label
+            still says it, and the composer shows the cards. */}
         <FlareButton
           label={cartCount() > 0 ? `Your Flare, ${cartCount()} cards` : "Post a Flare"}
           spotlight
-          count={cartCount()}
           onPress={() => openComposer(props.navigation)}
         />
       </View>

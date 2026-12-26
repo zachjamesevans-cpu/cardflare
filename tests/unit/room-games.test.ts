@@ -97,12 +97,15 @@ describe("a player's section", () => {
     expect(app).toMatch(
       /const canOpen =\s*mine && group\.flares\.some\(\(flare\) => flare\.offers\.length > 0\);/,
     );
-    expect(app).toContain(
-      "const groupOpen = canOpen && Boolean(expandedGroups[sessionId]);",
+    /* Your own row has no header to tap since 2026-12-25: opened, it
+       shows the list while somebody has offered, the rail otherwise. */
+    expect(app).toContain("const groupOpen = canOpen;");
+    const web = read("src/components/lists/list-entries.tsx");
+    expect(web).toMatch(
+      /const offeredOnYours =\s*isYou && entries\.some\(\(entry\) => \(offers\.get\(entry\.id\) \?\? \[\]\)\.length > 0\);/,
     );
-    expect(read("src/components/lists/list-entries.tsx")).toMatch(
-      /canOpen=\{\s*isYou && entries\.some\(\(entry\) => \(offers\.get\(entry\.id\) \?\? \[\]\)\.length > 0\)\s*\}/,
-    );
+    expect(web).toContain("canOpen={offeredOnYours}");
+    expect(web).toContain("{offeredOnYours ? groupStacked : groupRail}");
     expect(read("src/components/lists/group-view.tsx")).toContain("{!canOpen ? (");
   });
 });

@@ -37,9 +37,12 @@ describe("the shop's live art", () => {
 
   it("wraps the drop, every grid tile and the sets in a window fed by the scroll", () => {
     expect(shop).toContain("<NearFilms films={films} first>");
+    /* The grid's first tiles play from their first frame only when no
+       drop leads the page: the first visible collection goes first. */
     expect(shop).toMatch(
-      /<NearFilms key=\{item\.slug\} films=\{films\} first=\{index < 6\}/,
+      /<NearFilms key=\{item\.slug\} films=\{films\} first=\{firstOnScreen && index < 4\}/,
     );
+    expect(shop).toContain("firstOnScreen={!shop.drop}");
     expect(shop).toMatch(/<NearFilms films=\{films\}>\s*<SetsRow/);
     expect(shop).toContain(
       "onScroll={(event) => scrolled(event.nativeEvent.contentOffset.y)}",

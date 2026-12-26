@@ -142,7 +142,8 @@ describe("a store post in the Feed", () => {
     expect(appHome).toContain('item.kind === "storePost"');
     expect(appApi).toContain('kind: "storePost";');
     for (const card of [webCard, appCard]) {
-      expect(card).toContain("posted an update");
+      /* Name and time only (2026-12-25): the name says who posted. */
+      expect(card).not.toContain("posted an update");
       expect(card).toContain("I'll be there");
       expect(card).toContain("Going");
       expect(card).toContain("VerifiedMark");

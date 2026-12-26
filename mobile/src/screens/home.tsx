@@ -70,7 +70,7 @@ import {
   type Me,
 } from "../api";
 import { CardRail, tileWidth } from "../card-rail";
-import { HeldRing } from "../held-ring";
+import { MatchMark } from "../match-mark";
 import { FlareFeedCard } from "../flare-feed-card";
 import { FlareFeedCardCompact } from "../flare-feed-card-compact";
 import { feedViewFrom } from "../feed-views";
@@ -344,7 +344,7 @@ function WantedRow({
               entry.card.match ? { kind: entry.card.match, count: 0 } : undefined
             }
           />
-          <HeldRing match={entry.card.match} />
+          <MatchMark match={entry.card.match} />
         </View>
         {/* Whose it is. "Who do I walk over to" is half the question,
             and a name without a face is the half of it nobody
@@ -661,6 +661,9 @@ const OPEN_POST =
         paddingBottom: spacing(4),
       }
     : undefined;
+
+/** Off (2026-12-26): your binders and Flares live on your profile. */
+const YOURS_ON_NEARBY = false;
 
 export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearby" }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
@@ -1517,8 +1520,14 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           )
           .slice(0, 3)
       : [];
+    /* Your own binders and Flares are not on Nearby (2026-12-26): they
+       live on your profile, and Nearby is what is around you. */
     const showsYours =
-      !labNearby && plan !== null && !plan.ask && (mine.length > 0 || tradeBinders.length > 0);
+      YOURS_ON_NEARBY &&
+      !labNearby &&
+      plan !== null &&
+      !plan.ask &&
+      (mine.length > 0 || tradeBinders.length > 0);
     /* Experiment "nearby" (src/lab-flags.ts): who to trade with first,
        your own Flares and binders behind one quiet link instead. */
     const listed = plan
@@ -1622,7 +1631,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
               </Card>
             )}
 
-            {labNearby && plan && !plan.ask && (mine.length > 0 || tradeBinders.length > 0) ? (
+            {YOURS_ON_NEARBY && labNearby && plan && !plan.ask && (mine.length > 0 || tradeBinders.length > 0) ? (
               <LabYoursLink
                 flares={mine.length}
                 binders={tradeBinders.length}
@@ -1994,7 +2003,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     ) : null}
 
                     <Button
-                      label={item.nextEventCode ? "See the board" : "Open the room"}
+                      label={item.nextEventCode ? "See the board" : "Trade room"}
                       variant="secondary"
                       onPress={() => void enter(item.nextEventCode ?? item.joinCode)}
                     />
@@ -2212,7 +2221,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                                   card.match ? { kind: card.match, count: 0 } : undefined
                                 }
                               />
-                              <HeldRing match={card.match} />
+                              <MatchMark match={card.match} />
                             </View>
                           ))}
                         </View>
@@ -2220,7 +2229,7 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     )}
 
                     <Button
-                      label={item.live ? "Open the room" : "See the board"}
+                      label={item.live ? "Trade room" : "See the board"}
                       variant="secondary"
                       onPress={() => void enter(item.code)}
                     />
@@ -2289,7 +2298,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     <Muted>{item.reason}</Muted>
                   ) : null}
                   {body}
-                  {labFeed && item.kind === "hunt" ? <LabPostMatch item={item} /> : null}
+                  {/* Not on Nearby (2026-12-26): its Matches row already
+                      says who has your cards and who wants yours. */}
+                  {labFeed && item.kind === "hunt" && tab !== "nearby" ? (
+                    <LabPostMatch item={item} />
+                  ) : null}
                 </NearFilms>
               );
             })}
@@ -2484,8 +2497,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
          */}
 
         {/* You're here: offered when the app opened inside a store,
-            never joined by itself (src/youre-here.tsx). */}
-        <YoureHereBanner />
+            never joined by itself (src/youre-here.tsx). On the Feed only:
+            Nearby is people and cards, and the trade room there was
+            clutter (the founder, 2026-12-26). */}
+        {mode !== "nearby" ? <YoureHereBanner /> : null}
 
 
         {/*

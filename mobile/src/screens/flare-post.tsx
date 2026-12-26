@@ -52,6 +52,7 @@ import {
   Tap,
   type ZoomPicks,
 } from "../ui";
+import { SendButton } from "../send-button";
 import { HUNTS_ENABLED } from "../hunts-enabled";
 import { UndoToast, type UndoOffer } from "../undo-toast";
 
@@ -610,7 +611,7 @@ export function FlarePostScreen({ postId }: { postId: string }) {
               placeholder="Add a comment"
             />
           </View>
-          <AsyncButton label="Post" pendingLabel="Posting…" onPress={send} />
+          <SendButton label="Post" pendingLabel="Posting…" onPress={send} empty={!draft.trim()} />
         </View>
         <ErrorLine message={error} />
       </View>

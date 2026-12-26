@@ -4,7 +4,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { eventUpdateTitle, eventUpdateWhen } from "@/lib/feed/event-update-copy";
-import { binderPhrase, lookingForLine, pickupLine } from "@/lib/feed/pickup-copy";
+import {
+  binderPhrase,
+  lookingForLine,
+  pickupBinderName,
+  pickupLine,
+} from "@/lib/feed/pickup-copy";
 
 /**
  * The Feed's pickups and store nights (2026-11-29). The founder: "i want
@@ -22,10 +27,12 @@ const migration = read(
 );
 
 describe("a pickup's words", () => {
-  it("names the binder once, and counts rather than names the cards", () => {
-    expect(pickupLine(1, "PC binder")).toBe("added a card to their PC binder");
-    expect(pickupLine(3, "PC")).toBe("added 3 cards to their PC binder");
-    expect(pickupLine(2, "Trade")).toBe("added 2 cards to their Trade binder");
+  /* 2026-12-25: "Added to PC", the cards are in the row under it. */
+  it("names only the binder: Added to PC", () => {
+    expect(pickupLine("PC")).toBe("Added to PC");
+    expect(pickupLine("Trade binder")).toBe("Added to Trade binder");
+    expect(pickupLine("  ")).toBe("Added to a binder");
+    expect(pickupBinderName(null)).toBe("a binder");
     expect(binderPhrase(undefined)).toBe("their binder");
     expect(lookingForLine(2)).toBe("2 you're looking for");
   });
@@ -70,7 +77,9 @@ describe("a pickup is a post", () => {
   it("is drawn with its art and its thread, on both platforms", () => {
     const web = read("src/components/feed/feed-items.tsx");
     /* The binder leads the row and its name is a link (2026-11-29). */
-    expect(web).toContain("{`${pickupLead(item.total)} `}");
+    expect(web).toContain("{`${PICKUP_LEAD} `}");
+    expect(web).toContain("{pickupBinderName(item.binderName)} ›");
+    expect(web).not.toMatch(/cards to/);
     expect(web).toContain('size="fill"');
     expect(web).toContain("/binders/${item.binderId}?fresh=");
     expect(web).toMatch(/item\.postId && \(\s*<PostSocial/);

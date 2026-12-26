@@ -220,7 +220,8 @@ describe("notifyTradeConfirmed", () => {
       player_id: "player-2",
       kind: "trade-confirmed",
       /* Told, not asked: one tap confirms a trade (2026-12-03). */
-      title: "You traded Perona with CHUNC",
+      title: "CHUNC confirmed your Perona trade",
+      body: null,
       dedupe_key: "trade:f1:partner-sess",
     });
     expect(sendEmail).toHaveBeenCalledWith(

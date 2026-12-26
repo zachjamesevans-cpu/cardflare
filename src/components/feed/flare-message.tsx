@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Send } from "lucide-react";
 
+import { SendButton } from "@/components/ui/send-button";
 import { cn } from "@/lib/cn";
 import { openThreadAction } from "@/lib/local/actions";
 import { MESSAGE_MAX_LENGTH } from "@/lib/local/shared";
@@ -94,13 +95,9 @@ export function FlareMessage({
             <p className="text-xs text-text-muted">
               Goes to {target.posterName} only. Meet at the store.
             </p>
-            <button
-              type="submit"
-              disabled={pending || body.trim().length === 0}
-              className="shrink-0 cursor-pointer rounded-[var(--radius-control)] bg-accent px-3 py-1.5 text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:cursor-default disabled:opacity-60"
-            >
+            <SendButton empty={body.trim().length === 0} pending={pending}>
               {pending ? "Sending…" : "Send"}
-            </button>
+            </SendButton>
           </div>
           {error && <p className="text-sm text-danger">{error}</p>}
         </form>

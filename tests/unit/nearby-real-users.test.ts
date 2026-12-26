@@ -76,6 +76,9 @@ vi.mock("@/lib/supabase/admin", () => ({
   getSupabaseAdmin: () => ({ from: query }),
 }));
 vi.mock("@/lib/notifications/notify", () => ({
+  /* Production keeps per-match rows off (the digest is the one notice);
+     the matching behind them is kept, and tested here switched on. */
+  NEARBY_MATCH_NOTICES: true,
   notifyNearbyMatch: async (match: {
     holderId: string;
     wanterId: string;
@@ -183,7 +186,7 @@ describe("somebody hunting a card, near somebody who has it", () => {
     await afterWantSaved("wanter", CARD);
 
     expect(pushes).toEqual([
-      { holderId: "holder", wanterId: "wanter", milesLabel: "Under 2 mi away" },
+      { holderId: "holder", wanterId: "wanter", milesLabel: "Under 2 mi" },
     ]);
   });
 

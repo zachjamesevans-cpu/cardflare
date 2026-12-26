@@ -244,17 +244,17 @@ export function matchesPage(
   };
 }
 
-/** Up to two cards on the row's right: one from each side for a mutual. */
-export function rowCards(person: Pick<MatchPerson, "has" | "wants">): {
-  cards: NearbyMatchCard[];
-  more: number;
-} {
-  const all = [...person.has, ...person.wants];
-  const cards =
-    person.has.length > 0 && person.wants.length > 0
-      ? [person.has[0], person.wants[0]]
-      : all.slice(0, 2);
-  return { cards, more: all.length - cards.length };
+/**
+ * Up to two cards on the row's right: one from each side for a mutual.
+ * No "+N" beside them (2026-12-25): the text line's "and 1 more"
+ * already says it.
+ */
+export function rowCards(
+  person: Pick<MatchPerson, "has" | "wants">,
+): NearbyMatchCard[] {
+  return person.has.length > 0 && person.wants.length > 0
+    ? [person.has[0], person.wants[0]]
+    : [...person.has, ...person.wants].slice(0, 2);
 }
 
 /** "Maya" from "Maya Chen": what the draft says hello to. */

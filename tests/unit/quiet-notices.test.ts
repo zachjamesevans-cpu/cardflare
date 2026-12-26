@@ -319,7 +319,7 @@ describe("one confirmed trade", () => {
     await notify.notifyThreadTrade("t1", "tr", "sam", "maya", "confirmed");
     expect(notices()).toHaveLength(1);
     expect(notices()[0]).toMatchObject({
-      title: "Trade confirmed: Luffy",
+      title: "Sam confirmed your Luffy trade",
       url: "/local?thread=t1",
     });
     await notify.notifyMessageReceived("t1", "sam", "maya", "see you Friday");

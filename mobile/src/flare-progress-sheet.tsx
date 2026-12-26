@@ -136,7 +136,7 @@ export function FlareProgressSheet({
                     }}
                   >
                     {/* Found reads the same everywhere: black and white,
-                        the green band at the foot. */}
+                        the dark veil with its check. */}
                     {finished ? (
                       <FoundArt
                         uri={card.imageUrl}

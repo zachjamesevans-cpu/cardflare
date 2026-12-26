@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { YourFlaresFold } from "@/components/lists/your-flares-fold";
+
 /** The one line an empty board says, same words as the app. */
 export const EMPTY_BOARD =
   "Nothing posted yet. Yours would be the first one on the board tonight.";
@@ -19,16 +21,17 @@ export const EMPTY_BOARD =
  * Empty, it says so in one line rather than handing the page a second
  * block to say "nothing". Nothing of the viewer's waits at the foot:
  * joining a room posts their Flares to it (src/lib/events/auto-post.ts).
- * The viewer's Open to trades toggle rides on their own row of the
- * board (FlareBoard's `yourTrades`, 2026-12-24); on an empty board,
- * where there are no rows, it stands above the empty line, the app's
- * order.
+ * The viewer's Open to trades toggle is inside their own folded row of
+ * the board (FlareBoard's `yourTrades`, 2026-12-25); on an empty board,
+ * where there are no rows, that row ("You · No Flares up") stands above
+ * the empty line, the app's order.
  */
 export function RoomBoardCard({
   empty,
   emptyLine = EMPTY_BOARD,
   children,
   yourTrades = null,
+  youOpen = false,
 }: {
   /** No Flares and nobody open to trades: say so instead of drawing the board. */
   empty: boolean;
@@ -38,13 +41,22 @@ export function RoomBoardCard({
   children?: ReactNode;
   /** The Open to trades toggle, drawn here only while the board is empty. */
   yourTrades?: ReactNode;
+  /** Whether the viewer is open to trades, for their row's line. */
+  youOpen?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
       {empty ? (
         <>
           {yourTrades && (
-            <div className="[&>div]:border-t-0 [&>div]:pt-0">{yourTrades}</div>
+            <YourFlaresFold
+              count={0}
+              openToTrades={youOpen}
+              initialOpen={false}
+              anchorId="flares-you"
+            >
+              <div className="[&>div]:border-t-0 [&>div]:pt-0">{yourTrades}</div>
+            </YourFlaresFold>
           )}
           <p className="text-sm leading-5 text-text-secondary">{emptyLine}</p>
         </>

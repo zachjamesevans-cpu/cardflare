@@ -21,7 +21,6 @@ import {
 import { GuestChip } from "@/components/feed/feed-person";
 import { PostSocial } from "@/components/feed/post-social";
 import { PlayerAvatar } from "@/components/players/player-avatar";
-import { cn } from "@/lib/cn";
 import { cardCountLabel, postSubject } from "@/lib/feed/card-copy";
 import type { ZoomCard } from "@/components/cards/card-image-zoom";
 import type { HuntItem } from "@/lib/feed/repository";
@@ -109,22 +108,22 @@ function statusLabel(item: HuntItem): string {
 /**
  * The crosshair and the words: CardFlare's status line.
  *
- * A targeting reticle in the accent with a faint glow behind it, then
- * "is looking for" in the same green. Meant to be the recognisable mark of
- * a Flare wherever one is drawn, so it is one component and nothing
- * else draws the pair. An offer wears the same reticle without the
- * glow: the mark is the same, the aim is not. A finished post trades
- * the reticle for a check-circle and the glow goes out: nothing left
- * to aim at.
+ * A small muted reticle, then "is looking for" (or "is offering") in the
+ * secondary text colour. It was lime with a glow; lime is kept for
+ * primary actions, the selected tab and new activity counts, so the line
+ * now reads as a quiet caption under the name. The words keep the two
+ * directions apart. One component, so nothing else draws the pair. A
+ * finished post trades the reticle for a check-circle: nothing left to
+ * aim at. The app's FlareStatus is the same.
  */
 export function FlareStatus({
   label = "is looking for",
-  glow = true,
   done = false,
   hunt = null,
   linkHunt = true,
 }: {
   label?: string;
+  /** Kept for callers; the reticle no longer glows (see above). */
   glow?: boolean;
   /** The post is complete: the check-circle instead of the crosshair, no glow. */
   done?: boolean;
@@ -139,19 +138,16 @@ export function FlareStatus({
   linkHunt?: boolean;
 }) {
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-accent">
+    <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-text-secondary">
       {done ? (
         <CheckCircle2
-          className="size-[17px] shrink-0"
+          className="size-3.5 shrink-0 text-text-muted"
           strokeWidth={1.75}
           aria-hidden="true"
         />
       ) : (
         <Crosshair
-          className={cn(
-            "size-[17px] shrink-0",
-            glow && "drop-shadow-[0_0_5px_rgba(206,252,132,0.7)]",
-          )}
+          className="size-3.5 shrink-0 text-text-muted"
           strokeWidth={1.75}
           aria-hidden="true"
         />

@@ -200,11 +200,11 @@ describe("demo mode's shop", async () => {
   const post = (body: Record<string, unknown>) =>
     demoAnswer("POST", "/api/v1/shop", body)?.value as Record<string, unknown>;
 
-  it("sells the six launch cosmetics and the four new sets, with Fire & Ice, 25,000 Embers and a gift", () => {
+  it("sells the six launch cosmetics and the four new sets, with Fire & Ice, 5,000 Embers and a gift", () => {
     const shop = front();
     expect(shop.drop?.name).toBe("Fire & Ice");
     expect(shop.drop?.bundles).toEqual(["inferno-set", "frost-set"]);
-    expect(shop.balance).toBe(25_000);
+    expect(shop.balance).toBe(5_000);
     expect(shop.gifts).toHaveLength(1);
     /* Launch: the ring, border and scene of each Fire & Ice set (in_shop),
        and every piece of the four drawn sets (20261225120000). */
@@ -252,7 +252,7 @@ describe("demo mode's shop", async () => {
 
   it("answers every action on the phone", () => {
     expect(post({ action: "buy", slug: "border-ice" }).outcome).toBe("bought");
-    expect(front().balance).toBe(25_000 - 150);
+    expect(front().balance).toBe(5_000 - 150);
     expect(post({ action: "buy", slug: "border-ice" }).outcome).toBe("owned");
     expect(post({ action: "buy-bundle", bundle: "inferno-set" }).outcome).toBe(
       "bought",
@@ -271,6 +271,16 @@ describe("demo mode's shop", async () => {
     expect(post({ action: "wear-bundle", bundle: "inferno-set" }).ok).toBe(true);
     expect(post({ action: "gifts-seen" }).ok).toBe(true);
     expect(front().gifts).toHaveLength(0);
+  });
+
+  it("says one Embers number on the profile and the shop (2026-12-25)", () => {
+    /* The shop said 25,000 while the profile's badge said the real
+       account's 55. Now both start at demo's one number. */
+    const read = demoSaw("GET", "/api/v1/profile", {
+      profile: { equips: {}, wear: null, embersBalance: 0, embersEarned: 55 },
+    }) as { profile: { embersBalance: number; embersEarned: number } };
+    expect(read.profile.embersEarned).toBe(5_000);
+    expect(read.profile.embersBalance).toBe(front().balance);
   });
 
   it("wears it on your profile too", () => {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, Megaphone, Store as StoreIcon, Users } from "lucide-react";
+import { CalendarClock, Store as StoreIcon, Users } from "lucide-react";
 
 import { agoFrom } from "@/components/feed/flare-feed-card";
 import { PostSocial } from "@/components/feed/post-social";
@@ -14,8 +14,8 @@ import type { StorePostItem } from "@/lib/feed/repository";
  * seats' as a Flare-shaped post to its followers. This is the thing
  * that makes following worth it." So it takes the Flare card's shape
  * exactly: the logo where the face goes, the store's name with its
- * Verified mark, "posted an update" in the accent where a Flare says
- * "is looking for", the time on the right. Then the picture when there is
+ * Verified mark, the time on the right, and nothing under the name
+ * (2026-12-25: the name says who posted). Then the picture when there is
  * one, the title, the words, and when the post is about an event
  * night, "I'll be there" with how many already are. The heart and the
  * thread are the same ones every post has. The app draws the same
@@ -55,15 +55,7 @@ export function goingLabel(count: number): string {
   return `${count} going`;
 }
 
-export function StorePostCard({
-  item,
-  quiet = false,
-}: {
-  item: StorePostItem;
-  /** On the store's own page (2026-12-24): "posted an update" goes
-      without saying there. The app's StorePostCard quiet. */
-  quiet?: boolean;
-}) {
+export function StorePostCard({ item }: { item: StorePostItem }) {
   return (
     /* No panel: the post sits on the Feed's own green with a hairline
        under it, the app's FEED_LOOK "open". The founder (2026-10-11):
@@ -100,16 +92,6 @@ export function StorePostCard({
               </span>
               {item.verified && <VerifiedMark className="size-4" />}
             </span>
-            {!quiet && (
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-accent">
-                <Megaphone
-                  className="size-[17px] shrink-0"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                posted an update
-              </span>
-            )}
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-1 text-[13px] text-text-muted">

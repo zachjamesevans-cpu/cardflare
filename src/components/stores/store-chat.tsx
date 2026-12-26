@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
-import { buttonStyles } from "@/components/ui/button";
+import { SendButton } from "@/components/ui/send-button";
 import { cn } from "@/lib/cn";
 import type { StoreLine } from "@/lib/stores/inbox";
 import { SEND, STORE_MESSAGE_MAX } from "@/lib/stores/store-inbox-copy";
@@ -121,13 +121,9 @@ export function StoreChat({
         )}
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-text-muted">{footnote ?? ""}</span>
-          <button
-            type="submit"
-            disabled={pending || !draft.trim()}
-            className={buttonStyles("primary", "sm")}
-          >
+          <SendButton empty={!draft.trim()} pending={pending}>
             {SEND}
-          </button>
+          </SendButton>
         </div>
       </form>
     </div>

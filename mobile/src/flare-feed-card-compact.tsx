@@ -8,7 +8,7 @@ import type { FeedEntry } from "./api";
 import { agoFrom, postActions } from "./flare-feed-card";
 import { NeedBadge, shelfFor } from "./flare-deck-pager";
 import { SlabTag } from "./slab-tag";
-import { HeldRing } from "./held-ring";
+import { MatchMark } from "./match-mark";
 import { PlayerAvatar } from "./player-avatar";
 import { flareTerms } from "./offer-message";
 import { PostSocialRow, type PostRef } from "./post-social";
@@ -195,7 +195,7 @@ export function FlareFeedCardCompact({
               position={index}
             />
             {/* The copies tag owns the top left. */}
-            <HeldRing match={card.match} />
+            <MatchMark match={card.match} />
             <NeedBadge card={card} offering={offering} />
             <SlabTag slab={card.slab} />
           </View>

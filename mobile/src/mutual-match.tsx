@@ -19,7 +19,7 @@ import {
   THEY_WANT,
   YOU_WANT,
 } from "./night-copy";
-import { HeldRing } from "./held-ring";
+import { MatchMark } from "./match-mark";
 import { PlayerAvatar } from "./player-avatar";
 import { colors, radius, spacing, accentGlow } from "./theme";
 import { Button, CardImage, ErrorLine, Tap, type ZoomCard } from "./ui";
@@ -162,7 +162,7 @@ export function ThumbRow({
                 siblings={shelf}
                 position={position}
               />
-              <HeldRing match={held ? card.match : null} />
+              <MatchMark match={held ? card.match : null} />
             </View>
             {card.match === "other-printing" ? (
               <Text maxFontSizeMultiplier={1.3} style={{ color: colors.textMuted, fontSize: 11, lineHeight: 12 }}>

@@ -6,16 +6,16 @@ import { MORE } from "@/lib/stores/store-page-copy";
 
 /**
  * The store's own words in its bio, Instagram's way (the minimal pass,
- * 2026-12-24): three lines, then "… more" at the end of the third, and
- * a tap opens the rest in place. The app's StoreBio clamps the same
- * three lines with the same word.
+ * 2026-12-24): two lines since 2026-12-25, then "… More" at the end of
+ * the second, and a tap opens the rest in place. The app's StoreBio
+ * clamps the same two lines with the same word.
  */
 export function StoreDescription({ text }: { text: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
 
-  /* Whether three lines hold it, measured once laid out and again
+  /* Whether two lines hold it, measured once laid out and again
      whenever the width changes. */
   useLayoutEffect(() => {
     const node = ref.current;
@@ -35,7 +35,7 @@ export function StoreDescription({ text }: { text: string }) {
         className={
           expanded
             ? "text-sm leading-[19px] whitespace-pre-line text-text-primary"
-            : "line-clamp-3 text-sm leading-[19px] whitespace-pre-line text-text-primary"
+            : "line-clamp-2 text-sm leading-[19px] whitespace-pre-line text-text-primary"
         }
       >
         {text}

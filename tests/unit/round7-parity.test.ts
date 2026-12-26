@@ -228,8 +228,12 @@ describe("Embers are three facts, not one number three ways", () => {
    * the store door, in the one pane, and never on somebody else's
    * page, where `publicProfile` has no field to put it in.
    */
-  it("keeps the badge in the header and the balance in the Embers pane, both platforms", () => {
-    expect(web.ownProfile).toContain("embersEarned={profile.embersEarned}");
+  it("keeps the badge in somebody else's header and the balance in the Embers pane, both platforms", () => {
+    /* Your own header carries no Embers pill: your Embers live in the
+       Shop and its pane. Somebody else's header still wears the badge. */
+    expect(web.ownProfile).not.toContain("embersEarned={profile.embersEarned}");
+    expect(app.ownProfile).not.toContain("embersEarned={profile.embersEarned}");
+    expect(web.profile).toContain("embersEarned=");
     for (const source of [web.ownProfile, app.ownProfile]) {
       /* Round 15: the label dropped "by trading", since attendance
          and grants raise the badge too. */

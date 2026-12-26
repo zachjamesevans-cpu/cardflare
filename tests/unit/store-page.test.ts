@@ -229,7 +229,11 @@ describe("safety from away (2026-12-01)", () => {
     expect(app).toContain("here={hereNow}");
     const parts = read("mobile/src/store-parts.tsx");
     expect(parts).toContain("if (here) {");
-    expect(parts).toMatch(/\{here \? \(\s*<Tap[\s\S]*?\{ENTER_TRADE_ROOM\}/);
+    /* 2026-12-25: the heading is the door, a chevron on it, and there
+       is no Enter button under the cards. */
+    expect(parts).toMatch(/\{here \? \(\s*<Tap\s+onPress=\{onEnter\}/);
+    expect(parts).not.toContain("ENTER_TRADE_ROOM");
+    expect(parts).toMatch(/\{here \? <Ionicons name="chevron-forward"/);
   });
 
   it("never draws who is in the room on the website, which cannot know you are there", () => {
@@ -330,20 +334,16 @@ describe("cardflare Ultra, explained (2026-12-01)", () => {
     expect(text).not.toMatch(/\$|trial/i);
   });
 
-  it("opens from the small ULTRA word beside the name on both platforms", () => {
-    /* The minimal pass (2026-12-24): the subtitle went, the word stays. */
+  /* 2026-12-25: no plan label beside the name, on either platform;
+     the Verified mark is the one badge. The words stay for when the
+     founder wants them back somewhere quieter. */
+  it("draws no ULTRA label beside the name on either platform", () => {
     const header = read("src/components/stores/store-page-header.tsx");
-    expect(header).toContain("{ultra && <UltraInfo />}");
-    expect(header).not.toContain("cardflare <UltraMark /> store");
-    const info = read("src/components/stores/ultra-info.tsx");
-    expect(info).toContain("aria-label={ULTRA_HELP_LABEL}");
-    expect(info).toContain(">ULTRA</span>");
-    expect(read("mobile/src/store-parts.tsx")).toContain(
-      "accessibilityLabel={ULTRA_HELP_LABEL}",
-    );
-    expect(read("mobile/src/screens/store-profile.tsx")).toContain(
-      "lines={ULTRA_HELP_LINES}",
-    );
+    expect(header).not.toContain("UltraInfo");
+    expect(header).not.toContain("ultra");
+    expect(read("mobile/src/store-parts.tsx")).not.toMatch(/ULTRA\s*<\/Text>/);
+    expect(read("mobile/src/store-parts.tsx")).not.toContain("ULTRA_HELP_LABEL");
+    expect(read("mobile/src/screens/store-profile.tsx")).not.toContain("ULTRA_HELP");
   });
 });
 

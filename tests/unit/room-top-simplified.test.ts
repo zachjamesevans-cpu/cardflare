@@ -23,6 +23,9 @@ const webChips = read("src/components/events/board-game-chips.tsx");
 const appHeader = read("mobile/src/night-header.tsx");
 const appTimers = read("mobile/src/room-timers.tsx");
 const appChips = read("mobile/src/board-game-chips.tsx");
+const appScreen = read("mobile/src/screens/room.tsx");
+const webBoard = read("src/components/lists/list-entries.tsx");
+const webFold = read("src/components/lists/your-flares-fold.tsx");
 
 describe("the room header", () => {
   it("is the store as the title, with the round controls, and no Follow chip", () => {
@@ -35,20 +38,28 @@ describe("the room header", () => {
     expect(room.slice(0, room.indexOf("function RoundLink"))).not.toContain(
       "FollowStoreButton",
     );
-    expect(appHeader).toMatch(
-      /if \(inRoom\) \{[\s\S]*?fontSize: 20, fontWeight: "700"/,
+    /* The app's store name is the navigation title (2026-12-25), so
+       its in-room header draws no name of its own. */
+    const appRoom = appHeader.slice(
+      appHeader.indexOf("if (inRoom) {"),
+      appHeader.indexOf("return (\n    <View style={{ gap: spacing(1.5) }}>"),
     );
+    expect(appRoom).not.toContain("{storeName}");
+    expect(appScreen).toContain("navigation.setOptions({ title: titleStore });");
+    expect(appScreen).toContain("const titleStore = state?.room?.storeName ?? null;");
   });
 
-  it("says the night's name, unless it is a walk-in, then the players, then the clock", () => {
-    for (const source of [webHeader, appHeader]) {
-      expect(source).toContain("const named = !/^walk-in/i.test(name.trim());");
-    }
+  it("says one line under the title: the players, then the clock, no night name", () => {
+    /* "7 players · One Piece R3 · 31:13" (2026-12-25). */
     const room = webHeader.slice(webHeader.indexOf("export function RoomHeader"));
     const line = room.slice(room.indexOf("{going}"));
-    expect(line.indexOf("{named &&")).toBeLessThan(line.indexOf("{players}"));
     expect(line.indexOf("{players}")).toBeLessThan(line.indexOf("{clock}"));
-    expect(appHeader).toContain('{named ? `${name} · ` : ""}');
+    expect(room.slice(0, room.indexOf("function RoundLink"))).not.toContain("named");
+    const appRoom = appHeader.slice(appHeader.indexOf("if (inRoom) {"));
+    expect(appRoom.slice(0, appRoom.indexOf("{clock}"))).toContain(
+      "{playersLine(playersCount)}",
+    );
+    expect(appHeader).not.toContain("const named =");
   });
 
   it("is drawn by both the scheduled header and the walk-in door", () => {
@@ -134,5 +145,47 @@ describe("the board's order", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+/*
+ * The trade room, decluttered (2026-12-25, from the design audit). Your
+ * own section is one row; other people are a name and their cards; the
+ * cards are bigger, captionless, and a match is a lime check in the
+ * corner instead of a thick outline. Both platforms.
+ */
+describe("the trade room, decluttered", () => {
+  it("folds your own section into one row with a chevron, no pill and no Hide", () => {
+    expect(webFold).toContain("{yourRowLine(count, openToTrades)}");
+    expect(appScreen).toContain("const line = yourRowLine(count, openToTrades);");
+    expect(appScreen).not.toContain("YourFlaresRow");
+    expect(appScreen).not.toContain("HIDE_YOUR_FLARES");
+  });
+
+  it("draws nobody else's Open to trades line or card count in the room", () => {
+    expect(webBoard).toContain(
+      "const alsoOpen = !yourFold && openIds.has(group.playerSessionId);",
+    );
+    expect(appScreen).not.toContain("<OpenToTradesTag");
+    expect(appScreen).not.toMatch(/group\.flares\.length === 1 \? "card" : "cards"/);
+  });
+
+  it("fits four cards across the rail with no caption under them", () => {
+    expect(webBoard).toContain("w-[calc((100%-1.5rem)/4)]");
+    expect(read("src/components/lists/section-fold.tsx")).toContain(
+      "w-[calc((100%-1.5rem)/4)]",
+    );
+    expect(appScreen).toContain(
+      "const tileWidth = Math.floor((railWidth - 3 * spacing(2)) / 4);",
+    );
+    expect(appScreen).not.toContain("styles.tileName");
+    expect(webBoard).not.toContain("min-h-[14px] truncate text-[11px]");
+  });
+
+  it("marks a matching card with the lime check, not an outline", () => {
+    expect(webBoard).toContain("<MatchMark match={match ?? null} />");
+    expect(webBoard).not.toContain("ring-[3px] ring-accent");
+    expect(appScreen).toContain("<MatchMark match={flare.match ?? null} />");
+    expect(appScreen).not.toContain('"package-variant-closed-check"');
   });
 });

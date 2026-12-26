@@ -118,16 +118,17 @@ export function ItemTile({
 
       <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
         <p className="truncate text-sm font-semibold text-text-primary">{item.name}</p>
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="truncate text-text-muted">{KIND_SINGULAR[item.kind]}</span>
-          {item.owned ? (
-            <span className="shrink-0 font-semibold text-text-secondary">
-              {worn ? WEARING : OWNED}
-            </span>
-          ) : (
-            <Price price={item.price} money={item.money} className="shrink-0" />
-          )}
-        </div>
+        <span className="truncate text-xs text-text-muted">
+          {KIND_SINGULAR[item.kind]}
+        </span>
+        {/* Its own line: "450 Embers or $9.99" needs the tile's width. */}
+        {item.owned ? (
+          <span className="text-xs font-semibold text-text-secondary">
+            {worn ? WEARING : OWNED}
+          </span>
+        ) : (
+          <Price price={item.price} money={item.money} className="text-xs" />
+        )}
       </div>
     </div>
   );

@@ -109,8 +109,8 @@ describe("the grid", () => {
 
   it("counts down a drop", () => {
     const now = Date.parse("2026-12-03T00:00:00Z");
-    expect(endsInLabel("2026-12-05T04:00:00Z", now)).toBe("Ends in 2d 4h");
-    expect(endsInLabel("2026-12-03T03:20:00Z", now)).toBe("Ends in 3h 20m");
+    expect(endsInLabel("2026-12-05T04:00:00Z", now)).toBe("Ends in 2 days");
+    expect(endsInLabel("2026-12-03T03:20:00Z", now)).toBe("Ends in 3 hours");
     expect(endsInLabel("2026-12-02T00:00:00Z", now)).toBeNull();
   });
 });

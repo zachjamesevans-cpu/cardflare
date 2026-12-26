@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { EmberBadge } from "@/components/players/ember-badge";
 import { PeopleDialog } from "@/components/players/people-dialog";
-import { WornNameRow, WornTitleChip } from "@/components/players/worn";
+import { titleWords, WornNameRow, WornTitleChip } from "@/components/players/worn";
 import type { Worn } from "@/components/players/worn";
 import { cn } from "@/lib/cn";
 import { formatHandle } from "@/lib/players/handle";
@@ -49,6 +49,9 @@ import { tradePartnersLine } from "@/lib/trades/partner-rules";
 export const PROFILE_BLOCK =
   "relative -mx-2 flex flex-col gap-5 overflow-hidden bg-surface px-4 py-6 sm:mx-0 sm:rounded-[var(--radius-card)] sm:border sm:border-border sm:p-6 sm:shadow-[var(--shadow-card)]";
 
+/** The founder's own title: shown as a quiet designation, not a chip. */
+const FOUNDER_TITLE = "title-founder";
+
 const STACK =
   "flex flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] px-1 py-2";
 
@@ -70,7 +73,12 @@ export function ProfileHeader({
   name: string;
   handle: string;
   worn: Worn;
-  embersEarned: number;
+  /**
+   * The Embers pill beside the title, on somebody else's profile. Your
+   * own leaves it out: your Embers live in the Shop, a tap away from the
+   * profile's storefront icon.
+   */
+  embersEarned?: number | null;
   stats: ProfileStats;
   /** The lists behind the followers and following tiles, on a profile that opens them. */
   people?: { followers: ReactNode; following: ReactNode };
@@ -108,33 +116,34 @@ export function ProfileHeader({
           {people ? (
             <PeopleDialog
               value={stats.followers}
-              label={stats.followers === 1 ? "follower" : "followers"}
+              label={stats.followers === 1 ? "Follower" : "Followers"}
               title="Followers"
               className={cn(STACK, "cursor-pointer hover:bg-elevated/60")}
             >
               {people.followers}
             </PeopleDialog>
           ) : (
-            tile(stats.followers, stats.followers === 1 ? "follower" : "followers")
+            tile(stats.followers, stats.followers === 1 ? "Follower" : "Followers")
           )}
           {people ? (
             <PeopleDialog
               value={stats.following}
-              label="following"
+              label="Following"
               title="Following"
               className={cn(STACK, "cursor-pointer hover:bg-elevated/60")}
             >
               {people.following}
             </PeopleDialog>
           ) : (
-            tile(stats.following, "following")
+            tile(stats.following, "Following")
           )}
         </div>
       </div>
 
       {/* The name row uses its whole width: name and badge on the left,
           title and Embers on the right, the handle beneath. The app
-          draws the same row. */}
+          draws the same row. The Founder title is a designation, not a
+          cosmetic to show off: small muted words, no lime outlined pill. */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <WornNameRow
@@ -144,8 +153,16 @@ export function ProfileHeader({
             className="min-w-0 items-center text-[17px] leading-[22px] font-bold"
           />
           <div className="flex shrink-0 items-center gap-2">
-            <WornTitleChip worn={worn} />
-            <EmberBadge earned={embersEarned} size="sm" />
+            {worn.title === FOUNDER_TITLE ? (
+              <span className="text-xs font-medium text-text-muted">
+                {titleWords(worn.title)}
+              </span>
+            ) : (
+              <WornTitleChip worn={worn} />
+            )}
+            {typeof embersEarned === "number" && (
+              <EmberBadge earned={embersEarned} size="sm" />
+            )}
           </div>
         </div>
         <p className="text-sm leading-[18px] text-text-muted">

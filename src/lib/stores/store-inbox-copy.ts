@@ -13,9 +13,9 @@ export const SEND = "Send";
 /** The composer's placeholder: "Message Dragon's Lair". */
 export const messagePlaceholder = (store: string) => `Message ${store}`;
 
-/** An empty conversation, before the first line. */
-export const STORE_CHAT_EMPTY = "Ask about stock, events or trades.";
-export const storeChatEmptyHint = (store: string) => `${store} replies here.`;
+/** An empty conversation, before the first line: one line, the store named. */
+export const storeChatEmpty = (store: string) =>
+  `Ask ${store} about stock, events or trades.`;
 
 export const SIGN_IN_TO_MESSAGE = "Sign in to message this store.";
 export const COULD_NOT_SEND = "Could not send that. Try again.";

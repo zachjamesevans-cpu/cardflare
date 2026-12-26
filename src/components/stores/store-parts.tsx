@@ -215,8 +215,8 @@ export function EventRow({
  * (the founder, 2026-12-01: a stacked room of people with expensive
  * cards is a safety question). The website has no way to know a viewer
  * is checked in at this store and seated in its room, so it always
- * draws the from-away version; the players count and Enter trade room
- * are the app's, at the store.
+ * draws the from-away version; the players count and the heading as
+ * the way in (2026-12-25) are the app's, at the store.
  */
 export function LivePreview({
   flareCount,
@@ -243,7 +243,7 @@ export function LivePreview({
           {LIVE_TRADE_ROOM}
         </h2>
         <span className="flex-1" />
-        <span className="text-[13px] text-text-secondary tabular-nums">
+        <span className="text-[13px] text-text-muted tabular-nums">
           {flaresCount(flareCount)}
         </span>
       </div>

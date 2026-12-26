@@ -118,9 +118,12 @@ export async function wearBundleAction(raw: string): Promise<boolean> {
   return done;
 }
 
-export async function markGiftsSeenAction(): Promise<void> {
+/** One gift seen (its row opened), or all of them with no id. */
+export async function markGiftsSeenAction(giftId?: string): Promise<void> {
   const account = await me();
-  if (account) await markGiftsSeen(account.playerId);
+  const id = giftId === undefined ? undefined : z.guid().safeParse(giftId);
+  if (id && !id.success) return;
+  if (account) await markGiftsSeen(account.playerId, id?.data);
 }
 
 /** A cosmetic or a bundle bought with money: off to Stripe's checkout. */

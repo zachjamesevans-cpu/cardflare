@@ -15,7 +15,7 @@ import { flareTerms, flareTermsNote } from "./offer-message";
 import { OfferReviewSheet } from "./offer-review-sheet";
 import { PlayerAvatar } from "./player-avatar";
 import { PostSocialRow, type PostRef } from "./post-social";
-import { colors, FEED_LOOK, gutter, radius, spacing, accentGlow } from "./theme";
+import { colors, FEED_LOOK, gutter, radius, spacing } from "./theme";
 import { Button, Tap, type ZoomPicks } from "./ui";
 
 /**
@@ -114,14 +114,15 @@ export function statusLabel(item: {
 /**
  * The crosshair and the words: CardFlare's status line.
  *
- * A targeting reticle in the accent with a faint glow behind it, then
- * "is looking for" in the same green. Meant to be the recognisable mark of
- * a Flare wherever one is drawn, so it is one component and nothing
- * else draws the pair.
+ * A small muted reticle, then "is looking for" (or "is offering") in the
+ * secondary text colour. It was lime with a glow; lime is kept for
+ * primary actions, the selected tab and new activity counts, so the line
+ * now reads as a quiet caption under the name. The words keep the two
+ * directions apart. One component, so nothing else draws the pair.
  *
- * Done, the reticle gives way to a check in the same accent and the
- * glow goes out: nothing is being hunted any more, and the line says
- * so in its own words (see statusLabel). One glyph swap, no new row.
+ * Done, the reticle gives way to a check and the line says so in its
+ * own words (see statusLabel). One glyph swap, no new row. The website's
+ * FlareStatus is the same.
  */
 export function FlareStatus({
   label = "is looking for",
@@ -201,20 +202,11 @@ export function FlareStatus({
       }}
     >
       {done ? (
-        <Ionicons name="checkmark-circle" size={17} color={colors.accent} />
+        <Ionicons name="checkmark-circle" size={14} color={colors.textMuted} />
       ) : (
-        <View
-          style={{
-            shadowColor: colors.accent,
-            shadowOpacity: 0.7 * accentGlow,
-            shadowRadius: 5,
-            shadowOffset: { width: 0, height: 0 },
-          }}
-        >
-          <MaterialCommunityIcons name="crosshairs" size={17} color={colors.accent} />
-        </View>
+        <MaterialCommunityIcons name="crosshairs" size={14} color={colors.textMuted} />
       )}
-      <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
+      <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: "600" }}>
         {label}
       </Text>
       {hunt && onOpenHunt ? (

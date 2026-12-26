@@ -261,7 +261,6 @@ export default async function ProfilePage({
                 name={profile.displayName}
                 handle={profile.handle}
                 worn={dressed}
-                embersEarned={profile.embersEarned}
                 stats={stats}
                 organizerAt={profile.organizerAt}
                 pronouns={profile.pronouns}

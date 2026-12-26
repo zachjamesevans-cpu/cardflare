@@ -157,7 +157,7 @@ describe("demo mode's Dress view", async () => {
       expect(item.shop?.money).toBeNull();
     }
     expect(border.find((item) => item.slug === "border-galaxy")?.shop).toBeNull();
-    expect(wardrobe().balance).toBe(25_000);
+    expect(wardrobe().balance).toBe(5_000);
   });
 
   it("buys with Embers and unlocks it there", () => {
@@ -170,7 +170,7 @@ describe("demo mode's Dress view", async () => {
     expect(
       after.sections[0].items.find((item) => item.slug === "border-ice")?.owned,
     ).toBe(true);
-    expect(after.balance).toBe(25_000 - 150);
+    expect(after.balance).toBe(5_000 - 150);
   });
 
   it("never sells a single piece for money", () => {

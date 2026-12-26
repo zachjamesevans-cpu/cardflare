@@ -141,7 +141,7 @@ describe("found, everywhere", () => {
     );
     /* And the tile's foot agrees with the words beside it. */
     expect(read("src/components/feed/feed-tile.tsx")).toContain(
-      'state === "found" && direction === "showcase" ? "gone" : state',
+      '<FoundVeil label={direction === "showcase" ? "Gone" : "Found"} />',
     );
   });
 

@@ -645,14 +645,15 @@ async function RoomBody({
    */
   const boardFor = (entries: ListEntry[]) => {
     if (inRoom && session && !finished) {
-      /* Open to trades rides on your own row of the board (2026-12-24),
-         for a guest and an account alike: it is about you, not what
-         you came to see. The app's room does the same. */
+      /* Open to trades is inside your own folded row of the board
+         (2026-12-25), "You · Open to trades · 3 Flares", for a guest and
+         an account alike. The app's room does the same. */
       const yourTrades = <OpenToTradesToggle code={normalized} open={youAreOpen} />;
       return (
         <RoomBoardCard
           empty={entries.length === 0 && openPlayers.length === 0}
           yourTrades={yourTrades}
+          youOpen={youAreOpen}
         >
           <FlareBoard
             entries={entries}
@@ -667,7 +668,7 @@ async function RoomBody({
             counterName={event.storeName}
             heldCounts={heldCounts}
             early={phase === "early"}
-            yourFold={{ open: offersOnMine > 0 }}
+            yourFold={{ open: offersOnMine > 0, openToTrades: youAreOpen }}
             yourTrades={yourTrades}
           />
         </RoomBoardCard>

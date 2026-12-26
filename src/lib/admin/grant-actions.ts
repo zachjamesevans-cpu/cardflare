@@ -101,8 +101,8 @@ export async function sendTestNoticeAction(
     status: "granted",
     message:
       sent.devices === 0
-        ? "In the inbox. No phone is registered for this account yet, so nothing was pushed."
-        : `Sent to ${sent.devices} ${sent.devices === 1 ? "device" : "devices"} and the inbox.`,
+        ? "In Notifications. No phone is registered for this account yet, so nothing was pushed."
+        : `Sent to ${sent.devices} ${sent.devices === 1 ? "device" : "devices"} and Notifications.`,
   };
 }
 

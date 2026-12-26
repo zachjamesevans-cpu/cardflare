@@ -4,7 +4,8 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from "re
 import { openLocalThread } from "./api";
 import { MESSAGE_MAX_LENGTH } from "./local-shared";
 import { colors, radius, spacing } from "./theme";
-import { AsyncButton, Button, ErrorLine, Input, Muted } from "./ui";
+import { Button, ErrorLine, Input, Muted } from "./ui";
+import { SendButton } from "./send-button";
 
 /**
  * The paper plane on a Flare: the first message to its poster.
@@ -99,7 +100,7 @@ export function FlareMessageSheet({
             />
             <View style={{ flexDirection: "row", gap: spacing(2) }}>
               <View style={{ flex: 1 }}>
-                <AsyncButton label="Send" pendingLabel="Sending…" onPress={send} />
+                <SendButton label="Send" pendingLabel="Sending…" onPress={send} empty={!body.trim()} />
               </View>
               <View style={{ flex: 1 }}>
                 <Button label="Cancel" variant="secondary" onPress={onClose} />

@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from "react-native";
 import { BinderCover } from "./binder-cover";
 import { isBinderCover } from "./binder-covers";
 import { tileWidth } from "./card-rail";
-import { binderPhrase, lookingForLine, pickupLead } from "./pickup-copy";
+import { binderPhrase, lookingForLine, PICKUP_LEAD, pickupBinderName } from "./pickup-copy";
 import { PostSocialRow } from "./post-social";
 import { colors, radius, spacing } from "./theme";
 import { CardImage, Tap, type ZoomCard } from "./ui";
@@ -26,25 +26,25 @@ type PickupCard = {
   onYourList: boolean;
 };
 
-/** "added 4 cards to their PC binder ›", the binder's name a link. */
+/** "Added to PC ›", the binder's name a link. */
 export function PickupLine({
-  total,
   binderName,
   onOpenBinder,
 }: {
+  /** The row under the line shows the cards; the line no longer counts them. */
   total: number;
   binderName: string | null | undefined;
   onOpenBinder: (() => void) | null;
 }) {
   return (
     <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-      {`${pickupLead(total)} `}
+      {`${PICKUP_LEAD} `}
       <Text
         onPress={onOpenBinder ?? undefined}
         accessibilityRole={onOpenBinder ? "link" : undefined}
         style={{ color: onOpenBinder ? colors.accent : colors.textSecondary, fontWeight: "700" }}
       >
-        {onOpenBinder ? `${binderPhrase(binderName)} ›` : binderPhrase(binderName)}
+        {onOpenBinder ? `${pickupBinderName(binderName)} ›` : pickupBinderName(binderName)}
       </Text>
     </Text>
   );

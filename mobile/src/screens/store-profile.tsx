@@ -71,7 +71,6 @@ import { CommentsSheet } from "../comments-sheet";
 import { NightGoing } from "../night-going";
 import { ProfileTabs, type ProfilePane } from "../profile-tabs";
 import { StorePostCard } from "../store-post-card";
-import { TournamentHelpModal } from "../tournament-help";
 import { useStoreHere } from "../youre-here";
 import {
   DIRECTIONS,
@@ -91,8 +90,6 @@ import {
   statItems,
   firstStoreTab,
   STORE_TAB_ICONS,
-  ULTRA_HELP_LINES,
-  ULTRA_HELP_TITLE,
   VERIFIED_EXPLAINER,
   type StoreTab,
 } from "../store-page-copy";
@@ -114,7 +111,7 @@ import {
  * A CLAIMED store's page is the player profile's shape without the
  * cosmetics, the website's `StorePageHeader` drawn in React Native:
  * the banner as a strip, the logo overlapping its edge, the name with
- * the Verified mark, the Ultra line, the games, the hours with whether
+ * the Verified mark, the games, the hours with whether
  * it is open right now. No frames, no rings: a business page.
  *
  * Not a browser hand-off. The founder, on being thrown into Safari by a
@@ -156,7 +153,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
   const whenAt = (iso: string) => `${dayOf(iso)} · ${timeOf(iso)}`;
   const [failed, setFailed] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
-  const [ultraHelp, setUltraHelp] = useState(false);
   /* Checked in at this store: the banner's store is this one. */
   const hereStore = useStoreHere();
   const hereNow = hereStore?.storeId === storeId;
@@ -365,7 +361,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
             <StorePostCard
               key={post.postId}
               item={post}
-              quiet
               onOpenStore={() => {}}
               onLike={(liked) => likePost(post.postId, liked)}
               onOpenThread={() => setCommentsFor(post.postId)}
@@ -570,8 +565,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
 
           <StoreBio
             name={store.name}
-            ultra={store.ultra}
-            onUltra={() => setUltraHelp(true)}
             description={store.unclaimed ? "Unclaimed listing" : (store.description ?? null)}
             place={place}
             onPlace={store.address ? openDirections : null}
@@ -692,12 +685,6 @@ export function StoreProfileScreen({ storeId }: { storeId: string }) {
           </View>
         ) : null}
       </Animated.ScrollView>
-      <TournamentHelpModal
-        open={ultraHelp}
-        onClose={() => setUltraHelp(false)}
-        title={ULTRA_HELP_TITLE}
-        lines={ULTRA_HELP_LINES}
-      />
       <ActionSheet items={menu} onClose={() => setMenu(null)} />
       {/* A post's comments, the Feed's own sheet. */}
       <CommentsSheet

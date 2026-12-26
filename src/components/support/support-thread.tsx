@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, RotateCcw } from "lucide-react";
 
 import { buttonStyles } from "@/components/ui/button";
+import { SendButton } from "@/components/ui/send-button";
 import { cn } from "@/lib/cn";
 import type { SupportLine } from "@/lib/support/support";
 import {
@@ -151,13 +152,9 @@ export function SupportThread({
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={pending || !draft.trim()}
-          className={cn(buttonStyles("primary", "sm"), "self-end")}
-        >
+        <SendButton empty={!draft.trim()} pending={pending} className="self-end">
           Send
-        </button>
+        </SendButton>
       </form>
     </div>
   );

@@ -14,8 +14,7 @@ import { sendToStoreAction } from "@/lib/stores/inbox-actions";
 import {
   MESSAGE,
   messagePlaceholder,
-  STORE_CHAT_EMPTY,
-  storeChatEmptyHint,
+  storeChatEmpty,
 } from "@/lib/stores/store-inbox-copy";
 
 export const metadata: Metadata = {
@@ -72,9 +71,8 @@ export default async function StoreMessagePage({
           empty={
             <div className="flex flex-col items-center gap-1 py-10 text-center">
               <StoreLogo logoUrl={store.logoUrl} className="mb-2 size-16" />
-              <p className="font-semibold text-text-primary">{STORE_CHAT_EMPTY}</p>
-              <p className="text-sm text-text-secondary">
-                {storeChatEmptyHint(store.name)}
+              <p className="font-semibold text-text-primary">
+                {storeChatEmpty(store.name)}
               </p>
             </div>
           }

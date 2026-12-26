@@ -99,18 +99,29 @@ describe("the app's store profile", () => {
     expect(row).not.toMatch(/SHARE/);
   });
 
-  it("drops the Ultra subtitle for one small word in the bio", () => {
+  /* 2026-12-25: no plan label; the bio clamps to two lines with More. */
+  it("draws no Ultra label and clamps the bio to two lines", () => {
     expect(screen).not.toMatch(
       /cardflare <Text style=\{\{ color: colors\.accent \}\}>Ultra<\/Text> store/,
     );
-    expect(parts).toMatch(/ULTRA\s*<\/Text>/);
+    expect(parts).not.toMatch(/ULTRA\s*<\/Text>/);
+    expect(parts).toContain("const BIO_LINES = 2;");
+    expect(read("src/components/stores/store-description.tsx")).toContain(
+      "line-clamp-2",
+    );
+    expect(read("mobile/src/store-page-copy.ts")).toContain(
+      'export const MORE = "More";',
+    );
   });
 
-  it("keeps the live room to a heading, a row of cards and one way in", () => {
+  it("keeps the live room to a heading that opens it and a row of cards", () => {
     const live = parts.slice(parts.indexOf("export function LivePreview"));
     expect(live).not.toMatch(/FaceStack/);
     expect(live).not.toMatch(/LIVE_AT/);
     expect(live).toMatch(/\{LIVE_TRADE_ROOM\}/);
+    /* "● Live trade room · 3 matches", players muted, a chevron. */
+    expect(live).toContain("{` · ${matchLine}`}");
+    expect(live).not.toContain("ENTER_TRADE_ROOM");
     expect(live).toMatch(
       /playersCount\(read\.players\) : flaresCount\(read\.flareCount\)/,
     );
@@ -131,8 +142,10 @@ describe("the app's store profile", () => {
     expect(screen).toMatch(/\.\.\.\(SHOWCASE_TAB_ENABLED/);
   });
 
-  it("says posted an update only off the store's own page", () => {
-    expect(screen).toMatch(/<StorePostCard[\s\S]{0,80}quiet/);
+  /* 2026-12-25: no line under a store post's name anywhere. */
+  it("draws store posts with the name and time only", () => {
+    expect(screen).not.toMatch(/<StorePostCard[\s\S]{0,80}quiet/);
+    expect(read("mobile/src/store-post-card.tsx")).not.toContain("posted an update");
   });
 
   it("lists events with the compact Going control", () => {

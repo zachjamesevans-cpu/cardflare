@@ -41,7 +41,6 @@ describe("a dropped request", () => {
     "shop/bundle-sheet",
     "shop/buy-buttons",
     "shop/bought-banner",
-    "shop/shop-floor",
     "nearby/nearby-card",
     "nearby/nearby-matches",
     "nearby/new-message-composer",

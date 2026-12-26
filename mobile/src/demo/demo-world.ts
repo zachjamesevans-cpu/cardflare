@@ -1389,25 +1389,24 @@ const notice = (
 
 const notices: InboxItem[] = [
   /* The daily nearby digest (2026-12-26), as its push reads: tap it and
-     "Wanted near you" opens on the people who have cards you want. */
+     Nearby matches opens. One sentence, then only the count (2026-12-25).
+     It is the one notice for nearby matches: no row per match. */
   notice(
     "0",
     "kaito",
     "nearby-digest",
     "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.",
-    "And 2 more matches nearby. Tap to message them.",
+    "And 2 more matches nearby.",
     2,
     false,
     "/feed/wanted",
   ),
   notice("1", "maya", "offer-received", "Maya Chen has the Roronoa Zoro you're looking for", "They said: “Mint, can bring it Friday”", 6, false),
-  notice("2", "zoe", "nearby-match", "Zoe P is looking for your Umbreon", "3.9 mi away. It's in your binder.", 22, false),
-  notice("3", "priya", "new-follower", "Priya followed you", "Follow back and you're trade partners.", 48, false),
-  notice("4", "kaito", "trade-confirmed", "Trade confirmed: Umbreon", "Kaito marked your trade done. Good trade.", 70, true),
+  notice("3", "priya", "new-follower", "Priya followed you", null, 48, false),
+  notice("4", "kaito", "trade-confirmed", "Kaito confirmed your Umbreon trade", null, 70, true),
   notice("5", "ava", "post-comment", "Ava Kim commented on your Flare", "“I have the Robin, sent you an offer”", 160, true),
   notice("6", "jordan", "message-received", "Jordan B sent you a Flare", "You were after a Shanks right? These are all up", 130, true),
-  notice("7", "eli", "nearby-match", "Eli Novak is looking for your Trafalgar Law", "6.2 mi away. It's in your binder.", 400, true),
-  notice("8", "theo", "new-follower", "Theo W followed you", "Follow back and you're trade partners.", 1300, true),
+  notice("8", "theo", "new-follower", "Theo W followed you", null, 1300, true),
 ];
 
 export function demoNotifications() {
@@ -1454,9 +1453,9 @@ export function demoHaveNearYou() {
   });
   return {
     people: [
-      person("maya", 1.2, [card("luffySr", 30), card("shanksSec", 90)]),
-      person("kaito", 2.4, [card("aceEb", 60)]),
-      person("jordan", 4.8, [card("luffy12", 200)]),
+      person("maya", PEOPLE.maya.miles, [card("luffySr", 30), card("shanksSec", 90)]),
+      person("kaito", PEOPLE.kaito.miles, [card("aceEb", 60)]),
+      person("jordan", PEOPLE.jordan.miles, [card("luffy12", 200)]),
     ],
   };
 }
@@ -1495,16 +1494,17 @@ export function demoNearbyMatches(summary = false) {
       auraArt: null,
     };
   };
+  /* Each person's own demo distance, so the list and their Flares on
+     Nearby say the same thing. */
   const person = (
     key: DemoPersonKey,
-    miles: number,
     isNew: boolean,
     has: DemoCardKey[],
     wants: DemoCardKey[],
     note: string | null = null,
   ) => ({
     player: who(key),
-    miles,
+    miles: PEOPLE[key].miles,
     kind: (has.length && wants.length ? "mutual" : has.length ? "have" : "want") as
       | "mutual"
       | "have"
@@ -1516,15 +1516,20 @@ export function demoNearbyMatches(summary = false) {
     threadId: null,
   });
   const people = [
-    person("kaito", 3, true, ["aceEb"], ["umbreonCol", "charizardBase"], "Childhood grail"),
-    person("maya", 1.2, true, ["luffySr", "shanksSec"], []),
-    person("jordan", 6, true, [], ["shanksSec"]),
-    person("zoe", 4, false, [], ["umbreonCol", "shanksSec"], "For my PC"),
-    person("priya", 6, false, [], ["lawEb3", "mewtwoBase"], "For my PC"),
-    person("theo", 7, false, [], ["umbreonCol", "charizardBase"], "Trading up from the reprint"),
-    person("eli", 7, false, [], ["lawEb3", "shanksSec"], "Last card for my Heart Pirates deck"),
-    person("ava", 10, false, [], ["umbreonCol", "lawEb3"]),
+    person("kaito", true, ["aceEb"], ["umbreonCol", "charizardBase"], "Childhood grail"),
+    person("maya", true, ["luffySr", "shanksSec"], []),
+    person("jordan", true, [], ["shanksSec"]),
+    person("zoe", false, [], ["umbreonCol", "shanksSec"], "For my PC"),
+    person("priya", false, [], ["lawEb3", "mewtwoBase"], "For my PC"),
+    person("theo", false, [], ["umbreonCol", "charizardBase"], "Trading up from the reprint"),
+    person("eli", false, [], ["lawEb3", "shanksSec"], "Last card for my Heart Pirates deck"),
+    person("ava", false, [], ["umbreonCol", "lawEb3"]),
   ];
+  const rank = { mutual: 0, have: 1, want: 2 };
+  people.sort(
+    (a, b) =>
+      Number(b.isNew) - Number(a.isNew) || rank[a.kind] - rank[b.kind] || a.miles - b.miles,
+  );
   const fresh = people.filter((p) => p.isNew);
   return {
     people: summary ? [] : people,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiPlayer, badRequest, unauthorized } from "@/lib/api/auth";
 import { readJsonPayload } from "@/lib/api/payload";
 import { LIMITS, tooMany } from "@/lib/api/throttle";
+import { checkMilestones } from "@/lib/players/milestones";
 import {
   buyShopBundle,
   buyShopItem,
@@ -24,6 +25,17 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request): Promise<Response> {
   const player = await apiPlayer(request);
   if (!player) return unauthorized();
+  /*
+   * ?settle=1, the app's opening read (2026-12-25): milestones newly
+   * reached are paid before the balance is read, as the website's /shop
+   * and the profile's GET already do. Without it the app's shop could
+   * read the balance a beat before a payout the profile counted, and the
+   * two screens disagreed. A refresh after a buy leaves it off and stays
+   * quick.
+   */
+  if (new URL(request.url).searchParams.get("settle") === "1") {
+    await checkMilestones(player.playerId).catch(() => null);
+  }
   return Response.json({ ok: true, shop: await shopFront(player.playerId) });
 }
 
@@ -44,7 +56,7 @@ const schema = z.discriminatedUnion("action", [
     slug: slug.nullable(),
   }),
   z.object({ action: z.literal("wear-bundle"), bundle: slug }),
-  z.object({ action: z.literal("gifts-seen") }),
+  z.object({ action: z.literal("gifts-seen"), id: z.guid().optional() }),
 ]);
 
 export async function POST(request: Request): Promise<Response> {
@@ -84,7 +96,7 @@ export async function POST(request: Request): Promise<Response> {
     case "wear-bundle":
       return Response.json({ ok: await wearBundle(id, input.bundle) });
     case "gifts-seen":
-      await markGiftsSeen(id);
+      await markGiftsSeen(id, input.id);
       return Response.json({ ok: true });
   }
 }

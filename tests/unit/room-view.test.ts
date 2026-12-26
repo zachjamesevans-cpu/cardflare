@@ -44,9 +44,11 @@ describe("which room a person is looking at", () => {
     );
   });
 
-  it("folds your own Flares to one line", () => {
-    expect(web.yourFlaresLine(1)).toBe("Your 1 Flare is up");
-    expect(web.yourFlaresLine(16)).toBe("Your 16 Flares are up");
+  it("folds your own section to one row (2026-12-25)", () => {
+    expect(web.yourRowLine(3, true)).toBe("You · Open to trades · 3 Flares");
+    expect(web.yourRowLine(1, false)).toBe("You · 1 Flare");
+    expect(web.yourRowLine(0, true)).toBe("You · Open to trades · No Flares up");
+    expect(web.yourRowLine(0, false)).toBe("You · No Flares up");
   });
 
   it("reads the same in the app", () => {
@@ -55,14 +57,14 @@ describe("which room a person is looking at", () => {
     }
     for (const n of [0, 1, 2, 16]) {
       expect(app.roomPlayersLine(n)).toBe(web.roomPlayersLine(n));
-      expect(app.yourFlaresLine(n)).toBe(web.yourFlaresLine(n));
+      for (const open of [true, false]) {
+        expect(app.yourRowLine(n, open)).toBe(web.yourRowLine(n, open));
+      }
       for (const m of [0, 1, 3]) {
         const summary = { cardsHuntingHere: n, playersWantYours: m };
         expect(app.roomMatchLine(summary)).toBe(web.roomMatchLine(summary));
       }
     }
-    expect(app.SHOW_YOUR_FLARES).toBe(web.SHOW_YOUR_FLARES);
-    expect(app.HIDE_YOUR_FLARES).toBe(web.HIDE_YOUR_FLARES);
   });
 
   it("is the same file on both platforms below its header", () => {

@@ -33,7 +33,7 @@ import { shippedArt } from "../shipped-art";
  *   150, ring 200, scene 250, any other kind a quarter of what it was;
  * - a broad grid of live cosmetics across every kind, each one a slug
  *   with art in cosmetic-art.css, so every tile draws;
- * - 25,000 Embers, a gift from Maya waiting, a few hearts;
+ * - 5,000 Embers (DEMO_EMBERS), a gift from Maya waiting, a few hearts;
  * - you OWN everything except the Fire & Ice pieces, so the Buy flow
  *   can be shown. Buying works and deducts here; wearing works and is
  *   laid over your real profile by demo-server.ts (`wornHere`);
@@ -253,7 +253,16 @@ const ROW_BY_SLUG = new Map(ROWS.map((row) => [row[0], row]));
 
 /* --- The session's state -------------------------------------------- */
 
-let balance = 25_000;
+/**
+ * Demo's one Embers number (2026-12-25). The shop showed 25,000 while
+ * the profile's badge showed the real account's 55, two numbers for one
+ * demo. Now the shop starts here and the profile's badge (lifetime
+ * earned, demo-server.ts) says the same; spending lowers only what is
+ * left to spend, as it does for real. Enough for every set and piece.
+ */
+export const DEMO_EMBERS = 5_000;
+
+let balance = DEMO_EMBERS;
 const bought = new Set<string>();
 const wished = new Set<string>(["ring-galaxy", "border-holographic-chrome", "scene-aurora"]);
 let giftsSeen = false;

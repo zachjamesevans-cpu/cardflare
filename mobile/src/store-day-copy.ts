@@ -80,29 +80,40 @@ export function goingToStoreLine(
     : `You're going to ${storeName} on ${when}.`;
 }
 
-/** You're here: the banner when the app opens at a store. */
-export function youreAtLine(storeName: string): string {
-  return `You're at ${storeName}`;
-}
 export const JOIN_THE_ROOM = "Join the room";
 /**
- * The store banner's door and its look inside. The founder (2026-11-29):
- * the banner "so you can see the trade room of people's flares ... the
- * timers in the trade room in app, and the flares of what people are
- * looking for."
+ * The store banner (2026-12-25, the declutter pass): one quiet row that
+ * opens the room. The founder (2026-11-29) wanted the banner as "a
+ * central point of cf --- seeing the timers in the trade room in app,
+ * and the flares of what people are looking for"; the row keeps the
+ * clock and the count, and the room has the rest. One name for the
+ * room wherever a player sees it: "Trade room".
  */
-export const OPEN_TRADE_ROOM = "Open trade room";
-/** The banner's door when "Automatically join trade rooms" is off. */
-export const JOIN_TRADE_ROOM = "Join trade room";
-export const PEEK_EMPTY = "No Flares up yet. Be the first.";
-export const PEEK_LOOKING_FOR = "Looking for";
+export const TRADE_ROOM = "Trade room";
 
-/** "12 Flares", or the empty line. No head count: "here now" counted
-    people browsing from home, and left player screens (2026-10-09). */
-export function roomPeekLine(flareCount: number): string {
-  return flareCount > 0
-    ? `${PEEK_LOOKING_FOR} · ${flareCount} Flare${flareCount === 1 ? "" : "s"}`
-    : PEEK_EMPTY;
+/** The banner's clock: "R3 · 31:56", or the clock alone between rounds. */
+export function bannerClock(round: number | null, clock: string): string {
+  return round !== null ? `R${round} · ${clock}` : clock;
+}
+
+/**
+ * The banner's second line: "7 players · 22 Flares". Players only when
+ * the room told a seated player who is there (null otherwise: no head
+ * count for anyone outside it); Flares once the look has landed.
+ */
+export function bannerMeta(players: number | null, flares: number | null): string {
+  const parts: string[] = [];
+  if (players !== null && players > 0)
+    parts.push(players === 1 ? "1 player" : `${players} players`);
+  if (flares !== null) parts.push(flares === 1 ? "1 Flare" : `${flares} Flares`);
+  return parts.join(" · ");
+}
+
+/** The check-in's brief word on the banner, gone after a few seconds. */
+export function bannerCheckedIn(earned: number, started: number): string | null {
+  const embers = earned + started;
+  if (embers <= 0) return null;
+  return `Checked in · +${embers} Ember${embers === 1 ? "" : "s"}`;
 }
 export const NOT_NOW = "Not now";
 export const FIND_MY_STORE = "Find the store I'm in";

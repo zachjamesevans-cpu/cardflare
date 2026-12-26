@@ -48,17 +48,17 @@ describe("the app's room while the night is on", () => {
     expect(room).toMatch(/\{inRoom \? null : \(\s*<>\s*<PlayersGoing/);
   });
 
-  it("folds your own Flares to one line unless somebody has offered on one", () => {
+  it("folds your own section to one row, an offer said on the row", () => {
     expect(room).toContain(
       "const [yoursOpen, setYoursOpen] = useState<boolean | null>(null);",
     );
-    expect(room).toMatch(
-      /\(yoursOpen \?\?\s*group\.flares\.some\(\(flare\) => flare\.offers\.length > 0\)\)/,
-    );
+    /* Folded until opened (2026-12-26); an offer is said in the accent. */
+    expect(room).toContain("const yoursShown = mine && (yoursOpen ?? false);");
+    expect(room).toContain("const offered = yourRowOffers(offers);");
     expect(room).toMatch(/if \(mine && !yoursShown\) \{/);
-    expect(room).toContain("{yourFlaresLine(count)}");
+    expect(room).toContain("const line = yourRowLine(count, openToTrades);");
     /* A row a thumb can hit. */
-    expect(room).toMatch(/function YourFlaresRow[\s\S]*?minHeight: 44/);
+    expect(room).toMatch(/function YourRow[\s\S]*?minHeight: 44/);
   });
 
   it("draws the whole board, with no filter", () => {

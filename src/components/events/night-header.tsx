@@ -134,7 +134,6 @@ export function NightHeader({
         storeId={storeId}
         storeName={storeName}
         storeVerified={storeVerified}
-        name={name}
         remoteHref={remoteHref}
         going={
           roomCount === null && line && !line.youGoing ? (
@@ -217,21 +216,18 @@ export function NightHeader({
 }
 
 /**
- * IN THE ROOM, two lines (2026-12-24). The founder, on the room's top:
- * "so much info up top! how can we simplify?" The store is the title,
- * its page behind it and the Verified mark beside it, with the room's
- * round controls at the right. No Follow chip (the store's page has
- * it) and no shouting night name: a named night keeps its name at the
- * head of the second line, then the players and the clock. A walk-in
- * room's "Walk-in ..." name says nothing the room does not, so it is
- * left off. Both the scheduled header and the walk-in door draw this;
- * the app's night-header.tsx draws the same two lines.
+ * IN THE ROOM (2026-12-25). The store is the title, its page behind it
+ * and the Verified mark beside it, with the room's round controls at
+ * the right; the app puts the same name in its navigation bar. Under it
+ * one line: "7 players · One Piece R3 · 31:13". No Follow chip (the
+ * store's page has it) and no night name: the founder, "so much info up
+ * top! how can we simplify?" Both the scheduled header and the walk-in
+ * door draw this.
  */
 export function RoomHeader({
   storeId,
   storeName,
   storeVerified,
-  name,
   remoteHref,
   going = null,
   players,
@@ -240,7 +236,6 @@ export function RoomHeader({
   storeId: string;
   storeName: string;
   storeVerified: boolean;
-  name: string;
   remoteHref: string | null;
   /** The Going chip, for somebody not yet going or seated; null otherwise. */
   going?: ReactNode;
@@ -248,7 +243,6 @@ export function RoomHeader({
   players: ReactNode;
   clock?: ReactNode;
 }) {
-  const named = !/^walk-in/i.test(name.trim());
   return (
     <header className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-3">
@@ -273,17 +267,7 @@ export function RoomHeader({
 
       <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
         {going}
-        <span className="flex items-center gap-x-2">
-          {named && (
-            <>
-              <span>{name}</span>
-              <span aria-hidden="true" className="text-text-muted">
-                ·
-              </span>
-            </>
-          )}
-          {players}
-        </span>
+        <span className="flex items-center gap-x-2">{players}</span>
         {clock}
       </div>
     </header>

@@ -187,19 +187,21 @@ describe("the board", () => {
     expect(board).not.toContain("{foot}");
   });
 
-  it("puts the trades toggle on your own row, for everyone (2026-12-24)", () => {
-    /* It is about you, not what you came to see: under your folded
-       row, or first on the board when you have no Flares up, and
-       above the empty line on an empty board. The app's order. */
+  it("puts the trades toggle inside your own folded row, for everyone (2026-12-25)", () => {
+    /* It is about you, not what you came to see: inside your folded
+       row under your cards, or alone in that row first on the board
+       when you have no Flares up, and above the empty line on an empty
+       board. The app's order. */
     expect(page).toContain(
       "const yourTrades = <OpenToTradesToggle code={normalized} open={youAreOpen} />;",
     );
     expect(page).toMatch(/<RoomBoardCard[\s\S]*?yourTrades=\{yourTrades\}/);
     expect(page).toMatch(/<FlareBoard[\s\S]*?yourTrades=\{yourTrades\}/);
     expect(page).not.toContain("guestTrades");
-    expect(board).toMatch(/\{empty \? \(\s*<>\s*\{yourTrades && \(/);
+    expect(board).toMatch(/\{empty \? \(\s*<>\s*\{yourTrades && \(\s*<YourFlaresFold/);
+    expect(page).toContain("youOpen={youAreOpen}");
     expect(flareBoard).toMatch(
-      /<YourFlaresFold[\s\S]*?<\/YourFlaresFold>\s*\{yourTrades\}/,
+      /<YourFlaresFold[\s\S]*?<YourTradesSlot>\{yourTrades\}<\/YourTradesSlot>[\s\S]*?<\/YourFlaresFold>/,
     );
     expect(flareBoard).toContain("{yourTrades && !yoursPosted && (");
   });

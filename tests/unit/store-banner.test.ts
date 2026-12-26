@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { checkedInChip } from "@/lib/stores/check-in-copy";
 import {
-  OPEN_TRADE_ROOM,
-  PEEK_EMPTY,
-  roomPeekLine,
+  TRADE_ROOM,
+  bannerCheckedIn,
+  bannerClock,
+  bannerMeta,
 } from "@/lib/events/store-day-rules";
 
 /**
@@ -19,6 +20,11 @@ import {
  * store so you can see the trade room of people's flares ... seeing the
  * timers in the trade room in app, and the flares of what people are
  * looking for."
+ *
+ * The declutter pass (2026-12-25): one quiet tappable row on charcoal,
+ * "● Dragon's Lair ... R3 · 31:56 ›" over "7 players · 22 Flares". No
+ * "You're at", no door button, no Embers pill that stays, no dropdown,
+ * no lime outline. The whole row opens the trade room.
  */
 
 const read = (path: string) =>
@@ -27,11 +33,22 @@ const app = read("mobile/src/youre-here.tsx");
 const web = read("src/components/stores/store-banner.tsx");
 
 describe("the words", () => {
-  it("says what is in the room, with no head count", () => {
-    expect(roomPeekLine(12)).toBe("Looking for · 12 Flares");
-    expect(roomPeekLine(1)).toBe("Looking for · 1 Flare");
-    expect(roomPeekLine(0)).toBe(PEEK_EMPTY);
-    expect(OPEN_TRADE_ROOM).toBe("Open trade room");
+  it("says the clock, the people and the Flares on one row", () => {
+    expect(bannerClock(3, "31:56")).toBe("R3 · 31:56");
+    expect(bannerClock(null, "31:56")).toBe("31:56");
+    expect(bannerMeta(7, 22)).toBe("7 players · 22 Flares");
+    expect(bannerMeta(1, 1)).toBe("1 player · 1 Flare");
+    /* No head count for anyone outside the room. */
+    expect(bannerMeta(null, 22)).toBe("22 Flares");
+    expect(bannerMeta(null, null)).toBe("");
+    expect(TRADE_ROOM).toBe("Trade room");
+  });
+
+  it("says the check-in briefly, in words", () => {
+    expect(bannerCheckedIn(3, 0)).toBe("Checked in · +3 Embers");
+    expect(bannerCheckedIn(1, 2)).toBe("Checked in · +3 Embers");
+    expect(bannerCheckedIn(1, 0)).toBe("Checked in · +1 Ember");
+    expect(bannerCheckedIn(0, 0)).toBeNull();
   });
 
   it("says what the day's check-in paid", () => {
@@ -46,7 +63,7 @@ describe("the words", () => {
     );
     const tail = (source: string) =>
       source.slice(
-        source.indexOf("export const OPEN_TRADE_ROOM"),
+        source.indexOf("export const TRADE_ROOM"),
         source.indexOf("export const NOT_NOW"),
       );
     expect(tail(read("mobile/src/store-day-copy.ts"))).toBe(
@@ -78,25 +95,54 @@ describe("being there is the check-in", () => {
     expect(web).not.toContain("Could not reach cardflare");
   });
 
-  it("plays the small burst on the chip, not the full screen", () => {
-    expect(app).toContain("<EmberChip");
-    expect(app).not.toContain("<EmberBurst");
-    expect(read("mobile/src/ember-burst.tsx")).toContain("const CHIP_SPARKS = 8;");
-    expect(web).toContain("const CHIP_SPARKS = 8;");
+  it("says it for a few seconds, with no pill that stays", () => {
+    for (const source of [app, web]) {
+      expect(source).not.toContain("<EmberChip");
+      expect(source).not.toContain("<EmberBurst");
+      expect(source).toContain("bannerCheckedIn(");
+      expect(source).toContain("const CHECKED_IN_FOR_MS = 4000;");
+    }
   });
 });
 
-describe("a look into the trade room", () => {
-  it("shows the clocks and the cards people are looking for, on both", () => {
+describe("one quiet row into the trade room", () => {
+  it("is one row with the clock and the count, on both", () => {
     for (const source of [app, web]) {
-      expect(source).toContain("readRoomTimer(wire, now)");
-      expect(source).toContain("roomPeekLine(");
-      /* Open, or Join when "Automatically join trade rooms" is off. */
-      expect(source).toContain("{door}");
-      expect(source).toMatch(
-        /const door =\s*\w+ && !\w+\.inRoom \? JOIN_TRADE_ROOM : OPEN_TRADE_ROOM;/,
-      );
+      expect(source).toContain("readRoomTimer(timer, now)");
+      expect(source).toContain("bannerClock(timer.round, reading.clock)");
+      expect(source).toContain("bannerMeta(");
+      expect(source).toContain("{store.storeName}");
+      /* What went: the old banner's words and its loud parts. */
+      expect(source).not.toContain("youreAtLine");
+      expect(source).not.toContain("OPEN_TRADE_ROOM");
+      expect(source).not.toContain("JOIN_TRADE_ROOM");
+      expect(source).not.toContain("roomPeekLine");
+      expect(source).not.toContain("{door}");
+      expect(source).not.toContain("useLabFlag");
     }
+    expect(app).toContain('name="chevron-forward"');
+    expect(web).toContain("<ChevronRight");
+    /* Charcoal, no lime outline. */
+    expect(app).not.toContain("borderColor: colors.accent");
+    expect(app).toContain("backgroundColor: colors.surface");
+    expect(web).not.toContain("border-accent");
+    expect(web).toContain("bg-surface");
+    /* The whole row is the door. */
+    expect(app).toContain("onPress={() => void joinTheRoom()}");
+    expect(web).toContain("href={`/e/${store.code}?here=1`}");
+  });
+
+  it("counts players only for someone seated in the room", () => {
+    expect(app).toContain("useRoomPlayers(store, paid?.inRoom ?? false)");
+    expect(web).toContain("storeRoomPlayersAction(code)");
+    const action = read("src/lib/events/store-day-actions.ts");
+    const players = action.slice(
+      action.indexOf("export async function storeRoomPlayersAction("),
+    );
+    expect(players).toContain("if (!seated) return null;");
+  });
+
+  it("still looks into the room for the clock and the Flares", () => {
     const peek = read("src/lib/stores/store-peek.ts");
     expect(peek).toContain("[...byIntent(yoursFirst), ...byIntent(rest)]");
     expect(peek).not.toContain("hereNow");

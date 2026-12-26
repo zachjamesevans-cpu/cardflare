@@ -119,15 +119,17 @@ function Highlight({
   const trade = binder.forTrade;
   /* The ring's corners are the cover's, grown by the gap it sits off
      the binder, so the ring hugs the shape. */
-  const grow = RING_GAP + (trade ? RING : 1);
+  const grow = RING_GAP + 1;
   return (
     <Tap
       onPress={onPress}
-      accessibilityLabel={binder.name}
+      accessibilityLabel={trade ? `${binder.name}, up for trade` : binder.name}
       style={{ width: CELL, alignItems: "center", gap: spacing(1.5) }}
     >
-      {/* The ring sits outside the binder with a gap: lime when the
-          binder is up for trade, a hairline when it is private. */}
+      {/* The same hairline ring on every binder. Up for trade used to be
+          a thick lime ring; lime is kept for primary actions, the
+          selected tab and new activity counts, so a binder up for trade
+          says so with the small muted swap mark in its corner. */}
       <View
         style={{
           padding: RING_GAP,
@@ -135,9 +137,9 @@ function Highlight({
           borderBottomLeftRadius: SPINE_RADIUS + grow,
           borderTopRightRadius: OPEN_RADIUS + grow,
           borderBottomRightRadius: OPEN_RADIUS + grow,
-          borderWidth: trade ? RING : 1,
-          borderColor: trade ? colors.accent : colors.borderStrong,
-          margin: trade ? 0 : RING - 1,
+          borderWidth: 1,
+          borderColor: colors.borderStrong,
+          margin: RING - 1,
         }}
       >
         <BinderCover cover={binder.cover} size="xs" plain />
@@ -146,19 +148,19 @@ function Highlight({
             pointerEvents="none"
             style={{
               position: "absolute",
-              right: -RING - 4,
-              bottom: -RING - 4,
-              width: 20,
-              height: 20,
-              borderRadius: 10,
-              backgroundColor: colors.accent,
-              borderWidth: 2,
-              borderColor: colors.surface,
+              right: -5,
+              bottom: -5,
+              width: 16,
+              height: 16,
+              borderRadius: 8,
+              backgroundColor: colors.elevated,
+              borderWidth: 1,
+              borderColor: colors.borderStrong,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Ionicons name="swap-horizontal" size={11} color={colors.accentContrast} />
+            <Ionicons name="swap-horizontal" size={10} color={colors.textSecondary} />
           </View>
         ) : null}
       </View>

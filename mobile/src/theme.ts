@@ -124,6 +124,9 @@ export const colors = {
   accentTint: ACCENTS[BRAND].accentTint,
   /* What dims the page behind a card, a badge or a sheet, one strength. */
   scrim: "rgba(0,0,0,0.75)",
+  /* A found card's veil over its black and white art: lighter than the
+     scrim so the card still reads (StateBand). */
+  veil: "rgba(0,0,0,0.45)",
   textPrimary: "#f2f5f7",
   textSecondary: SURFACES[BRAND].textSecondary,
   textMuted: SURFACES[BRAND].textMuted,

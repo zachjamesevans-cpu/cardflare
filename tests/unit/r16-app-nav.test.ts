@@ -117,10 +117,10 @@ describe("the tab bar: Feed, Nights, Messages, Search, Profile", () => {
     expect(messages).toContain("onSignedOut(() => {\n  setUnreadMessages(0);");
   });
 
-  it("the Inbox is a stack screen, and every door to it and to Messages moved", () => {
+  it("the Inbox is a stack screen titled Notifications, and every door to it and to Messages moved", () => {
     expect(app).toContain("  Inbox: undefined;");
     expect(app).toMatch(
-      /<Stack\.Screen\s+name="Inbox"\s+component=\{InboxScreen\}\s+options=\{\{ title: "Inbox" \}\}/,
+      /<Stack\.Screen\s+name="Inbox"\s+component=\{InboxScreen\}\s+options=\{\{ title: "Notifications" \}\}/,
     );
     /* No stack screen called Messages any more: it is the tab. */
     expect(app).not.toMatch(/<Stack\.Screen\s+name="Messages"/);

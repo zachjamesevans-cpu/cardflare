@@ -145,12 +145,14 @@ describe("the first-in bonus", () => {
     );
   });
 
+  /* The declutter pass (2026-12-25): the banner's brief check-in word
+     counts the starting bonus in with the day's Embers. */
   it("says so on the banner, on both", () => {
     expect(read("mobile/src/youre-here.tsx")).toContain(
-      "{roomStartedLine(paid.started)}",
+      "bannerCheckedIn(paid.earned, paid.started)",
     );
     expect(read("src/components/stores/store-banner.tsx")).toContain(
-      "{roomStartedLine(chip.started)}",
+      "bannerCheckedIn(chip.earned, chip.started)",
     );
   });
 });

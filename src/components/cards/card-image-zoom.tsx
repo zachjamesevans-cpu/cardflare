@@ -37,6 +37,7 @@ import { SLAB_GRADERS, SLAB_GRADES, slabTag, type Slab } from "@/lib/flares/slab
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useOpened } from "@/components/ui/use-opened";
 import { CardThumbnail } from "./card-thumbnail";
+import { FoundVeil } from "./found-veil";
 import { cardImageAlt, isRenderableImageUrl } from "@/lib/cards/images";
 import { cn } from "@/lib/cn";
 import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
@@ -1569,18 +1570,8 @@ export function CardImageZoom({
               />
             )}
 
-            {/* The card's state at its foot, the band every surface uses. */}
-            {cardState === "found" && (
-              <span
-                className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 py-1.5 text-center text-base font-extrabold tracking-[0.2em] uppercase ${
-                  cardState === "found"
-                    ? "bg-accent text-accent-contrast"
-                    : "bg-surface/90 text-text-secondary"
-                }`}
-              >
-                {cardState}
-              </span>
-            )}
+            {/* Found: the veil every surface uses, at this card's size. */}
+            {cardState === "found" && <FoundVeil large />}
 
             {/*
              * Something honest to look at while the full-size card is

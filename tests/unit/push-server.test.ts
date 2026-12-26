@@ -35,7 +35,9 @@ describe("the four push switches", () => {
     expect(isPushGroup("nights")).toBe(true);
     expect(isPushGroup("email")).toBe(false);
     expect(PUSH_HEADING).toBe("Push notifications");
-    expect(PUSH_LINE).toBe("On your phone. The Inbox keeps every notice either way.");
+    expect(PUSH_LINE).toBe(
+      "On your phone. Notifications keeps every notice either way.",
+    );
     for (const group of PUSH_GROUPS) {
       expect(group.label).not.toContain("—");
       expect(group.line).not.toContain("—");

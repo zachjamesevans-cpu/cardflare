@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const db: Record<string, Row[]> = {};
-const pushes: { title: string; body: string; url: string; to: string }[] = [];
+const pushes: { title: string; body?: string; url: string; to: string }[] = [];
 let blocked = new Set<string>();
 /** Kinds the database refuses (23514), as before a migration has run. */
 let refusedKinds = new Set<string>();
@@ -272,6 +272,38 @@ describe("the per-match buzz is gone", () => {
     expect(notify).not.toContain("PUSHES_PER_DAY");
     expect(notify).not.toMatch(/deliverByPush\([^)]*"nearby-match"/);
   });
+
+  it("writes no row per match either: the digest is the one notice (2026-12-25)", async () => {
+    const { NEARBY_MATCH_NOTICES } = await import("@/lib/notifications/notify");
+    expect(NEARBY_MATCH_NOTICES).toBe(false);
+    const matching = readFileSync("src/lib/nearby/matching.ts", "utf8");
+    const tell = matching.indexOf("async function tellHolder(");
+    expect(matching.slice(tell, tell + 300)).toContain(
+      "if (!NEARBY_MATCH_NOTICES) return;",
+    );
+    for (const entry of [
+      "afterHolderChanged",
+      "afterLocationChanged",
+      "afterWantSaved",
+    ]) {
+      const at = matching.indexOf(`export async function ${entry}(`);
+      expect(matching.slice(at, at + 400)).toContain("!NEARBY_MATCH_NOTICES");
+    }
+    /* Old rows still clear. */
+    expect(readFileSync("src/lib/notifications/nearby-digest.ts", "utf8")).toContain(
+      "await pruneStaleNearbyNotices(playerId);",
+    );
+  });
+
+  it("the demo inbox has no per-match rows, only the digest", async () => {
+    const DEMO_WORLD = "../../mobile/src/demo/demo-world";
+    const world = (await import(/* @vite-ignore */ DEMO_WORLD)) as {
+      demoNotifications: () => { notifications: { kind: string }[] };
+    };
+    const kinds = world.demoNotifications().notifications.map((n) => n.kind);
+    expect(kinds).not.toContain("nearby-match");
+    expect(kinds.filter((kind) => kind === "nearby-digest")).toHaveLength(1);
+  });
 });
 
 describe("the clock: 18:00 where the player is", () => {
@@ -358,7 +390,8 @@ describe("the run", () => {
     expect(pushes).toEqual([
       {
         title: "Kaito is looking for your Shanks.",
-        body: "Tap to message them.",
+        /* Nobody else: a title-only push, no body at all. */
+        body: undefined,
         url: WANTED_PATH,
         to: "ExponentPushToken[h]",
       },
@@ -514,10 +547,8 @@ describe("side B: public cards near you that you want", () => {
     db.flare_threads = [];
     await runNearbyDigest(SIX_PM_EAST);
     expect(pushes).toHaveLength(1);
-    expect(pushes[0].title).toMatch(
-      /^Maya has your wishlist card, (Luffy|Zoro), nearby\.$/,
-    );
-    expect(pushes[0].body).toBe("Tap to message them.");
+    expect(pushes[0].title).toMatch(/^Maya has the (Luffy|Zoro) you're looking for\.$/);
+    expect(pushes[0].body).toBeUndefined();
     expect(pushes[0].url).toBe(WANTED_PATH);
   });
 
@@ -542,51 +573,37 @@ describe("the words", () => {
       copy.digestCopy([person("Kaito", "mutual", ["Shanks"], ["Perona"])]),
     ).toEqual({
       title: "Kaito has the Shanks you want and is looking for your Perona.",
-      body: "Tap to message them.",
+      body: null,
       url: WANTED_PATH,
     });
     expect(copy.digestCopy([person("Maya Chen", "have", ["Shanks"], [])])?.title).toBe(
-      "Maya Chen has your wishlist card, Shanks, nearby.",
+      "Maya Chen has the Shanks you're looking for.",
     );
     expect(copy.digestCopy([person("Jordan B", "want", [], ["Shanks"])])?.title).toBe(
       "Jordan B is looking for your Shanks.",
     );
   });
 
-  it("counts the rest when there are several", () => {
+  it("names the best trade and only counts the rest (2026-12-25)", () => {
     expect(
       copy.digestCopy([
         person("Maya Chen", "have", ["Shanks"], []),
         person("Leo", "mutual", ["Luffy"], ["Nami"]),
         person("Ivy", "have", ["Zoro"], []),
-      ])?.title,
-    ).toBe(
-      "Maya Chen and 2 others nearby have cards on your wishlist, including Shanks.",
-    );
-    expect(
-      copy.digestCopy([
-        person("Kaito", "want", [], ["Shanks"]),
-        person("Ana", "want", [], ["Nami"]),
-        person("Ben", "want", [], ["Law"]),
-      ])?.title,
-    ).toBe("Kaito and 2 others nearby want your cards, including Shanks.");
-    expect(
-      copy.digestCopy([
-        person("Kaito", "want", [], ["Shanks"]),
-        person("Ana", "want", [], ["Nami"]),
-      ])?.title,
-    ).toBe("Kaito and 1 other nearby want your cards, including Shanks.");
-  });
-
-  it("puts anybody who only wants yours in the body when somebody has your want", () => {
-    expect(
-      copy.digestCopy([
-        person("Maya", "have", ["Luffy"], []),
-        person("Kaito", "want", [], ["Shanks"]),
       ]),
     ).toEqual({
-      title: "Maya has your wishlist card, Luffy, nearby.",
-      body: "Kaito is looking for your Shanks. Tap to message them.",
+      title: "Maya Chen has the Shanks you're looking for.",
+      body: "And 2 more matches nearby.",
+      url: WANTED_PATH,
+    });
+    expect(
+      copy.digestCopy([
+        person("Kaito", "want", [], ["Shanks"]),
+        person("Ana", "want", [], ["Nami"]),
+      ]),
+    ).toEqual({
+      title: "Kaito is looking for your Shanks.",
+      body: "And 1 more match nearby.",
       url: WANTED_PATH,
     });
     expect(
@@ -595,7 +612,12 @@ describe("the words", () => {
         person("Kaito", "want", [], ["Shanks"]),
         person("Ana", "want", [], ["Nami"]),
       ])?.body,
-    ).toBe("2 people nearby want your cards. Tap to message them.");
+    ).toBe("And 2 more matches nearby.");
+  });
+
+  it("never says Tap to message them: the tap opens the list", () => {
+    const source = readFileSync("src/lib/nearby/digest-copy.ts", "utf8");
+    expect(source).not.toContain("Tap to message them");
   });
 
   it("says nothing when there is nothing, and never an em dash or emoji", () => {

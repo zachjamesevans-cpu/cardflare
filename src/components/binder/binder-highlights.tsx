@@ -78,24 +78,25 @@ function Highlight({ binder, href }: { binder: BinderSummary; href: string }) {
       href={href}
       className="flex w-full flex-col items-center gap-1.5 rounded-[var(--radius-control)] text-text-secondary hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
     >
-      {/* The ring sits outside the binder with a gap: 2px lime when
-          the binder is up for trade, a hairline when it is private. */}
+      {/* The same hairline ring on every binder. Up for trade used to be
+          a 2px lime ring; lime is kept for primary actions, the selected
+          tab and new activity counts, so a binder up for trade says so
+          with the small muted swap mark in its corner. The app's
+          Highlight is the same. */}
       <span
         className={cn(
-          "relative flex items-center justify-center",
+          "relative flex items-center justify-center ring-1 ring-border-strong ring-offset-2 ring-offset-surface",
           HIGHLIGHT_SHAPE,
-          binder.forTrade
-            ? "ring-2 ring-accent ring-offset-2 ring-offset-surface"
-            : "ring-1 ring-border-strong ring-offset-2 ring-offset-surface",
         )}
       >
         <BinderCover cover={binder.cover} size="xs" plain />
         {binder.forTrade && (
           <span
-            aria-hidden="true"
-            className="absolute -right-2 -bottom-2 flex size-5 items-center justify-center rounded-full bg-accent text-accent-contrast ring-2 ring-surface"
+            title="Up for trade"
+            className="absolute -right-1.5 -bottom-1.5 flex size-4 items-center justify-center rounded-full bg-elevated text-text-secondary ring-1 ring-border-strong"
           >
-            <ArrowLeftRight className="size-3" strokeWidth={3} />
+            <ArrowLeftRight className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
+            <span className="sr-only">Up for trade</span>
           </span>
         )}
       </span>

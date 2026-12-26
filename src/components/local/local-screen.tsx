@@ -56,6 +56,7 @@ import { PlayerAvatar } from "@/components/players/player-avatar";
 import { ReportSheet } from "@/components/players/report-sheet";
 import { blockPlayerAction } from "@/lib/players/safety-actions";
 import { Button } from "@/components/ui/button";
+import { SendButton } from "@/components/ui/send-button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/controls";
 import { HEADER_BUTTON, HEADER_ICON } from "@/components/ui/header-button";
@@ -638,9 +639,9 @@ function OpenThreadComposer({
         aria-label={`Message ${flare.poster.name}`}
       />
       <div className="flex items-center gap-2">
-        <Button type="button" size="sm" onClick={send} disabled={pending}>
+        <SendButton type="button" onClick={send} empty={!body.trim()} pending={pending}>
           {pending ? "Sending…" : "Send"}
-        </Button>
+        </SendButton>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
