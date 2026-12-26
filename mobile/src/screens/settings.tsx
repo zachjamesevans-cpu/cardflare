@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { demoAllowed } from "../demo/demo-mode";
+import { forgetMyFace } from "../my-face";
 import { appleAuthorizationCode } from "../apple-sign-in";
 import { toTab } from "../to-tab";
 import { PRO_ENABLED } from "../pro-enabled";
@@ -645,6 +646,7 @@ export function SettingsScreen() {
         variant="secondary"
         onPress={async () => {
           await signOut();
+          forgetMyFace();
         }}
       />
     </>,
@@ -1000,6 +1002,7 @@ function DeleteAccount({ handle }: { handle: string | null }) {
               await deleteAccount(typed, code);
             }
             await signOut();
+            forgetMyFace();
           } catch (caught) {
             setSaid(
               caught instanceof ApiError && caught.code === "handle-mismatch"

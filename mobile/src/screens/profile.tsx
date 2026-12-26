@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useTabReset } from "../tab-reset";
+import { forgetMyFace, rememberMyFace } from "../my-face";
 import { openComposer } from "../open-composer";
 import { SHOP_ENABLED } from "../shop-enabled";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
@@ -231,6 +232,8 @@ export function ProfileScreen() {
     try {
       const result = await getProfile();
       setProfile(result.profile);
+      /* The tab bar's face follows what you wear (my-face.ts). */
+      rememberMyFace(result.profile);
       setWardrobe(result.wardrobe);
       setNeedsSetup(result.needsSetup);
       setLoadFailed(null);
@@ -398,6 +401,7 @@ export function ProfileScreen() {
             variant="secondary"
             onPress={() =>
               signOut().then(() => {
+                forgetMyFace();
                 setProfile(null);
                 setWardrobe(null);
               })
