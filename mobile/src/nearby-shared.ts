@@ -81,11 +81,28 @@ export function newMessageHref(ask: { kind: "want" | "flare"; id: string }): str
 /** A row whose Flare is gone by the time somebody answers it. */
 export const ANSWER_GONE = "They found it or took it down.";
 
-/** The phone buzzes for this many matches a day, then once more, then waits. */
-export const PUSHES_PER_DAY = 3;
-export const DIGEST_TITLE = "More people near you want cards from your binder";
-export const DIGEST_BODY = "See who in Wanted near you.";
+/**
+ * "Wanted near you". The phone no longer buzzes per match: one push a
+ * day, at six in the evening where the player is, says what is new
+ * (src/lib/nearby/digest-copy.ts) and taps through to here.
+ */
 export const WANTED_PATH = "/feed/wanted";
+
+/**
+ * The other way round, on the same screen: people near you whose
+ * PUBLIC trade binders or open "I have this" Flares hold cards you
+ * want. Only what they already show everybody; a private binder never
+ * counts. The daily push about them opens the screen with this section
+ * first, so the URL is still /feed/wanted.
+ */
+export const HAVE_PATH = `${WANTED_PATH}?show=have`;
+export const HAVE_HEADING = "Have cards you want";
+export const HAVE_LINE = "From their public trade binders and Flares.";
+
+/** Under a person in that section: "2 cards you want". */
+export function haveCardsLine(count: number): string {
+  return count === 1 ? "1 card you want" : `${count} cards you want`;
+}
 
 export type WantedSort = "most" | "closest" | "newest";
 

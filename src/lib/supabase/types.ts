@@ -2428,7 +2428,8 @@ export type NotificationRow = {
     | "support-new"
     | "referral-reward"
     | "gift-received"
-    | "store-reply";
+    | "store-reply"
+    | "nearby-digest";
   title: string;
   body: string | null;
   /** A site-relative path (the room to open), never an absolute URL. */

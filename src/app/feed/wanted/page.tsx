@@ -4,12 +4,14 @@ import { redirect } from "next/navigation";
 import { MapPin } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
+import { HaveList } from "@/components/nearby/have-list";
 import { WantedGrid } from "@/components/nearby/wanted-list";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getViewer } from "@/lib/auth/session";
+import { haveNearYou } from "@/lib/nearby/have-near-you";
 import { WANTED_PAGE, wantedNearYou } from "@/lib/nearby/matching";
 import {
   WANTED_HEADING,
@@ -33,11 +35,15 @@ export const dynamic = "force-dynamic";
  * here. Most wanted first, closest first inside a card: nothing to
  * sort. `card` opens that card's sheet (the Feed's summary links so);
  * `page` shows that many pages of cards at once.
+ *
+ * Below the grid, "Have cards you want": people near you whose public
+ * trade binders or Flares hold cards you want, each with Message.
+ * `show=have` (the daily digest's tap about them) puts it first.
  */
 export default async function WantedNearYouPage({
   searchParams,
 }: {
-  searchParams: Promise<{ card?: string; page?: string }>;
+  searchParams: Promise<{ card?: string; page?: string; show?: string }>;
 }) {
   const viewer = await getViewer();
   if (viewer.kind === "anonymous") redirect(`/login?next=${WANTED_PATH}`);
@@ -49,9 +55,13 @@ export default async function WantedNearYouPage({
 
   const params = await searchParams;
   const pages = Math.min(20, Math.max(1, Math.floor(Number(params.page)) || 1));
-  const wanted = playerId
-    ? await wantedNearYou(playerId, "most", 0, WANTED_PAGE * pages)
-    : null;
+  const [wanted, have] = playerId
+    ? await Promise.all([
+        wantedNearYou(playerId, "most", 0, WANTED_PAGE * pages),
+        haveNearYou(playerId),
+      ])
+    : [null, []];
+  const haveFirst = params.show === "have";
 
   return (
     <>
@@ -79,6 +89,8 @@ export default async function WantedNearYouPage({
             )}
           </div>
 
+          {haveFirst && <HaveList people={have} />}
+
           {!wanted || wanted.groups.length === 0 ? (
             /* Live: the last ask can come down while the page was away. */
             <Card className="flex flex-col items-center gap-3 py-12 text-center">
@@ -102,6 +114,8 @@ export default async function WantedNearYouPage({
               )}
             </>
           )}
+
+          {!haveFirst && <HaveList people={have} />}
         </div>
 
         <TabBarSpacer />

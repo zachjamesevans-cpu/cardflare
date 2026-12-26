@@ -117,7 +117,7 @@ interface Anchor {
 }
 
 /** A player's anchor, when they opted in and gave a ZIP. */
-async function anchorFor(playerId: string): Promise<Anchor | null> {
+export async function anchorFor(playerId: string): Promise<Anchor | null> {
   const { data } = await getSupabaseAdmin()
     .from("players")
     .select("nearby_matching, postal_code, local_radius_miles")

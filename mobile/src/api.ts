@@ -2711,6 +2711,27 @@ export const getWantedNearYou = (sort: WantedSort, offset = 0) =>
   call<WantedPage>("GET", `/api/v1/nearby/wanted?sort=${sort}&offset=${offset}`);
 
 /**
+ * Somebody near you whose PUBLIC trade binders or open Flares hold
+ * cards you want (src/lib/nearby/have-near-you.ts). Newest card first.
+ */
+export interface HavePerson {
+  player: {
+    playerId: string;
+    displayName: string;
+    avatarUrl: string | null;
+    frame: string | null;
+  };
+  miles: number;
+  milesLabel: string;
+  cards: { cardId: string; cardName: string; imageUrl: string | null; when: string }[];
+  newest: string;
+}
+
+/** "Have cards you want", read live. */
+export const getHaveNearYou = () =>
+  call<{ people: HavePerson[] }>("GET", "/api/v1/nearby/have");
+
+/**
  * A reply from "Wanted near you": the holder's draft, sent now, on an
  * ask that is still up. A 409 carries the words to show.
  */

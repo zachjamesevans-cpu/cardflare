@@ -150,7 +150,7 @@ vi.mock("@/lib/local/threads", () => ({
   },
 }));
 
-const { groupByCard, distinctPeople, wantedCountLine, PUSHES_PER_DAY, DIGEST_TITLE } =
+const { groupByCard, distinctPeople, wantedCountLine } =
   await import("@/lib/nearby/shared");
 const { pruneStaleNearbyNotices, askIsLive } = await import("@/lib/nearby/live");
 const { answerNearby } = await import("@/lib/nearby/answer");
@@ -276,24 +276,17 @@ describe("the phone does not buzz a hundred times", () => {
     milesLabel: "Under 2 mi away",
   });
 
-  it("buzzes for the first three, once more to say there are more, then waits", async () => {
+  it("never buzzes per match: every one waits in the Inbox for the daily digest", async () => {
     for (let n = 1; n <= 8; n++) await notifyNearbyMatch(match(n));
 
-    expect(pushes.map((push) => push.title)).toEqual([
-      "Person 1 wants your Umbreon",
-      "Person 2 wants your Umbreon",
-      "Person 3 wants your Umbreon",
-      DIGEST_TITLE,
-    ]);
-    expect(PUSHES_PER_DAY).toBe(3);
-    /* Every one is still in the Inbox. */
+    expect(pushes).toEqual([]);
     expect(db.notifications).toHaveLength(8);
   });
 
   it("never tells the same match twice", async () => {
     await notifyNearbyMatch(match(1));
     await notifyNearbyMatch(match(1));
-    expect(pushes).toHaveLength(1);
+    expect(pushes).toHaveLength(0);
     expect(db.notifications).toHaveLength(1);
   });
 });
@@ -373,7 +366,7 @@ describe("both platforms", () => {
     expect(read("mobile/App.tsx")).toContain('name="WantedNearYou"');
     expect(read("src/app/feed/wanted/page.tsx")).toContain("<WantedGrid");
     expect(read("mobile/src/follow-href.ts")).toContain(
-      'navigation.navigate("WantedNearYou")',
+      'navigation.navigate(\n      "WantedNearYou",',
     );
   });
 

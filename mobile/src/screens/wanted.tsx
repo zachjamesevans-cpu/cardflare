@@ -17,9 +17,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { StackParams } from "../../App";
 import { DotsButton, SheetBackdrop } from "../action-menu";
 import {
+  getHaveNearYou,
   getWantedNearYou,
   serverMessage,
   setLocalTrade,
+  type HavePerson,
   type NearbyMatch,
   type WantedGroup,
   type WantedPage,
@@ -30,7 +32,7 @@ import { SwipeToClose } from "../sheet-swipe";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Button, Card, CardImage, ErrorLine, Loading, Muted, Tap } from "../ui";
 import { avatarOverhang } from "../avatar-geometry";
-import { PERSON_AVATAR, PersonRow } from "../wanted-near-you";
+import { HaveSection, PERSON_AVATAR, PersonRow } from "../wanted-near-you";
 
 /* Room for the widest thing a row's avatar can wear (PERSON_AVATAR),
    up to the sheet's own padding: the list borrows that back, and the
@@ -53,6 +55,10 @@ const GAP = spacing(3);
  *
  * LIVE: read again every time the screen comes into view, so somebody
  * who took their Flare down is gone from it.
+ *
+ * Below the grid, "Have cards you want": people near you whose public
+ * trade binders or Flares hold cards you want, each with Message.
+ * `show: "have"` (the daily digest's tap about them) puts it first.
  */
 export function WantedNearYouScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
@@ -62,9 +68,16 @@ export function WantedNearYouScreen() {
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [openCard, setOpenCard] = useState<string | null>(route.params?.cardId ?? null);
+  const [have, setHave] = useState<HavePerson[]>([]);
+  const haveFirst = route.params?.show === "have";
 
   const load = useCallback(async () => {
     setError(null);
+    /* The second section is extra: if it cannot be read, the grid
+       still shows and the section stays away. */
+    void getHaveNearYou()
+      .then((result) => setHave(result.people))
+      .catch(() => {});
     try {
       setPage(await getWantedNearYou("most", 0));
     } catch (caught) {
@@ -112,6 +125,13 @@ export function WantedNearYouScreen() {
         <ErrorLine message={error} />
         {!page && !error ? <Loading /> : null}
 
+        {haveFirst ? (
+          <HaveSection
+            people={have}
+            onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
+          />
+        ) : null}
+
         {page && page.groups.length === 0 ? (
           <Card style={{ alignItems: "center", paddingVertical: spacing(10) }}>
             <Ionicons name="location-outline" size={24} color={colors.textMuted} />
@@ -139,6 +159,13 @@ export function WantedNearYouScreen() {
             variant="secondary"
             busy={more}
             onPress={() => void loadMore()}
+          />
+        ) : null}
+
+        {!haveFirst ? (
+          <HaveSection
+            people={have}
+            onOpenProfile={(playerId) => navigation.navigate("PlayerProfile", { playerId })}
           />
         ) : null}
       </ScrollView>

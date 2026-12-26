@@ -24,7 +24,8 @@ import { isSettingsSection } from "./settings-sections";
  * without a query), /local?thread=<id>, /local, /feed, /feed?post=<id>, /inbox,
  * /profile, /p/<playerId>, /s/<storeId>, /cards/<cardId>, /nights and
  * /profile/binders/<binderId>?scan=<batchId> (scanned pages ready to
- * check: the binder, with that queue's check open).
+ * check: the binder, with that queue's check open), /feed/wanted and
+ * /feed/wanted?show=have (the daily nearby digest).
  * A tap on a push used to land a message notice on the Messages list
  * with the conversation one row down; now the path names the thread
  * and the tap opens it.
@@ -89,10 +90,15 @@ export async function followHref(
       return;
     }
   }
-  /* A nearby match's notice: everybody who wants your cards, by card.
-     An app from before this screen opens the website's page instead. */
+  /* A nearby match's notice, or the daily digest: everybody who wants
+     your cards, by card. With ?show=have (HAVE_PATH), the people near
+     you who have cards you want come first. An app from before this
+     screen opens the website's page instead. */
   if (href === WANTED_PATH || href.startsWith(`${WANTED_PATH}?`)) {
-    navigation.navigate("WantedNearYou");
+    navigation.navigate(
+      "WantedNearYou",
+      queryValue(href, "show") === "have" ? { show: "have" } : undefined,
+    );
     return;
   }
   if (href === "/feed" || href.startsWith("/feed?")) {

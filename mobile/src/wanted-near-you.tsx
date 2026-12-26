@@ -1,11 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
-import type { NearbyMatch, WantedSummary } from "./api";
+import type { HavePerson, NearbyMatch, WantedSummary } from "./api";
 import { HeldRing } from "./held-ring";
+import { MessageButton } from "./mutual-match";
 import {
+  HAVE_HEADING,
+  HAVE_LINE,
   WANTED_HEADING,
   WANTED_PRIVATE_LINE,
+  haveCardsLine,
   shortMiles,
   wantedCountLine,
 } from "./nearby-shared";
@@ -248,6 +252,78 @@ export function PersonRow({
         }
         onPress={() => (person.threadId ? onOpenThread(person.threadId) : onCompose())}
       />
+    </View>
+  );
+}
+
+/**
+ * HAVE CARDS YOU WANT, on "Wanted near you": people near you whose
+ * public trade binders or open Flares hold cards on your want list,
+ * each with Message. Where the daily digest's push about them lands
+ * (HAVE_PATH puts this section first). Drawn only when somebody is
+ * there. The website's section is the same
+ * (src/components/nearby/have-list.tsx).
+ */
+export function HaveSection({
+  people,
+  onOpenProfile,
+}: {
+  people: HavePerson[];
+  onOpenProfile: (playerId: string) => void;
+}) {
+  if (people.length === 0) return null;
+  return (
+    <View style={{ gap: spacing(3) }}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>
+          {HAVE_HEADING}
+        </Text>
+        <Text style={{ color: colors.textMuted, fontSize: 13 }}>{HAVE_LINE}</Text>
+      </View>
+      {people.map((person) => (
+        <View
+          key={person.player.playerId}
+          style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}
+        >
+          <Tap
+            accessibilityLabel={`${person.player.displayName}'s profile`}
+            onPress={() => onOpenProfile(person.player.playerId)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing(3),
+            }}
+          >
+            <PlayerAvatar
+              displayName={person.player.displayName}
+              seed={person.player.playerId}
+              avatarUrl={person.player.avatarUrl}
+              frame={person.player.frame}
+              size={PERSON_AVATAR}
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                numberOfLines={1}
+                style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}
+              >
+                {person.player.displayName}
+              </Text>
+              <Text numberOfLines={1} style={{ color: colors.textSecondary, fontSize: 13 }}>
+                {person.cards.map((card) => card.cardName).join(", ")}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Ionicons name="location-outline" size={12} color={colors.textMuted} />
+                <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
+                  {`${haveCardsLine(person.cards.length)} · ${shortMiles(person.miles)}`}
+                </Text>
+              </View>
+            </View>
+          </Tap>
+          <MessageButton playerId={person.player.playerId} variant="secondary" />
+        </View>
+      ))}
     </View>
   );
 }
