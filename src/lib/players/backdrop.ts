@@ -20,11 +20,20 @@ export const PURE_BLACK_LINE =
   "Backgrounds go pure black instead of green-black. The green highlights stay.";
 
 /*
+ * Pure black is where everybody starts (the founder, 2026-12-26: "make it
+ * so the default mode for the app is dark mode for all users"). The page
+ * is drawn with data-backdrop="black" on <html> (app/layout.tsx), and
+ * green-black is only for somebody who turned Pure black off, which saves
+ * "green".
+ */
+export const DEFAULT_BACKDROP: Backdrop = "black";
+
+/*
  * Run in <head> before the first paint (app/layout.tsx), so a page drawn
- * for somebody who chose black never flashes green first. Inline rather
- * than a cookie read on the server: reading a cookie in the root layout
- * would make every page, the static ones too, render per request.
+ * for somebody who chose green-black never flashes black first. Inline
+ * rather than a cookie read on the server: reading a cookie in the root
+ * layout would make every page, the static ones too, render per request.
  */
 export const BACKDROP_SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(
   BACKDROP_KEY,
-)})==="black")document.documentElement.dataset.backdrop="black"}catch(e){}`;
+)})==="green")delete document.documentElement.dataset.backdrop}catch(e){}`;
