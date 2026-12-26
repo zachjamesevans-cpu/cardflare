@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowLeftRight, ChevronRight, Search, MapPin } from "lucide-react";
 
 import { FeedList, GuestDoor, HowItWorks } from "@/components/feed/feed-list";
-import { StoreBanner } from "@/components/stores/store-banner";
 import { NotificationBell } from "@/components/feed/notification-bell";
 import { PostalAsk } from "@/components/feed/postal-ask";
 import { MatchesEntryRow } from "@/components/nearby/matches-entry";
@@ -171,9 +170,9 @@ export default async function NearbyPage() {
           passed over. See onboarding/tour.tsx. */}
       <Tour id="nearby" />
 
-      {/* The store you are standing in, and nothing for a store you
-          only follow (2026-11-29): one banner, the app's. */}
-      <StoreBanner signedIn />
+      {/* No store banner on Nearby (2026-12-26): Nearby is people and
+          cards, and the trade room there was clutter. The Feed and Rooms
+          keep it. */}
 
       <NearbyHeader miles={miles} />
 

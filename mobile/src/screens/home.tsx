@@ -2289,7 +2289,11 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                     <Muted>{item.reason}</Muted>
                   ) : null}
                   {body}
-                  {labFeed && item.kind === "hunt" ? <LabPostMatch item={item} /> : null}
+                  {/* Not on Nearby (2026-12-26): its Matches row already
+                      says who has your cards and who wants yours. */}
+                  {labFeed && item.kind === "hunt" && tab !== "nearby" ? (
+                    <LabPostMatch item={item} />
+                  ) : null}
                 </NearFilms>
               );
             })}
@@ -2484,8 +2488,10 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
          */}
 
         {/* You're here: offered when the app opened inside a store,
-            never joined by itself (src/youre-here.tsx). */}
-        <YoureHereBanner />
+            never joined by itself (src/youre-here.tsx). On the Feed only:
+            Nearby is people and cards, and the trade room there was
+            clutter (the founder, 2026-12-26). */}
+        {mode !== "nearby" ? <YoureHereBanner /> : null}
 
 
         {/*

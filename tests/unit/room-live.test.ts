@@ -94,11 +94,12 @@ describe("the Room open banner", () => {
   it("is gone: the store banner is the one way in, on both", () => {
     const home = read("mobile/src/screens/home.tsx");
     expect(home).not.toContain("Room open at");
-    expect(home).toContain("<YoureHereBanner />");
-    for (const path of ["src/app/feed/page.tsx", "src/app/nearby/page.tsx"]) {
-      const page = read(path);
-      expect(page, path).not.toContain("LiveRoomBanner");
-      expect(page, path).toContain("<StoreBanner signedIn />");
-    }
+    /* On the Feed only (2026-12-26): the trade room on Nearby was
+       clutter, the founder said. */
+    expect(home).toContain('{mode !== "nearby" ? <YoureHereBanner /> : null}');
+    expect(read("src/app/feed/page.tsx")).toContain("<StoreBanner signedIn />");
+    const nearby = read("src/app/nearby/page.tsx");
+    expect(nearby).not.toContain("LiveRoomBanner");
+    expect(nearby).not.toContain("<StoreBanner");
   });
 });
