@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { CardThumbnail } from "@/components/cards/card-thumbnail";
 import { startDraft } from "@/components/local/drafts";
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { cn } from "@/lib/cn";
 import { openDirectThreadAction } from "@/lib/local/actions";
-import { draftForMatch, rowCards, type MatchPerson } from "@/lib/nearby/matches-rank";
+import {
+  KIND_ORDER,
+  draftForMatch,
+  rowCards,
+  type MatchPerson,
+} from "@/lib/nearby/matches-rank";
 import {
   MATCHES_EARLIER,
   MATCHES_EMPTY,
@@ -22,6 +27,108 @@ import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
 const threadHref = (threadId: string) =>
   `/local?thread=${encodeURIComponent(threadId)}`;
+
+/**
+ * ONE VISIT (2026-12-26). Opening the page marks the list seen, so
+ * coming back to it by a link or the browser's Back would find this
+ * visit's New people under Earlier. The first view's New people are
+ * kept in sessionStorage, stamped, and while the stamp is under
+ * VISIT_MS old the list keeps them under New. The stamp moves on every
+ * view and when the page is left, so the visit ends once the player has
+ * been elsewhere for longer than that. This tab only, this device only.
+ */
+export const VISIT_KEY = "cardflare:nearby-matches-visit";
+export const VISIT_MS = 30 * 60 * 1000;
+
+export interface MatchesVisit {
+  at: number;
+  ids: string[];
+}
+
+/** The visit to keep: the one still going plus anybody new now, or a fresh one. */
+export function continueVisit(
+  stored: MatchesVisit | null,
+  newNow: readonly string[],
+  now: number,
+): MatchesVisit {
+  const going = stored && now - stored.at >= 0 && now - stored.at < VISIT_MS;
+  const ids = going ? [...new Set([...stored.ids, ...newNow])] : [...newNow];
+  return { at: now, ids };
+}
+
+/** The list with this visit's New people under New, in the list's order. */
+export function withVisit(
+  people: readonly MatchPerson[],
+  visitIds: ReadonlySet<string>,
+): MatchPerson[] {
+  return people
+    .map((person, index) => ({
+      person: {
+        ...person,
+        isNew: person.isNew || visitIds.has(person.player.playerId),
+      },
+      index,
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.person.isNew) - Number(a.person.isNew) ||
+        KIND_ORDER[a.person.kind] - KIND_ORDER[b.person.kind] ||
+        a.person.miles - b.person.miles ||
+        a.index - b.index,
+    )
+    .map(({ person }) => person);
+}
+
+function readVisit(): MatchesVisit | null {
+  try {
+    const raw = window.sessionStorage.getItem(VISIT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<MatchesVisit>;
+    return typeof parsed.at === "number" && Array.isArray(parsed.ids)
+      ? { at: parsed.at, ids: parsed.ids.filter((id) => typeof id === "string") }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeVisit(visit: MatchesVisit): void {
+  try {
+    window.sessionStorage.setItem(VISIT_KEY, JSON.stringify(visit));
+  } catch {
+    /* Storage off or full: the list still works, as the server drew it. */
+  }
+}
+
+/** This visit's New people, kept across a return within the visit. */
+function useVisitIds(people: readonly MatchPerson[]): ReadonlySet<string> {
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set());
+  const newNow = people
+    .filter((person) => person.isNew)
+    .map((person) => person.player.playerId)
+    .join(",");
+  useEffect(() => {
+    const visit = continueVisit(
+      readVisit(),
+      newNow ? newNow.split(",") : [],
+      Date.now(),
+    );
+    writeVisit(visit);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is only readable after hydration
+    setIds(new Set(visit.ids));
+    /* Leaving restamps it: the 30 minutes count from when they left. */
+    const restamp = () => {
+      const current = readVisit();
+      if (current) writeVisit({ ...current, at: Date.now() });
+    };
+    window.addEventListener("pagehide", restamp);
+    return () => {
+      window.removeEventListener("pagehide", restamp);
+      restamp();
+    };
+  }, [newNow]);
+  return ids;
+}
 
 /**
  * NEARBY MATCHES (2026-12-26): one ranked list of people near you who
@@ -39,11 +146,13 @@ export function NearbyMatchesList({
   /** Card pictures on (cardImagesEnabled, read on the server). */
   images: boolean;
 }) {
+  const visitIds = useVisitIds(people);
   if (people.length === 0) {
     return <p className="py-12 text-center text-sm text-text-muted">{MATCHES_EMPTY}</p>;
   }
-  const fresh = people.filter((person) => person.isNew);
-  const earlier = people.filter((person) => !person.isNew);
+  const listed = visitIds.size > 0 ? withVisit(people, visitIds) : people;
+  const fresh = listed.filter((person) => person.isNew);
+  const earlier = listed.filter((person) => !person.isNew);
   return (
     <div className="flex flex-col gap-4">
       {fresh.length > 0 && (

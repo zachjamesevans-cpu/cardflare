@@ -151,7 +151,7 @@ describe("the board's order", () => {
 /*
  * The trade room, decluttered (2026-12-25, from the design audit). Your
  * own section is one row; other people are a name and their cards; the
- * cards are bigger, captionless, and a match is a lime check in the
+ * cards are bigger, captionless, and a match is a lime trade mark in the
  * corner instead of a thick outline. Both platforms.
  */
 describe("the trade room, decluttered", () => {
@@ -182,7 +182,7 @@ describe("the trade room, decluttered", () => {
     expect(webBoard).not.toContain("min-h-[14px] truncate text-[11px]");
   });
 
-  it("marks a matching card with the lime check, not an outline", () => {
+  it("marks a matching card with the lime trade mark, not an outline", () => {
     expect(webBoard).toContain("<MatchMark match={match ?? null} />");
     expect(webBoard).not.toContain("ring-[3px] ring-accent");
     expect(appScreen).toContain("<MatchMark match={flare.match ?? null} />");

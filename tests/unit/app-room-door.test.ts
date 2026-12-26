@@ -139,8 +139,13 @@ describe("a long section folds", () => {
   it("says and N more while folded and Show less while open", () => {
     expect(board).toContain("`and ${total - SECTION_FOLD} more`");
     expect(board).toContain('"Show less"');
-    /* One label, drawn by the rail's tile and the stacked list's row. */
-    expect(board.match(/\{foldLabel\}/g)).toHaveLength(2);
+    /* The stacked list's row says the section's label; each rail
+       (one per kind of card since 2026-12-27) says its own count. */
+    expect(board.match(/\{foldLabel\}/g)).toHaveLength(1);
+    expect(board).toContain(
+      'over > 0 ? (cut ? `and ${over} more` : "Show less") : null;',
+    );
+    expect(board).toContain("<Text style={styles.foldText}>{label}</Text>");
     /* The rail's fold tile is a card's size, four across (2026-12-25). */
     expect(board).toMatch(/style=\{\[\s*styles\.foldTile,\s*\{ width: tileWidth/);
     expect(board).toContain("style={styles.foldRow}");
@@ -159,11 +164,15 @@ describe("a long section folds", () => {
   });
 
   it("cuts the rail and the stacked list, each in its own drawn order", () => {
-    expect(board).toMatch(
-      /const railShown = folded\s*\? orderedRail\.slice\(0, SECTION_FOLD\)\s*: orderedRail;/,
+    /* A rail cuts at SECTION_FOLD in its own drawn order: the whole
+       shelf for one kind of card, or each kind's rail when a player
+       has both (2026-12-27). */
+    expect(board).toContain(
+      "const list = over > 0 && cut ? all.slice(0, SECTION_FOLD) : all;",
     );
-    expect(board).toContain("{railWantsShown.map(tile)}");
-    expect(board).toContain("{railShowcasesShown.map(tile)}");
+    expect(board).toContain("railOf(orderedRail)");
+    expect(board).toContain("{railOf(orderedWants)}");
+    expect(board).toContain("{railOf(orderedShowcases)}");
     /* Deck folders count by cards, not folders: the stacked order is
        flattened before the cut, and a folder shows what survived it. */
     expect(board).toContain("...folders.flatMap((f) => f.flares),");
@@ -179,9 +188,9 @@ describe("a long section folds", () => {
     expect(board).toContain(
       "const shelfAt = new Map(orderedRail.map((f, index) => [f.id, index]));",
     );
-    expect(board).not.toContain("railShown.map((f) => ({");
+    expect(board).not.toContain("list.map((f) => ({");
     expect(board.indexOf("const shelfAt = new Map(orderedRail")).toBeLessThan(
-      board.indexOf("const railShown ="),
+      board.indexOf("const railOf = (all: RoomFlare[]) => {"),
     );
   });
 

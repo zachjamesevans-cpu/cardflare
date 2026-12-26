@@ -43,6 +43,7 @@ import {
 } from "./scan-copy";
 import { scanHit } from "./scan-hit";
 import { colors, gutter, radius, spacing } from "./theme";
+import { FilterChip } from "./filter-chip";
 import { Button, SheetClose, Tap } from "./ui";
 
 /**
@@ -646,30 +647,12 @@ export function PrintingChips({
           ? (printing.label ?? "Standard printing")
           : "Any printing";
         return (
-          <Tap
+          <FilterChip
             key={id ?? "any"}
+            label={label}
+            selected={on}
             onPress={() => onChange(id)}
-            accessibilityLabel={label}
-            accessibilityState={{ selected: on }}
-            style={{
-              borderWidth: 1,
-              borderColor: on ? colors.accent : colors.border,
-              backgroundColor: on ? colors.accent : "transparent",
-              borderRadius: 999,
-              paddingHorizontal: spacing(3),
-              paddingVertical: spacing(1.5),
-            }}
-          >
-            <Text
-              style={{
-                color: on ? colors.accentContrast : colors.textSecondary,
-                fontSize: 12,
-                fontWeight: "600",
-              }}
-            >
-              {label}
-            </Text>
-          </Tap>
+          />
         );
       })}
     </View>

@@ -1364,44 +1364,57 @@ const notice = (
   minutes: number,
   read: boolean,
   url: string | null = null,
-): InboxItem => {
+): InboxItem => ({
+  id: `demo-n-${id}`,
+  kind,
+  title,
+  body,
+  url,
+  createdAt: ago(minutes),
+  readAt: read ? ago(minutes - 1) : null,
+  actor: noticeFace(who),
+});
+
+/** One demo person as a notice's face. */
+const noticeFace = (who: DemoPersonKey): NonNullable<InboxItem["actor"]> => {
   const p = PEOPLE[who];
   return {
-    id: `demo-n-${id}`,
-    kind,
-    title,
-    body,
-    url,
-    createdAt: ago(minutes),
-    readAt: read ? ago(minutes - 1) : null,
-    actor: {
-      playerId: p.playerId,
-      displayName: p.displayName,
-      avatarUrl: p.avatarUrl,
-      frame: p.frame,
-      ring: p.ring,
-      aura: p.aura,
-      ringArt: shippedRingArt(p.ring),
-      auraArt: null,
-    },
+    playerId: p.playerId,
+    displayName: p.displayName,
+    avatarUrl: p.avatarUrl,
+    frame: p.frame,
+    ring: p.ring,
+    aura: p.aura,
+    ringArt: shippedRingArt(p.ring),
+    auraArt: null,
   };
 };
 
 const notices: InboxItem[] = [
-  /* The daily nearby digest (2026-12-26), as its push reads: tap it and
-     Nearby matches opens. One sentence, then only the count (2026-12-25).
-     It is the one notice for nearby matches: no row per match. */
-  notice(
-    "0",
-    "kaito",
-    "nearby-digest",
-    "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.",
-    "And 2 more matches nearby.",
-    2,
-    false,
-    "/feed/wanted",
-  ),
-  notice("1", "maya", "offer-received", "Maya Chen has the Roronoa Zoro you're looking for", "They said: “Mint, can bring it Friday”", 6, false),
+  /* The daily nearby digest (2026-12-26). The title and body are the
+     push's words; the Notifications row draws the digest instead: three
+     faces, "3 new matches nearby", and Kaito's line shortened. The tap
+     opens Nearby matches. It is the one notice for nearby matches: no
+     row per match. */
+  {
+    ...notice(
+      "0",
+      "kaito",
+      "nearby-digest",
+      "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.",
+      "And 2 more matches nearby.",
+      2,
+      false,
+      "/feed/wanted",
+    ),
+    digest: {
+      count: 3,
+      line: "Kaito has Portgas.D.Ace and wants your Umbreon.",
+      faces: [noticeFace("kaito"), noticeFace("maya"), noticeFace("jordan")],
+    },
+  },
+  /* An offer on your Flare (2026-12-26): who offered, their note in quotes. */
+  notice("1", "maya", "offer-received", "Maya Chen offered on your Flare", "“Mint, can bring it Friday”", 6, false),
   notice("3", "priya", "new-follower", "Priya followed you", null, 48, false),
   notice("4", "kaito", "trade-confirmed", "Kaito confirmed your Umbreon trade", null, 70, true),
   notice("5", "ava", "post-comment", "Ava Kim commented on your Flare", "“I have the Robin, sent you an offer”", 160, true),
@@ -1447,7 +1460,7 @@ export function demoHaveNearYou() {
       frame: PEOPLE[who].frame,
     },
     miles,
-    milesLabel: `${miles} mi`,
+    milesLabel: milesLabel(miles),
     cards,
     newest: cards[0].when,
   });

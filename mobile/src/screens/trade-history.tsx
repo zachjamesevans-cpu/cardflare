@@ -23,6 +23,7 @@ import {
   type HistoryFilter,
 } from "../history-items";
 import { colors, gutter, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import {
   FlareHistoryRow,
   isLogged,
@@ -248,34 +249,15 @@ export function TradeHistoryScreen() {
         {/* All · Trades · Flares, the website's chips in its order. Shown
             locked too: the Flares are free. */}
         <View style={{ flexDirection: "row", gap: spacing(2) }}>
-          {HISTORY_FILTERS.map((option) => {
-            const on = filter === option.key;
-            return (
-              <Tap
-                key={option.key}
-                onPress={() => setFilter(option.key)}
-                accessibilityLabel={`Show ${option.label.toLowerCase()}`}
-                style={{
-                  paddingHorizontal: spacing(3),
-                  paddingVertical: spacing(1.5),
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: on ? colors.accent : colors.borderStrong,
-                  backgroundColor: on ? colors.accent : "transparent",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "700",
-                    color: on ? colors.accentContrast : colors.textSecondary,
-                  }}
-                >
-                  {option.label}
-                </Text>
-              </Tap>
-            );
-          })}
+          {HISTORY_FILTERS.map((option) => (
+            <FilterChip
+              key={option.key}
+              label={option.label}
+              accessibilityLabel={`Show ${option.label.toLowerCase()}`}
+              selected={filter === option.key}
+              onPress={() => setFilter(option.key)}
+            />
+          ))}
         </View>
 
         {showTrades ? <TradeHistoryTotalsRow totals={history.totals} /> : null}

@@ -52,8 +52,8 @@ export function DockTabBar(props: BottomTabBarProps) {
   const route = props.state.routes[props.state.index]?.name;
   const signedIn = useSignedIn();
   /* The Flare button rides above the bar on every tab but the ones where
-     it would only be in the way: Messages (its own composer) and the
-     Flare composer itself. Never for a guest: posting needs an account. */
+     it would only be in the way: Messages (its own composer), the Flare
+     composer itself, and your own Profile (its own +s). Never for a guest: posting needs an account. */
   const flare = signedIn && route !== undefined && !NO_FLARE_BUTTON.has(route);
 
   return (
@@ -106,8 +106,19 @@ export function DockTabBar(props: BottomTabBarProps) {
   );
 }
 
-/** Tabs that carry no Flare button. */
-const NO_FLARE_BUTTON = new Set(["Messages", "Flare", "Local"]);
+/**
+ * Tabs that carry no Flare button. Profile is always your OWN profile
+ * (somebody else's is a screen pushed over the tabs), and it has its
+ * own + for a new binder and for a showcase card, so a third + floating
+ * over it was one too many (the founder, 2026-12-25). Feed, Nearby and
+ * Search keep it.
+ */
+export const NO_FLARE_BUTTON: ReadonlySet<string> = new Set([
+  "Messages",
+  "Flare",
+  "Local",
+  "Profile",
+]);
 
 /** Whether this phone is signed in, looked at again whenever the app returns. */
 function useSignedIn(): boolean {

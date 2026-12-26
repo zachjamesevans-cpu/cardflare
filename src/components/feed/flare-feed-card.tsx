@@ -26,6 +26,7 @@ import type { ZoomCard } from "@/components/cards/card-image-zoom";
 import type { HuntItem } from "@/lib/feed/repository";
 import { HUNTS_ENABLED } from "@/lib/players/hunts-enabled";
 import { flareTerms } from "@/lib/local/offer-message";
+import { shortMiles } from "@/lib/nearby/shared";
 
 /**
  * One Flare on the Feed, drawn as a post.
@@ -69,10 +70,12 @@ export function agoFrom(iso: string | null | undefined): string {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-/** "2.1 mi away", or "nearby" under a mile. */
+/**
+ * "Under 2 mi", "4 mi": the one distance style everywhere a person is
+ * (2026-12-26), shortMiles in src/lib/nearby/shared.ts.
+ */
 export function awayLabel(miles: number): string {
-  if (miles < 1) return "nearby";
-  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi away`;
+  return shortMiles(miles);
 }
 
 /**

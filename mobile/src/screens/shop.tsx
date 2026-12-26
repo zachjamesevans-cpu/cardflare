@@ -11,6 +11,8 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type TextStyle,
+  type ViewStyle,
 } from "react-native";
 
 import type { StackParams } from "../../App";
@@ -36,6 +38,7 @@ import {
 import { buyWithMoney, priceLabels, restoreSets, settleOnShopOpen, type MoneyOutcome } from "../cosmetic-iap";
 import { BundleArt, ItemArt, RARITY_COLOR, type Look, type ShopOwner } from "../shop-art";
 import { NearFilms, useFilmWindow } from "../near-films";
+import { useShopSeen } from "../shop-seen";
 import type { FilmWindow } from "../film-window";
 
 /** How near, in screens, a shop tile's art starts and stops playing. */
@@ -64,6 +67,7 @@ import {
   GET_THE_REST,
   KIND_LABEL,
   KIND_SINGULAR,
+  NEW_TAG,
   NOTHING_HERE,
   OWNED,
   PAY_UNAVAILABLE,
@@ -75,14 +79,17 @@ import {
   SORT_LABEL,
   WEARING,
   endsInLabel,
+  featuredSlugs,
   giftedLine,
   restOfSet,
   restoredLine,
+  showsNew,
   sortItems,
   toSpendLabel,
   type ShopKind,
   type ShopSort,
 } from "../shop-rules";
+import { FilterChip } from "../filter-chip";
 import { HeaderBalance } from "../header";
 import { WelcomeShopPopup } from "../welcome-notes";
 import { colors, gutter, radius, spacing } from "../theme";
@@ -138,7 +145,16 @@ export function ShopScreen() {
   /* What you wear, moved before the server answers (optimistic). */
   const [look, setLook] = useState<Look>({});
 
-  const [openItem, setOpenItem] = useState<string | null>(null);
+  const [openItem, setOpenItemSlug] = useState<string | null>(null);
+  /* Opening a piece is seeing it: its tile stops saying NEW (showsNew). */
+  const { seen, markSeen } = useShopSeen();
+  const setOpenItem = useCallback(
+    (slug: string | null) => {
+      if (slug) markSeen(slug);
+      setOpenItemSlug(slug);
+    },
+    [markSeen],
+  );
   const [openBundle, setOpenBundle] = useState<string | null>(null);
   const [kind, setKind] = useState<ShopKind | null>(null);
   const [sort, setSort] = useState<ShopSort>("for-you");
@@ -337,6 +353,8 @@ export function ShopScreen() {
     () => ({
       playerId: profile?.playerId ?? "you",
       displayName: profile?.displayName ?? "You",
+      /* No profile yet: a plain face, never a "Y" for "You". */
+      standIn: !profile,
       avatarUrl: profile?.avatarUrl ?? null,
       frame: profile?.equipped.avatarFrame ?? null,
       /* A card of theirs to dress: the showcase first, then a Flare. */
@@ -510,10 +528,12 @@ export function ShopScreen() {
   if (!shop) {
     /* Nothing remembered yet (a first visit): the floor's shape, still,
        under the header and its balance, until the shop answers. */
-    return <ShopSkeleton failed={failed} width={width} />;
+    return <ShopSkeleton failed={failed} width={width} films={gridFilms} />;
   }
 
   const all = KIND_OF_ITEM([...shop.locker, ...shop.items]);
+  /* What the drop above already shows: never tagged NEW below it. */
+  const featured = featuredSlugs(shop.drop, shop.bundles);
   /* Feeds both windows the page's scroll (see SHOP_FILMS). */
   const scrolled = (top: number) => {
     films.scrolledTo(top);
@@ -597,6 +617,8 @@ export function ShopScreen() {
             gridFilms.listAt(styleAt + y);
           }}
           items={shop.items}
+          featured={featured}
+          seen={seen}
           owner={owner}
           look={look}
           kind={kind}
@@ -703,13 +725,18 @@ function GiftRow({ line, onPress }: { line: string; onPress: () => void }) {
 /**
  * The floor's shape before anything is known (a first visit, nothing
  * remembered): the drop's banner, its rail and Find your style's first
- * tiles as still blocks, so the page is there at once and the art lands
- * into it rather than a spinner giving way to a whole screen.
+ * tiles, so the page is there at once and the art lands into it rather
+ * than a spinner giving way to a whole screen.
+ *
+ * One neutral stand-in everywhere (2026-12-25): a flat elevated shape,
+ * no initial, no empty card outline. Every box is the loaded page's own
+ * box at the loaded page's own size: Find your style is the real
+ * header, sort and chip row with still tiles in the grid, and the
+ * banner holds its words invisibly, so nothing moves when the floor
+ * lands.
  */
-function ShopSkeleton({ failed, width }: { failed: boolean; width: number }) {
-  const gap = spacing(3);
-  const tile = Math.floor((width - gutter * 2 - gap) / 2);
-  const block = { borderRadius: radius.card, backgroundColor: colors.surface };
+function ShopSkeleton({ failed, width, films }: { failed: boolean; width: number; films: FilmWindow }) {
+  const block = { borderRadius: radius.card, backgroundColor: colors.elevated };
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.canvas }}
@@ -721,22 +748,101 @@ function ShopSkeleton({ failed, width }: { failed: boolean; width: number }) {
           <Muted>Could not load the shop. Go back and try again.</Muted>
         </View>
       ) : null}
-      <View style={{ gap: spacing(3) }}>
-        <View style={[block, { marginHorizontal: gutter, height: 96 }]} />
-        <View style={{ flexDirection: "row", gap, paddingHorizontal: gutter }}>
+      <View style={{ gap: spacing(3) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {/* DropHero's banner, its words held invisibly for its height. */}
+        <View style={[block, { marginHorizontal: gutter, padding: spacing(4), gap: spacing(1.5) }]}>
+          <Text style={[DROP_NAME, { opacity: 0 }]}> </Text>
+          <View style={[DROP_CLOCK, { opacity: 0 }]}>
+            <Ionicons name="time-outline" size={13} color={colors.textPrimary} />
+            <Text style={DROP_CLOCK_TEXT}> </Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", gap: spacing(3), paddingHorizontal: gutter }}>
           <View style={[block, { width: BUNDLE_TILE.w, height: BUNDLE_TILE.h }]} />
           <View style={[block, { width: DROP_TILE.w, height: DROP_TILE.h }]} />
         </View>
       </View>
-      <View style={{ gap: spacing(3), paddingHorizontal: gutter }}>
-        <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "900" }}>{FIND_YOUR_STYLE}</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap }}>
-          {[0, 1, 2, 3].map((each) => (
-            <View key={each} style={[block, { width: tile, height: Math.round(tile * 0.9) + 76 }]} />
-          ))}
+      <FindYourStyle
+        films={films}
+        onGridAt={() => {}}
+        items={[]}
+        featured={NO_SLUGS}
+        seen={null}
+        owner={STAND_IN_OWNER}
+        look={{}}
+        kind={null}
+        sort="for-you"
+        limit={0}
+        firstOnScreen={false}
+        standIns={4}
+        onKind={() => {}}
+        onSort={() => {}}
+        onOpen={() => {}}
+        onWish={() => {}}
+        width={width}
+      />
+    </ScrollView>
+  );
+}
+
+const NO_SLUGS: ReadonlySet<string> = new Set();
+const STAND_IN_OWNER: ShopOwner = {
+  playerId: "you",
+  displayName: "",
+  avatarUrl: null,
+  frame: null,
+  cardImage: null,
+  standIn: true,
+};
+
+/** A grid tile's words, shared with its still stand-in so both are one height. */
+const TILE_NAME: TextStyle = { color: colors.textPrimary, fontSize: 15, fontWeight: "800" };
+const TILE_KIND: TextStyle = { color: colors.textMuted, fontSize: 12 };
+const TILE_PRICE: TextStyle = { fontSize: 14, fontWeight: "800" };
+const DROP_NAME: TextStyle = { color: colors.textPrimary, fontSize: 32, fontWeight: "900" };
+const DROP_CLOCK: ViewStyle = {
+  alignSelf: "flex-start",
+  flexDirection: "row",
+  alignItems: "center",
+  gap: spacing(1),
+  borderRadius: 999,
+  backgroundColor: colors.scrim,
+  paddingHorizontal: spacing(2.5),
+  paddingVertical: spacing(1),
+};
+const DROP_CLOCK_TEXT: TextStyle = {
+  color: colors.textPrimary,
+  fontSize: 12,
+  fontWeight: "700",
+  fontVariant: ["tabular-nums"],
+};
+
+/**
+ * One grid tile before the floor has answered: the tile's own box (its
+ * border, its art's height, its three lines of words held invisibly),
+ * flat and elevated, nothing drawn on it.
+ */
+function StandInTile({ width, art }: { width: number; art: number }) {
+  return (
+    <View
+      style={{
+        width,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: colors.elevated,
+        backgroundColor: colors.elevated,
+        overflow: "hidden",
+      }}
+    >
+      <View style={{ height: art }} />
+      <View style={{ padding: spacing(3), gap: 2, opacity: 0 }}>
+        <Text numberOfLines={1} style={TILE_NAME}> </Text>
+        <Text numberOfLines={1} style={TILE_KIND}> </Text>
+        <View style={{ marginTop: spacing(1) }}>
+          <Text style={TILE_PRICE}> </Text>
         </View>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -786,24 +892,11 @@ function DropHero({
           gap: spacing(1.5),
         }}
       >
-        <Text style={{ color: colors.textPrimary, fontSize: 32, fontWeight: "900" }}>{drop.name}</Text>
+        <Text style={DROP_NAME}>{drop.name}</Text>
         {ends ? (
-          <View
-            style={{
-              alignSelf: "flex-start",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing(1),
-              borderRadius: 999,
-              backgroundColor: colors.scrim,
-              paddingHorizontal: spacing(2.5),
-              paddingVertical: spacing(1),
-            }}
-          >
+          <View style={DROP_CLOCK}>
             <Ionicons name="time-outline" size={13} color={colors.textPrimary} />
-            <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-              {ends}
-            </Text>
+            <Text style={DROP_CLOCK_TEXT}>{ends}</Text>
           </View>
         ) : null}
       </LinearGradient>
@@ -993,12 +1086,15 @@ function FindYourStyle({
   films,
   onGridAt,
   items,
+  featured,
+  seen,
   owner,
   look,
   kind,
   sort,
   limit,
   firstOnScreen,
+  standIns = 0,
   onKind,
   onSort,
   onOpen,
@@ -1008,6 +1104,10 @@ function FindYourStyle({
   films: FilmWindow;
   onGridAt: (y: number, height: number) => void;
   items: ShopItem[];
+  /** The featured drop's pieces, never tagged NEW here (showsNew). */
+  featured: ReadonlySet<string>;
+  /** What this device has opened, null until it has said. */
+  seen: ReadonlySet<string> | null;
   owner: ShopOwner;
   look: Look;
   kind: ShopKind | null;
@@ -1016,6 +1116,11 @@ function FindYourStyle({
   limit: number;
   /** No drop above: the grid is the first thing seen, so it plays first. */
   firstOnScreen: boolean;
+  /**
+   * The first visit's shape (ShopSkeleton): no items yet, so this many
+   * still tiles stand where the first tiles will land, the same size.
+   */
+  standIns?: number;
   onKind: (kind: ShopKind | null) => void;
   onSort: () => void;
   onOpen: (item: ShopItem) => void;
@@ -1032,22 +1137,7 @@ function FindYourStyle({
   const art = Math.round(tile * 0.9);
 
   const chip = (label: string, on: boolean, onPress: () => void, key: string) => (
-    <Tap
-      key={key}
-      onPress={onPress}
-      accessibilityLabel={label}
-      accessibilityState={{ selected: on }}
-      style={{
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: on ? colors.accent : colors.border,
-        backgroundColor: on ? colors.accentTint : colors.elevated,
-        paddingHorizontal: spacing(3.5),
-        paddingVertical: spacing(2),
-      }}
-    >
-      <Text style={{ color: on ? colors.accent : colors.textSecondary, fontSize: 14, fontWeight: "600" }}>{label}</Text>
-    </Tap>
+    <FilterChip key={key} label={label} selected={on} onPress={onPress} />
   );
 
   return (
@@ -1075,7 +1165,13 @@ function FindYourStyle({
         {kinds.map((each) => chip(KIND_LABEL[each], kind === each, () => onKind(each), each))}
       </ScrollView>
 
-      {shown.length === 0 ? (
+      {standIns > 0 ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap, paddingHorizontal: gutter }}>
+          {Array.from({ length: standIns }, (_, index) => (
+            <StandInTile key={index} width={tile} art={art} />
+          ))}
+        </View>
+      ) : shown.length === 0 ? (
         <View style={{ paddingHorizontal: gutter }}>
           <Muted>{NOTHING_HERE}</Muted>
         </View>
@@ -1111,19 +1207,22 @@ function FindYourStyle({
                     backgroundColor: RARITY_COLOR[item.rarity],
                   }}
                 />
-                {item.isNew ? (
+                {showsNew(item, featured, seen) ? (
+                  /* Small and quiet: only on what you have not opened. */
                   <View
                     style={{
                       position: "absolute",
                       left: spacing(2),
                       top: spacing(2),
                       borderRadius: 999,
-                      backgroundColor: colors.accent,
-                      paddingHorizontal: spacing(2),
-                      paddingVertical: 2,
+                      backgroundColor: colors.scrim,
+                      paddingHorizontal: spacing(1.5),
+                      paddingVertical: 1,
                     }}
                   >
-                    <Text style={{ color: colors.accentContrast, fontSize: 10, fontWeight: "900" }}>NEW</Text>
+                    <Text style={{ color: colors.accent, fontSize: 9, fontWeight: "800", letterSpacing: 0.6 }}>
+                      {NEW_TAG}
+                    </Text>
                   </View>
                 ) : null}
                 <View style={{ position: "absolute", right: spacing(2), top: spacing(2) }}>
@@ -1131,10 +1230,10 @@ function FindYourStyle({
                 </View>
               </View>
               <View style={{ padding: spacing(3), gap: 2 }}>
-                <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "800" }}>
+                <Text numberOfLines={1} style={TILE_NAME}>
                   {item.name}
                 </Text>
-                <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12 }}>
+                <Text numberOfLines={1} style={TILE_KIND}>
                   {KIND_SINGULAR[item.kind]}
                 </Text>
                 <View style={{ marginTop: spacing(1) }}>

@@ -21,8 +21,9 @@ import { Tap } from "./ui";
  * a curved rectangle like how it is under the binder view." No
  * picture on the cover: "it's tacky imo."
  *
- * A binder up for trade wears the lime ring and a tiny badge with the
- * trade arrows; a private one a hairline ring. The ring follows the
+ * A binder up for trade wears a small muted dot in its corner; every
+ * binder has the same hairline ring. A dot, not trade arrows: the
+ * arrows mean only "match" (match-mark.tsx). The ring follows the
  * binder's shape: nearly square on the spine side, rounded on the
  * open side. The owner's row ends with a dashed binder outline and a
  * "+" that starts a new one.
@@ -129,7 +130,8 @@ function Highlight({
       {/* The same hairline ring on every binder. Up for trade used to be
           a thick lime ring; lime is kept for primary actions, the
           selected tab and new activity counts, so a binder up for trade
-          says so with the small muted swap mark in its corner. */}
+          says so with a small muted dot in its corner (not trade arrows,
+          which mean only "match"). */}
       <View
         style={{
           padding: RING_GAP,
@@ -148,20 +150,14 @@ function Highlight({
             pointerEvents="none"
             style={{
               position: "absolute",
-              right: -5,
-              bottom: -5,
-              width: 16,
-              height: 16,
-              borderRadius: 8,
-              backgroundColor: colors.elevated,
-              borderWidth: 1,
-              borderColor: colors.borderStrong,
-              alignItems: "center",
-              justifyContent: "center",
+              right: -1,
+              bottom: -1,
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: colors.textMuted,
             }}
-          >
-            <Ionicons name="swap-horizontal" size={10} color={colors.textSecondary} />
-          </View>
+          />
         ) : null}
       </View>
       <Text

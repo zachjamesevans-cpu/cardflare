@@ -41,6 +41,12 @@ export interface ShopOwner {
    * the old band it replaced.
    */
   art?: Record<string, ArtFile>;
+  /**
+   * The profile has not loaded yet (a first visit): the art is drawn on
+   * a plain dark face, never an initial, and the picture and the card
+   * swap in when they come, in the same boxes.
+   */
+  standIn?: boolean;
 }
 
 /** The file to wear for `slug` in this slot: the shop's, else the one worn. */
@@ -171,6 +177,7 @@ export function LookPreview({
         <PlayerAvatar
           displayName={owner.displayName}
           seed={owner.playerId}
+          standIn={owner.standIn}
           avatarUrl={owner.avatarUrl}
           frame={owner.frame}
           ring={ring}
@@ -307,6 +314,7 @@ export function ItemArt({
         <PlayerAvatar
           displayName={owner.displayName}
           seed={owner.playerId}
+          standIn={owner.standIn}
           avatarUrl={owner.avatarUrl}
           ring={kind === "ring" ? slug : null}
           aura={kind === "aura" ? slug : null}
@@ -359,6 +367,7 @@ export function ItemArt({
         <PlayerAvatar
           displayName={owner.displayName}
           seed={owner.playerId}
+          standIn={owner.standIn}
           avatarUrl={owner.avatarUrl}
           size={size}
         />
@@ -429,6 +438,7 @@ export function BundleArt({
         <PlayerAvatar
           displayName={owner.displayName}
           seed={owner.playerId}
+          standIn={owner.standIn}
           avatarUrl={owner.avatarUrl}
           ring={of("ring")}
           aura={of("aura")}

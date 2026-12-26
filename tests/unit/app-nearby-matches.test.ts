@@ -62,5 +62,13 @@ describe("the app's Nearby matches", () => {
     expect(read("mobile/src/demo/demo-server.ts")).toContain(
       'route === "/api/v1/nearby/matches"',
     );
+    /* The Notifications row (2026-12-26): three faces, the count, Kaito's line. */
+    expect(world).toContain(
+      'faces: [noticeFace("kaito"), noticeFace("maya"), noticeFace("jordan")]',
+    );
+    expect(world).toContain('line: "Kaito has Portgas.D.Ace and wants your Umbreon."');
+    expect(world).toContain(
+      '"Maya Chen offered on your Flare", "“Mint, can bring it Friday”"',
+    );
   });
 });

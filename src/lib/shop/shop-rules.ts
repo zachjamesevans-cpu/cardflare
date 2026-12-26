@@ -130,6 +130,45 @@ export function sortItems<T extends Sortable>(
 }
 
 /**
+ * Every slug the featured drop shows directly: its own pieces and the
+ * pieces of its sets. A tile under the drop never says NEW for these;
+ * the drop right above it already does.
+ */
+export function featuredSlugs(
+  drop: { items: string[]; bundles: string[] } | null,
+  bundles: { slug: string; items: string[] }[],
+): Set<string> {
+  if (!drop) return new Set();
+  return new Set([
+    ...drop.items,
+    ...bundles
+      .filter((bundle) => drop.bundles.includes(bundle.slug))
+      .flatMap((bundle) => bundle.items),
+  ]);
+}
+
+/** The small word on a tile the player has not opened yet. */
+export const NEW_TAG = "NEW";
+
+/**
+ * Whether a tile says NEW (2026-12-25). It used to be every piece of a
+ * drop, so the grid under the featured drop said NEW a dozen times over
+ * for the same things the drop showed. Now: new, not yours, not in the
+ * featured drop above, and not opened on this device yet (`seen`, the
+ * slugs whose sheet was opened here, kept per device and never cleared).
+ */
+export function showsNew(
+  item: { slug: string; isNew: boolean; owned: boolean },
+  featured: ReadonlySet<string>,
+  seen: ReadonlySet<string> | null,
+): boolean {
+  /* Unknown until the device has said what it has seen: no tag yet,
+     rather than a tag that appears and then goes. */
+  if (!seen) return false;
+  return item.isNew && !item.owned && !featured.has(item.slug) && !seen.has(item.slug);
+}
+
+/**
  * What a bundle costs you: its price, less what you already own of it,
  * at the bundle's own rate. Owning half a set halves what is left to
  * pay, like Discord. Never below 1 while anything is left to own.

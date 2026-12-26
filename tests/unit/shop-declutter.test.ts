@@ -92,7 +92,9 @@ describe("the app's shop opens at once", () => {
 
   it("has no spinner, and paints last visit's floor or the floor's shape", () => {
     expect(app).not.toContain("ActivityIndicator");
-    expect(app).toContain("<ShopSkeleton failed={failed} width={width} />");
+    expect(app).toContain(
+      "<ShopSkeleton failed={failed} width={width} films={gridFilms} />",
+    );
     expect(app).toContain('readCache<ShopFront>("shop", id)');
     expect(app).toContain('writeCache("shop", id, front)');
     expect(read("mobile/src/cache.ts")).toMatch(/\n {2}shop: 24 \* 60 \* 60 \* 1000,/);
@@ -144,5 +146,131 @@ describe("one Embers balance", () => {
     const server = read("mobile/src/demo/demo-server.ts");
     expect(server).toContain("profile.embersBalance = demoBalance();");
     expect(server).toContain("profile.embersEarned = DEMO_EMBERS;");
+  });
+});
+
+/*
+ * The first visit's first frame (2026-12-25, the design review's "most
+ * unfinished-looking moment"): pink "Y" circles and empty tilted card
+ * outlines while the profile loaded. Now the art is worn on a plain
+ * face and a flat card, and the skeleton is the loaded page's own boxes.
+ */
+describe("the shop's first frame", () => {
+  const app = read("mobile/src/screens/shop.tsx");
+  const art = read("mobile/src/shop-art.tsx");
+  const avatar = read("mobile/src/player-avatar.tsx");
+
+  it("wears the art on a plain face until the profile lands, never an initial", () => {
+    expect(app).toContain("standIn: !profile,");
+    expect(art).toContain("standIn?: boolean;");
+    /* Every avatar the shop draws passes it on. */
+    const avatars = art.match(/<PlayerAvatar\b/g) ?? [];
+    const standIns = art.match(/standIn=\{owner\.standIn\}/g) ?? [];
+    expect(avatars.length).toBeGreaterThan(0);
+    expect(standIns.length).toBe(avatars.length);
+    /* The face draws no letter when it is a stand-in. */
+    expect(avatar).toContain(") : standIn ? null : (");
+  });
+
+  it("gives a card with no picture a flat face, not an empty outline", () => {
+    expect(read("mobile/src/cosmetic-card.tsx")).toContain(
+      "backgroundColor: imageUrl ? colors.canvas : colors.elevated,",
+    );
+    const web = read("src/components/shop/look-preview.tsx");
+    expect(web).toContain(
+      '<span className="relative block aspect-[63/88] w-full rounded-[5px] bg-elevated" />',
+    );
+    expect(web).not.toContain("rounded-[5px] border border-border bg-elevated");
+  });
+
+  it("builds the skeleton from the loaded page's own boxes", () => {
+    const skeleton = app.slice(
+      app.indexOf("function ShopSkeleton("),
+      app.indexOf("const BUNDLE_TILE"),
+    );
+    /* The real Find your style, with still tiles where the first land. */
+    expect(skeleton).toContain("<FindYourStyle");
+    expect(skeleton).toContain("standIns={4}");
+    expect(app).toContain("<StandInTile key={index} width={tile} art={art} />");
+    /* The banner's words, held invisibly, in the banner's own styles. */
+    expect(skeleton).toContain("<Text style={[DROP_NAME, { opacity: 0 }]}>");
+    expect(app).toContain("<Text style={DROP_NAME}>{drop.name}</Text>");
+    /* The rail's tiles at the rail's sizes. */
+    expect(skeleton).toContain("width: BUNDLE_TILE.w, height: BUNDLE_TILE.h");
+    expect(skeleton).toContain("width: DROP_TILE.w, height: DROP_TILE.h");
+    /* One flat stand-in: no initial, no tilt, no outline. */
+    expect(skeleton).not.toContain("rotate");
+    expect(skeleton).not.toContain("colors.border");
+    /* A tile's words share their styles with the stand-in's. */
+    expect(app).toContain("<Text numberOfLines={1} style={TILE_NAME}>");
+    expect(app).toContain("<Text numberOfLines={1} style={TILE_KIND}>");
+  });
+});
+
+describe("NEW, only on what you have not opened", () => {
+  const app = read("mobile/src/screens/shop.tsx");
+  const floor = read("src/components/shop/shop-floor.tsx");
+  const tile = read("src/components/shop/item-tile.tsx");
+
+  it("never on the featured drop's own pieces, never once opened", () => {
+    const drop = { items: ["a"], bundles: ["set"] };
+    const bundles = [
+      { slug: "set", items: ["b", "c"] },
+      { slug: "other", items: ["d"] },
+    ];
+    const featured = rules.featuredSlugs(drop, bundles);
+    expect([...featured].sort()).toEqual(["a", "b", "c"]);
+    expect(rules.featuredSlugs(null, bundles).size).toBe(0);
+
+    const item = (
+      slug: string,
+      more: Partial<{ isNew: boolean; owned: boolean }> = {},
+    ) => ({
+      slug,
+      isNew: true,
+      owned: false,
+      ...more,
+    });
+    const seen = new Set(["e"]);
+    expect(rules.showsNew(item("a"), featured, seen)).toBe(false);
+    expect(rules.showsNew(item("b"), featured, seen)).toBe(false);
+    expect(rules.showsNew(item("d"), featured, seen)).toBe(true);
+    expect(rules.showsNew(item("e"), featured, seen)).toBe(false);
+    expect(rules.showsNew(item("d", { owned: true }), featured, seen)).toBe(false);
+    expect(rules.showsNew(item("d", { isNew: false }), featured, seen)).toBe(false);
+    /* Before the device has said what it has seen: no tag at all. */
+    expect(rules.showsNew(item("d"), featured, null)).toBe(false);
+  });
+
+  it("asks the rule on both platforms, and opening a piece is seeing it", () => {
+    expect(app).not.toContain("item.isNew ?");
+    expect(app).toContain("showsNew(item, featured, seen)");
+    expect(app).toContain("featuredSlugs(shop.drop, shop.bundles)");
+    expect(app).toContain("if (slug) markSeen(slug);");
+    expect(read("mobile/src/shop-seen.ts")).toContain('"cardflare.shop.seen.v1"');
+
+    expect(floor).toContain("fresh={showsNew(item, featured, seen)}");
+    expect(floor).toContain("featuredSlugs(drop, bundles)");
+    expect(floor).toContain('if (next?.type === "item") markSeen(next.slug);');
+    expect(read("src/components/shop/shop-seen.ts")).toContain(
+      '"cardflare.shop.seen.v1"',
+    );
+    /* The drop's own big tiles never carry it. */
+    const dropRail = floor.slice(
+      floor.indexOf("{dropItems.map"),
+      floor.indexOf("Find your style. */"),
+    );
+    expect(dropRail).not.toContain("fresh=");
+  });
+
+  it("is small and quiet: one word, no filled accent pill", () => {
+    expect(rules.NEW_TAG).toBe("NEW");
+    expect(app).toContain("{NEW_TAG}");
+    expect(app).not.toContain(">NEW<");
+    expect(tile).toContain("{NEW_TAG}");
+    expect(tile).toContain("text-[9px]");
+    expect(tile).not.toMatch(
+      /bg-accent[^-/]*text-accent-contrast[^"]*">\s*\{NEW_TAG\}/,
+    );
   });
 });

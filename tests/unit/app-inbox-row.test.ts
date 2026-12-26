@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ago, kindIcon, splitTitle } from "@/lib/notifications/inbox-row";
+import { ago, digestTitle, kindIcon, splitTitle } from "@/lib/notifications/inbox-row";
 
 /**
  * The inbox row, the way Instagram lays it out: the person's face,
@@ -62,6 +62,13 @@ describe("the icon for a row with nobody behind it", () => {
   });
 });
 
+describe("the daily digest row", () => {
+  it("counts everybody, singular for one", () => {
+    expect(digestTitle(3)).toBe("3 new matches nearby");
+    expect(digestTitle(1)).toBe("1 new match nearby");
+  });
+});
+
 describe("the app's copy", () => {
   const web = readFileSync(
     resolve(import.meta.dirname, "../../src/lib/notifications/inbox-row.ts"),
@@ -85,12 +92,25 @@ describe("the app's copy", () => {
       .trim();
   }
 
-  it.each(["ago", "splitTitle", "kindIcon", "collapseRuns"])(
+  it.each(["ago", "splitTitle", "kindIcon", "collapseRuns", "digestTitle"])(
     "%s says the same on both platforms",
     (name) => {
       expect(bodyOf(app, name)).toBe(bodyOf(web, name));
     },
   );
+
+  it("draws the digest row with faces, the count and the short line on both platforms", () => {
+    expect(app).toContain("<DigestFaces faces={digest.faces} />");
+    expect(app).toContain("{digestTitle(digest.count)}");
+    expect(app).toContain("{digest.line}");
+    const list = readFileSync(
+      resolve(import.meta.dirname, "../../src/components/inbox/inbox-list.tsx"),
+      "utf8",
+    );
+    expect(list).toContain('item.kind === "nearby-digest" && item.digest');
+    expect(list).toContain("const title = digestTitle(digest.count);");
+    expect(list).toContain("{digest.line}");
+  });
 
   it("leads with the face and opens the profile from it", () => {
     expect(app).toContain("<PlayerAvatar");

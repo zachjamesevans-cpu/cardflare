@@ -127,6 +127,7 @@ import {
 import { RemoteImage } from "../remote-image";
 import { CHECK_NOW, pagesWaitingLine } from "../scan-copy";
 import { colors, gutter, radius, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import {
   AsyncButton,
   Body,
@@ -2467,34 +2468,13 @@ function Chip({
   on: boolean;
   onPress: () => void;
 }) {
-  /* A 32pt chip with a 44pt touch area (it was about 22pt). */
+  /* The one shared chip (filter-chip.tsx); the count rides in its words. */
   return (
-    <Tap
+    <FilterChip
+      label={count === undefined ? label : `${label} ${count}`}
+      selected={on}
       onPress={onPress}
-      accessibilityLabel={count === undefined ? label : `${label} ${count}`}
-      hitSlop={8}
-      style={{
-        minHeight: 32,
-        justifyContent: "center",
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: on ? colors.accent : colors.border,
-        backgroundColor: on ? colors.accent : colors.surface,
-        paddingHorizontal: spacing(3),
-        paddingVertical: spacing(1),
-      }}
-    >
-      <Text
-        style={{
-          color: on ? colors.accentContrast : colors.textSecondary,
-          fontWeight: "600",
-          fontSize: 12,
-        }}
-      >
-        {label}
-        {count === undefined ? "" : ` ${count}`}
-      </Text>
-    </Tap>
+    />
   );
 }
 

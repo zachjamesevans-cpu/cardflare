@@ -19,6 +19,44 @@ describe("how far a post is", () => {
   });
 });
 
+/*
+ * One distance style everywhere a person is (2026-12-26): "Under 2 mi",
+ * "4 mi" (shortMiles), never "1.9 mi away". Stores keep their own.
+ */
+describe("one distance style", () => {
+  it("draws a Flare's distance with shortMiles on both platforms", () => {
+    for (const path of [
+      "mobile/src/flare-feed-card.tsx",
+      "src/components/feed/flare-feed-card.tsx",
+    ]) {
+      const source = read(path);
+      expect(source).toMatch(
+        /export function awayLabel\(miles: number\): string \{\s*return shortMiles\(miles\);/,
+      );
+      expect(source).not.toContain("mi away`");
+    }
+  });
+
+  it("sends a Flare's distance no finer than the label", () => {
+    const repository = read("src/lib/feed/repository.ts");
+    expect(repository).toContain("roundedMiles(milesApart(origin, posted))");
+    expect(repository).not.toContain(
+      "Math.round(milesApart(origin, posted) * 10) / 10",
+    );
+  });
+
+  it("says a person's distance the one way in every helper", async () => {
+    const nearby = await import("@/lib/nearby/shared");
+    const local = await import("@/lib/local/shared");
+    for (const miles of [0, 0.4, 1.9, 2, 2.8, 11.2, 48]) {
+      expect(nearby.milesLabel(miles)).toBe(nearby.shortMiles(miles));
+      expect(local.milesLabel(miles)).toBe(nearby.shortMiles(miles));
+    }
+    expect(nearby.shortMiles(1.9)).toBe("Under 2 mi");
+    expect(nearby.shortMiles(4.2)).toBe("4 mi");
+  });
+});
+
 describe("Nearby leads with yours", () => {
   it("draws your open Flares and trade binders first, on both platforms", () => {
     const app = read("mobile/src/screens/home.tsx");

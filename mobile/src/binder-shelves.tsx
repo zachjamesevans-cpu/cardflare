@@ -8,6 +8,7 @@ import { CHAT_CARDS_COPY } from "./chat-cards-copy";
 import { catalogueKey, type PickedCard } from "./chat-pick";
 import { RemoteImage } from "./remote-image";
 import { colors, gutter, radius, spacing } from "./theme";
+import { FilterChip } from "./filter-chip";
 import { Muted, Tap } from "./ui";
 
 /** One pile a binder chip opens: a binder, or their Flares. */
@@ -154,38 +155,14 @@ export function BinderShelves({
           contentContainerStyle={{ gap: spacing(2) }}
         >
           {shelves.map((entry) => (
-            <Tap
+            <FilterChip
               key={entry.id}
+              label={entry.name}
+              icon={entry.id === "flares" ? "flame-outline" : "albums-outline"}
+              selected={entry.id === open}
               onPress={() => setOpen(entry.id)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: entry.id === open }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing(1.5),
-                borderRadius: radius.control,
-                borderWidth: 1,
-                borderColor: entry.id === open ? colors.accent : colors.border,
-                backgroundColor: colors.elevated,
-                paddingHorizontal: spacing(3),
-                paddingVertical: spacing(2),
-              }}
-            >
-              <Ionicons
-                name={entry.id === "flares" ? "flame-outline" : "albums-outline"}
-                size={15}
-                color={entry.id === open ? colors.accent : colors.textSecondary}
-              />
-              <Text
-                style={{
-                  color: entry.id === open ? colors.textPrimary : colors.textSecondary,
-                  fontSize: 14,
-                  fontWeight: "700",
-                }}
-              >
-                {entry.name}
-              </Text>
-            </Tap>
+            />
           ))}
         </ScrollView>
       )}

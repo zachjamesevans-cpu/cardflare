@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -20,7 +20,6 @@ import {
 } from "@/components/cards/card-image-zoom";
 import { isRenderableImageUrl } from "@/lib/cards/images";
 import {
-  MarkTraded,
   OfferList,
   OfferPanel,
   PledgeSummary,
@@ -29,6 +28,7 @@ import { MatchMark } from "@/components/cards/match-mark";
 import { GroupView } from "@/components/lists/group-view";
 import { YourFlaresFold } from "@/components/lists/your-flares-fold";
 import { matchedFirst } from "@/lib/events/matched-first";
+import { roomCardsLabel } from "@/lib/events/room-view";
 import { inRailOrder, pledgeTally } from "@/lib/matching/schema";
 import { OpenToTradesTag } from "@/components/players/open-to-trades-tag";
 import { PlayerAvatar } from "@/components/players/player-avatar";
@@ -223,27 +223,6 @@ function Entry({
        * "go find them" gets read.
        */}
       {children && <div className="flex flex-col">{children}</div>}
-    </li>
-  );
-}
-
-/**
- * The seam in a player's rail where the direction turns around.
- *
- * The founder's revision of the two-rail layout: almost everything on a
- * board is a want, so a whole labelled shelf for one or two showcases
- * cluttered every section that had any. The cards on offer now sit at
- * the far end of the same rail instead, past this divider — a rule and
- * the words, turned on their side so they cost twenty pixels instead
- * of a row.
- */
-function RailDivider() {
-  return (
-    <li className="flex shrink-0 items-stretch gap-1.5 self-stretch py-0.5 pr-0.5">
-      <span aria-hidden="true" className="w-px bg-border" />
-      <span className="flex items-center text-[10px] font-medium tracking-wide whitespace-nowrap text-accent [writing-mode:vertical-rl]">
-        Offering
-      </span>
     </li>
   );
 }
@@ -743,8 +722,8 @@ export function FlareBoard({
               ? null
               : covered
                 ? entry.quantity > 1
-                  ? `All ${entry.quantity} spoken for`
-                  : "Spoken for"
+                  ? `All ${entry.quantity} offered`
+                  : "Offered"
                 : `Needs ${remaining} more`;
 
           /* Names travel with the card: the tile draws coverage as a
@@ -775,8 +754,9 @@ export function FlareBoard({
 
         /*
          * The unfolded row. Your Flare: everyone who raised a hand,
-         * each with a "we traded", plus the quiet tally for a trade
-         * that happened without an offer. Someone else's: the pledge
+         * each behind a quiet "View offer" that holds "We traded". A
+         * trade that happened without an offer is "Mark it done" in
+         * the card's ⋯, not a link under every row. Someone else's: the pledge
          * controls, for everybody — a binder match is a hint now, not
          * a permission. Never both — you cannot offer on your own
          * request. The coverage line renders for all viewers.
@@ -804,7 +784,9 @@ export function FlareBoard({
                 quantity: offer.quantity,
               }))}
             >
-              <PledgeSummary offers={entryOffers} asked={entry.quantity} />
+              {/* Your own: who offered says it; a Spoken for line would
+                  claim an acceptance nothing records. */}
+              {!isYou && <PledgeSummary offers={entryOffers} asked={entry.quantity} />}
               {isYou && entryOffers.length > 0 && (
                 <OfferList
                   offers={entryOffers}
@@ -813,7 +795,6 @@ export function FlareBoard({
                   early={early}
                 />
               )}
-              {isYou && <MarkTraded code={code} flareId={entry.id} />}
               {!isYou && (
                 <OfferPanel
                   code={code}
@@ -916,25 +897,42 @@ export function FlareBoard({
           isYou && entries.some((entry) => (offers.get(entry.id) ?? []).length > 0);
 
         /*
-         * Rail and stacked view, built once so your own folded row can
-         * draw them without a header of its own.
+         * What this player's cards are (2026-12-27), in small muted
+         * words: "Looking for" over cards they want, "Offering" over
+         * cards they have on offer. One kind: the word sits under the
+         * name. Both kinds: two rails, each under its own word, wants
+         * first, which is also the order the card view swipes in.
          */
-        const groupRail = (
+        const bothKinds = showcases.length > 0 && wantEntries.length > 0;
+        const kindLabel = (intent: "want" | "showcase") => (
+          <span className="text-xs text-text-muted">{roomCardsLabel(intent)}</span>
+        );
+        const nameLabel = bothKinds
+          ? null
+          : kindLabel(showcases.length > 0 ? "showcase" : "want");
+
+        /*
+         * Rail and stacked view, built once so your own folded row can
+         * draw them without a header of its own. Each rail folds on
+         * its own at SECTION_FOLD cards.
+         */
+        const railOf = (list: ListEntry[]) => (
           <Rail labelledBy={headingId}>
-            <SectionFold variant="rail" hidden={hidden}>
-              {shelfEntries.map((entry, index) => (
-                <Fragment key={entry.id}>
-                  {/* The seam sits before the first showcase, and
-                        folds with it: past the fold it would label
-                        cards nobody can see. */}
-                  {entry.intent === "showcase" &&
-                    index === wantEntries.length &&
-                    pastFold(index, "divider", <RailDivider key="divider" />)}
-                  {pastFold(index, entry.id, renderTile(entry))}
-                </Fragment>
-              ))}
+            <SectionFold variant="rail" hidden={list.length - SECTION_FOLD}>
+              {list.map((entry, index) => pastFold(index, entry.id, renderTile(entry)))}
             </SectionFold>
           </Rail>
+        );
+
+        const groupRail = bothKinds ? (
+          <div className="flex flex-col pt-1">
+            {kindLabel("want")}
+            {railOf(inTileOrder(wantEntries))}
+            {kindLabel("showcase")}
+            {railOf(inTileOrder(showcases))}
+          </div>
+        ) : (
+          railOf(shelfEntries)
         );
 
         const groupStacked = (
@@ -1045,7 +1043,14 @@ export function FlareBoard({
                     size="md"
                     className="min-w-0 flex-1"
                     /* Under the NAME, in the column beside the picture. */
-                    below={alsoOpen ? <OpenToTradesTag /> : null}
+                    below={
+                      alsoOpen || nameLabel ? (
+                        <>
+                          {nameLabel}
+                          {alsoOpen && <OpenToTradesTag />}
+                        </>
+                      ) : null
+                    }
                   />
                 ) : (
                   <>
@@ -1074,6 +1079,7 @@ export function FlareBoard({
                       <span className="max-w-full truncate text-base font-semibold text-text-primary">
                         {group.displayName ?? "A player"}
                       </span>
+                      {nameLabel}
                       {alsoOpen && <OpenToTradesTag />}
                     </span>
                   </>

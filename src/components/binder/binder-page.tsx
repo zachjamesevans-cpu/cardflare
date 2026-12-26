@@ -61,6 +61,7 @@ import { LAST_POCKET, placeInPockets } from "@/lib/binder/pocket-math";
 import { isRenderableImageUrl } from "@/lib/cards/images";
 import type { ScanRights } from "@/lib/cards/scan";
 import { cn } from "@/lib/cn";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /*
  * The four things on this page that are only seen after a tap, loaded
@@ -1082,22 +1083,10 @@ function Chip({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
-        on
-          ? "border-accent bg-accent text-accent-contrast"
-          : "border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary",
-      )}
-    >
+    <FilterChip selected={on} onClick={onClick}>
       {label}
-      {count !== undefined && (
-        <span className="ml-1 tabular-nums opacity-80">{count}</span>
-      )}
-    </button>
+      {count !== undefined && <span className="tabular-nums">{count}</span>}
+    </FilterChip>
   );
 }
 

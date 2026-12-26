@@ -34,14 +34,12 @@ describe("an offer answers at once", () => {
   });
 });
 
-describe("one notice that counts the cards", () => {
-  it("says how many, once", () => {
+describe("one notice for the offer", () => {
+  it("says who offered on your Flare, once, however many cards", () => {
     const notify = read("src/lib/notifications/notify.ts");
-    expect(notify).toContain(
-      "`${responderName} has ${batch.count} of the cards you're looking for`",
-    );
-    expect(notify).toContain(
-      "`${responderName} has the ${context.cardName} you're looking for`",
+    expect(notify).toContain("const title = offerTitle(responderName);");
+    expect(read("src/lib/notifications/preview.ts")).toContain(
+      "`${responderName} offered on your Flare`",
     );
     /* Founder, 2026-12-16: nobody "has your" card they are hunting. */
     expect(notify).not.toMatch(/has your \$\{/);

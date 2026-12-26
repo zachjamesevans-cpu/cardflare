@@ -605,3 +605,70 @@ describe("the website", () => {
     expect(sql).toContain("drop column if exists nearby_matches_seen_at");
   });
 });
+
+/*
+ * One visit (2026-12-26): coming back to the list by a link or Back
+ * after the page marked it seen keeps this visit's New people under
+ * New, for thirty minutes after they last left.
+ */
+describe("the website keeps one visit's New", () => {
+  const list = () => import("@/components/nearby/nearby-matches");
+  const who = (
+    id: string,
+    isNew: boolean,
+    kind: "mutual" | "have" | "want" = "have",
+  ) => ({
+    player: face(id),
+    miles: 1,
+    kind,
+    isNew,
+    has: [],
+    wants: [],
+    note: null,
+    threadId: null,
+  });
+
+  it("carries the first view's New ids through a return within the visit", async () => {
+    const { continueVisit, VISIT_MS } = await list();
+    const first = continueVisit(null, ["kaito", "maya"], 1000);
+    expect(first).toEqual({ at: 1000, ids: ["kaito", "maya"] });
+    /* Back ten minutes later: the server says nobody is new now. */
+    const back = continueVisit(first, [], 1000 + 10 * 60 * 1000);
+    expect(back.ids).toEqual(["kaito", "maya"]);
+    /* Somebody new since joins them. */
+    expect(continueVisit(back, ["jordan"], back.at + 1).ids).toEqual([
+      "kaito",
+      "maya",
+      "jordan",
+    ]);
+    /* Away longer than the visit: a fresh one. */
+    expect(continueVisit(back, [], back.at + VISIT_MS).ids).toEqual([]);
+  });
+
+  it("puts this visit's people back under New, in the list's order", async () => {
+    const { withVisit } = await list();
+    const people = [
+      who("ivy", true, "want"),
+      who("kaito", false, "mutual"),
+      who("ana", false),
+    ];
+    expect(
+      withVisit(people, new Set(["kaito"])).map((p) => [p.player.playerId, p.isNew]),
+    ).toEqual([
+      ["kaito", true],
+      ["ivy", true],
+      ["ana", false],
+    ]);
+  });
+
+  it("reads and writes sessionStorage only inside try/catch", () => {
+    const source = readFileSync("src/components/nearby/nearby-matches.tsx", "utf8");
+    expect(source).toContain("window.sessionStorage.getItem(VISIT_KEY)");
+    for (const name of ["readVisit", "writeVisit"]) {
+      const start = source.indexOf(`function ${name}(`);
+      const body = source.slice(start, source.indexOf("\n}\n", start));
+      expect(body).toContain("try {");
+      expect(body).toContain("} catch");
+    }
+  });
+});

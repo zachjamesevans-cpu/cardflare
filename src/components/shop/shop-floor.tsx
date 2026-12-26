@@ -5,11 +5,11 @@ import { ChevronRight, Gift } from "lucide-react";
 
 import { WornSceneLayer } from "@/components/players/worn";
 import { Select } from "@/components/ui/controls";
-import { cn } from "@/lib/cn";
 import type { ShopBundle, ShopDrop, ShopGift, ShopItem } from "@/lib/shop/shop";
 import { markGiftsSeenAction, setWishedAction } from "@/lib/shop/shop-actions";
 import {
   ALL,
+  featuredSlugs,
   FIND_YOUR_STYLE,
   GET_THE_REST,
   giftedLine,
@@ -18,6 +18,7 @@ import {
   OWNED,
   SETS,
   restOfSet,
+  showsNew,
   SHOP_KINDS,
   SORT_LABEL,
   sortItems,
@@ -30,7 +31,9 @@ import { ItemSheet } from "./item-sheet";
 import { ItemTile } from "./item-tile";
 import { LookPreview } from "./look-preview";
 import { Price } from "./price";
+import { useShopSeen } from "./shop-seen";
 import { bare, onlyThese, type ArtMap, type Look, type ShopOwner } from "./types";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 type Open =
   | { type: "item"; slug: string; gift: boolean; fromGift?: ShopGift }
@@ -80,7 +83,13 @@ export function ShopFloor({
 }) {
   const [sort, setSort] = useState<ShopSort>("for-you");
   const [kind, setKind] = useState<ShopKind | null>(initialKind);
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpenState] = useState<Open>(null);
+  /* Opening a piece is seeing it: its tile stops saying NEW (showsNew). */
+  const { seen, markSeen } = useShopSeen();
+  const setOpen = (next: Open) => {
+    if (next?.type === "item") markSeen(next.slug);
+    setOpenState(next);
+  };
   /* The hearts, ahead of the server: tapped now, saved behind. */
   const [wishes, setWishes] = useState<Record<string, boolean>>({});
   /* Gifts opened on this visit; the server has them as seen behind. */
@@ -117,6 +126,9 @@ export function ShopFloor({
   const kindsPresent = SHOP_KINDS.filter((entry) =>
     items.some((item) => item.kind === entry),
   );
+
+  /* What the drop above already shows: never tagged NEW below it. */
+  const featured = featuredSlugs(drop, bundles);
 
   const dropBundles = drop
     ? drop.bundles.flatMap((slug) => bundles.filter((bundle) => bundle.slug === slug))
@@ -305,20 +317,13 @@ export function ShopFloor({
           {[null, ...kindsPresent].map((entry) => {
             const on = entry === kind;
             return (
-              <button
+              <FilterChip
                 key={entry ?? "all"}
-                type="button"
-                aria-pressed={on}
+                selected={on}
                 onClick={() => setKind(entry)}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors",
-                  on
-                    ? "border-accent bg-accent/10 text-accent"
-                    : "border-border bg-elevated text-text-secondary hover:text-text-primary",
-                )}
               >
                 {entry ? KIND_LABEL[entry] : ALL}
-              </button>
+              </FilterChip>
             );
           })}
         </div>
@@ -334,6 +339,7 @@ export function ShopFloor({
                   art={art}
                   wished={item.wished}
                   worn={look[item.kind] === item.slug}
+                  fresh={showsNew(item, featured, seen)}
                   onOpen={() => setOpen({ type: "item", slug: item.slug, gift: false })}
                   onGift={() => setOpen({ type: "item", slug: item.slug, gift: true })}
                   onWish={(wished) => wish(item.slug, wished)}

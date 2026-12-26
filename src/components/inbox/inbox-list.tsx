@@ -3,8 +3,15 @@ import { Bell, ScanLine, Store } from "lucide-react";
 
 import { PlayerAvatar } from "@/components/players/player-avatar";
 import { cn } from "@/lib/cn";
+import { WANTED_PATH } from "@/lib/nearby/shared";
 import type { InboxItem } from "@/lib/notifications/inbox";
-import { ago, collapseRuns, kindIcon, splitTitle } from "@/lib/notifications/inbox-row";
+import {
+  ago,
+  collapseRuns,
+  digestTitle,
+  kindIcon,
+  splitTitle,
+} from "@/lib/notifications/inbox-row";
 
 /**
  * The inbox's rows, the way Instagram lays its notifications out.
@@ -22,12 +29,23 @@ import { ago, collapseRuns, kindIcon, splitTitle } from "@/lib/notifications/inb
  * Two links side by side rather than one nested in another: the face
  * opens the person, the words open where it happened. The app draws
  * the same row in `mobile/src/screens/inbox.tsx`.
+ *
+ * The daily nearby digest is the one row drawn differently
+ * (2026-12-26): up to three faces overlapped the way the Nearby
+ * "Matches · 3 new" row draws them, "3 new matches nearby", and the
+ * lead's short line under it. The whole row is one link, to Nearby
+ * matches; the push keeps its own sentence.
  */
 export function InboxList({ items }: { items: InboxItem[] }) {
   return (
     <ul className="flex flex-col">
       {collapseRuns(items).map(({ item, count, anyUnread }) => {
         const unread = anyUnread;
+        if (item.kind === "nearby-digest" && item.digest) {
+          return (
+            <DigestRow key={item.id} item={item} digest={item.digest} unread={unread} />
+          );
+        }
         const { lead, rest } = splitTitle(item.title, item.actor?.displayName);
 
         const words = (
@@ -115,5 +133,70 @@ export function InboxList({ items }: { items: InboxItem[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** The daily nearby digest's row: faces, the count, the lead's line. */
+function DigestRow({
+  item,
+  digest,
+  unread,
+}: {
+  item: InboxItem;
+  digest: NonNullable<InboxItem["digest"]>;
+  unread: boolean;
+}) {
+  const title = digestTitle(digest.count);
+  return (
+    <li className="py-2.5">
+      <Link
+        href={item.url ?? WANTED_PATH}
+        className="flex items-center gap-3 transition-colors hover:text-text-primary"
+      >
+        <span className="flex min-w-10 shrink-0 items-center" aria-hidden="true">
+          {digest.faces.length > 0 ? (
+            digest.faces.map((face, index) => (
+              <span
+                key={face.playerId}
+                className={cn(
+                  "rounded-full ring-2 ring-surface",
+                  index > 0 && "-ml-2.5",
+                )}
+              >
+                <PlayerAvatar
+                  displayName={face.displayName}
+                  seed={face.playerId}
+                  avatarUrl={face.avatarUrl}
+                  frame={face.frame}
+                  size="sm"
+                />
+              </span>
+            ))
+          ) : (
+            <span className="flex size-10 items-center justify-center rounded-full border border-border bg-elevated text-text-muted">
+              <Bell className="size-4" />
+            </span>
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span
+            className={cn(
+              "text-sm leading-snug font-semibold",
+              unread ? "text-text-primary" : "text-text-secondary",
+            )}
+          >
+            {title}
+            <span className="font-normal text-text-muted"> {ago(item.createdAt)}</span>
+          </span>
+          <span className="line-clamp-2 text-sm text-text-muted">{digest.line}</span>
+        </span>
+        {unread && (
+          <span
+            aria-label="Unread"
+            className="size-2 shrink-0 rounded-full bg-accent"
+          />
+        )}
+      </Link>
+    </li>
   );
 }

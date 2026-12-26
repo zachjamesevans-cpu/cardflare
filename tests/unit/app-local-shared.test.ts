@@ -27,7 +27,9 @@ describe("Local's shared values agree across platforms", () => {
     for (const miles of [0, 0.4, 0.9, 1, 1.4, 12.6, 48]) {
       expect(app.milesLabel(miles)).toBe(web.milesLabel(miles));
     }
-    expect(web.milesLabel(0.4)).toBe("nearby");
+    /* The one person-distance style (2026-12-26): shortMiles's words. */
+    expect(web.milesLabel(0.4)).toBe("Under 2 mi");
+    expect(web.milesLabel(1.9)).toBe("Under 2 mi");
     expect(web.milesLabel(12.6)).toBe("13 mi");
   });
 

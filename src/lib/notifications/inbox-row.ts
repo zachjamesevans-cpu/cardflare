@@ -80,3 +80,13 @@ export function collapseRuns<
   }
   return runs.map(({ item, count, anyUnread }) => ({ item, count, anyUnread }));
 }
+
+/**
+ * The daily nearby digest's row title (2026-12-26): "3 new matches
+ * nearby", "1 new match nearby". The push keeps its own sentence; the
+ * list counts, with the faces beside it and the lead's line under it.
+ */
+export function digestTitle(count: number): string {
+  const n = Math.max(1, Math.floor(count));
+  return n === 1 ? "1 new match nearby" : `${n} new matches nearby`;
+}

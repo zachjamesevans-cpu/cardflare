@@ -209,6 +209,7 @@ export function digestPeopleSince(
       .map((card) => card.cardName);
   return {
     people: fresh.map((person) => ({
+      playerId: person.player.playerId,
       name: person.player.displayName,
       kind: person.kind,
       has: names(person.has),
@@ -310,6 +311,7 @@ export async function runNearbyDigest(now: Date = new Date()): Promise<DigestRun
         body: digest.copy.body,
         url: digest.copy.url,
         actorId: digest.actorId,
+        meta: digest.copy.row,
       });
       if (delivered) sent += 1;
     } catch (caught) {

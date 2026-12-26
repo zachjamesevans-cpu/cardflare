@@ -26,6 +26,7 @@ import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 import { deleteLoggedTradeAction } from "@/lib/trades/logged-actions";
 import type { FlareHistoryEntry } from "@/lib/flares/history";
 import type { TradeHistoryEntry, TradeHistoryTotals } from "@/lib/trades/history";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /**
  * The pieces of History, shared by the profile's Trades pane and the
@@ -373,21 +374,15 @@ export function HistoryList({
         className="flex flex-wrap items-center gap-2"
       >
         {FILTERS.map((option) => (
-          <button
+          <FilterChip
             key={option.key}
-            type="button"
             role="radio"
             aria-checked={filter === option.key}
+            selected={filter === option.key}
             onClick={() => setFilter(option.key)}
-            className={cn(
-              "cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
-              filter === option.key
-                ? "border-accent bg-accent text-accent-contrast"
-                : "border-border-strong text-text-secondary hover:text-text-primary",
-            )}
           >
             {option.label}
-          </button>
+          </FilterChip>
         ))}
       </div>
 

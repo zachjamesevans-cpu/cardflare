@@ -99,7 +99,16 @@ import { useTabBarInset } from "../glass";
 import { colors, gutter, radius, spacing } from "../theme";
 import { MatchMark } from "../match-mark";
 import { refreshTick } from "../refresh-tick";
-import { roomMatchLine, roomViewFor, yourRowLine, yourRowOffers } from "../room-view";
+import {
+  offerNoteLine,
+  offeredThisLine,
+  roomCardsLabel,
+  roomMatchLine,
+  roomViewFor,
+  VIEW_OFFER,
+  yourRowLine,
+  yourRowOffers,
+} from "../room-view";
 
 /*
  * How often the room re-reads, by phase: the website's RoomTicker
@@ -1430,6 +1439,9 @@ function RoomScreen({
                   /* Headings only when both directions are in play; labelling a
              lone hunt "Looking for" is furniture. */
                   const labelled = showcases.length > 0;
+                  /* Both kinds (2026-12-27): two rails, each under its own
+                     muted word; one kind says it under the name. */
+                  const bothKinds = showcases.length > 0 && wants.length > 0;
 
                   const tile = (flare: RoomFlare) => (
                     <CarouselFlare
@@ -1541,6 +1553,7 @@ function RoomScreen({
                       ? {
                           found: () => act(() => removeFlare(code, f.id)),
                           takeDown: () => takeDown(f.id),
+                          done: () => act(() => confirmTrade(code, f.id, undefined)),
                         }
                       : null,
                   }));
@@ -1575,19 +1588,6 @@ function RoomScreen({
                     }));
                   };
 
-                  /* The rail draws the shelf's order: wants, the divider, then
-               the showcases. Cut at six, the divider only stands when a
-               showcase made it through. */
-                  const railShown = folded
-                    ? orderedRail.slice(0, SECTION_FOLD)
-                    : orderedRail;
-                  const railWantsShown = railShown.filter(
-                    (f) => f.intent !== "showcase",
-                  );
-                  const railShowcasesShown = railShown.filter(
-                    (f) => f.intent === "showcase",
-                  );
-
                   /* The stacked list draws showcases first, then the folders,
                then the loose cards, and its first six are those. A folder
                the cut lands inside shows the cards within the six and
@@ -1615,6 +1615,62 @@ function RoomScreen({
                     }))
                     .filter((folder) => folder.flares.length > 0);
                   const looseShown = inStack(loose);
+
+                  /* Each kind's rail when a player has both: each folds at
+               SECTION_FOLD, and one control opens both. */
+                  const orderedWants = inRailOrder(railFlares, held, isCovered);
+                  const orderedShowcases = inRailOrder(showcases, held, isCovered);
+                  const railOf = (all: RoomFlare[]) => {
+                    const over = all.length - SECTION_FOLD;
+                    const cut = !foldOpen[sessionId];
+                    const list = over > 0 && cut ? all.slice(0, SECTION_FOLD) : all;
+                    const label =
+                      over > 0 ? (cut ? `and ${over} more` : "Show less") : null;
+                    return (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        /*
+                         * Pulled back by exactly the padding below, so the
+                         * first card's edge lands on the same line as the
+                         * header above it. The padding itself is for the ring
+                         * on a card you are holding: a ScrollView clips what
+                         * leaves its bounds, and the ring sits two pixels
+                         * outside the art with a glow past that. The website
+                         * had this bug and this fix.
+                         *
+                         * The same allowance on top. The rail used to start
+                         * four points under the header's hairline with no
+                         * vertical padding of its own, so a held card's ring
+                         * sat two points off the divider and its glow drew
+                         * straight across it: the founder's screenshot.
+                         */
+                        style={{ marginHorizontal: -spacing(2) }}
+                        contentContainerStyle={{
+                          gap: spacing(2),
+                          paddingHorizontal: spacing(2),
+                          paddingTop: spacing(1),
+                          paddingBottom: 0,
+                          alignItems: "flex-start",
+                        }}
+                      >
+                        {list.map(tile)}
+                        {/* The fold's control, the size of a tile's art so
+                      it stands in the rail like one more card. */}
+                        {label && (
+                          <Tap
+                            onPress={toggleFold}
+                            style={[
+                              styles.foldTile,
+                              { width: tileWidth, height: Math.round((tileWidth * 88) / 63) },
+                            ]}
+                          >
+                            <Text style={styles.foldText}>{label}</Text>
+                          </Tap>
+                        )}
+                      </ScrollView>
+                    );
+                  };
 
                   const rows = (list: RoomFlare[]) =>
                     list.map((flare) => (
@@ -1714,6 +1770,15 @@ function RoomScreen({
                                 />
                                 <View style={{ flexShrink: 1 }}>
                                   <Title>{group.name ?? "A player"}</Title>
+                                  {/* What their cards are, when they are
+                                      all one kind (room-view.ts). */}
+                                  {bothKinds ? null : (
+                                    <Text style={styles.kindLabel}>
+                                      {roomCardsLabel(
+                                        showcases.length > 0 ? "showcase" : "want",
+                                      )}
+                                    </Text>
+                                  )}
                                 </View>
                               </View>
                             );
@@ -1732,69 +1797,24 @@ function RoomScreen({
 
                       {!groupOpen ? (
                         <View>
-                          {/* One rail, wants first: the founder's revision.
-                      Nearly all of a board is wants, so a labelled
-                      shelf for one showcase cluttered every section
-                      that had one. Cards on offer sit past the divider
-                      at the far end, same as the website. */}
-                          <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            /*
-                             * Pulled back by exactly the padding below, so the
-                             * first card's edge lands on the same line as the
-                             * header above it. The padding itself is for the ring
-                             * on a card you are holding: a ScrollView clips what
-                             * leaves its bounds, and the ring sits two pixels
-                             * outside the art with a glow past that. The website
-                             * had this bug and this fix.
-                             *
-                             * The same allowance on top. The rail used to start
-                             * four points under the header's hairline with no
-                             * vertical padding of its own, so a held card's ring
-                             * sat two points off the divider and its glow drew
-                             * straight across it: the founder's screenshot. Four
-                             * more points on top put the ring and its whole
-                             * shadow under the line, and the header gives back
-                             * two of its own so the row does not visibly loosen.
-                             */
-                            style={{ marginHorizontal: -spacing(2) }}
-                            contentContainerStyle={{
-                              gap: spacing(2),
-                              paddingHorizontal: spacing(2),
-                              paddingTop: spacing(1),
-                              paddingBottom: 0,
-                              alignItems: "flex-start",
-                            }}
-                          >
-                            {railWantsShown.map(tile)}
-                            {railShowcasesShown.length > 0 && (
-                              <>
-                                <View
-                                  style={{
-                                    width: 1,
-                                    alignSelf: "stretch",
-                                    backgroundColor: colors.border,
-                                    marginHorizontal: spacing(0.5),
-                                  }}
-                                />
-                                {railShowcasesShown.map(tile)}
-                              </>
-                            )}
-                            {/* The fold's control, the size of a tile's art so
-                          it stands in the rail like one more card. */}
-                            {foldLabel && (
-                              <Tap
-                                onPress={toggleFold}
-                                style={[
-                                  styles.foldTile,
-                                  { width: tileWidth, height: Math.round((tileWidth * 88) / 63) },
-                                ]}
-                              >
-                                <Text style={styles.foldText}>{foldLabel}</Text>
-                              </Tap>
-                            )}
-                          </ScrollView>
+                          {/* One rail per kind of card: wants, then cards
+                      on offer, each under its own muted word when a
+                      player has both (2026-12-27). One kind is one rail,
+                      its word under the name. */}
+                          {bothKinds ? (
+                            <>
+                              <Text style={styles.kindLabel}>
+                                {roomCardsLabel("want")}
+                              </Text>
+                              {railOf(orderedWants)}
+                              <Text style={[styles.kindLabel, { marginTop: spacing(1) }]}>
+                                {roomCardsLabel("showcase")}
+                              </Text>
+                              {railOf(orderedShowcases)}
+                            </>
+                          ) : (
+                            railOf(orderedRail)
+                          )}
                           {/* No fade at the edge (2026-11-29: "the faded
                               carousel thing on the right doesn't look
                               right"): it was drawn half the rail's height.
@@ -2137,7 +2157,7 @@ function pledgeLineFor(flare: RoomFlare): string | null {
   if (flare.offers.length === 0) return null;
   const { remaining } = pledgeTally(flare.offers, flare.quantity);
   if (remaining === 0) {
-    return flare.quantity > 1 ? `All ${flare.quantity} spoken for` : "Spoken for";
+    return flare.quantity > 1 ? `All ${flare.quantity} offered` : "Offered";
   }
   return `Needs ${remaining} more`;
 }
@@ -2431,6 +2451,8 @@ function FlareRow({
   const [offering, setOffering] = useState(false);
   const [message, setMessage] = useState("");
   const [bringing, setBringing] = useState(1);
+  /* The offer whose "View offer" is open, holding "We traded". */
+  const [viewing, setViewing] = useState<string | null>(null);
   const pledgeLine = pledgeLineFor(flare);
 
   /* Same acknowledgement as the carousel tile: the row greys out under
@@ -2479,6 +2501,7 @@ function FlareRow({
                         manage: {
                           found: () => run(onRemove),
                           takeDown: () => run(onTakeDown),
+                          done: () => run(async () => onTraded(undefined)),
                         },
                       },
                     ]
@@ -2548,12 +2571,18 @@ function FlareRow({
         {/* Coverage first, for everyone: the founder's example is Damian
             asking for 2x with one pledged, the room should read "still
             needs 1 more", not "someone's got it". */}
-        {pledgeLine && (
+        {/* Not on your own: who offered says it, and a Spoken for line
+            would claim an acceptance nothing records. */}
+        {pledgeLine && !mine && (
           <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "700" }}>
             {pledgeLine}
           </Text>
         )}
 
+        {/* An offer on yours (2026-12-27): who offered, their note on
+            its own line in quotes, and one quiet "View offer" that
+            opens "We traded". A trade with no offer is "Mark it done"
+            in the card's ⋯, not a link under every row. */}
         {flare.offers.map((offer) => (
           <View key={offer.responderSessionId} style={styles.offer}>
             <Body>
@@ -2561,27 +2590,30 @@ function FlareRow({
                 ? `${offer.displayName ?? "A player"} is bringing ${
                     offer.quantity > 1 ? offer.quantity : "it"
                   } to the event.`
-                : offer.quantity > 1
-                  ? `${offer.displayName ?? "A player"} has ${offer.quantity} of them. Go find them.`
-                  : `${offer.displayName ?? "A player"} has this. Go find them.`}
-              {offer.message ? ` “${offer.message}”` : ""}
-              {offer.present || early ? "" : " (away right now)"}
+                : offeredThisLine(offer.displayName, offer.quantity)}
             </Body>
-            {mine && (
+            {offerNoteLine(offer.message) ? (
+              <Muted>{offerNoteLine(offer.message)}</Muted>
+            ) : null}
+            {mine && viewing !== offer.responderSessionId && (
               <Button
-                label="We traded"
+                label={VIEW_OFFER}
                 variant="secondary"
-                onPress={() => onTraded(offer.responderSessionId)}
+                onPress={() => setViewing(offer.responderSessionId)}
               />
+            )}
+            {mine && viewing === offer.responderSessionId && (
+              <View style={{ gap: spacing(1) }}>
+                {offer.present || early ? null : <Muted>away right now</Muted>}
+                <Button
+                  label="We traded"
+                  variant="secondary"
+                  onPress={() => onTraded(offer.responderSessionId)}
+                />
+              </View>
             )}
           </View>
         ))}
-
-        {mine && flare.offers.length === 0 && (
-          <Tap onPress={() => onTraded(undefined)} hitSlop={8}>
-            <Text style={styles.removeLink}>Traded it? Mark it done</Text>
-          </Tap>
-        )}
 
         {/* Anyone can pledge, no binder match required, the founder's
             call. The match badge above stays a hint, not a permission. */}
@@ -2666,15 +2698,18 @@ const styles = StyleSheet.create({
     padding: spacing(3),
     gap: spacing(2),
   },
-  removeLink: {
-    color: colors.textMuted,
-    textDecorationLine: "underline",
-    fontSize: 14,
-  },
   folderLabel: {
     color: colors.textSecondary,
     fontSize: 13,
     fontWeight: "600",
+  },
+  /* "Looking for" or "Offering": what a player's cards are, small and
+     muted (2026-12-27). */
+  kindLabel: {
+    get color() {
+      return colors.textMuted;
+    },
+    fontSize: 12,
   },
   /* The fold's control in the rail: a tile's art box, dashed so it
      reads as a place rather than a card. */

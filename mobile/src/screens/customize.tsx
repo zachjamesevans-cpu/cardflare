@@ -43,6 +43,7 @@ import { Card, Muted, Tap } from "../ui";
 import { PlayerAvatar } from "../player-avatar";
 import { ProMark } from "../pro-mark";
 import { colors, gutter, radius, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 
 /**
  * Getting dressed, in one place — the same hub the website has at
@@ -615,35 +616,14 @@ export function Wardrobe({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: spacing(2) }}
       >
-        {shown.map((entry) => {
-          const on = entry.kind === section?.kind;
-          return (
-            <Tap
-              key={entry.kind}
-              onPress={() => setKind(entry.kind)}
-              accessibilityLabel={SECTION_COPY[entry.kind].title}
-              accessibilityState={{ selected: on }}
-              style={{
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: on ? colors.accent : colors.border,
-                backgroundColor: on ? colors.accentTint : colors.elevated,
-                paddingHorizontal: spacing(3.5),
-                paddingVertical: spacing(2),
-              }}
-            >
-              <Text
-                style={{
-                  color: on ? colors.accent : colors.textSecondary,
-                  fontSize: 14,
-                  fontWeight: "600",
-                }}
-              >
-                {SECTION_COPY[entry.kind].title}
-              </Text>
-            </Tap>
-          );
-        })}
+        {shown.map((entry) => (
+          <FilterChip
+            key={entry.kind}
+            label={SECTION_COPY[entry.kind].title}
+            selected={entry.kind === section?.kind}
+            onPress={() => setKind(entry.kind)}
+          />
+        ))}
       </ScrollView>
 
       {message && <Muted>{message}</Muted>}

@@ -1,5 +1,10 @@
 import "server-only";
 
+import {
+  DIGEST_FACES,
+  digestCountFromBody,
+  digestLineFromTitle,
+} from "@/lib/nearby/digest-copy";
 import { pruneStaleNearbyNotices } from "@/lib/nearby/live";
 import { avatarWearFor } from "@/lib/players/equips";
 import type { CosmeticArtFile } from "@/lib/players/art-files";
@@ -52,6 +57,69 @@ export interface InboxItem {
    * without one leads with the kind's icon instead of a face.
    */
   actor: InboxActor | null;
+  /**
+   * The daily nearby digest's row (2026-12-26), on that kind only:
+   * everybody it counted, the lead's sentence shortened, and up to
+   * three faces. The list draws "3 new matches nearby" from the count
+   * and the line under it; the title stays the push's words.
+   */
+  digest?: InboxDigest | null;
+}
+
+export interface InboxDigest {
+  count: number;
+  line: string;
+  faces: InboxActor[];
+}
+
+type NoticeMeta = { count?: unknown; line?: unknown; faceIds?: unknown } | null;
+
+/**
+ * A digest row's count, line and faces: from the meta stored with it,
+ * or, for a digest from before the meta was, worked back from its
+ * words with the lead's face alone.
+ */
+export function digestRow(
+  row: {
+    title: string;
+    body: string | null;
+    actor_id: string | null;
+    meta: NoticeMeta;
+  },
+  actors: Map<string, InboxActor>,
+): InboxDigest {
+  const meta = row.meta;
+  const ids =
+    meta && Array.isArray(meta.faceIds)
+      ? meta.faceIds.filter((id): id is string => typeof id === "string")
+      : row.actor_id
+        ? [row.actor_id]
+        : [];
+  const count =
+    meta && typeof meta.count === "number" && meta.count > 0
+      ? meta.count
+      : digestCountFromBody(row.body);
+  const line =
+    meta && typeof meta.line === "string" && meta.line
+      ? meta.line
+      : digestLineFromTitle(row.title);
+  return {
+    count,
+    line,
+    faces: ids
+      .flatMap((id) => {
+        const face = actors.get(id);
+        return face ? [face] : [];
+      })
+      .slice(0, DIGEST_FACES),
+  };
+}
+
+/** The face ids a digest's meta names, for the one read of people. */
+function metaFaceIds(meta: NoticeMeta): string[] {
+  return meta && Array.isArray(meta.faceIds)
+    ? meta.faceIds.filter((id): id is string => typeof id === "string")
+    : [];
 }
 
 /**
@@ -72,23 +140,48 @@ export async function listInbox(playerId: string): Promise<InboxItem[]> {
   /* A match whose Flare came down is not news any more (nearby/live.ts). */
   await pruneStaleNearbyNotices(playerId);
 
-  const notBlocked = actorNotBlockedFilter(await blockedSet(playerId));
-  let query = getSupabaseAdmin()
-    .from("notifications")
-    .select("id, kind, title, body, url, created_at, read_at, actor_id")
-    .eq("player_id", playerId);
-  if (notBlocked) query = query.or(notBlocked);
-  const { data, error } = await query
-    .order("created_at", { ascending: false })
-    .limit(50);
+  const hidden = await blockedSet(playerId);
+  const notBlocked = actorNotBlockedFilter(hidden);
+  const read = (columns: string) => {
+    let query = getSupabaseAdmin()
+      .from("notifications")
+      .select(columns)
+      .eq("player_id", playerId);
+    if (notBlocked) query = query.or(notBlocked);
+    return query.order("created_at", { ascending: false }).limit(50);
+  };
+  const BASE = "id, kind, title, body, url, created_at, read_at, actor_id";
+  type Row = {
+    id: string;
+    kind: string;
+    title: string;
+    body: string | null;
+    url: string | null;
+    created_at: string;
+    read_at: string | null;
+    actor_id: string | null;
+    meta?: NoticeMeta;
+  };
+  let { data, error } = await read(`${BASE}, meta`);
+  /* Before 20261226130000 has run there is no meta column: read the
+     rest, and a digest row works itself out from its words. */
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    ({ data, error } = await read(BASE));
+  }
 
   if (error) {
     console.error("Could not read the inbox", error);
     return [];
   }
 
-  const rows = data ?? [];
-  const actors = await actorsFor(rows.map((row) => row.actor_id));
+  const rows = (data ?? []) as unknown as Row[];
+  /* Nobody blocked either way shows as a digest face either. */
+  const faceIds = rows.flatMap((row) =>
+    row.kind === "nearby-digest"
+      ? metaFaceIds(row.meta ?? null).filter((id) => !hidden.has(id))
+      : [],
+  );
+  const actors = await actorsFor([...rows.map((row) => row.actor_id), ...faceIds]);
 
   return rows.map((row) => ({
     id: row.id,
@@ -99,6 +192,22 @@ export async function listInbox(playerId: string): Promise<InboxItem[]> {
     createdAt: row.created_at,
     readAt: row.read_at,
     actor: row.actor_id ? (actors.get(row.actor_id) ?? null) : null,
+    ...(row.kind === "nearby-digest"
+      ? {
+          digest: digestRow(
+            {
+              ...row,
+              meta: row.meta
+                ? {
+                    ...row.meta,
+                    faceIds: metaFaceIds(row.meta).filter((id) => !hidden.has(id)),
+                  }
+                : null,
+            },
+            actors,
+          ),
+        }
+      : {}),
   }));
 }
 

@@ -282,6 +282,66 @@ export function InboxScreen() {
         >
           {collapseRuns(items).map(({ item, count, anyUnread }, index) => {
             const unread = fresh && anyUnread;
+            if (item.kind === "nearby-digest" && item.digest) {
+              /* The daily nearby digest (2026-12-26): up to three faces
+                 overlapped the way the Nearby "Matches · 3 new" row
+                 draws them, "3 new matches nearby", and the lead's
+                 short line under it. The whole row is the tap, into
+                 Nearby matches; the push keeps its own sentence. */
+              const digest = item.digest;
+              const openDigest = destination(item);
+              return (
+                <NearFilms
+                  key={item.id}
+                  films={films}
+                  first={index < 12}
+                  style={{ paddingVertical: spacing(2.5) }}
+                >
+                  <Tap
+                    disabled={openDigest === null}
+                    onPress={openDigest ?? undefined}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${digestTitle(digest.count)}. ${digest.line}`}
+                    style={{ flexDirection: "row", alignItems: "center", gap: spacing(3) }}
+                  >
+                    <DigestFaces faces={digest.faces} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={{ fontSize: 14, lineHeight: 19 }}>
+                        <Text
+                          style={{
+                            color: unread ? colors.textPrimary : colors.textSecondary,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {digestTitle(digest.count)}
+                        </Text>
+                        <Text style={{ color: colors.textMuted }}>
+                          {" "}
+                          {ago(item.createdAt)}
+                        </Text>
+                      </Text>
+                      <Text
+                        numberOfLines={2}
+                        style={{ color: colors.textMuted, fontSize: 13, lineHeight: 18 }}
+                      >
+                        {digest.line}
+                      </Text>
+                    </View>
+                    {unread && (
+                      <View
+                        accessibilityLabel="Unread"
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: colors.accent,
+                        }}
+                      />
+                    )}
+                  </Tap>
+                </NearFilms>
+              );
+            }
             const actor = item.actor ?? null;
             const { lead, rest } = splitTitle(item.title, actor?.displayName);
             const open = destination(item);
@@ -411,8 +471,58 @@ export function InboxScreen() {
   );
 }
 
+/**
+ * The digest row's faces: up to three, overlapped, the Nearby
+ * "Matches · 3 new" row's style (src/wanted-near-you.tsx). A digest
+ * whose people have all gone leads with the bell, so the column of
+ * faces stays a column.
+ */
+function DigestFaces({ faces }: { faces: NonNullable<InboxItem["digest"]>["faces"] }) {
+  if (faces.length === 0) {
+    return (
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.elevated,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name="notifications-outline" size={18} color={colors.textMuted} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", minWidth: 40 }}>
+      {faces.slice(0, 3).map((face, index) => (
+        <View
+          key={face.playerId}
+          style={{
+            marginLeft: index === 0 ? 0 : -8,
+            borderRadius: 999,
+            borderWidth: 2,
+            borderColor: colors.surface,
+          }}
+        >
+          <PlayerAvatar
+            displayName={face.displayName}
+            seed={face.playerId}
+            avatarUrl={face.avatarUrl}
+            frame={face.frame}
+            size={26}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /*
- * The three helpers below mirror `src/lib/notifications/inbox-row.ts`
+ * The helpers below mirror `src/lib/notifications/inbox-row.ts`
  * on the website, word for word; tests/unit/inbox-row.test.ts holds
  * the two copies together.
  */
@@ -467,6 +577,12 @@ function collapseRuns<
     }
   }
   return runs.map(({ item, count, anyUnread }) => ({ item, count, anyUnread }));
+}
+
+/** The digest row's title: "3 new matches nearby", "1 new match nearby". */
+function digestTitle(count: number): string {
+  const n = Math.max(1, Math.floor(count));
+  return n === 1 ? "1 new match nearby" : `${n} new matches nearby`;
 }
 
 /** The icon a row with nobody behind it leads with. */

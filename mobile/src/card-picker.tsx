@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 
 import { searchCards, type CardHit } from "./api";
 import { colors, radius, spacing } from "./theme";
+import { FilterChip } from "./filter-chip";
 import { CardImage, Input, Loading, Muted, Tap } from "./ui";
 
 /**
@@ -41,35 +42,15 @@ export function DirectionToggle({
           ["got", labels.got],
           ["gave", labels.gave],
         ] as const
-      ).map(([key, label]) => {
-        const on = value === key;
-        return (
-          <Tap
-            key={key}
-            onPress={() => onChange(key)}
-            accessibilityLabel={label}
-            style={{
-              flex: 1,
-              alignItems: "center",
-              borderRadius: radius.control,
-              borderWidth: 1,
-              borderColor: on ? colors.accent : colors.border,
-              backgroundColor: on ? colors.accent : colors.elevated,
-              paddingVertical: spacing(2.5),
-            }}
-          >
-            <Text
-              style={{
-                color: on ? colors.accentContrast : colors.textPrimary,
-                fontWeight: "700",
-                fontSize: 14,
-              }}
-            >
-              {label}
-            </Text>
-          </Tap>
-        );
-      })}
+      ).map(([key, label]) => (
+        <FilterChip
+          key={key}
+          label={label}
+          selected={value === key}
+          onPress={() => onChange(key)}
+          style={{ flex: 1 }}
+        />
+      ))}
     </View>
   );
 }

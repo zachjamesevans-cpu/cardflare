@@ -99,11 +99,13 @@ describe("one shelf, both directions", () => {
        still be visibly separate in carousel, but when clicking on one,
        it's same swiping carousel." */
     const app = await read("mobile/src/screens/room.tsx");
-    /* Wants, the divider, then the showcases, each drawn ONCE: the rail
-       used to draw the shelf (which already ends in the showcases) and
-       then the showcases again past the divider. */
-    expect(app).toContain("{railWantsShown.map(tile)}");
-    expect(app).toContain("{railShowcasesShown.map(tile)}");
+    /* Since 2026-12-27 a player with both kinds gets two rails, each
+       under its own muted word, each card drawn ONCE; the swipe still
+       runs through the one shelf. */
+    expect(app).toContain("{railOf(orderedWants)}");
+    expect(app).toContain("{railOf(orderedShowcases)}");
+    expect(app).toContain('{roomCardsLabel("want")}');
+    expect(app).toContain('{roomCardsLabel("showcase")}');
     expect(app).not.toContain("{orderedRail.map(tile)}");
     expect(app).toMatch(/Offering ·/);
   });

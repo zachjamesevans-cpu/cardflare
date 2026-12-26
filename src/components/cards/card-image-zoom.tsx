@@ -1465,7 +1465,7 @@ export function CardImageZoom({
                           {stillNeeds != null &&
                             stillNeeds !== lookingFor &&
                             (stillNeeds === 0
-                              ? " · all spoken for"
+                              ? " · all offered"
                               : ` · still needs ${stillNeeds}`)}
                         </>
                       )}

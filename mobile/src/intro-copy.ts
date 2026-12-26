@@ -245,9 +245,9 @@ export function introGame(picked: readonly string[]): IntroGame {
 
 /** Made-up players for the second scene, nearest first. */
 export const INTRO_PEOPLE = [
-  { name: "Zoe", miles: "1.2 mi" },
-  { name: "Kaito", miles: "2.4 mi" },
-  { name: "Maya", miles: "3.1 mi" },
+  { name: "Zoe", miles: "Under 2 mi" },
+  { name: "Kaito", miles: "2 mi" },
+  { name: "Maya", miles: "3 mi" },
 ] as const;
 
 /** The first scene's poster, and the nearby scene's answer: the app's

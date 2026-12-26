@@ -15,12 +15,13 @@ export type LocalRadius = (typeof LOCAL_RADII)[number];
 export const DEFAULT_LOCAL_RADIUS: LocalRadius = 50;
 
 /**
- * A distance as a player reads it. Under a mile is "nearby" — "0.4 mi"
- * promises a precision the ZIP centroid behind it does not have.
+ * A distance as a player reads it, the one style every person's
+ * distance uses (2026-12-26, src/lib/nearby/shared.ts shortMiles):
+ * "Under 2 mi", "4 mi". "0.4 mi" would promise a precision the ZIP
+ * centroid behind it does not have.
  */
 export function milesLabel(miles: number): string {
-  if (miles < 1) return "nearby";
-  return `${Math.round(miles)} mi`;
+  return miles < 2 ? "Under 2 mi" : `${Math.round(miles)} mi`;
 }
 
 /** The longest message a thread accepts. The database check repeats it. */

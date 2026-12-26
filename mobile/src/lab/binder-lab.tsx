@@ -7,6 +7,7 @@ import { type Binder, type BinderCard } from "../api";
 import { POCKETS_PER_PAGE } from "../pocket-math";
 import { RemoteImage } from "../remote-image";
 import { colors, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import { Tap } from "../ui";
 import { theyWantFromYou } from "./match-data";
 export { labCardMatches } from "./lab-logic";
@@ -121,39 +122,13 @@ export function LabBinderTools({
         />
       </View>
       {matchCount > 0 ? (
-        <Tap
+        <FilterChip
+          label={String(matchCount)}
+          icon="flame"
+          selected={matchesOnly}
           onPress={() => onMatchesOnly(!matchesOnly)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: matchesOnly }}
           accessibilityLabel={`Matches only, ${matchCount}`}
-          hitSlop={4}
-          style={{
-            height: 36,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing(1),
-            paddingHorizontal: spacing(3),
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: matchesOnly ? colors.accent : colors.border,
-            backgroundColor: matchesOnly ? colors.accent : colors.surface,
-          }}
-        >
-          <Ionicons
-            name="flame"
-            size={13}
-            color={matchesOnly ? colors.accentContrast : colors.accent}
-          />
-          <Text
-            style={{
-              color: matchesOnly ? colors.accentContrast : colors.textPrimary,
-              fontSize: 13,
-              fontWeight: "700",
-            }}
-          >
-            {matchCount}
-          </Text>
-        </Tap>
+        />
       ) : null}
       {onGrid ? (
       <Tap

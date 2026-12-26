@@ -102,3 +102,43 @@ export function yourRowOffers(count: number): string | null {
   const n = whole(count);
   return n === 0 ? null : n === 1 ? "1 offer" : `${n} offers`;
 }
+
+/**
+ * What a player's cards are, said in small muted words under their name
+ * (2026-12-27). The declutter left each player as a face, a name and
+ * cards, and nothing said whether those were cards they want or cards
+ * they are letting go. A player with both kinds gets two groups, each
+ * under its own label.
+ */
+export function roomCardsLabel(intent: string | null | undefined): string {
+  return intent === "showcase" ? "Offering" : "Looking for";
+}
+
+/**
+ * An offer on one of your Flares, in your own section: who offered.
+ * "Spoken for" is not said here: an offer is a hand raised, and nothing
+ * marks one accepted until the trade itself is logged.
+ */
+export function offeredThisLine(
+  name: string | null | undefined,
+  quantity: number,
+): string {
+  const who = name?.trim() || "A player";
+  const n = whole(quantity);
+  return n > 1 ? `${who} offered ${n} of these` : `${who} offered this card`;
+}
+
+/** The note an offer came with, on its own line in quotes, or null. */
+export function offerNoteLine(message: string | null | undefined): string | null {
+  const note = message?.trim();
+  return note ? `“${note}”` : null;
+}
+
+/** The one quiet button on an offer; "We traded" is inside what it opens. */
+export const VIEW_OFFER = "View offer";
+
+/**
+ * Closing your own Flare on a trade nobody offered on. It lives in the
+ * card's ⋯ beside Found it and Take down, not as a link under every row.
+ */
+export const MARK_IT_DONE = "Mark it done";

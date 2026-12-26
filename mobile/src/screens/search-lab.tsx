@@ -45,6 +45,7 @@ import { leadArt, SEARCH_DEBOUNCE_MS } from "./search";
 import { Tap } from "../ui";
 import { matchScore, rankBy, readQuery, topOrder, type TopSection } from "../search-rank";
 import { colors, gutter, radius, spacing } from "../theme";
+import { FilterChip } from "../filter-chip";
 import { VerifiedMark } from "../verified-mark";
 
 /**
@@ -465,42 +466,20 @@ function GameChips({
               if (on) reveal();
             }}
           >
-          <Tap
+          <FilterChip
+            label={chip.label}
+            selected={on}
             disabled={chip.soon}
             onPress={() => (chip.kind ? onOnly?.(chip.kind) : onChoose(chip.value))}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on, disabled: chip.soon }}
             accessibilityLabel={chip.soon ? `${chip.label}, coming soon` : chip.label}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing(1.5),
-              height: 36,
-              paddingHorizontal: spacing(3.5),
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: on ? colors.accent : colors.border,
-              backgroundColor: on ? colors.accent : colors.surface,
-              opacity: chip.soon ? 0.5 : 1,
-            }}
-          >
-            <Text
-              style={{
-                color: on ? colors.accentContrast : colors.textPrimary,
-                fontSize: 14,
-                fontWeight: "700",
-              }}
-            >
-              {chip.label}
-            </Text>
-            {chip.soon ? (
-              <Text
-                style={{ color: colors.textMuted, fontSize: 11, fontWeight: "700" }}
-              >
-                SOON
-              </Text>
-            ) : null}
-          </Tap>
+            trailing={
+              chip.soon ? (
+                <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "700" }}>
+                  SOON
+                </Text>
+              ) : null
+            }
+          />
           </View>
         );
       })}

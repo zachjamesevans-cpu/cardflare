@@ -87,6 +87,7 @@ import type { ProposeInput, ThreadTrade } from "@/lib/trades/thread-trades";
 import { cn } from "@/lib/cn";
 import { previewWithoutPostLink, splitSharedPost } from "@/lib/notifications/preview";
 import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
+import { FilterChip } from "@/components/ui/filter-chip";
 
 /** One bit in the browser: "they chose device location here before". */
 const DEVICE_CHOICE_KEY = "cf-local-device";
@@ -437,20 +438,14 @@ function RadiusRow({
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-text-secondary">Within</span>
       {LOCAL_RADII.map((radius) => (
-        <button
+        <FilterChip
           key={radius}
-          type="button"
+          selected={choosing === radius}
           disabled={pending}
           onClick={() => choose(radius)}
-          className={cn(
-            "rounded-full border px-3 py-1 text-sm font-semibold",
-            choosing === radius
-              ? "border-accent bg-accent text-accent-contrast"
-              : "border-border-strong text-text-secondary hover:text-text-primary",
-          )}
         >
           {radius} mi
-        </button>
+        </FilterChip>
       ))}
       {pending && (
         <Loader2 className="size-4 animate-spin text-text-muted" aria-hidden="true" />

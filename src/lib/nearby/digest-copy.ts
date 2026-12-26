@@ -76,6 +76,8 @@ export function isDigestHour(now: Date, timeZone: string | null | undefined): bo
  * names newest first.
  */
 export interface DigestPerson {
+  /** Their player id, for the faces on the Notifications row. */
+  playerId?: string;
   name: string;
   kind: MatchKind;
   /** Cards they have that you want. */
@@ -85,10 +87,63 @@ export interface DigestPerson {
 }
 
 export interface DigestCopy {
+  /** The push's title, as the founder approved it. */
   title: string;
   /** "And 2 more matches nearby.", or null when the title is everybody. */
   body: string | null;
   url: string;
+  /**
+   * What the Notifications row draws instead (2026-12-26), stored on
+   * the notice as its meta: everybody counted, the lead's sentence
+   * shortened, and up to three faces in the list's order.
+   */
+  row: DigestRowMeta;
+}
+
+/** The digest row's meta, as stored in notifications.meta. */
+export interface DigestRowMeta {
+  count: number;
+  line: string;
+  faceIds: string[];
+}
+
+/** The most faces a digest row draws, the Nearby row's three. */
+export const DIGEST_FACES = 3;
+
+/**
+ * The lead's sentence for the Notifications row, shorter than the
+ * push's: "Kaito has Portgas.D.Ace and wants your Umbreon.", "Maya
+ * Chen has the Shanks you're looking for.", "Jordan B wants your
+ * Shanks.". The title above it already says they are nearby.
+ */
+export function digestLine(person: DigestPerson): string {
+  if (person.kind === "mutual") {
+    return `${person.name} has ${person.has[0]} and wants your ${person.wants[0]}.`;
+  }
+  if (person.kind === "have") {
+    return `${person.name} has the ${person.has[0]} you're looking for.`;
+  }
+  return `${person.name} wants your ${person.wants[0]}.`;
+}
+
+/**
+ * The same short line worked back from a push title, for a digest
+ * recorded before its meta was (or before the column existed).
+ */
+export function digestLineFromTitle(title: string): string {
+  const mutual = /^(.+) has the (.+) you want and is looking for your (.+)\.$/.exec(
+    title,
+  );
+  if (mutual) return `${mutual[1]} has ${mutual[2]} and wants your ${mutual[3]}.`;
+  const want = /^(.+) is looking for your (.+)\.$/.exec(title);
+  if (want) return `${want[1]} wants your ${want[2]}.`;
+  return title;
+}
+
+/** How many people a digest body counts beyond the lead, from its words. */
+export function digestCountFromBody(body: string | null): number {
+  const more = body ? /And (\d+) more match/.exec(body) : null;
+  return 1 + (more ? Number(more[1]) : 0);
 }
 
 /** The lead sentence for one person. */
@@ -126,5 +181,12 @@ export function digestCopy(people: readonly DigestPerson[]): DigestCopy | null {
     title: onePerson(usable[0]),
     body: moreLine(usable.length - 1),
     url: WANTED_PATH,
+    row: {
+      count: usable.length,
+      line: digestLine(usable[0]),
+      faceIds: usable
+        .flatMap((person) => (person.playerId ? [person.playerId] : []))
+        .slice(0, DIGEST_FACES),
+    },
   };
 }

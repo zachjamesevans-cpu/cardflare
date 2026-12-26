@@ -399,6 +399,53 @@ describe("the run", () => {
     const digest = db.notifications.find((row) => row.kind === "nearby-digest");
     expect(digest?.dedupe_key).toBe("nearby-digest:holder:2026-12-25");
     expect(digest?.actor_id).toBe("kaito");
+    /* The Notifications row's count, line and faces ride along. */
+    expect(digest?.meta).toEqual({
+      count: 1,
+      line: "Kaito wants your Shanks.",
+      faceIds: ["kaito"],
+    });
+  });
+
+  it("draws the Notifications row from the meta, or from the words before it", async () => {
+    const { digestRow } = await import("@/lib/notifications/inbox");
+    const face = (playerId: string) => ({
+      playerId,
+      displayName: playerId,
+      avatarUrl: null,
+      frame: null,
+      ring: null,
+      aura: null,
+      ringArt: null,
+      auraArt: null,
+    });
+    const actors = new Map(["kaito", "maya", "jordan"].map((id) => [id, face(id)]));
+    const title =
+      "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.";
+    const stored = digestRow(
+      {
+        title,
+        body: "And 2 more matches nearby.",
+        actor_id: "kaito",
+        meta: {
+          count: 3,
+          line: "Kaito has Portgas.D.Ace and wants your Umbreon.",
+          faceIds: ["kaito", "maya", "jordan"],
+        },
+      },
+      actors,
+    );
+    expect(stored.count).toBe(3);
+    expect(stored.faces.map((f) => f.playerId)).toEqual(["kaito", "maya", "jordan"]);
+    const older = digestRow(
+      { title, body: "And 2 more matches nearby.", actor_id: "kaito", meta: null },
+      actors,
+    );
+    expect(older).toMatchObject({
+      count: 3,
+      line: "Kaito has Portgas.D.Ace and wants your Umbreon.",
+    });
+    expect(older.faces.map((f) => f.playerId)).toEqual(["kaito"]);
   });
 
   it("never sends twice in a local day, however often it runs", async () => {
@@ -571,7 +618,7 @@ describe("the words", () => {
   it("names the card, best trade first: mutual, then have, then want", () => {
     expect(
       copy.digestCopy([person("Kaito", "mutual", ["Shanks"], ["Perona"])]),
-    ).toEqual({
+    ).toMatchObject({
       title: "Kaito has the Shanks you want and is looking for your Perona.",
       body: null,
       url: WANTED_PATH,
@@ -591,7 +638,7 @@ describe("the words", () => {
         person("Leo", "mutual", ["Luffy"], ["Nami"]),
         person("Ivy", "have", ["Zoro"], []),
       ]),
-    ).toEqual({
+    ).toMatchObject({
       title: "Maya Chen has the Shanks you're looking for.",
       body: "And 2 more matches nearby.",
       url: WANTED_PATH,
@@ -601,7 +648,7 @@ describe("the words", () => {
         person("Kaito", "want", [], ["Shanks"]),
         person("Ana", "want", [], ["Nami"]),
       ]),
-    ).toEqual({
+    ).toMatchObject({
       title: "Kaito is looking for your Shanks.",
       body: "And 1 more match nearby.",
       url: WANTED_PATH,
@@ -613,6 +660,51 @@ describe("the words", () => {
         person("Ana", "want", [], ["Nami"]),
       ])?.body,
     ).toBe("And 2 more matches nearby.");
+  });
+
+  it("gives the Notifications row a count, a short line and three faces (2026-12-26)", () => {
+    const row = copy.digestCopy([
+      {
+        playerId: "kaito",
+        ...person("Kaito", "mutual", ["Portgas.D.Ace"], ["Umbreon"]),
+      },
+      { playerId: "maya", ...person("Maya Chen", "have", ["Shanks"], []) },
+      { playerId: "jordan", ...person("Jordan B", "want", [], ["Shanks"]) },
+      { playerId: "ivy", ...person("Ivy", "want", [], ["Nami"]) },
+    ]);
+    /* The push keeps its words. */
+    expect(row?.title).toBe(
+      "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.",
+    );
+    expect(row?.body).toBe("And 3 more matches nearby.");
+    expect(row?.row).toEqual({
+      count: 4,
+      line: "Kaito has Portgas.D.Ace and wants your Umbreon.",
+      faceIds: ["kaito", "maya", "jordan"],
+    });
+    expect(copy.digestLine(person("Maya Chen", "have", ["Shanks"], []))).toBe(
+      "Maya Chen has the Shanks you're looking for.",
+    );
+    expect(copy.digestLine(person("Jordan B", "want", [], ["Shanks"]))).toBe(
+      "Jordan B wants your Shanks.",
+    );
+  });
+
+  it("works an older digest's row back from its push words", () => {
+    expect(
+      copy.digestLineFromTitle(
+        "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.",
+      ),
+    ).toBe("Kaito has Portgas.D.Ace and wants your Umbreon.");
+    expect(copy.digestLineFromTitle("Jordan B is looking for your Shanks.")).toBe(
+      "Jordan B wants your Shanks.",
+    );
+    expect(
+      copy.digestLineFromTitle("Maya Chen has the Shanks you're looking for."),
+    ).toBe("Maya Chen has the Shanks you're looking for.");
+    expect(copy.digestCountFromBody("And 2 more matches nearby.")).toBe(3);
+    expect(copy.digestCountFromBody("And 1 more match nearby.")).toBe(2);
+    expect(copy.digestCountFromBody(null)).toBe(1);
   });
 
   it("never says Tap to message them: the tap opens the list", () => {
