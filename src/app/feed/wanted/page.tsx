@@ -1,44 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MapPin } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
-import { HaveList } from "@/components/nearby/have-list";
-import { WantedGrid } from "@/components/nearby/wanted-list";
+import { NearYou } from "@/components/nearby/near-you";
 import { PlayerTabBar, TabBarSpacer } from "@/components/players/player-tab-bar";
 import { BackLink } from "@/components/ui/back-link";
-import { buttonStyles } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { getViewer } from "@/lib/auth/session";
 import { haveNearYou } from "@/lib/nearby/have-near-you";
 import { WANTED_PAGE, wantedNearYou } from "@/lib/nearby/matching";
-import {
-  WANTED_HEADING,
-  WANTED_PATH,
-  WANTED_PRIVATE_LINE,
-  wantedCountLine,
-} from "@/lib/nearby/shared";
+import { NEAR_YOU_TITLE, WANTED_PATH, type NearYouTab } from "@/lib/nearby/shared";
+import { cardImagesEnabled } from "@/lib/cards/images";
 import { playerForUser } from "@/lib/players/accounts";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: WANTED_HEADING,
+  title: NEAR_YOU_TITLE,
   robots: { index: false, follow: false },
 };
 
 export const dynamic = "force-dynamic";
 
 /**
- * "Wanted near you": your wanted cards as a grid, each card's people in
- * a sheet. Read live on every visit, so an ask taken down is simply not
- * here. Most wanted first, closest first inside a card: nothing to
- * sort. `card` opens that card's sheet (the Feed's summary links so);
- * `page` shows that many pages of cards at once.
- *
- * Below the grid, "Have cards you want": people near you whose public
- * trade binders or Flares hold cards you want, each with Message.
- * `show=have` (the daily digest's tap about them) puts it first.
+ * "Near you" (2026-12-26, the redesign): one list of people, two tabs,
+ * the app's screen (mobile/src/screens/wanted.tsx). "Have your wants":
+ * people near you whose public trade binders or Flares hold cards you
+ * want. "Want your cards": people near you hunting cards from your
+ * binder, one row per person. Read live on every visit. `show` picks the
+ * tab (the daily digest's tap says which); `page` shows that many pages
+ * of the wanted side at once.
  */
 export default async function WantedNearYouPage({
   searchParams,
@@ -61,7 +51,8 @@ export default async function WantedNearYouPage({
         haveNearYou(playerId),
       ])
     : [null, []];
-  const haveFirst = params.show === "have";
+  /* The daily digest's tap lands on the tab it was about. */
+  const tab: NearYouTab = params.show === "have" ? "have" : "want";
 
   return (
     <>
@@ -73,49 +64,22 @@ export default async function WantedNearYouPage({
           <Logo size={40} priority />
         </Link>
 
-        <div className="flex w-full max-w-2xl flex-col gap-5">
-          <div className="flex flex-col gap-1">
-            <span className="flex items-center gap-1">
-              <BackLink href="/feed" />
-              <h1 className="text-xl font-bold text-text-primary">{WANTED_HEADING}</h1>
-            </span>
-            {wanted && wanted.totalPeople > 0 && (
-              <>
-                <p className="font-semibold text-text-primary">
-                  {wantedCountLine(wanted.totalPeople)}
-                </p>
-                <p className="text-sm text-text-muted">{WANTED_PRIVATE_LINE}</p>
-              </>
-            )}
-          </div>
-
-          {haveFirst && <HaveList people={have} />}
-
-          {!wanted || wanted.groups.length === 0 ? (
-            /* Live: the last ask can come down while the page was away. */
-            <Card className="flex flex-col items-center gap-3 py-12 text-center">
-              <MapPin className="size-6 text-text-muted" aria-hidden="true" />
-              <p className="max-w-sm text-text-secondary">
-                Nobody near you is looking for your cards right now. When someone is,
-                they show up here.
-              </p>
-            </Card>
-          ) : (
-            <>
-              <WantedGrid groups={wanted.groups} initialCardId={params.card ?? null} />
-              {wanted.nextOffset !== null && (
-                <Link
-                  href={`${WANTED_PATH}?page=${pages + 1}`}
-                  className={buttonStyles("secondary", "sm")}
-                  scroll={false}
-                >
-                  Show more cards
-                </Link>
-              )}
-            </>
-          )}
-
-          {!haveFirst && <HaveList people={have} />}
+        <div className="flex w-full max-w-2xl flex-col gap-2">
+          <span className="flex items-center gap-1">
+            <BackLink href="/feed" />
+            <h1 className="text-xl font-bold text-text-primary">{NEAR_YOU_TITLE}</h1>
+          </span>
+          <NearYou
+            tab={tab}
+            have={have}
+            groups={wanted?.groups ?? []}
+            moreHref={
+              wanted && wanted.nextOffset !== null
+                ? `${WANTED_PATH}?show=want&page=${pages + 1}`
+                : null
+            }
+            images={cardImagesEnabled()}
+          />
         </div>
 
         <TabBarSpacer />

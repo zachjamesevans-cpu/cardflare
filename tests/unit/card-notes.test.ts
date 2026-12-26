@@ -125,8 +125,9 @@ describe("reading a note", () => {
     const matching = read("src/lib/nearby/matching.ts");
     expect(matching).toContain("note: row.card_note ?? null");
     expect(matching).toContain("note: row.note ?? null");
-    expect(read("mobile/src/wanted-near-you.tsx")).toContain("person.note ?");
-    expect(read("src/components/nearby/wanted-list.tsx")).toContain("person.note &&");
+    /* Near you (2026-12-26): one row per person, their words under it. */
+    expect(read("mobile/src/screens/wanted.tsx")).toContain("note={person.note}");
+    expect(read("src/components/nearby/near-you.tsx")).toContain("note={person.note}");
   });
 });
 

@@ -656,11 +656,11 @@ describe("wiring", () => {
     expect(href).toContain("href.startsWith(`${WANTED_PATH}?`)");
     expect(HAVE_PATH).toBe("/feed/wanted?show=have");
     const screen = readFileSync("mobile/src/screens/wanted.tsx", "utf8");
-    expect(screen).toContain('route.params?.show === "have"');
-    expect(screen).toContain("<HaveSection");
+    /* Near you (2026-12-26): the tap opens the "Have your wants" tab. */
+    expect(screen).toContain('route.params?.show === "have" ? "have" : "want"');
     const web = readFileSync("src/app/feed/wanted/page.tsx", "utf8");
-    expect(web).toContain('params.show === "have"');
-    expect(web).toContain("<HaveList people={have} />");
+    expect(web).toContain('params.show === "have" ? "have" : "want"');
+    expect(web).toContain("have={have}");
   });
 });
 

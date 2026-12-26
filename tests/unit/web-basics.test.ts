@@ -43,7 +43,7 @@ describe("a dropped request", () => {
     "shop/bought-banner",
     "shop/shop-floor",
     "nearby/nearby-card",
-    "nearby/wanted-list",
+    "nearby/near-you",
     "nearby/new-message-composer",
     "events/auto-join",
     "lists/remove-entry",

@@ -343,13 +343,15 @@ describe("grouped by card", () => {
 describe("both platforms", () => {
   const root = path.resolve(__dirname, "../..");
   const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+  const APP = "mobile/src/screens/wanted.tsx";
+  const WEB = "src/components/nearby/near-you.tsx";
 
   it("has no I-have-this button and no internal name left on either", () => {
     for (const file of [
       "mobile/src/wanted-near-you.tsx",
-      "mobile/src/screens/wanted.tsx",
+      APP,
       "mobile/src/screens/home.tsx",
-      "src/components/nearby/wanted-list.tsx",
+      WEB,
       "src/components/nearby/wanted-summary.tsx",
       "src/components/feed/feed-items.tsx",
     ]) {
@@ -364,63 +366,64 @@ describe("both platforms", () => {
     expect(read("mobile/src/screens/home.tsx")).toContain("<WantedSummaryCard");
     expect(read("src/components/feed/feed-items.tsx")).toContain("<WantedSummaryCard");
     expect(read("mobile/App.tsx")).toContain('name="WantedNearYou"');
-    expect(read("src/app/feed/wanted/page.tsx")).toContain("<WantedGrid");
+    expect(read("src/app/feed/wanted/page.tsx")).toContain("<NearYou");
     expect(read("mobile/src/follow-href.ts")).toContain(
       'navigation.navigate(\n      "WantedNearYou",',
     );
   });
 
   /*
-   * The founder, of the list of sections this replaced: "seems like a
-   * lot of info for someone." Your cards as a grid with a count on
-   * each; a card's people only once you pick it.
+   * Near you (2026-12-26): the founder, of the people list stacked on a
+   * card grid, "this looks like hot ass", then "app needs to be sleek and
+   * sexy. unified design language." One list of people, two tabs, one
+   * row per person however many cards, the cards small at the end.
    */
-  it("is a grid of your cards with a count, and a sheet of people per card", () => {
-    const app = read("mobile/src/screens/wanted.tsx");
-    expect(app).toContain("<WantedTile");
-    expect(app).toContain("<CountBadge count={count} cardWidth={width} />");
-    expect(app).toContain("<PeopleForCard");
-    expect(app).toContain("<SwipeToClose");
-    const web = read("src/components/nearby/wanted-list.tsx");
-    expect(web).toContain("grid grid-cols-3");
-    expect(web).toContain("<Sheet");
-    expect(web).toContain("<PeopleForCard");
-  });
-
-  it("has nothing to sort and keeps Not trading behind the three dots", () => {
-    for (const file of [
-      "mobile/src/screens/wanted.tsx",
-      "src/components/nearby/wanted-list.tsx",
-    ]) {
+  it("is one list of people in two tabs, the same words on both", async () => {
+    const { NEAR_YOU_TITLE, TAB_HAVE, TAB_WANT, tabLabel, personLine } =
+      await import("@/lib/nearby/shared");
+    expect(NEAR_YOU_TITLE).toBe("Near you");
+    expect(tabLabel(TAB_HAVE, 3)).toBe("Have your wants · 3");
+    expect(tabLabel(TAB_WANT, 0)).toBe("Want your cards");
+    expect(personLine(["Luffy", "Shanks"], 1)).toBe("Luffy, Shanks · Under 2 mi");
+    expect(personLine(["A", "B", "C", "D"], 6)).toBe("A, B and 2 more · 6 mi");
+    for (const file of [APP, WEB]) {
       const source = read(file);
+      expect(source, file).toContain("tabLabel(TAB_HAVE");
+      expect(source, file).toContain("tabLabel(TAB_WANT");
+      expect(source, file).toContain("function peopleOf(");
+      expect(source, file).not.toContain("CountBadge");
       expect(source, file).not.toContain("WANTED_SORTS");
-      expect(source, file).not.toContain("Show all");
-      expect(source, file).toMatch(/setMenu\(!menu\)/);
-      expect(source, file).toContain("Not trading this anymore");
     }
   });
 
-  it("opens straight onto the card tapped on the Feed", () => {
-    expect(read("mobile/src/wanted-near-you.tsx")).toContain(
-      "onPress={() => onOpen(group.card.cardId)}",
+  it("makes the row the tap: the conversation, the one you have or a new one", () => {
+    const app = read(APP);
+    expect(app).toContain(
+      'navigation.navigate("LocalThread", { threadId: person.threadId })',
     );
-    expect(read("mobile/src/screens/wanted.tsx")).toContain("route.params?.cardId");
-    expect(read("src/components/nearby/wanted-summary.tsx")).toContain(
-      "`${WANTED_PATH}?card=${encodeURIComponent(group.card.cardId)}`",
-    );
+    expect(app).toContain("openDirectThread(person.player.playerId)");
+    expect(app).not.toContain("<MessageButton");
+    const web = read(WEB);
+    expect(web).toContain("threadHref(person.threadId)");
+    expect(web).toContain("openDirectThreadAction(person.player.playerId)");
+    expect(web).not.toContain("<MessageButton");
   });
 
-  it("says a distance short, and lets the filled icon say Messaged", async () => {
-    const { shortMiles } = await import("@/lib/nearby/shared");
-    expect(shortMiles(1)).toBe("Under 2 mi");
-    expect(shortMiles(4)).toBe("4 mi");
-    for (const file of [
-      "mobile/src/wanted-near-you.tsx",
-      "src/components/nearby/wanted-list.tsx",
-    ]) {
-      expect(read(file), file).toContain("shortMiles(person.miles)");
-      expect(read(file), file).not.toContain('" · Messaged"');
+  it("keeps Not trading on a wanter's row: a long press, or the dots", () => {
+    expect(read(APP)).toContain("onLongPress={() => manage(person)}");
+    expect(read(WEB)).toContain("<DotsMenu items={items}");
+    for (const file of [APP, WEB]) {
+      expect(read(file), file).toContain("NOT_TRADING(match.card.cardName)");
     }
+    expect(read(APP)).toContain("setLocalTrade(group.haveEntryId, false)");
+    expect(read(WEB)).toContain("stopTradingAction(group.haveEntryId)");
+  });
+
+  it("opens on the tab the daily digest was about", () => {
+    expect(read(APP)).toContain('route.params?.show === "have" ? "have" : "want"');
+    expect(read("src/app/feed/wanted/page.tsx")).toContain(
+      'params.show === "have" ? "have" : "want"',
+    );
   });
 
   /*
@@ -439,16 +442,14 @@ describe("both platforms", () => {
       "/local/new?kind=want&id=abc",
     );
 
-    const sheet = read("mobile/src/screens/wanted.tsx");
-    expect(sheet).toContain('navigation.navigate("NewMessage"');
-    expect(sheet).toContain("draft: answerDraft(person.card.cardName)");
+    const app = read(APP);
+    expect(app).toContain('navigation.navigate("NewMessage"');
+    expect(app).toContain("draft: answerDraft(first.match.card.cardName)");
     const compose = read("mobile/src/screens/new-message.tsx");
     expect(compose).toContain("answerNearby(ask, body)");
     expect(compose).toContain('navigation.replace("LocalThread"');
 
-    expect(read("src/components/nearby/wanted-list.tsx")).toContain(
-      "newMessageHref(person.ask)",
-    );
+    expect(read(WEB)).toContain("newMessageHref(first.match.ask)");
     const page = read("src/app/local/new/page.tsx");
     expect(page).toContain("draft={answerDraft(preview.cardName)}");
     const composer = read("src/components/nearby/new-message-composer.tsx");
@@ -459,7 +460,7 @@ describe("both platforms", () => {
     for (const file of [
       "mobile/src/wanted-near-you.tsx",
       "mobile/src/screens/home.tsx",
-      "src/components/nearby/wanted-list.tsx",
+      WEB,
       "src/components/feed/wanted-message-button.tsx",
     ]) {
       expect(read(file), file).not.toMatch(/DraftBox|setDrafting/);

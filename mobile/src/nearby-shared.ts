@@ -184,3 +184,27 @@ export function groupByCard<T extends GroupableMatch>(
 export function distinctPeople(matches: GroupableMatch[]): number {
   return new Set(matches.map((match) => match.wanter.playerId)).size;
 }
+
+/* "Near you" (2026-12-26, the redesign): one list of people, two tabs.
+   The founder: "app needs to be sleek and sexy. unified design language." */
+export const NEAR_YOU_TITLE = "Near you";
+export const TAB_HAVE = "Have your wants";
+export const TAB_WANT = "Want your cards";
+export type NearYouTab = "have" | "want";
+export const HAVE_EMPTY = "Nobody near you has your wants up yet.";
+export const WANT_EMPTY = "Nobody near you is looking for your cards right now.";
+export const NOT_TRADING = (card: string) => `Not trading ${card} anymore`;
+
+/** "Luffy, Shanks · 1.2 mi": a person's cards and how far, one line. */
+export function personLine(cardNames: string[], miles: number): string {
+  const names =
+    cardNames.length > 2
+      ? `${cardNames.slice(0, 2).join(", ")} and ${cardNames.length - 2} more`
+      : cardNames.join(", ");
+  return `${names} · ${shortMiles(miles)}`;
+}
+
+/** "Have your wants · 3", the tab with its count when there is one. */
+export function tabLabel(label: string, count: number): string {
+  return count > 0 ? `${label} · ${count}` : label;
+}
