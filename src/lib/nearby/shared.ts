@@ -82,27 +82,12 @@ export function newMessageHref(ask: { kind: "want" | "flare"; id: string }): str
 export const ANSWER_GONE = "They found it or took it down.";
 
 /**
- * "Wanted near you". The phone no longer buzzes per match: one push a
- * day, at six in the evening where the player is, says what is new
- * (src/lib/nearby/digest-copy.ts) and taps through to here.
+ * Nearby matches (it was "Wanted near you", then "Near you"). The phone
+ * no longer buzzes per match: one push a day, at six in the evening
+ * where the player is, says what is new (src/lib/nearby/digest-copy.ts)
+ * and taps through to here. An old `?show=` on it is ignored.
  */
 export const WANTED_PATH = "/feed/wanted";
-
-/**
- * The other way round, on the same screen: people near you whose
- * PUBLIC trade binders or open "I have this" Flares hold cards you
- * want. Only what they already show everybody; a private binder never
- * counts. The daily push about them opens the screen with this section
- * first, so the URL is still /feed/wanted.
- */
-export const HAVE_PATH = `${WANTED_PATH}?show=have`;
-export const HAVE_HEADING = "Have cards you want";
-export const HAVE_LINE = "From their public trade binders and Flares.";
-
-/** Under a person in that section: "2 cards you want". */
-export function haveCardsLine(count: number): string {
-  return count === 1 ? "1 card you want" : `${count} cards you want`;
-}
 
 export type WantedSort = "most" | "closest" | "newest";
 
@@ -185,26 +170,66 @@ export function distinctPeople(matches: GroupableMatch[]): number {
   return new Set(matches.map((match) => match.wanter.playerId)).size;
 }
 
-/* "Near you" (2026-12-26, the redesign): one list of people, two tabs.
-   The founder: "app needs to be sleek and sexy. unified design language." */
-export const NEAR_YOU_TITLE = "Near you";
-export const TAB_HAVE = "Have your wants";
-export const TAB_WANT = "Want your cards";
-export type NearYouTab = "have" | "want";
-export const HAVE_EMPTY = "Nobody near you has your wants up yet.";
-export const WANT_EMPTY = "Nobody near you is looking for your cards right now.";
-export const NOT_TRADING = (card: string) => `Not trading ${card} anymore`;
+/*
+ * NEARBY MATCHES (2026-12-26): one ranked list, reached from a row at
+ * the top of Nearby, the daily push and the inbox. Agreed with the
+ * founder after a review: one list (two-way trades first), New and
+ * Earlier, the row opens the conversation, no prices, almost no lime.
+ */
+export const MATCHES = "Matches";
+export const NEARBY_MATCHES = "Nearby matches";
+export const MATCHES_NEW = "New";
+export const MATCHES_EARLIER = "Earlier";
+export const MATCHES_EMPTY = "No matches near you yet.";
+export type MatchKind = "mutual" | "have" | "want";
 
-/** "Luffy, Shanks · 1.2 mi": a person's cards and how far, one line. */
-export function personLine(cardNames: string[], miles: number): string {
-  const names =
-    cardNames.length > 2
-      ? `${cardNames.slice(0, 2).join(", ")} and ${cardNames.length - 2} more`
-      : cardNames.join(", ");
-  return `${names} · ${shortMiles(miles)}`;
+/** The Nearby row: "Matches · 3 new", "Matches · 12", or "Matches". */
+export function matchesEntryLine(newCount: number, total: number): string {
+  if (newCount > 0) return `${MATCHES} · ${newCount} new`;
+  if (total > 0) return `${MATCHES} · ${total}`;
+  return MATCHES;
 }
 
-/** "Have your wants · 3", the tab with its count when there is one. */
-export function tabLabel(label: string, count: number): string {
-  return count > 0 ? `${label} · ${count}` : label;
+/** "Shanks · OP09-120": a card on a match row, by name and number. */
+export function matchCardLabel(card: { cardName: string; cardNumber: string }): string {
+  return card.cardNumber ? `${card.cardName} · ${card.cardNumber}` : card.cardName;
+}
+
+/** "Has Shanks · OP09-120" for one card; "Has Shanks and 2 more" for several,
+    so the line fits one row. */
+export function hasLine(
+  cards: { cardName: string; cardNumber: string }[],
+): string | null {
+  if (cards.length === 0) return null;
+  return cards.length === 1
+    ? `Has ${matchCardLabel(cards[0])}`
+    : `Has ${cards[0].cardName} and ${cards.length - 1} more`;
+}
+
+/** "Wants your Perona · EB03-045" for one; "Wants your Perona and 1 more". */
+export function wantsLine(
+  cards: { cardName: string; cardNumber: string }[],
+): string | null {
+  if (cards.length === 0) return null;
+  return cards.length === 1
+    ? `Wants your ${matchCardLabel(cards[0])}`
+    : `Wants your ${cards[0].cardName} and ${cards.length - 1} more`;
+}
+
+/**
+ * The conversation's first line, the cards as @ mentions (labels
+ * already made by mentionLabel). Natural, room to negotiate, nothing
+ * about value. Never sent until the player sends it.
+ */
+export function matchDraft(
+  first: string,
+  hasLabel: string | null,
+  wantsLabel: string | null,
+): string {
+  if (hasLabel && wantsLabel)
+    return `Hey ${first}! I'm interested in your @${hasLabel}. I also have the @${wantsLabel} you're looking for. Want to work something out?`;
+  if (hasLabel) return `Hey ${first}! Is your @${hasLabel} still available?`;
+  if (wantsLabel)
+    return `Hey ${first}! I have the @${wantsLabel} you're looking for. Still interested?`;
+  return `Hey ${first}!`;
 }

@@ -340,17 +340,19 @@ describe("grouped by card", () => {
   });
 });
 
-describe("both platforms", () => {
+/*
+ * Near you's two tabs became Nearby matches (2026-12-26): one ranked
+ * list, both directions, tests/unit/nearby-matches.test.ts. What is
+ * left here is the website's side of what still stands; the app's
+ * screen is pinned by its own round.
+ */
+describe("the website", () => {
   const root = path.resolve(__dirname, "../..");
   const read = (file: string) => readFileSync(path.join(root, file), "utf8");
-  const APP = "mobile/src/screens/wanted.tsx";
-  const WEB = "src/components/nearby/near-you.tsx";
+  const WEB = "src/components/nearby/nearby-matches.tsx";
 
-  it("has no I-have-this button and no internal name left on either", () => {
+  it("has no I-have-this button and no internal name left", () => {
     for (const file of [
-      "mobile/src/wanted-near-you.tsx",
-      APP,
-      "mobile/src/screens/home.tsx",
       WEB,
       "src/components/nearby/wanted-summary.tsx",
       "src/components/feed/feed-items.tsx",
@@ -362,76 +364,15 @@ describe("both platforms", () => {
     }
   });
 
-  it("draws the summary on the Feed and the screen behind it, on each", () => {
-    expect(read("mobile/src/screens/home.tsx")).toContain("<WantedSummaryCard");
-    expect(read("src/components/feed/feed-items.tsx")).toContain("<WantedSummaryCard");
-    expect(read("mobile/App.tsx")).toContain('name="WantedNearYou"');
-    expect(read("src/app/feed/wanted/page.tsx")).toContain("<NearYou");
-    expect(read("mobile/src/follow-href.ts")).toContain(
-      'navigation.navigate(\n      "WantedNearYou",',
-    );
-  });
-
-  /*
-   * Near you (2026-12-26): the founder, of the people list stacked on a
-   * card grid, "this looks like hot ass", then "app needs to be sleek and
-   * sexy. unified design language." One list of people, two tabs, one
-   * row per person however many cards, the cards small at the end.
-   */
-  it("is one list of people in two tabs, the same words on both", async () => {
-    const { NEAR_YOU_TITLE, TAB_HAVE, TAB_WANT, tabLabel, personLine } =
-      await import("@/lib/nearby/shared");
-    expect(NEAR_YOU_TITLE).toBe("Near you");
-    expect(tabLabel(TAB_HAVE, 3)).toBe("Have your wants · 3");
-    expect(tabLabel(TAB_WANT, 0)).toBe("Want your cards");
-    expect(personLine(["Luffy", "Shanks"], 1)).toBe("Luffy, Shanks · Under 2 mi");
-    expect(personLine(["A", "B", "C", "D"], 6)).toBe("A, B and 2 more · 6 mi");
-    for (const file of [APP, WEB]) {
-      const source = read(file);
-      expect(source, file).toContain("tabLabel(TAB_HAVE");
-      expect(source, file).toContain("tabLabel(TAB_WANT");
-      expect(source, file).toContain("function peopleOf(");
-      expect(source, file).not.toContain("CountBadge");
-      expect(source, file).not.toContain("WANTED_SORTS");
-    }
-  });
-
-  it("makes the row the tap: the conversation, the one you have or a new one", () => {
-    const app = read(APP);
-    expect(app).toContain(
-      'navigation.navigate("LocalThread", { threadId: person.threadId })',
-    );
-    expect(app).toContain("openDirectThread(person.player.playerId)");
-    expect(app).not.toContain("<MessageButton");
-    const web = read(WEB);
-    expect(web).toContain("threadHref(person.threadId)");
-    expect(web).toContain("openDirectThreadAction(person.player.playerId)");
-    expect(web).not.toContain("<MessageButton");
-  });
-
-  it("keeps Not trading on a wanter's row: a long press, or the dots", () => {
-    expect(read(APP)).toContain("onLongPress={() => manage(person)}");
-    expect(read(WEB)).toContain("<DotsMenu items={items}");
-    for (const file of [APP, WEB]) {
-      expect(read(file), file).toContain("NOT_TRADING(match.card.cardName)");
-    }
-    expect(read(APP)).toContain("setLocalTrade(group.haveEntryId, false)");
-    expect(read(WEB)).toContain("stopTradingAction(group.haveEntryId)");
-  });
-
-  it("opens on the tab the daily digest was about", () => {
-    expect(read(APP)).toContain('route.params?.show === "have" ? "have" : "want"');
-    expect(read("src/app/feed/wanted/page.tsx")).toContain(
-      'params.show === "have" ? "have" : "want"',
-    );
+  it("draws Nearby matches behind /feed/wanted", () => {
+    expect(read("src/app/feed/wanted/page.tsx")).toContain("<NearbyMatchesList");
   });
 
   /*
    * The founder: "pressing the message button should immediately open
    * up a message in someone's inbox ... autofilled with 'I have (card
    * name here). If you're looking to trade for it?' ... the little pop
-   * up is kinda weird." A conversation screen, the first line written;
-   * nothing is sent - and nothing appears in their Messages - until Send.
+   * up is kinda weird." The new-message page an ask still opens.
    */
   it("opens a new conversation with the first line written, sent only on Send", async () => {
     const { answerDraft, newMessageHref } = await import("@/lib/nearby/shared");
@@ -441,28 +382,12 @@ describe("both platforms", () => {
     expect(newMessageHref({ kind: "want", id: "abc" })).toBe(
       "/local/new?kind=want&id=abc",
     );
-
-    const app = read(APP);
-    expect(app).toContain('navigation.navigate("NewMessage"');
-    expect(app).toContain("draft: answerDraft(first.match.card.cardName)");
-    const compose = read("mobile/src/screens/new-message.tsx");
-    expect(compose).toContain("answerNearby(ask, body)");
-    expect(compose).toContain('navigation.replace("LocalThread"');
-
-    expect(read(WEB)).toContain("newMessageHref(first.match.ask)");
     const page = read("src/app/local/new/page.tsx");
     expect(page).toContain("draft={answerDraft(preview.cardName)}");
     const composer = read("src/components/nearby/new-message-composer.tsx");
     expect(composer).toContain("answerNearbyAction(ask, text)");
     expect(composer).toContain("router.replace(");
-
-    /* No pop-up draft left on either. */
-    for (const file of [
-      "mobile/src/wanted-near-you.tsx",
-      "mobile/src/screens/home.tsx",
-      WEB,
-      "src/components/feed/wanted-message-button.tsx",
-    ]) {
+    for (const file of [WEB, "src/components/feed/wanted-message-button.tsx"]) {
       expect(read(file), file).not.toMatch(/DraftBox|setDrafting/);
     }
   });

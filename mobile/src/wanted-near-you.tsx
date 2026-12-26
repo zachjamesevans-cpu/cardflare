@@ -1,9 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 
-import type { NearbyMatch, WantedSummary } from "./api";
+import { getNearbyMatches, type NearbyMatch, type NearbyMatchesPage, type WantedSummary } from "./api";
 import { HeldRing } from "./held-ring";
-import { WANTED_HEADING, WANTED_PRIVATE_LINE, wantedCountLine } from "./nearby-shared";
+import {
+  MATCHES,
+  matchesEntryLine,
+  WANTED_HEADING,
+  WANTED_PRIVATE_LINE,
+  wantedCountLine,
+} from "./nearby-shared";
 import { PlayerAvatar } from "./player-avatar";
 import { colors, spacing } from "./theme";
 import { Button, Card, CardImage, Tap } from "./ui";
@@ -170,6 +178,54 @@ export function MessageIcon({
         size={19}
         color={colors.accent}
       />
+    </Tap>
+  );
+}
+
+/* The Feed's "Wanted near you" card is off (2026-12-26): Nearby matches
+   has one home, the row at the top of Nearby, plus the daily push and
+   its inbox row. The card's code stays for now behind this switch. */
+export const WANTED_SUMMARY_ON_FEED = false;
+
+/**
+ * THE MATCHES ROW at the top of Nearby (2026-12-26): a few faces,
+ * "Matches · 3 new" and a chevron, into Nearby matches. Lime only on the
+ * new count, the one place it is used on this feature. Hidden when
+ * nobody near you matches you. Read again whenever Nearby comes into
+ * view, so a match you just opened stops counting as new.
+ */
+export function MatchesEntry({ onOpen }: { onOpen: () => void }) {
+  const [page, setPage] = useState<NearbyMatchesPage | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      getNearbyMatches(true)
+        .then((next) => {
+          if (live) setPage(next);
+        })
+        .catch(() => {});
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+  if (!page || page.total === 0) return null;
+  const fresh = page.newCount > 0;
+  return (
+    <Tap
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel={matchesEntryLine(page.newCount, page.total)}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing(3), paddingVertical: spacing(2) }}
+    >
+      <Faces faces={page.faces.map((face) => ({ ...face, ring: null, aura: null, ringArt: null, auraArt: null }))} count={page.faces.length} />
+      <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "600" }}>
+        {MATCHES}
+        <Text style={{ color: fresh ? colors.accent : colors.textMuted, fontWeight: fresh ? "700" : "400" }}>
+          {fresh ? ` · ${page.newCount} new` : ` · ${page.total}`}
+        </Text>
+      </Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Tap>
   );
 }

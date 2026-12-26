@@ -104,6 +104,8 @@ import {
   type DemoContact,
   demoNotifications,
   demoHaveNearYou,
+  demoMarkMatchesSeen,
+  demoNearbyMatches,
   demoOpenThread,
   demoPeople,
   demoWanted,
@@ -791,6 +793,10 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
         },
       };
     }
+    /* Nearby matches (demo-world.ts). */
+    if (route === "/api/v1/nearby/matches") {
+      return { value: demoNearbyMatches(/[?&]summary=1/.test(path)) };
+    }
     /* Have cards you want, the digest's tap (demo-world.ts). */
     if (route === "/api/v1/nearby/have") return { value: demoHaveNearYou() };
     if (route === "/api/v1/nearby/wanted") {
@@ -1068,6 +1074,8 @@ export function demoAnswer(method: string, path: string, body: unknown): DemoAns
   }
 
   if (route === "/api/v1/stores/check-in") return { value: demoCheckIn() };
+  /* Nearby matches opened: everything is Earlier now (demo-world.ts). */
+  if (route === "/api/v1/nearby/matches/seen") return { value: demoMarkMatchesSeen() };
   /* A message to Dragon's Lair (demo-store-chat.ts). */
   if (parts.length === 5 && parts[2] === "stores" && parts[4] === "messages" && demoIsChatStore(parts[3])) {
     return { value: demoSendStoreMessage(typeof input.body === "string" ? input.body : "") };

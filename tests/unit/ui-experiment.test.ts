@@ -77,8 +77,13 @@ describe("shipped on, with an off switch on both ends", () => {
     const app = read("mobile/App.tsx");
     expect(app).toContain("component={UI_EXPERIMENT ? SearchLabScreen : SearchScreen}");
     expect(app).toMatch(/\{UI_EXPERIMENT \? \(\s*<Stack\.Screen\s*name="Traders"/);
+    /* The strip is off on Nearby (2026-12-26): the Matches row lists the
+       same people. Behind the flag and its own switch, code kept. */
     expect(read("mobile/src/screens/home.tsx")).toContain(
-      "{plan && UI_EXPERIMENT && !plan.ask ? <TradersStrip onCount={setTradersCount} /> : null}",
+      "{plan && UI_EXPERIMENT && TRADERS_STRIP_ON_NEARBY && !plan.ask ? (",
+    );
+    expect(read("mobile/src/traders-strip.tsx")).toContain(
+      "export const TRADERS_STRIP_ON_NEARBY = false;",
     );
     /* Only the experiment's own path goes to the local server. */
     expect(read("mobile/src/api.ts")).toContain(

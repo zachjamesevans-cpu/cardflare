@@ -199,6 +199,16 @@ const RECENT_SHOWN = 4;
 /** Cosmetics named in the shop item. Three is a look; twelve is a catalogue. */
 const SHOP_SAMPLE = 3;
 
+/**
+ * The Feed's "Wanted near you" card (WantedSummaryCard), off since
+ * Nearby matches (2026-12-26): the row at the top of Nearby, the daily
+ * push and its inbox row all open the one list, both directions, so the
+ * card would say half of it twice. Off means the item is never built,
+ * so neither the Feed nor Nearby draws it or its section heading. The
+ * code is kept; true brings it back.
+ */
+export const WANTED_SUMMARY_ON_FEED = false;
+
 /** How far a "nearby store" may be, and how many to name. */
 /** How far "near you" reaches, for the Feed and for Nights alike. */
 export const NEARBY_RADIUS_MILES = 25;
@@ -3122,7 +3132,10 @@ async function buildFeed(
     /* Nothing from a blocked person, and nothing of yours to them: both
        directions in one set, applied to every kind the same way. */
     blockedSet(playerId),
-    nearbyMatchesForHolder(playerId).catch(() => []),
+    /* Only read while the Feed still carries "Wanted near you". */
+    WANTED_SUMMARY_ON_FEED
+      ? nearbyMatchesForHolder(playerId).catch(() => [])
+      : Promise.resolve([]),
     storePostItems(playerId, sessionId),
   ]);
 
@@ -3332,7 +3345,7 @@ async function buildFeed(
         ];
 
   const nearbyItems: NearbyMatchItem[] =
-    nearby.length > 0
+    WANTED_SUMMARY_ON_FEED && nearby.length > 0
       ? [
           {
             kind: "nearbyMatch",

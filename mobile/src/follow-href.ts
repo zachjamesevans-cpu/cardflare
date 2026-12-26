@@ -90,10 +90,9 @@ export async function followHref(
       return;
     }
   }
-  /* A nearby match's notice, or the daily digest: everybody who wants
-     your cards, by card. With ?show=have (HAVE_PATH), the people near
-     you who have cards you want come first. An app from before this
-     screen opens the website's page instead. */
+  /* A nearby match's notice, or the daily digest: Nearby matches, one
+     list (2026-12-26). An old ?show= is accepted and changes nothing. An
+     app from before this screen opens the website's page instead. */
   if (href === WANTED_PATH || href.startsWith(`${WANTED_PATH}?`)) {
     navigation.navigate(
       "WantedNearYou",

@@ -6174,3 +6174,54 @@ export const sendStoreMessage = (storeId: string, body: string) =>
 /** Every store you have written to, newest first, for your Messages. */
 export const listStoreConversations = () =>
   call<{ conversations: StoreConversation[] }>("GET", "/api/v1/store-messages");
+
+/* ------------------------------------------------------------------ */
+/* Nearby matches (2026-12-26): one ranked list of people near you,    */
+/* both directions, two-way trades first, New and Earlier.             */
+/* ------------------------------------------------------------------ */
+
+/** A card on a match row. */
+export interface NearbyMatchCard {
+  cardId: string;
+  printingId: string | null;
+  cardName: string;
+  cardNumber: string;
+  /** "OP09 · AA" style; feeds mentionLabel's short variant. */
+  printingLabel: string | null;
+  imageUrl: string | null;
+}
+
+/** One person near you who matches you, either or both ways. */
+export interface MatchPerson {
+  player: NearbyMatch["wanter"];
+  miles: number;
+  /** mutual: they have your want AND want your card. */
+  kind: "mutual" | "have" | "want";
+  /** Matched since you last opened Nearby matches. */
+  isNew: boolean;
+  /** Cards they have that you want (public trade binders, offering Flares). */
+  has: NearbyMatchCard[];
+  /** Cards of yours they want. */
+  wants: NearbyMatchCard[];
+  /** Their own words on a want, if any. */
+  note: string | null;
+  /** An existing conversation with them, if any. */
+  threadId: string | null;
+}
+
+export interface NearbyMatchesPage {
+  /** Ranked: New before Earlier; within each, mutual, have, want; then closest. */
+  people: MatchPerson[];
+  newCount: number;
+  total: number;
+  /** Up to three faces for the Nearby row, new matches first. */
+  faces: { playerId: string; displayName: string; avatarUrl: string | null; frame: string | null }[];
+}
+
+/** The list; `summary` skips `people` for the Nearby row. */
+export const getNearbyMatches = (summary = false) =>
+  call<NearbyMatchesPage>("GET", `/api/v1/nearby/matches${summary ? "?summary=1" : ""}`);
+
+/** Opened the list: everything on it is Earlier from now on. */
+export const markMatchesSeen = () =>
+  call<{ ok: boolean }>("POST", "/api/v1/nearby/matches/seen");

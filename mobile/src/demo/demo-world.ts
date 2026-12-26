@@ -1392,13 +1392,13 @@ const notices: InboxItem[] = [
      "Wanted near you" opens on the people who have cards you want. */
   notice(
     "0",
-    "maya",
+    "kaito",
     "nearby-digest",
-    "Maya Chen and 2 others near you have cards you want",
-    "Monkey.D.Luffy and 3 more. Zoe P wants your Umbreon. Tap to message them.",
+    "Kaito has the Portgas.D.Ace you want and is looking for your Umbreon.",
+    "And 2 more matches nearby. Tap to message them.",
     2,
     false,
-    "/feed/wanted?show=have",
+    "/feed/wanted",
   ),
   notice("1", "maya", "offer-received", "Maya Chen has the Roronoa Zoro you're looking for", "They said: “Mint, can bring it Friday”", 6, false),
   notice("2", "zoe", "nearby-match", "Zoe P is looking for your Umbreon", "3.9 mi away. It's in your binder.", 22, false),
@@ -1458,5 +1458,83 @@ export function demoHaveNearYou() {
       person("kaito", 2.4, [card("aceEb", 60)]),
       person("jordan", 4.8, [card("luffy12", 200)]),
     ],
+  };
+}
+
+/**
+ * Nearby matches in demo mode (2026-12-26): one list, both directions,
+ * two-way trades first, New then Earlier. Made up, on this phone only.
+ * Opening the list marks everything seen, as the real one does.
+ */
+let demoMatchesSeen = false;
+
+export function demoMarkMatchesSeen() {
+  demoMatchesSeen = true;
+  return { ok: true };
+}
+
+export function demoNearbyMatches(summary = false) {
+  const card = (key: DemoCardKey) => ({
+    cardId: DEMO_CARDS[key].cardId,
+    printingId: DEMO_CARDS[key].printingId ?? null,
+    cardName: DEMO_CARDS[key].cardName,
+    cardNumber: DEMO_CARDS[key].cardNumber,
+    printingLabel: DEMO_CARDS[key].printingLabel ?? null,
+    imageUrl: DEMO_CARDS[key].imageUrl,
+  });
+  const who = (key: DemoPersonKey) => {
+    const p = PEOPLE[key];
+    return {
+      playerId: p.playerId,
+      displayName: p.displayName,
+      avatarUrl: p.avatarUrl,
+      frame: p.frame,
+      ring: p.ring,
+      aura: p.aura,
+      ringArt: shippedRingArt(p.ring),
+      auraArt: null,
+    };
+  };
+  const person = (
+    key: DemoPersonKey,
+    miles: number,
+    isNew: boolean,
+    has: DemoCardKey[],
+    wants: DemoCardKey[],
+    note: string | null = null,
+  ) => ({
+    player: who(key),
+    miles,
+    kind: (has.length && wants.length ? "mutual" : has.length ? "have" : "want") as
+      | "mutual"
+      | "have"
+      | "want",
+    isNew: isNew && !demoMatchesSeen,
+    has: has.map(card),
+    wants: wants.map(card),
+    note,
+    threadId: null,
+  });
+  const people = [
+    person("kaito", 3, true, ["aceEb"], ["umbreonCol", "charizardBase"], "Childhood grail"),
+    person("maya", 1.2, true, ["luffySr", "shanksSec"], []),
+    person("jordan", 6, true, [], ["shanksSec"]),
+    person("zoe", 4, false, [], ["umbreonCol", "shanksSec"], "For my PC"),
+    person("priya", 6, false, [], ["lawEb3", "mewtwoBase"], "For my PC"),
+    person("theo", 7, false, [], ["umbreonCol", "charizardBase"], "Trading up from the reprint"),
+    person("eli", 7, false, [], ["lawEb3", "shanksSec"], "Last card for my Heart Pirates deck"),
+    person("ava", 10, false, [], ["umbreonCol", "lawEb3"]),
+  ];
+  const fresh = people.filter((p) => p.isNew);
+  return {
+    people: summary ? [] : people,
+    newCount: fresh.length,
+    total: people.length,
+    faces: (fresh.length ? fresh : people).slice(0, 3).map((p) => ({
+      playerId: p.player.playerId,
+      displayName: p.player.displayName,
+      avatarUrl: p.player.avatarUrl,
+      frame: p.player.frame,
+    })),
   };
 }
