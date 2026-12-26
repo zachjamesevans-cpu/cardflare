@@ -305,14 +305,13 @@ describe("the hunt page: the open binder", () => {
     expect(app.binder).not.toContain("onLongPress");
   });
 
-  it("marks a found pocket with the FOUND band, chips found/needed when more than one is wanted", () => {
-    /* One way of saying found across the product (2026-10-11): black
-       and white with the Feed's green band, never a check. */
+  it("marks a found pocket with the found veil, chips found/needed when more than one is wanted", () => {
+    /* One way of saying found across the product: black and white
+       under the Feed's dark veil and its small white check, no lime. */
     expect(web.binder).toContain("dim={card.found}");
     expect(web.pockets).toContain('dim && "opacity-60 grayscale"');
-    expect(web.binder).toMatch(
-      /card\.found \? \([\s\S]*?bg-accent py-0\.5[\s\S]*?found\s*<\/span>/,
-    );
+    expect(web.binder).toMatch(/card\.found \? \([\s\S]*?<FoundVeil \/>/);
+    expect(web.binder).not.toMatch(/card\.found \? \([\s\S]*?bg-accent py-0\.5/);
     expect(web.binder).toMatch(
       /card\.needed > 1 \? \(\s*<span[^>]*>\s*\{card\.foundCopies\}\/\{card\.needed\}/,
     );

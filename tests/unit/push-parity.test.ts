@@ -43,7 +43,7 @@ const pushRoute = read("src/app/api/v1/me/push/route.ts");
 /** The exact strings the brief pins. */
 const PINNED = {
   heading: "Push notifications",
-  line: "On your phone. The Inbox keeps every notice either way.",
+  line: "On your phone. Notifications keeps every notice either way.",
   groups: [
     {
       key: "offers",

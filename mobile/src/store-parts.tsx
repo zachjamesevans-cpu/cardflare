@@ -20,11 +20,9 @@ import { CardImage, Tap, type ZoomCard } from "./ui";
 import { colors, radius, spacing } from "./theme";
 import {
   CHECK_IN_TO_SEE,
-  ENTER_TRADE_ROOM,
   LIVE_TRADE_ROOM,
   MORE,
   PLAYERS_LOOKING_FOR,
-  ULTRA_HELP_LABEL,
   flaresCount,
   matchCountLine,
   playersCount,
@@ -192,26 +190,22 @@ export function StatRow({ items }: { items: { value: string; label: string }[] }
   );
 }
 
-const BIO_LINES = 3;
+const BIO_LINES = 2;
 
 /**
- * The bio, Instagram's: the name in bold, the store's own words to three
- * lines with "more" at the end of the third, and where it is and whether
- * it is open. Ultra is one small word beside the name; tapping it says
- * what it means.
+ * The bio, Instagram's: the name in bold, the store's own words to two
+ * lines with "More" at the end of the second (2026-12-25), and where it
+ * is and whether it is open. No plan label beside the name: the
+ * Verified mark in the bar is the only badge.
  */
 export function StoreBio({
   name,
-  ultra,
-  onUltra,
   description,
   place,
   onPlace,
   status,
 }: {
   name: string;
-  ultra: boolean;
-  onUltra: () => void;
   description: string | null;
   place: string | null;
   onPlace: (() => void) | null;
@@ -230,18 +224,7 @@ export function StoreBio({
     : description;
   return (
     <View style={{ gap: 2 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-        <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "700", flexShrink: 1 }}>
-          {name}
-        </Text>
-        {ultra ? (
-          <Tap onPress={onUltra} hitSlop={10} accessibilityRole="button" accessibilityLabel={ULTRA_HELP_LABEL}>
-            <Text style={{ color: colors.accent, fontSize: 11, fontWeight: "700", letterSpacing: 1 }}>
-              ULTRA
-            </Text>
-          </Tap>
-        ) : null}
-      </View>
+      <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>{name}</Text>
       {description ? (
         <View>
           {lines === null ? (
@@ -410,7 +393,8 @@ interface LiveRead {
 /**
  * LIVE TRADE ROOM, the one thing on a store's profile that Instagram
  * does not have (2026-12-24, the minimal pass): a heading with the
- * count on the right, the cards people there want in a row, one way in.
+ * count on the right, the cards people there want in a row. Since
+ * 2026-12-25 the heading itself is the way in, with no button under it.
  * From away the count is Flares, never people (the founder, 2026-12-01:
  * no names, faces or headcount from away), and the way in is checking
  * in. Checked in, "2 matches" beside the heading when you have any.
@@ -477,17 +461,50 @@ export function LivePreview({
     read === null ? null : read.players !== null ? playersCount(read.players) : flaresCount(read.flareCount);
   const matchLine = here && read ? matchCountLine(read.matches) : null;
 
+  /* The heading is the door (2026-12-25): "● Live trade room · 3
+     matches", the count muted on the right, a chevron, and the whole
+     row opens the room. Only for someone checked in here; from away
+     it is a heading, and the line under the cards says why. */
+  const heading = (
+    <>
+      <LiveDot />
+      <Text
+        numberOfLines={1}
+        accessibilityRole="header"
+        style={{ flexShrink: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}
+      >
+        {LIVE_TRADE_ROOM}
+        {matchLine ? (
+          <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600" }}>{` · ${matchLine}`}</Text>
+        ) : null}
+      </Text>
+      <View style={{ flex: 1 }} />
+      <Text style={{ color: colors.textMuted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{count ?? " "}</Text>
+      {here ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
+    </>
+  );
+  const headingRow = {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing(2),
+    paddingHorizontal: STORE_INSET,
+    minHeight: 32,
+  } as const;
+
   return (
     <View style={{ gap: spacing(3) }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2), paddingHorizontal: STORE_INSET }}>
-        <LiveDot />
-        <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>
-          {LIVE_TRADE_ROOM}
-        </Text>
-        {matchLine ? <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600" }}>{matchLine}</Text> : null}
-        <View style={{ flex: 1 }} />
-        <Text style={{ color: colors.textSecondary, fontSize: 13, fontVariant: ["tabular-nums"] }}>{count ?? " "}</Text>
-      </View>
+      {here ? (
+        <Tap
+          onPress={onEnter}
+          accessibilityRole="button"
+          accessibilityLabel={[LIVE_TRADE_ROOM, matchLine, count].filter(Boolean).join(", ")}
+          style={headingRow}
+        >
+          {heading}
+        </Tap>
+      ) : (
+        <View style={headingRow}>{heading}</View>
+      )}
 
       {(read?.wants.length ?? 0) > 0 ? (
         <ScrollView
@@ -513,29 +530,11 @@ export function LivePreview({
         <View style={{ height: Math.round(card * 1.4) }} />
       ) : null}
 
-      <View style={{ paddingHorizontal: STORE_INSET }}>
-        {here ? (
-          <Tap
-            onPress={onEnter}
-            accessibilityRole="button"
-            accessibilityLabel={ENTER_TRADE_ROOM}
-            style={{
-              height: ACTION_HEIGHT + spacing(1),
-              borderRadius: radius.control,
-              backgroundColor: colors.elevated,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: spacing(1.5),
-            }}
-          >
-            <Text style={{ color: colors.textPrimary, fontSize: 14, fontWeight: "600" }}>{ENTER_TRADE_ROOM}</Text>
-            <Ionicons name="arrow-forward" size={15} color={colors.accent} />
-          </Tap>
-        ) : (
+      {here ? null : (
+        <View style={{ paddingHorizontal: STORE_INSET }}>
           <Text style={{ color: colors.textMuted, fontSize: 13 }}>{CHECK_IN_TO_SEE}</Text>
-        )}
-      </View>
+        </View>
+      )}
     </View>
   );
 }

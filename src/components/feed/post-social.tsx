@@ -10,6 +10,7 @@ import { PlayerAvatar } from "@/components/players/player-avatar";
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { useOpened } from "@/components/ui/use-opened";
+import { SendButton } from "@/components/ui/send-button";
 import { cn } from "@/lib/cn";
 import { OPEN_COMMENTS } from "@/lib/feed/open-comments";
 import {
@@ -255,13 +256,9 @@ export function PostSocial({
                 aria-label="Add a comment"
                 className="min-w-0 flex-1 rounded-[var(--radius-control)] border border-border bg-canvas px-3 py-2 text-sm text-text-primary placeholder:text-text-muted hover:border-border-strong focus:border-accent focus:outline-none"
               />
-              <button
-                type="submit"
-                disabled={sending || draft.trim().length === 0}
-                className="shrink-0 cursor-pointer rounded-[var(--radius-control)] border border-border bg-elevated px-3 py-2 text-sm font-semibold text-text-primary transition-colors hover:border-border-strong disabled:cursor-default disabled:opacity-60"
-              >
+              <SendButton empty={draft.trim().length === 0} pending={sending}>
                 {sending ? "Posting…" : "Post"}
-              </button>
+              </SendButton>
             </form>
             {error && (
               <p role="alert" className="text-sm text-danger">

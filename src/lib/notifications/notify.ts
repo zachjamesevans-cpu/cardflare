@@ -438,11 +438,9 @@ export async function notifyOfferReceived(
         : context.intent === "showcase"
           ? `${responderName} wants your ${context.cardName}`
           : `${responderName} has the ${context.cardName} you're looking for`;
-    const body = message
-      ? `They said: “${message}”`
-      : context.intent === "showcase"
-        ? "They asked about your showcase. Go find them in the room."
-        : "They offered to trade. Go find them in the room.";
+    /* One line (2026-12-25): their own words when they wrote some,
+       nothing else under the title. */
+    const body = message ? `They said: “${message}”` : null;
     const path = `/e/${context.code}`;
 
     const id = await record({
@@ -499,7 +497,7 @@ export async function notifyShowcaseMatch(
     if (!context) return;
 
     const title = `${showcaserName} has the ${context.cardName} you're looking for`;
-    const body = "They posted it as a card they will let go. Go find them in the room.";
+    const body = null;
     const path = `/e/${context.code}`;
     const actorId = await playerIdForSession(context.ownerSessionId);
 
@@ -674,7 +672,7 @@ export function nightChangeCopy(entry: {
   return entry.now === null
     ? {
         title: `${night} is cancelled`,
-        body: `It was ${entry.was}. Tap to see what else is coming up there.`,
+        body: `It was ${entry.was}.`,
       }
     : {
         title: `${night} has a new time`,
@@ -747,8 +745,8 @@ export const TEST_NOTICES = {
     body: "They said: “I have the reverse holo, meet at table 4”",
   },
   "trade-confirmed": {
-    title: "Trade confirmed: Charizard",
-    body: "Kaito marked your trade done. Good trade.",
+    title: "Kaito confirmed your Charizard trade",
+    body: null,
   },
   "board-open": {
     title: "The board is open: Friday Locals at Card Cavern",
@@ -760,7 +758,7 @@ export const TEST_NOTICES = {
   },
   "new-follower": {
     title: "Kaito followed you",
-    body: "Follow back and you're trade partners.",
+    body: null,
   },
   "room-flare": {
     title: "Kaito is looking for Umbreon VMAX",
@@ -852,21 +850,10 @@ export async function notifyNewFollower(
       .maybeSingle();
 
     const name = follower?.display_name ?? "A player";
+    /* One line (2026-12-25): "Priya followed you", and no advice under
+       it about following back. */
     const title = `${name} followed you`;
-    /*
-     * "Follow back" is wrong advice to somebody who followed first: this
-     * follow IS the follow back, and the pair are partners now. The audit
-     * had exactly that row in its inbox. One query says which it is.
-     */
-    const { count: alreadyFollowing } = await getSupabaseAdmin()
-      .from("player_follows")
-      .select("follower_id", { count: "exact", head: true })
-      .eq("follower_id", followedId)
-      .eq("followed_id", followerId);
-    const body =
-      (alreadyFollowing ?? 0) > 0
-        ? "You follow each other now, so you're trade partners."
-        : "Follow back and you're trade partners.";
+    const body = null;
     const path = `/p/${followerId}`;
 
     const id = await record({
@@ -911,9 +898,10 @@ export async function notifyTradeConfirmed(
     ]);
     if (!recipient) return;
 
-    /* Told, not asked (2026-12-03): one tap confirms a trade now. */
-    const title = `You traded ${context.cardName} with ${confirmerName}`;
-    const body = `${confirmerName} marked it done.`;
+    /* Told, not asked (2026-12-03): one tap confirms a trade now. One
+       line (2026-12-25): "Kaito confirmed your Umbreon trade". */
+    const title = `${confirmerName} confirmed your ${context.cardName} trade`;
+    const body = null;
     const path = `/e/${context.code}`;
 
     const id = await record({
@@ -1063,6 +1051,16 @@ export async function notifyPostComment(
 }
 
 /**
+ * Whether a nearby match writes its own inbox row. Off (2026-12-25):
+ * the daily digest is the one notice for nearby matches, and a row per
+ * match beside it was the same news twice. notifyNearbyMatch and the
+ * matching that feeds it are kept, so switching this back on is one
+ * line; src/lib/nearby/matching.ts asks it before doing any work.
+ * Old rows still clear through pruneStaleNearbyNotices.
+ */
+export const NEARBY_MATCH_NOTICES = false;
+
+/**
  * "Tyler is looking for your OP17 Shanks", to the HOLDER only.
  *
  * Nearby matching's one notice. The wanter hears nothing until the
@@ -1080,6 +1078,7 @@ export async function notifyNearbyMatch(match: {
   wanterId: string;
   wanterName: string;
   cardName: string;
+  /** "4 mi" or "Under 2 mi" (shortMiles), after the card in the title. */
   milesLabel: string;
 }): Promise<void> {
   if (!isSupabaseConfigured()) return;
@@ -1089,8 +1088,9 @@ export async function notifyNearbyMatch(match: {
   if (await blockedBetween(match.holderId, match.wanterId)) return;
 
   try {
-    const title = `${match.wanterName} wants your ${match.cardName}`;
-    const body = `${match.milesLabel}. Tap to message them.`;
+    /* One line (2026-12-25): "Zoe P wants your Umbreon · 4 mi". */
+    const title = `${match.wanterName} wants your ${match.cardName} · ${match.milesLabel}`;
+    const body = null;
     /* "Wanted near you", where every one of them is, grouped by card. */
     const path = WANTED_PATH;
 
@@ -1129,7 +1129,8 @@ export async function notifyNearbyDigest(entry: {
   playerId: string;
   dedupeKey: string;
   title: string;
-  body: string;
+  /** Null for a title-only push: Expo sends a push with no body. */
+  body: string | null;
   url: string;
   actorId: string | null;
 }): Promise<boolean> {
@@ -1184,7 +1185,7 @@ export async function notifyNightMatchForGoer(entry: {
   try {
     const n = entry.count;
     const title = `${n} ${n === 1 ? "person" : "people"} going to ${entry.eventName} ${n === 1 ? "is" : "are"} hunting cards in your binder`;
-    const body = `${entry.storeName} · ${entry.when}. Open the room to see who.`;
+    const body = `${entry.storeName} · ${entry.when}`;
     const path = `/e/${entry.code}`;
 
     const id = await record({
@@ -1371,7 +1372,7 @@ export async function notifyNightMatchForHolder(entry: {
 
   try {
     const title = `${entry.goerName} is going to ${entry.eventName} and wants your ${entry.cardName}`;
-    const body = `${entry.storeName} · ${entry.when}. Tap to see the board.`;
+    const body = `${entry.storeName} · ${entry.when}`;
     const path = `/e/${entry.code}`;
 
     const id = await record({
@@ -1420,8 +1421,8 @@ export async function notifyTradeAcknowledged(
     ]);
     if (!recipient) return;
 
-    const title = `Trade confirmed: ${context.cardName}`;
-    const body = `${partnerName} confirmed it.`;
+    const title = `${partnerName} confirmed your ${context.cardName} trade`;
+    const body = null;
     const path = `/e/${context.code}`;
 
     const id = await record({
@@ -1485,13 +1486,13 @@ export async function notifyThreadTrade(
       moment === "proposed"
         ? `${name} says you traded ${cardName}. Did you?`
         : moment === "confirmed"
-          ? `Trade confirmed: ${cardName}`
+          ? `${name} confirmed your ${cardName} trade`
           : `${name} said that trade did not happen`;
     const body =
       moment === "proposed"
         ? "Tap Yes in the conversation to confirm it."
         : moment === "confirmed"
-          ? `${name} marked it done. Your binders are updated.`
+          ? null
           : "It will not count. Talk it over in the conversation.";
     /* The conversation itself, not the list, as a message's notice does. */
     const path = `/local?thread=${encodeURIComponent(threadId)}`;

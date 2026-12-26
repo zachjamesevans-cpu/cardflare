@@ -16,6 +16,7 @@ import { EmberBadge } from "./ember-badge";
 import { FollowButton } from "./follow-button";
 import { PlayerAvatar } from "./player-avatar";
 import { stillWanted } from "./profile-flares";
+import { MatchMark } from "./match-mark";
 import { QuantityBadge } from "./quantity-badge";
 import { RemoteImage } from "./remote-image";
 import { CoverBanner, ShowcaseZoom, type ZoomedCard } from "./showcase-zoom";
@@ -288,19 +289,8 @@ export function PlayerPeekModal({
                               backgroundColor: colors.canvas,
                             }}
                           />
-                          {/* Their HeldRing's cousin: you hold it. */}
-                          {entry.match ? (
-                            <View
-                              pointerEvents="none"
-                              style={{
-                                position: "absolute",
-                                inset: -2,
-                                borderRadius: 8,
-                                borderWidth: 2,
-                                borderColor: colors.accent,
-                              }}
-                            />
-                          ) : null}
+                          {/* You hold it: the one match mark. */}
+                          <MatchMark match={entry.match} inset={2} />
                           <QuantityBadge
                             quantity={entry.quantity}
                             style={{ position: "absolute", top: 2, left: 2 }}

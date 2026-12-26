@@ -10,7 +10,8 @@ import { answerNearby, serverMessage } from "../api";
 import { COMPOSER_MAX_LINES } from "../message-runs";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, spacing } from "../theme";
-import { AsyncButton, CardImage, ErrorLine, Input } from "../ui";
+import { CardImage, ErrorLine, Input } from "../ui";
+import { SendButton } from "../send-button";
 
 const COMPOSER_LINE = 20;
 
@@ -136,7 +137,7 @@ export function NewMessageScreen() {
               }}
             />
           </View>
-          <AsyncButton label="Send" pendingLabel="Sending…" onPress={send} />
+          <SendButton label="Send" pendingLabel="Sending…" onPress={send} empty={!text.trim()} />
         </View>
         <ErrorLine message={error} />
       </View>

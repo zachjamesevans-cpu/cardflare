@@ -6,7 +6,7 @@ import { type FeedCard } from "./api";
 import { SlabTag } from "./slab-tag";
 import { availableLabel, GONE_LABEL, printingLabel } from "./flare-copy";
 import { seeAllLabel, wantsLine } from "./offer-copy";
-import { HELD_RING_WIDTH, HeldRing } from "./held-ring";
+import { MatchMark } from "./match-mark";
 import { QuantityBadge } from "./quantity-badge";
 import { haveFor, type PostRef } from "./post-social";
 import { colors, radius, spacing } from "./theme";
@@ -155,8 +155,7 @@ export function FlareCardSlide({
           picks={picks}
           onPicks={onPicks}
         />
-        {/* Inset: the pager clips anything outside the slide. */}
-        <HeldRing match={card.match} inset />
+        <MatchMark match={card.match} />
         <SlabTag slab={card.slab} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -247,8 +246,12 @@ export function NeedBadge({
   );
 }
 
-/** How far outside a card its held ring reaches: HeldRing's outset and a little. */
-const RING_ROOM = HELD_RING_WIDTH + 3;
+/**
+ * Breathing room around the strip. It was sized for the lime ring that
+ * sat outside a held card; the ring became the corner MatchMark, and the
+ * room stays so the strip does not shift.
+ */
+const RING_ROOM = 6;
 
 /** A strip tile's width: two and a half across a phone, so it scrolls. */
 /* 97, a tenth under the 108 it was: the founder, "i almost think the
@@ -319,7 +322,7 @@ export function FlareStrip({
                 picks={picks}
                 onPicks={onPicks}
               />
-              <HeldRing match={card.match} />
+              <MatchMark match={card.match} />
               <NeedBadge card={card} offering={direction === "showcase"} size="md" />
               <SlabTag slab={card.slab} />
             </View>

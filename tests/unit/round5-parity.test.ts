@@ -183,9 +183,13 @@ describe("the small bugs", () => {
     expect(read("mobile/src/ago.ts")).toContain('if (seconds < 60) return "now";');
   });
 
+  /* Capitalized like the store's numbers (2026-12-25): Flares,
+     Followers, Following, Trades, Locals. */
   it("pluralises followers by count on both profile headers", () => {
-    expect(web.profileHeader).toMatch(/followers === 1 \? "follower" : "followers"/);
-    expect(app.profileHeader).toMatch(/followers === 1 \? "follower" : "followers"/);
+    expect(web.profileHeader).toMatch(/followers === 1 \? "Follower" : "Followers"/);
+    expect(app.profileHeader).toMatch(/followers === 1 \? "Follower" : "Followers"/);
+    expect(web.profileHeader).toContain('label="Following"');
+    expect(app.profileHeader).toContain('label="Following"');
   });
 
   it("folds the room's roster to one face per person", () => {
@@ -230,9 +234,8 @@ describe("copy the audit sent back", () => {
       expect(source).not.toContain("Trade partners.");
       expect(source).not.toContain("nothing to pledge");
     }
-    expect(web.notify.match(/Follow back and you're trade partners\./g)).toHaveLength(
-      2,
-    );
+    /* The follow notice is one line now (2026-12-25): no advice at all. */
+    expect(web.notify).not.toContain("Follow back and you're trade partners.");
     /* The showcase's "?" help ("nothing to offer on here") went with the
        Showcase tab (2026-12-02): its words live in showcase-dress.ts now. */
     expect(web.profile).toContain("<OwnShowcasePane");

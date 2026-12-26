@@ -157,11 +157,12 @@ describe("the night-match notice", () => {
     expect(notify).toContain(
       '${n === 1 ? "person" : "people"} going to ${entry.eventName} ${n === 1 ? "is" : "are"} hunting cards in your binder',
     );
-    expect(notify).toContain("Open the room to see who.");
+    expect(notify).not.toContain("Open the room to see who.");
     expect(notify).toContain(
       "${entry.goerName} is going to ${entry.eventName} and wants your ${entry.cardName}",
     );
-    expect(notify).toContain("Tap to see the board.");
+    expect(notify).not.toContain("Tap to see the board.");
+    expect(notify).toContain("const body = `${entry.storeName} · ${entry.when}`;");
   });
 
   it("the matcher caps the roster, pushes, and never throws out of Going", () => {

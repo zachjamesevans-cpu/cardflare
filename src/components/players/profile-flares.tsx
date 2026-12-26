@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { CardImageZoom, type ZoomCard } from "@/components/cards/card-image-zoom";
+import { MatchMark } from "@/components/cards/match-mark";
 import { buttonStyles } from "@/components/ui/button";
 import { QuantityBadge } from "@/components/ui/quantity-badge";
 import { cn } from "@/lib/cn";
@@ -142,18 +143,8 @@ export function ProfileFlares({
                      stretched to twice its size and reads as a blur. */
                   thumbSizes="(max-width: 672px) 25vw, 168px"
                 />
-                {flare.match && (
-                  /* A want in your binder: the green ring a card you
-                     have wears everywhere, and the server put it
-                     first. Inset, because the grid runs tile to tile
-                     and a ring outside would sit on the neighbour.
-                     Three pixels and no corner icon (2026-10-11): the
-                     ring alone says it. */
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[6px] ring-[3px] ring-accent ring-inset"
-                  />
-                )}
+                {/* A want in your binder: the one corner match mark. */}
+                <MatchMark match={flare.match} />
                 <QuantityBadge
                   quantity={flare.quantity}
                   className="pointer-events-none absolute top-1 left-1"

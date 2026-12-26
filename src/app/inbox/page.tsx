@@ -21,7 +21,7 @@ import { playerForUser } from "@/lib/players/accounts";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Inbox",
+  title: "Notifications",
   robots: { index: false, follow: false },
 };
 
@@ -75,7 +75,7 @@ export default async function InboxPage() {
                 way back to where it was opened. */}
             <span className="flex items-center gap-1">
               <BackLink href="/feed" />
-              <h1 className="text-xl font-bold text-text-primary">Inbox</h1>
+              <h1 className="text-xl font-bold text-text-primary">Notifications</h1>
             </span>
             {unread > 0 && (
               <form action={markInboxReadAction}>

@@ -97,7 +97,9 @@ describe("the words, mirrored", () => {
         web.dayRoomLine("Friday Night Trades", going),
       );
     }
-    expect(app.youreAtLine("Mox")).toBe(web.youreAtLine("Mox"));
+    expect(app.bannerClock(3, "31:56")).toBe(web.bannerClock(3, "31:56"));
+    expect(app.bannerMeta(7, 22)).toBe(web.bannerMeta(7, 22));
+    expect(app.bannerCheckedIn(3, 0)).toBe(web.bannerCheckedIn(3, 0));
   });
 
   it("imports nothing, so a web test can read it as it is", () => {
@@ -242,14 +244,15 @@ describe("you're here", () => {
     const banner = body(src.here, "export function YoureHereBanner(");
     const handler = banner.slice(
       banner.indexOf("const joinTheRoom = async () => {"),
-      banner.indexOf("const paid ="),
+      banner.indexOf("const timer ="),
     );
     expect(handler).toContain("await rememberRoom(store.code);");
     expect(handler).toContain("await rememberRoomGame(null);");
     expect(handler).toContain("openRoom(navigation);");
     expect(banner).toContain("onPress={() => void joinTheRoom()}");
-    expect(banner).toContain("{door}");
-    expect(banner).toContain("{youreAtLine(store.storeName)}");
+    /* One quiet row (2026-12-25): the store's name, no "You're at". */
+    expect(banner).toContain("{store.storeName}");
+    expect(banner).not.toContain("youreAtLine");
     expect(body(src.here, "export async function checkStoreHere(")).not.toContain(
       "rememberRoom",
     );

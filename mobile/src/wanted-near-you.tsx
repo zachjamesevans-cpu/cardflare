@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 
 import { getNearbyMatches, type NearbyMatch, type NearbyMatchesPage, type WantedSummary } from "./api";
-import { HeldRing } from "./held-ring";
+import { MatchMark } from "./match-mark";
 import {
   MATCHES,
   matchesEntryLine,
@@ -75,7 +75,7 @@ export function WantedSummaryCard({
                 cardNumber={group.card.cardNumber}
                 youHave={{ kind: group.card.match, count: 0 }}
               />
-              <HeldRing match={group.card.match} />
+              <MatchMark match={group.card.match} />
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text

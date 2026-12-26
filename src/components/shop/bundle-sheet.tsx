@@ -19,6 +19,7 @@ import {
   OWNED,
   PREVIEW_NOTE,
   restOfSet,
+  setSavingLine,
   TRY_AGAIN,
   TRY_IT_ON,
   WEAR_SET,
@@ -164,12 +165,19 @@ function BundleBody({
         ) : (
           <Price
             price={bundle.price}
-            fullPrice={bundle.fullPrice}
             money={bundle.money}
-            className="shrink-0 text-lg"
+            className="shrink-0 justify-end text-right text-lg"
           />
         )}
       </div>
+
+      {/* The saving, said with what it is measured against: Embers, over
+          buying each piece on its own (setSavingLine). */}
+      {!ownedNow && setSavingLine(bundle.price, bundle.fullPrice) && (
+        <p className="text-sm font-semibold text-success">
+          {setSavingLine(bundle.price, bundle.fullPrice)}
+        </p>
+      )}
 
       <div className="flex flex-col gap-2">
         <p className="text-sm font-semibold text-text-primary">{IN_THIS_SET}</p>

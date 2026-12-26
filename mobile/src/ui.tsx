@@ -838,13 +838,18 @@ export function NoArt({
 }
 
 /**
- * The one-word state on a card, pinned to its foot: FOUND in the accent,
- * OFFERED quiet. ONE band for every surface that ticks a card off - the
- * Feed, a hunt's pockets, the progress sheet. The founder: "please make
- * sure that it has the green found thing at bottom like there is
- * elsewhere in the app. it's important we have a universal language
- * across the app." Its parent is the card's own box, positioned.
- * `small` is for a thumbnail too narrow for the full size.
+ * A card's state, drawn over it. ONE treatment for every surface that
+ * ticks a card off - the Feed, a hunt's pockets, the progress sheet. The
+ * founder: "it's important we have a universal language across the app."
+ *
+ * FOUND is a dark veil over the (already black and white) art with a
+ * small white check in the middle. It was a bright lime band at the
+ * card's foot; lime is kept for primary actions, the selected tab and
+ * new activity counts, so a finished card now goes quiet instead of
+ * loud. The website's FoundVeil is the same
+ * (src/components/cards/found-veil.tsx). OFFERED stays a quiet band at
+ * the foot. Its parent is the card's own box, positioned. `small` is
+ * for a thumbnail too narrow for the full size.
  */
 export function StateBand({
   state,
@@ -853,10 +858,45 @@ export function StateBand({
 }: {
   state: "found" | "offered";
   small?: boolean;
-  /** The full view's card: the same band, sized to a card that big. */
+  /** The full view's card: the same mark, sized to a card that big. */
   large?: boolean;
 }) {
-  const found = state === "found";
+  if (state === "found") {
+    const disc = large ? 48 : small ? 16 : 20;
+    return (
+      <View
+        pointerEvents="none"
+        accessibilityLabel="Found"
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: colors.veil,
+        }}
+      >
+        <View
+          style={{
+            width: disc,
+            height: disc,
+            borderRadius: disc / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: colors.scrim,
+          }}
+        >
+          <Ionicons
+            name="checkmark"
+            size={Math.round(disc * 0.62)}
+            color={colors.textPrimary}
+          />
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       pointerEvents="none"
@@ -867,13 +907,13 @@ export function StateBand({
         bottom: 0,
         paddingVertical: large ? 6 : small ? 1 : 2,
         alignItems: "center",
-        backgroundColor: found ? colors.accent : colors.scrim,
+        backgroundColor: colors.scrim,
       }}
     >
       <Text
         maxFontSizeMultiplier={1.3}
         style={{
-          color: found ? colors.accentContrast : colors.textSecondary,
+          color: colors.textSecondary,
           fontSize: large ? 16 : small ? 7 : 11,
           fontWeight: "800",
           letterSpacing: large ? 2 : small ? 0.4 : 1,

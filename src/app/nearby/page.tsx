@@ -25,6 +25,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/admin";
 import { saveNearbyPostalAction } from "./actions";
 import { LookFurtherButton, NearbyHeader } from "./nearby-reach";
 
+/** Off (2026-12-26): your binders and Flares live on your profile. */
+const YOURS_ON_NEARBY = false;
+
 export const metadata: Metadata = {
   title: "Nearby",
   robots: { index: false, follow: false },
@@ -161,7 +164,10 @@ export default async function NearbyPage() {
   const emptyTrades = tradeBinders.find(
     (binder) => binder.isDefault && binder.count === 0,
   );
-  const showsYours = !plan.ask && (mine.length > 0 || tradeBinders.length > 0);
+  /* Your own binders and Flares are not on Nearby (2026-12-26): they
+     live on your profile, and Nearby is what is around you. */
+  const showsYours =
+    YOURS_ON_NEARBY && !plan.ask && (mine.length > 0 || tradeBinders.length > 0);
 
   return (
     <Shell playerId={playerId} unread={unread}>

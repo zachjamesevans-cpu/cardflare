@@ -119,7 +119,7 @@ describe("the switches", () => {
   it("carry the brief's words", () => {
     expect(copy).toContain('export const PUSH_HEADING = "Push notifications";');
     expect(copy).toContain(
-      'export const PUSH_LINE = "On your phone. The Inbox keeps every notice either way.";',
+      'export const PUSH_LINE = "On your phone. Notifications keeps every notice either way.";',
     );
     for (const [key, label, line] of [
       [

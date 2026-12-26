@@ -19,6 +19,10 @@ import { HEADER } from "./header-metrics";
 import { colors, radius, spacing } from "./theme";
 import { tradePartnersLine } from "./trade-partners";
 import { WornBadge, WornName, WornTitle } from "./worn-name";
+import { titleWords } from "./worn-words";
+
+/** The founder's own title: shown as a quiet designation, not a chip. */
+const FOUNDER_TITLE = "title-founder";
 
 /**
  * The top of a profile, laid out the way Instagram lays one out: the
@@ -65,7 +69,12 @@ export function ProfileHeader({
   bio?: string | null;
   /** The name style, badge and title worn from the catalogue. */
   equips: { nameplate?: string | null; badge?: string | null; title?: string | null };
-  embersEarned: number;
+  /**
+   * The Embers pill beside the title, on somebody else's profile. Your
+   * own leaves it out: your Embers live in the Shop, a tap away from the
+   * profile's storefront icon.
+   */
+  embersEarned?: number | null;
   /** Absent from an older server: the row shows dashes rather than lying. */
   stats: ProfileStats | undefined;
   /** The stores that named them an organizer: the TO chips under the handle. */
@@ -89,10 +98,10 @@ export function ProfileHeader({
           />
           <Stat
             value={stats?.followers}
-            label={stats?.followers === 1 ? "follower" : "followers"}
+            label={stats?.followers === 1 ? "Follower" : "Followers"}
             onPress={onFollowers}
           />
-          <Stat value={stats?.following} label="following" onPress={onFollowing} />
+          <Stat value={stats?.following} label="Following" onPress={onFollowing} />
         </View>
       </View>
 
@@ -131,8 +140,18 @@ export function ProfileHeader({
             <WornBadge badge={equips.badge} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
-            <WornTitle title={equips.title} />
-            <EmberBadge earned={embersEarned} size="sm" />
+            {/* The Founder title is a designation, not a cosmetic to show
+                off: small muted words, no lime outlined pill. */}
+            {equips.title === FOUNDER_TITLE ? (
+              <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "500" }}>
+                {titleWords(equips.title)}
+              </Text>
+            ) : (
+              <WornTitle title={equips.title} />
+            )}
+            {typeof embersEarned === "number" ? (
+              <EmberBadge earned={embersEarned} size="sm" />
+            ) : null}
           </View>
         </View>
         {/* "@zachjevans · he/him": the pronouns ride the handle's line in

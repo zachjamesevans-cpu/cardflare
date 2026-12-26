@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
 
 import type { ProfileFlare } from "./api";
-import { HeldRing } from "./held-ring";
+import { MatchMark } from "./match-mark";
 import { QuantityBadge } from "./quantity-badge";
 import { PROFILE_INSET } from "./profile-tabs";
 import { colors, spacing } from "./theme";
@@ -201,7 +201,7 @@ export function ProfileFlares({
               {/* A want in your binder. Inset, because the grid runs tile
                   to tile; the icon top right, because the copies tag owns
                   top left. */}
-              <HeldRing match={flare.match} inset />
+              <MatchMark match={flare.match} />
               <QuantityBadge
                 quantity={flare.quantity}
                 style={{ position: "absolute", top: 4, left: 4 }}

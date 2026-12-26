@@ -71,6 +71,7 @@ import {
 } from "./demo-referrals";
 import { shippedRingArt } from "../wrap-rings";
 import {
+  DEMO_EMBERS,
   demoBalance,
   demoBundlePieces,
   demoBuyPack,
@@ -573,10 +574,15 @@ export function demoSaw(method: string, path: string, value: unknown): unknown {
       equips?: Record<string, string | null> | null;
       wear?: Record<string, unknown> | null;
       embersBalance?: number;
+      embersEarned?: number;
     };
     Object.assign(realEquips, profile.equips ?? {});
     /* The shop's balance, so a demo purchase shows everywhere. */
     profile.embersBalance = demoBalance();
+    /* And the badge: demo's one number, not the real account's (the
+       shop said 25,000 while the profile said 55). Lifetime earned, so
+       a demo purchase lowers the balance and leaves this alone. */
+    profile.embersEarned = DEMO_EMBERS;
     if (wornHere.size > 0) {
       profile.equips = { ...profile.equips, ...Object.fromEntries(wornHere) };
       const wear: Record<string, unknown> = {

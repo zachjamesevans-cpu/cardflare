@@ -134,7 +134,6 @@ export function RoomDoor({
         storeId={storeId}
         storeName={storeName}
         storeVerified={storeVerified}
-        name={name}
         remoteHref={remoteHref}
         players={
           people ? (

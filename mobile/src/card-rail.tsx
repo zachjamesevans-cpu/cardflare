@@ -1,7 +1,7 @@
 import { ScrollView, View } from "react-native";
 
 import type { FeedCard } from "./api";
-import { HeldRing } from "./held-ring";
+import { MatchMark } from "./match-mark";
 import { SlabTag } from "./slab-tag";
 import { haveFor, type PostRef } from "./post-social";
 import { spacing } from "./theme";
@@ -93,7 +93,7 @@ export function CardRail({
             position={index}
           />
           {/* A card you hold: the server put it first, the ring says so. */}
-          <HeldRing match={card.match} />
+          <MatchMark match={card.match} />
           <SlabTag slab={card.slab} />
         </View>
       ))}

@@ -39,7 +39,6 @@ export const STAT_FLOOR = 10;
 export const DIRECTIONS = "Directions";
 export const SHARE = "Share";
 export const NO_POSTS = "No posts yet.";
-export const TRADE_ROOM_OPEN = "Trade room open";
 /* The tabs, posts first (2026-12-01). */
 export const STORE_TAB_ICONS = {
   posts: "megaphone-outline",
@@ -50,7 +49,6 @@ export const STORE_TAB_ICONS = {
 /* From away, the room shows only what people want (2026-12-01): who is
    there and what they carry stays inside the shop. */
 export const ROOM_AT_THE_STORE = "Open the room from the app when you're at the store.";
-export const OPEN_TRADE_ROOM = "Open trade room";
 
 function compact(n: number): string {
   if (n >= 1000) return `${(Math.round(n / 100) / 10).toString().replace(/\.0$/, "")}k`;
@@ -243,7 +241,6 @@ export function openLine(
 
 export const LIVE_AT = (store: string) => `Live at ${store}`;
 export const PLAYERS_LOOKING_FOR = "Players are looking for";
-export const ENTER_TRADE_ROOM = "Enter trade room";
 /* From away: the cards, never the people (2026-12-01). */
 export const CHECK_IN_TO_SEE = "Check in at the store to see who's here.";
 export const ROOM_QUIET = "Quiet right now";
@@ -321,7 +318,7 @@ export const ULTRA_HELP_LINES = [
 export const LIVE_TRADE_ROOM = "Live trade room";
 export const SHARE_PROFILE = "Share profile";
 export const REMOVE_HOME_STORE = "Remove home store";
-export const MORE = "more";
+export const MORE = "More";
 export const MORE_ACTIONS = "More";
 
 /** "6 players" in the room, said only to someone checked in there. */

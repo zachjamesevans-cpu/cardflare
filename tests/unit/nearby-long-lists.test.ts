@@ -18,6 +18,9 @@ vi.mock("@/lib/supabase/admin", () => ({
   getSupabaseAdmin: () => ({ from: db.from }),
 }));
 vi.mock("@/lib/notifications/notify", () => ({
+  /* Production keeps per-match rows off (the digest is the one notice);
+     the matching behind them is kept, and tested here switched on. */
+  NEARBY_MATCH_NOTICES: true,
   notifyNearbyMatch: async (match: { askKey: string; haveEntryId: string }) => {
     rung.push(match.askKey);
     db.add("notifications", {

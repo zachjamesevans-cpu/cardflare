@@ -2,7 +2,7 @@ import "server-only";
 
 import { milesApart, pointForPostalCode, type Point } from "@/lib/geo/zip";
 import { heldByCard, matchFor, type MatchKind } from "@/lib/matching/schema";
-import { notifyNearbyMatch } from "@/lib/notifications/notify";
+import { NEARBY_MATCH_NOTICES, notifyNearbyMatch } from "@/lib/notifications/notify";
 import { sessionForPlayer } from "@/lib/players/accounts";
 import { avatarWearFor } from "@/lib/players/equips";
 import { avatarPathFor, avatarSrc } from "@/lib/players/profile-image";
@@ -18,6 +18,7 @@ import {
   groupByCard,
   milesLabel,
   roundedMiles,
+  shortMiles,
   type WantedSort,
 } from "./shared";
 import { wornFrame } from "@/lib/players/worn-frame";
@@ -553,6 +554,8 @@ async function alreadyTold(holderId: string): Promise<Set<string>> {
 
 /** Tells the holder about every match on their list that has not been told yet. */
 async function tellHolder(holderId: string, onlyCardIds?: string[]): Promise<void> {
+  /* No per-match rows: the daily digest is the one notice (notify.ts). */
+  if (!NEARBY_MATCH_NOTICES) return;
   const matches = await nearbyMatchesForHolder(holderId, onlyCardIds);
   if (matches.length === 0) return;
   const told = await alreadyTold(holderId);
@@ -567,7 +570,7 @@ async function tellHolder(holderId: string, onlyCardIds?: string[]): Promise<voi
       wanterId: match.wanter.playerId,
       wanterName: match.wanter.displayName,
       cardName: match.card.cardName,
-      milesLabel: match.milesLabel,
+      milesLabel: shortMiles(match.miles),
     });
   }
 }
@@ -583,7 +586,7 @@ export async function afterHolderChanged(
   holderId: string,
   onlyCardIds?: string[],
 ): Promise<void> {
-  if (!isSupabaseConfigured()) return;
+  if (!isSupabaseConfigured() || !NEARBY_MATCH_NOTICES) return;
   try {
     await tellHolder(holderId, onlyCardIds);
   } catch (error) {
@@ -601,7 +604,7 @@ export async function afterHolderChanged(
  * before the ZIP never rang anybody. The dedupe keys make a repeat free.
  */
 export async function afterLocationChanged(playerId: string): Promise<void> {
-  if (!isSupabaseConfigured()) return;
+  if (!isSupabaseConfigured() || !NEARBY_MATCH_NOTICES) return;
   await afterHolderChanged(playerId);
   try {
     const admin = getSupabaseAdmin();
@@ -630,7 +633,8 @@ export async function afterLocationChanged(playerId: string): Promise<void> {
  * card, and tell each of those holders. The wanter is told nothing.
  */
 export async function afterWantSaved(wanterId: string, cardId: string): Promise<void> {
-  if (!isSupabaseConfigured()) return;
+  /* Only ever told holders; nothing to tell while the rows are off. */
+  if (!isSupabaseConfigured() || !NEARBY_MATCH_NOTICES) return;
   try {
     const wanter = await anchorFor(wanterId);
     if (!wanter) return;

@@ -78,6 +78,14 @@ beforeEach(() => {
 });
 
 describe("the words", () => {
+  /* 2026-12-25: one line with the store in it, no "replies here". */
+  it("asks the store by name when the chat is empty", async () => {
+    const { storeChatEmpty } = await import("@/lib/stores/store-inbox-copy");
+    expect(storeChatEmpty("Dragon's Lair")).toBe(
+      "Ask Dragon's Lair about stock, events or trades.",
+    );
+  });
+
   it("are the app's, byte for byte", () => {
     expect(read("src/lib/stores/store-inbox-copy.ts")).toBe(
       read("mobile/src/store-inbox-copy.ts"),
@@ -87,8 +95,8 @@ describe("the words", () => {
   it("are used rather than retyped", () => {
     const page = read("src/app/s/[storeId]/message/page.tsx");
     expect(page).toContain("messagePlaceholder(store.name)");
-    expect(page).toContain("{STORE_CHAT_EMPTY}");
-    expect(page).toContain("storeChatEmptyHint(store.name)");
+    expect(page).toContain("{storeChatEmpty(store.name)}");
+    expect(page).not.toContain("replies here");
     const thread = read("src/app/store/messages/[threadId]/page.tsx");
     expect(thread).toContain("replyPlaceholder(thread.player.displayName)");
     expect(thread).toContain("REPLYING_AS(store.name)");

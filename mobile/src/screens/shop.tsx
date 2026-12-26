@@ -5,7 +5,8 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  Dimensions,
+  InteractionManager,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -14,6 +15,7 @@ import {
 
 import type { StackParams } from "../../App";
 import { ActionSheet, type ActionItem } from "../action-menu";
+import { cachedPlayerId, readCache, writeCache } from "../cache";
 import { demoOn } from "../demo/demo-mode";
 import {
   getProfile,
@@ -28,6 +30,7 @@ import {
   type Profile,
   type ShopBundle,
   type ShopFront,
+  type ShopGift,
   type ShopItem,
 } from "../api";
 import { buyWithMoney, priceLabels, restoreSets, settleOnShopOpen, type MoneyOutcome } from "../cosmetic-iap";
@@ -37,20 +40,27 @@ import type { FilmWindow } from "../film-window";
 
 /** How near, in screens, a shop tile's art starts and stops playing. */
 const SHOP_FILM_RANGE = { ahead: 0.5, behind: 1 };
+/*
+ * Find your style's tiles, drawn a batch at a time (2026-12-25): the
+ * grid is below the fold and was every cosmetic on sale at once, each
+ * tile its own Skia canvas, built in the same frame as the drop at the
+ * top. The first batch is small when a drop leads the page (the drop is
+ * what is seen first), grows once that first frame is done, then grows
+ * as the scroll nears the grid's end.
+ */
+const GRID_FIRST_UNDER_DROP = 4;
+const GRID_BATCH = 8;
 import {
   BundleSheet,
   Heart,
   ItemSheet,
   MoneyLabel,
-  Price,
   Prices,
   type ShopSheetActions,
 } from "../shop-sheets";
 import {
   ALL,
-  DISMISS,
   FIND_YOUR_STYLE,
-  FIND_YOUR_STYLE_INFO,
   GET_THE_REST,
   KIND_LABEL,
   KIND_SINGULAR,
@@ -62,15 +72,12 @@ import {
   RESTORE_PURCHASES,
   SETS,
   SHOP_KINDS,
-  SHUFFLE,
   SORT_LABEL,
-  WEAR,
   WEARING,
   endsInLabel,
   giftedLine,
   restOfSet,
   restoredLine,
-  savingLabel,
   sortItems,
   toSpendLabel,
   type ShopKind,
@@ -94,8 +101,21 @@ import { Muted, Tap } from "../ui";
  * effectively the same button as we have with the magic wand on
  * profile." So: a gift waiting, the featured drop (its sets first, then
  * its pieces, with a live countdown), then Find your style - every
- * cosmetic on sale in a two-column grid with sort, shuffle, kind chips
- * and hearts. A tile opens Try it on: YOU, wearing only that one thing,
+ * cosmetic on sale in a two-column grid with a sort, kind chips and
+ * hearts.
+ *
+ * Decluttered 2026-12-25 (the design audit, founder-approved), the
+ * website's same changes in shop-floor.tsx: the gift banner (note, Wear,
+ * close) is one row that opens the gift's own preview; the drop says
+ * its name and how long is left, no kicker above it and no tagline; a price
+ * reads "450 Embers or $9.99"; Find your style lost its explainer and
+ * the Shuffle button.
+ *
+ * And it no longer opens on a spinner. It waited on the shop AND the
+ * whole profile (the heavy read: milestones, wardrobe) before drawing
+ * anything, then in demo mode read the shop once more. Now last
+ * visit's floor and profile paint at once (cache.ts), the floor draws
+ * the moment the shop answers, and the profile only fills in the face. A tile opens Try it on: YOU, wearing only that one thing,
  * none of the rest of your look. Wearing what you own is Edit profile's
  * job (the magic wand). The balance is a flame and a number on the
  * header's right, beside the title.
@@ -122,7 +142,21 @@ export function ShopScreen() {
   const [openBundle, setOpenBundle] = useState<string | null>(null);
   const [kind, setKind] = useState<ShopKind | null>(null);
   const [sort, setSort] = useState<ShopSort>("for-you");
-  const [seed, setSeed] = useState(0);
+  /* Whether the floor on screen is this visit's, not last visit's paint
+     (cache.ts: a paint, never a source of truth). A sheet buys and
+     wears, so it opens only on a fresh floor: tapped during the paint,
+     it opens the moment the fresh one lands. */
+  const [fresh, setFresh] = useState(false);
+  /* Gifts opened on this visit; the server has them as seen behind. */
+  const [viewedGifts, setViewedGifts] = useState<string[]>([]);
+  const [openGift, setOpenGift] = useState<ShopGift | null>(null);
+  /* How many of Find your style's tiles are drawn (GRID_BATCH). */
+  const [gridLimit, setGridLimit] = useState(GRID_BATCH);
+  /* Whether the page's first frame is done (the drop drawn). */
+  const [gridWarm, setGridWarm] = useState(false);
+  const gridBottom = useRef(0);
+  /* Where the grid ended when it last grew: one batch per new end. */
+  const grewAt = useRef(-1);
   /*
    * SHOP_FILMS (2026-12-25): every drawn cosmetic plays in a web view of
    * its own, and the shop ran all of them at once. The founder: "the
@@ -142,7 +176,6 @@ export function ShopScreen() {
     gridFilms.listAt(styleAt + gridAt.current);
   }, [gridFilms, styleAt]);
   const [sorting, setSorting] = useState(false);
-  const [giftGone, setGiftGone] = useState(false);
   /* The welcome popup, closed: once, whatever a refresh says after. */
   const [welcomeGone, setWelcomeGone] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -178,30 +211,79 @@ export function ShopScreen() {
     return next;
   }, []);
 
+  const shopRef = useRef<ShopFront | null>(null);
+  shopRef.current = shop;
+  const profileRef = useRef<Profile | null>(null);
+  profileRef.current = profile;
+
+  /*
+   * The opening read. It used to await the shop and the profile together
+   * and nothing drew until BOTH answered: the profile is the app's
+   * heaviest read (milestones paid, the wardrobe built), so the floor,
+   * which was ready first, sat behind a spinner for it. Now the floor
+   * draws the moment it lands and the profile fills in the face after.
+   */
   const load = useCallback(async () => {
+    const floor = getShop(true).then((front) => {
+      setShop(front);
+      setLook(lookFrom(front, profileRef.current));
+      setFresh(true);
+      setFailed(false);
+      /* Remembered for next visit's first frame. Never demo's made-up
+         floor, which would paint over the real one later. */
+      if (!demoOn()) {
+        void cachedPlayerId().then((id) => {
+          if (id) void writeCache("shop", id, front);
+        });
+      }
+      return front;
+    });
+    const me = getProfile()
+      .then((result) => result.profile)
+      .catch(() => null);
     try {
-      const [front, me] = await Promise.all([
-        getShop(),
-        getProfile()
-          .then((result) => result.profile)
-          .catch(() => null),
-      ]);
+      const [front, profileNow] = await Promise.all([floor, me]);
+      if (profileNow) setProfile(profileNow);
       /* Demo mode lays the real account's own wardrobe into what you own
          from the profile it has just read: ask once more, locally. */
       const shown = demoOn() ? await getShop().catch(() => front) : front;
-      setShop(shown);
-      if (me) setProfile(me);
-      setLook(lookFrom(shown, me));
-      setFailed(false);
+      if (shown !== front) setShop(shown);
+      setLook(lookFrom(shown, profileNow ?? profileRef.current));
     } catch {
       setFailed(true);
     }
   }, [lookFrom]);
 
+  /*
+   * Last visit's floor and profile, painted before this one answers:
+   * the header's balance, the drop and the grid in the first frame. The
+   * profile is the one the Profile tab keeps (screens/profile.tsx).
+   * Only if it wins the race; never in demo mode.
+   */
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      if (demoOn()) return;
+      const id = await cachedPlayerId();
+      if (!id || !live) return;
+      const [paint, me] = await Promise.all([
+        readCache<ShopFront>("shop", id),
+        readCache<{ profile: Profile }>("profile", id),
+      ]);
+      if (!live) return;
+      if (me?.profile && !profileRef.current) setProfile(me.profile);
+      if (paint && !shopRef.current) {
+        setShop(paint);
+        setLook(lookFrom(paint, me?.profile ?? null));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [lookFrom]);
+
   /* After a buy or a gift: the floor alone, quickly, so the sheet's
      Buy turns into Wear without waiting on the profile. */
-  const profileRef = useRef<Profile | null>(null);
-  profileRef.current = profile;
   const refreshShop = useCallback(async () => {
     try {
       const front = await getShop();
@@ -229,10 +311,21 @@ export function ShopScreen() {
     return () => clearInterval(timer);
   }, []);
 
+  /* Under a drop, the grid starts with a few tiles so the drop's first
+     frame is its own, and fills its first batch once that frame is done. */
+  const hasDrop = Boolean(shop?.drop);
+  useEffect(() => {
+    if (!hasDrop) return;
+    const task = InteractionManager.runAfterInteractions(() => setGridWarm(true));
+    return () => task.cancel();
+  }, [hasDrop]);
+
 
   /* The balance, on the header's right beside the title: what you can
-     spend, never the earned badge. */
-  const balance = shop?.balance ?? null;
+     spend, never the earned badge. Known before the shop answers: last
+     visit's floor, else the profile's own balance, the same column
+     (players.embers_balance) the shop reads. */
+  const balance = shop?.balance ?? profile?.embersBalance ?? null;
   useEffect(() => {
     navigation.setOptions({
       headerRight: () =>
@@ -415,15 +508,9 @@ export function ShopScreen() {
   /* ---- Drawing ---------------------------------------------------- */
 
   if (!shop) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.canvas, padding: spacing(6) }}>
-        {failed ? (
-          <Muted>Could not load the shop. Go back and try again.</Muted>
-        ) : (
-          <ActivityIndicator color={colors.accent} />
-        )}
-      </View>
-    );
+    /* Nothing remembered yet (a first visit): the floor's shape, still,
+       under the header and its balance, until the shop answers. */
+    return <ShopSkeleton failed={failed} width={width} />;
   }
 
   const all = KIND_OF_ITEM([...shop.locker, ...shop.items]);
@@ -431,13 +518,25 @@ export function ShopScreen() {
   const scrolled = (top: number) => {
     films.scrolledTo(top);
     gridFilms.scrolledTo(top);
+    /* The next batch of tiles once the grid's end is a screen away. */
+    const screen = Dimensions.get("window").height;
+    if (top + screen * 2 > styleAt + gridBottom.current && grewAt.current !== gridBottom.current) {
+      grewAt.current = gridBottom.current;
+      setGridLimit((now) => (now < shop.items.length ? now + GRID_BATCH : now));
+    }
   };
   const sized = (height: number) => {
     films.sized(height);
     gridFilms.sized(height);
   };
-  const item = openItem ? (all.get(openItem) ?? null) : null;
-  const bundle = openBundle ? (shop.bundles.find((each) => each.slug === openBundle) ?? null) : null;
+  /* Sheets open only on a fresh floor (see `fresh`). */
+  const item = openItem && fresh ? (all.get(openItem) ?? null) : null;
+  const bundle =
+    openBundle && fresh ? (shop.bundles.find((each) => each.slug === openBundle) ?? null) : null;
+  /* The newest gift not yet opened, one row at a time; a gift whose
+     cosmetic is not on this floor has no preview to open, so no row. */
+  const gift = shop.gifts.find((each) => !viewedGifts.includes(each.id) && all.has(each.slug)) ?? null;
+  const giftItem = openGift && fresh ? (all.get(openGift.slug) ?? null) : null;
   const piecesOf = (each: ShopBundle) =>
     each.items.flatMap((slug) => {
       const found = all.get(slug);
@@ -453,19 +552,23 @@ export function ShopScreen() {
         onScroll={(event) => scrolled(event.nativeEvent.contentOffset.y)}
         onLayout={(event) => sized(event.nativeEvent.layout.height)}
       >
-        {shop.gifts[0] && !giftGone ? (
-          <GiftBanner
-            line={giftedLine(shop.gifts[0].fromName, shop.gifts[0].name)}
-            note={shop.gifts[0].note}
-            onWear={() => {
-              const gift = all.get(shop.gifts[0].slug);
-              if (gift) void wear(gift.kind, gift.slug);
-              setGiftGone(true);
-              void shopGiftsSeen().catch(() => {});
-            }}
-            onDismiss={() => {
-              setGiftGone(true);
-              void shopGiftsSeen().catch(() => {});
+        {/* Only over last visit's paint: a failed re-read under a fresh
+            floor changes nothing anybody can see. */}
+        {failed && !fresh ? (
+          <View style={{ paddingHorizontal: gutter }}>
+            <Muted>Could not load the shop. Go back and try again.</Muted>
+          </View>
+        ) : null}
+
+        {gift ? (
+          <GiftRow
+            line={giftedLine(gift.fromName, gift.name)}
+            onPress={() => {
+              /* Opening it is seeing it: gone from the top for good, kept
+                 among what you own. A dropped save brings it back. */
+              setViewedGifts((now) => [...now, gift.id]);
+              setOpenGift(gift);
+              void shopGiftsSeen(gift.id).catch(() => {});
             }}
           />
         ) : null}
@@ -488,8 +591,9 @@ export function ShopScreen() {
         <View onLayout={(event) => setStyleAt(event.nativeEvent.layout.y)}>
         <FindYourStyle
           films={gridFilms}
-          onGridAt={(y) => {
+          onGridAt={(y, height) => {
             gridAt.current = y;
+            gridBottom.current = y + height;
             gridFilms.listAt(styleAt + y);
           }}
           items={shop.items}
@@ -497,13 +601,10 @@ export function ShopScreen() {
           look={look}
           kind={kind}
           sort={sort}
-          seed={seed}
+          limit={shop.drop && !gridWarm ? GRID_FIRST_UNDER_DROP : gridLimit}
+          firstOnScreen={!shop.drop}
           onKind={setKind}
           onSort={() => setSorting(true)}
-          onShuffle={() => {
-            setSort("for-you");
-            setSeed((value) => value + 1);
-          }}
           onOpen={(each) => setOpenItem(each.slug)}
           onWish={(each) => actions.wish(each, !each.wished)}
           width={width}
@@ -530,6 +631,16 @@ export function ShopScreen() {
       ) : null}
       {item ? (
         <ItemSheet item={item} owner={owner} look={look} actions={actions} onClose={() => setOpenItem(null)} />
+      ) : null}
+      {giftItem && openGift ? (
+        <ItemSheet
+          item={giftItem}
+          owner={owner}
+          look={look}
+          actions={actions}
+          gift={{ fromName: openGift.fromName, note: openGift.note }}
+          onClose={() => setOpenGift(null)}
+        />
       ) : null}
       {bundle ? (
         <BundleSheet
@@ -561,64 +672,79 @@ export function ShopScreen() {
   );
 }
 
-/** "Maya sent you Sakura", the note, Wear and dismiss. */
-function GiftBanner({
-  line,
-  note,
-  onWear,
-  onDismiss,
-}: {
-  line: string;
-  note: string | null;
-  onWear: () => void;
-  onDismiss: () => void;
-}) {
+/**
+ * "Maya Chen sent you Sakura", a gift icon and a chevron: one quiet row,
+ * the whole row the tap (2026-12-25). It opens the gift's preview, where
+ * the note is and Wear is. No Wear here and no close button.
+ */
+function GiftRow({ line, onPress }: { line: string; onPress: () => void }) {
   return (
-    <View
+    <Tap
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={line}
       style={{
         marginHorizontal: gutter,
         flexDirection: "row",
         alignItems: "center",
         gap: spacing(3),
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.rose,
-        backgroundColor: colors.elevated,
-        padding: spacing(3),
+        paddingVertical: spacing(2),
       }}
     >
-      <Ionicons name="gift" size={24} color={colors.rose} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "800" }}>{line}</Text>
-        {note ? (
-          <Text style={{ color: colors.textSecondary, fontSize: 13 }} numberOfLines={2}>
-            {`"${note}"`}
-          </Text>
-        ) : null}
+      <Ionicons name="gift-outline" size={20} color={colors.textSecondary} />
+      <Text numberOfLines={1} style={{ flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: "700" }}>
+        {line}
+      </Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+    </Tap>
+  );
+}
+
+/**
+ * The floor's shape before anything is known (a first visit, nothing
+ * remembered): the drop's banner, its rail and Find your style's first
+ * tiles as still blocks, so the page is there at once and the art lands
+ * into it rather than a spinner giving way to a whole screen.
+ */
+function ShopSkeleton({ failed, width }: { failed: boolean; width: number }) {
+  const gap = spacing(3);
+  const tile = Math.floor((width - gutter * 2 - gap) / 2);
+  const block = { borderRadius: radius.card, backgroundColor: colors.surface };
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      contentContainerStyle={{ paddingTop: spacing(2), paddingBottom: spacing(12), gap: spacing(5) }}
+      scrollEnabled={false}
+    >
+      {failed ? (
+        <View style={{ paddingHorizontal: gutter }}>
+          <Muted>Could not load the shop. Go back and try again.</Muted>
+        </View>
+      ) : null}
+      <View style={{ gap: spacing(3) }}>
+        <View style={[block, { marginHorizontal: gutter, height: 96 }]} />
+        <View style={{ flexDirection: "row", gap, paddingHorizontal: gutter }}>
+          <View style={[block, { width: BUNDLE_TILE.w, height: BUNDLE_TILE.h }]} />
+          <View style={[block, { width: DROP_TILE.w, height: DROP_TILE.h }]} />
+        </View>
       </View>
-      <Tap
-        onPress={onWear}
-        accessibilityLabel={WEAR}
-        style={{
-          borderRadius: 999,
-          backgroundColor: colors.accent,
-          paddingHorizontal: spacing(3.5),
-          paddingVertical: spacing(1.5),
-        }}
-      >
-        <Text style={{ color: colors.accentContrast, fontSize: 14, fontWeight: "800" }}>{WEAR}</Text>
-      </Tap>
-      <Tap onPress={onDismiss} hitSlop={10} accessibilityLabel={DISMISS}>
-        <Ionicons name="close" size={20} color={colors.textMuted} />
-      </Tap>
-    </View>
+      <View style={{ gap: spacing(3), paddingHorizontal: gutter }}>
+        <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: "900" }}>{FIND_YOUR_STYLE}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap }}>
+          {[0, 1, 2, 3].map((each) => (
+            <View key={each} style={[block, { width: tile, height: Math.round(tile * 0.9) + 76 }]} />
+          ))}
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const BUNDLE_TILE = { w: 250, h: 300 };
 const DROP_TILE = { w: 160, h: 300 };
 
-/** The featured drop: its name, its line, its clock, and its rail. */
+/** The featured drop: its name, its clock, and its rail. No kicker, no
+    tagline (2026-12-25): the name and how long is left are the news. */
 function DropHero({
   shop,
   owner,
@@ -660,31 +786,26 @@ function DropHero({
           gap: spacing(1.5),
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "800", letterSpacing: 1.5, opacity: 0.85 }}>
-            NEW DROP
-          </Text>
-          {ends ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing(1),
-                borderRadius: 999,
-                backgroundColor: colors.scrim,
-                paddingHorizontal: spacing(2.5),
-                paddingVertical: spacing(1),
-              }}
-            >
-              <Ionicons name="time-outline" size={13} color={colors.textPrimary} />
-              <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                {ends}
-              </Text>
-            </View>
-          ) : null}
-        </View>
         <Text style={{ color: colors.textPrimary, fontSize: 32, fontWeight: "900" }}>{drop.name}</Text>
-        <Text style={{ color: colors.textPrimary, fontSize: 15, opacity: 0.9 }}>{drop.tagline}</Text>
+        {ends ? (
+          <View
+            style={{
+              alignSelf: "flex-start",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing(1),
+              borderRadius: 999,
+              backgroundColor: colors.scrim,
+              paddingHorizontal: spacing(2.5),
+              paddingVertical: spacing(1),
+            }}
+          >
+            <Ionicons name="time-outline" size={13} color={colors.textPrimary} />
+            <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+              {ends}
+            </Text>
+          </View>
+        ) : null}
       </LinearGradient>
 
       <ScrollView
@@ -740,7 +861,6 @@ function BundleTile({
   onBundle: (bundle: ShopBundle) => void;
 }) {
   const pieces = piecesOf(each);
-  const saving = savingLabel(each.price, each.fullPrice);
   const worn = each.owned && pieces.every((piece) => look[piece.kind] === piece.slug);
   return (
       <Tap
@@ -771,11 +891,10 @@ function BundleTile({
               {worn ? WEARING : OWNED}
             </Text>
           ) : (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
+            <View style={{ gap: spacing(1) }}>
+              {/* No "-25%" here: off what, paid how? The set's sheet
+                  says the saving in words (setSavingLine). */}
               <Prices price={each.price} money={each.money} />
-              {saving ? (
-                <Text style={{ color: colors.success, fontSize: 14, fontWeight: "800" }}>{saving}</Text>
-              ) : null}
               {/* Owned in part: no set price in money, the rest
                   piece by piece (restOfSet). */}
               {restOfSet(pieces) ? (
@@ -868,7 +987,8 @@ function TileStatus({ item, worn }: { item: ShopItem; worn: boolean }) {
   return <Prices price={item.price} money={item.money} size={14} />;
 }
 
-/** The grid: sort, shuffle, kind chips, two tiles a row. */
+/** The grid: one sort, kind chips, two tiles a row, drawn a batch at a
+    time (GRID_BATCH). */
 function FindYourStyle({
   films,
   onGridAt,
@@ -877,32 +997,34 @@ function FindYourStyle({
   look,
   kind,
   sort,
-  seed,
+  limit,
+  firstOnScreen,
   onKind,
   onSort,
-  onShuffle,
   onOpen,
   onWish,
   width,
 }: {
   films: FilmWindow;
-  onGridAt: (y: number) => void;
+  onGridAt: (y: number, height: number) => void;
   items: ShopItem[];
   owner: ShopOwner;
   look: Look;
   kind: ShopKind | null;
   sort: ShopSort;
-  seed: number;
+  /** How many tiles are drawn so far. */
+  limit: number;
+  /** No drop above: the grid is the first thing seen, so it plays first. */
+  firstOnScreen: boolean;
   onKind: (kind: ShopKind | null) => void;
   onSort: () => void;
-  onShuffle: () => void;
   onOpen: (item: ShopItem) => void;
   onWish: (item: ShopItem) => void;
   width: number;
 }) {
   const shown = useMemo(
-    () => sortItems(kind ? items.filter((item) => item.kind === kind) : items, sort, seed),
-    [items, kind, sort, seed],
+    () => sortItems(kind ? items.filter((item) => item.kind === kind) : items, sort),
+    [items, kind, sort],
   );
   const kinds = SHOP_KINDS.filter((each) => items.some((item) => item.kind === each));
   const gap = spacing(3);
@@ -930,7 +1052,7 @@ function FindYourStyle({
 
   return (
     <View style={{ gap: spacing(3) }}>
-      <View style={{ paddingHorizontal: gutter, gap: spacing(1) }}>
+      <View style={{ paddingHorizontal: gutter }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(2) }}>
           <Text style={{ flex: 1, color: colors.textPrimary, fontSize: 22, fontWeight: "900" }}>{FIND_YOUR_STYLE}</Text>
           <Tap
@@ -941,16 +1063,7 @@ function FindYourStyle({
             <Ionicons name="swap-vertical" size={16} color={colors.textSecondary} />
             <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>{SORT_LABEL[sort]}</Text>
           </Tap>
-          <Tap
-            onPress={onShuffle}
-            accessibilityLabel={SHUFFLE}
-            style={{ flexDirection: "row", alignItems: "center", gap: spacing(1), padding: spacing(1) }}
-          >
-            <Ionicons name="shuffle" size={16} color={colors.textSecondary} />
-            <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>{SHUFFLE}</Text>
-          </Tap>
         </View>
-        <Muted>{FIND_YOUR_STYLE_INFO}</Muted>
       </View>
 
       <ScrollView
@@ -969,10 +1082,10 @@ function FindYourStyle({
       ) : (
         <View
           style={{ flexDirection: "row", flexWrap: "wrap", gap, paddingHorizontal: gutter }}
-          onLayout={(event) => onGridAt(event.nativeEvent.layout.y)}
+          onLayout={(event) => onGridAt(event.nativeEvent.layout.y, event.nativeEvent.layout.height)}
         >
-          {shown.map((item, index) => (
-            <NearFilms key={item.slug} films={films} first={index < 6} style={{ width: tile }}>
+          {shown.slice(0, limit).map((item, index) => (
+            <NearFilms key={item.slug} films={films} first={firstOnScreen && index < 4} style={{ width: tile }}>
             <Tap
               onPress={() => onOpen(item)}
               accessibilityLabel={item.name}

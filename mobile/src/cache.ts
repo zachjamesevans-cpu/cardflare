@@ -124,6 +124,12 @@ export const CACHE_TTL = {
   /* One card's page, kept by card. The art and the name never move,
      but who has it near you and who is hunting it do. A day. */
   card: 24 * 60 * 60 * 1000,
+  /* The shop's floor (2026-12-25): it opened on a spinner every time.
+     Painted from the last visit, header balance included, and re-read
+     on every open; no sheet opens on it until the fresh floor lands
+     (screens/shop.tsx), so nothing is bought from the paint. A day:
+     drops end and prices move. */
+  shop: 24 * 60 * 60 * 1000,
 } as const;
 
 export type CacheKind = keyof typeof CACHE_TTL;

@@ -17,7 +17,7 @@ import {
   type NightMatches,
   type RoomPhase,
 } from "../api";
-import { HeldRing } from "../held-ring";
+import { MatchMark } from "../match-mark";
 import { MessageButton, MutualMatchBlock } from "../mutual-match";
 import {
   FROM_YOUR_FLARE,
@@ -346,7 +346,7 @@ function MatchPlayerCard({
                 siblings={shelf}
                 position={position}
               />
-              <HeldRing match={held ? card.match : null} />
+              <MatchMark match={held ? card.match : null} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: colors.textPrimary, fontSize: 14 }}>

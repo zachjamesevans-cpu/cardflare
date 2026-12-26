@@ -1344,7 +1344,7 @@ function AppGates() {
           <Stack.Screen
             name="Inbox"
             component={InboxScreen}
-            options={{ title: "Inbox" }}
+            options={{ title: "Notifications" }}
           />
           <Stack.Screen
             name="LocalThread"

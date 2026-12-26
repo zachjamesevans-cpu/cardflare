@@ -153,13 +153,16 @@ describe("the highlights: the binder itself, small", () => {
     expect(app.highlights).not.toContain("frontImageUrl");
   });
 
-  it("rings a binder up for trade in lime with the arrows badge, in the owner's order", () => {
+  it("marks a binder up for trade with a small muted swap mark, no lime ring, in the owner's order", () => {
     expect(web.highlights).toContain("binder.forTrade");
-    expect(web.highlights).toContain("ring-2 ring-accent ring-offset-2");
+    expect(web.highlights).not.toContain("ring-2 ring-accent");
     expect(web.highlights).toContain("ring-1 ring-border-strong");
     expect(web.highlights).toContain("<ArrowLeftRight");
+    expect(web.highlights).toContain("bg-elevated text-text-secondary");
     expect(app.highlights).toContain("binder.forTrade");
     expect(app.highlights).toContain('"swap-horizontal"');
+    expect(app.highlights).not.toContain("borderColor: trade ? colors.accent");
+    expect(app.highlights).toContain("size={10} color={colors.textSecondary}");
     for (const [name, source] of platforms) {
       expect(source.highlights, name).not.toContain("kind");
       expect(source.highlights, name).not.toMatch(/trade first/i);

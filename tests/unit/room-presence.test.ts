@@ -73,10 +73,16 @@ describe("with automatic joining off", () => {
     expect(copy.SHOW_IN_ROOMS_HINT).toContain("When you arrive at a store");
   });
 
-  it("still shows the banner, and its door says Join", () => {
+  /* The declutter pass (2026-12-25): one row, one name, "Trade room";
+     the tap joins when the check-in did not seat you, as it opens when
+     it did, and nobody outside the room is told who is in it. */
+  it("still shows the banner, and its tap joins", () => {
     expect(read("src/lib/stores/check-in.ts")).toContain("inRoom: room !== null,");
     expect(read("src/lib/events/store-day-rules.ts")).toContain(
-      'export const JOIN_TRADE_ROOM = "Join trade room";',
+      'export const TRADE_ROOM = "Trade room";',
+    );
+    expect(read("mobile/src/youre-here.tsx")).toContain(
+      "useRoomPlayers(store, paid?.inRoom ?? false)",
     );
   });
 });

@@ -38,7 +38,7 @@ export const PUSH_GROUPS: { key: PushGroup; label: string; line: string }[] = [
 ];
 
 export const PUSH_HEADING = "Push notifications";
-export const PUSH_LINE = "On your phone. The Inbox keeps every notice either way.";
+export const PUSH_LINE = "On your phone. Notifications keeps every notice either way.";
 
 export const ALL_ON: PushPrefs = {
   offers: true,

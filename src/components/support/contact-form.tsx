@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { buttonStyles } from "@/components/ui/button";
+import { SendButton } from "@/components/ui/send-button";
 import { cn } from "@/lib/cn";
 import { contactAction } from "@/lib/support/support-actions";
 import {
@@ -92,14 +92,15 @@ export function ContactForm() {
               {error}
             </p>
           )}
-          <button
+          <SendButton
             type="button"
             onClick={send}
-            disabled={pending || !body.trim()}
-            className={cn(buttonStyles("primary", "sm"), "self-end")}
+            empty={!body.trim()}
+            pending={pending}
+            className="self-end"
           >
             Send
-          </button>
+          </SendButton>
         </>
       )}
     </div>

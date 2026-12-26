@@ -20,13 +20,13 @@ import {
   messagePlaceholder,
   SEND,
   SIGN_IN_TO_MESSAGE,
-  STORE_CHAT_EMPTY,
   STORE_MESSAGE_MAX,
-  storeChatEmptyHint,
+  storeChatEmpty,
 } from "../store-inbox-copy";
 import { StoreAvatar } from "../store-parts";
 import { colors, gutter, radius, spacing } from "../theme";
 import { Button, ErrorLine, Input, Muted, Tap } from "../ui";
+import { SendButton } from "../send-button";
 import { VerifiedMark } from "../verified-mark";
 
 /**
@@ -140,10 +140,7 @@ export function StoreChatScreen({ storeId }: { storeId: string }) {
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: spacing(2) }}>
             <StoreAvatar store={store} size={72} />
             <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600", textAlign: "center" }}>
-              {STORE_CHAT_EMPTY}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: "center" }}>
-              {storeChatEmptyHint(store.name)}
+              {storeChatEmpty(store.name)}
             </Text>
           </View>
         ) : null}
@@ -194,7 +191,7 @@ export function StoreChatScreen({ storeId }: { storeId: string }) {
             />
             <ErrorLine message={error} />
           </View>
-          <Button label={SEND} onPress={() => void send()} busy={busy} disabled={!draft.trim()} />
+          <SendButton label={SEND} pendingLabel="Sending…" onPress={send} empty={!draft.trim()} />
         </View>
       ) : null}
     </KeyboardAvoidingView>

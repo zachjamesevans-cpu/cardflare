@@ -17,8 +17,8 @@ import { VerifiedMark } from "./verified-mark";
  * seats' as a Flare-shaped post to its followers. This is the thing
  * that makes following worth it." The website's card, drawn natively
  * (src/components/feed/store-post-card.tsx): the logo where the face
- * goes, the store's name with its Verified mark, "posted an update" in
- * the accent where a Flare says "is hunting", the time on the right.
+ * goes, the store's name with its Verified mark, the time on the right,
+ * and nothing under the name (2026-12-25: the name says who posted).
  * Then the picture when there is one, the title, the words, and when
  * the post is about an event night, "I'll be there" with how many
  * already are. The heart and the bubble are the same ones every post
@@ -102,15 +102,12 @@ export function StorePostHeader({
   verified,
   postedAt,
   onOpenStore,
-  quiet = false,
 }: {
   name: string;
   logoUrl: string | null;
   verified: boolean;
   postedAt: string;
   onOpenStore: () => void;
-  /** On the store's own page: "posted an update" goes without saying. */
-  quiet?: boolean;
 }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing(3) }}>
@@ -139,20 +136,6 @@ export function StorePostHeader({
               </Text>
               {verified ? <VerifiedMark size={16} /> : null}
             </View>
-            {quiet ? null : (
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: spacing(1.5) }}
-            >
-              <MaterialCommunityIcons
-                name="bullhorn-outline"
-                size={17}
-                color={colors.accent}
-              />
-              <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "600" }}>
-                posted an update
-              </Text>
-            </View>
-            )}
           </View>
         </Tap>
       </View>
@@ -214,10 +197,7 @@ export function StorePostCard({
   onOpenStore,
   onLike,
   onOpenThread,
-  quiet = false,
 }: {
-  /** On the store's own page (StorePostHeader's quiet). */
-  quiet?: boolean;
   item: StorePost;
   onOpenStore: (storeId: string) => void;
   onLike: (liked: boolean) => Promise<unknown>;
@@ -250,7 +230,6 @@ export function StorePostCard({
         verified={item.verified}
         postedAt={item.postedAt}
         onOpenStore={() => onOpenStore(item.storeId)}
-        quiet={quiet}
       />
 
       <StorePostBody title={item.title} body={item.body} imageUrl={item.imageUrl} />

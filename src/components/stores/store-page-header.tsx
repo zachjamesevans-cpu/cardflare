@@ -4,7 +4,6 @@ import { Sparkles } from "lucide-react";
 import { StoreDescription } from "@/components/stores/store-description";
 import { StoreMoreMenu } from "@/components/stores/store-more-menu";
 import { StoreShareButton } from "@/components/stores/store-share-button";
-import { UltraInfo } from "@/components/stores/ultra-info";
 import { VerifiedMark } from "@/components/stores/verified-mark";
 import { cn } from "@/lib/cn";
 import { storeHandleLabel, storePath } from "@/lib/stores/store-handle";
@@ -123,8 +122,8 @@ export function StoreTopRow({
 /**
  * The top of a store's page (the minimal pass, 2026-12-24): Instagram's
  * profile. The picture beside the numbers, then the bio: the name in
- * bold with Ultra as one small word beside it, the store's own words to
- * three lines, and where it is with whether it is open. The app draws
+ * bold, the store's own words to two lines with an inline "More"
+ * (2026-12-25), and where it is with whether it is open. The app draws
  * the same pieces (StoreAvatar, StatRow and StoreBio in
  * mobile/src/store-parts.tsx) with the same words.
  *
@@ -137,15 +136,14 @@ export function StoreTopRow({
  * player sees" is only true while they share the code.
  *
  * Verified sits with the name in the top row; what it means is said
- * once, small, in About. Ultra is the plan the store pays for, and the
- * word opens what it means for a player.
+ * once, small, in About. No plan label beside the name (2026-12-25):
+ * the Verified mark is the one badge.
  *
  * A Founding Store, one of the ten that got cardflare off the ground,
  * wears one more mark beside the name in the wizard's preview.
  */
 export function StorePageHeader({
   name,
-  ultra,
   founding = false,
   unclaimed,
   description = null,
@@ -159,11 +157,10 @@ export function StorePageHeader({
   children,
 }: {
   name: string;
-  ultra: boolean;
   /** One of the ten Founding Stores. */
   founding?: boolean;
   unclaimed: boolean;
-  /** The store's own words, clamped to three lines. */
+  /** The store's own words, clamped to two lines. */
   description?: string | null;
   city: string | null;
   region: string | null;
@@ -198,7 +195,6 @@ export function StorePageHeader({
       <div className="flex flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[15px] font-bold text-text-primary">{name}</p>
-          {ultra && <UltraInfo />}
           {founding && (
             <span className="inline-flex items-center gap-1 rounded-full border border-accent/60 px-2 py-0.5 text-xs font-semibold text-accent">
               <Sparkles className="size-3.5" aria-hidden="true" />

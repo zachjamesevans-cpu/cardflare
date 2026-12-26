@@ -6,7 +6,9 @@ import {
   bundlePriceFor,
   endsInLabel,
   previewsCardOnly,
+  priceLine,
   savingLabel,
+  setSavingLine,
   SHOP_KINDS,
   sortItems,
   toSpendLabel,
@@ -106,17 +108,31 @@ describe("the shop's rules", () => {
     expect(savingLabel(0, 0)).toBeNull();
   });
 
-  it("counts a drop down in days, hours and minutes", () => {
+  it("counts a drop down in days, and in hours only on its final day", () => {
+    /* The design audit (2026-12-25): "Ends in 19 days", never "19d 4h". */
     const now = Date.parse("2026-12-01T00:00:00Z");
     const at = (ms: number) => new Date(now + ms).toISOString();
-    expect(endsInLabel(at((12 * 24 + 4) * 3600_000 + 60_000), now)).toBe(
-      "Ends in 12d 4h",
+    expect(endsInLabel(at((19 * 24 + 4) * 3600_000 + 60_000), now)).toBe(
+      "Ends in 19 days",
     );
-    expect(endsInLabel(at(3 * 3600_000 + 20 * 60_000), now)).toBe("Ends in 3h 20m");
-    expect(endsInLabel(at(45 * 60_000), now)).toBe("Ends in 45m");
-    expect(endsInLabel(at(10_000), now)).toBe("Ends in 1m");
+    expect(endsInLabel(at((24 + 23) * 3600_000), now)).toBe("Ends in 1 day");
+    expect(endsInLabel(at(23 * 3600_000 + 59 * 60_000), now)).toBe("Ends in 23 hours");
+    expect(endsInLabel(at(3 * 3600_000 + 20 * 60_000), now)).toBe("Ends in 3 hours");
+    expect(endsInLabel(at(3600_000 + 5 * 60_000), now)).toBe("Ends in 1 hour");
+    expect(endsInLabel(at(45 * 60_000), now)).toBe("Ends in 45 minutes");
+    expect(endsInLabel(at(10_000), now)).toBe("Ends in 1 minute");
     expect(endsInLabel(at(-1), now)).toBeNull();
     expect(endsInLabel(null, now)).toBeNull();
+  });
+
+  it("says a price whole, and a set's saving against what it is measured by", () => {
+    /* "450 · $9.99 · -25%" could not be read (the design audit). */
+    expect(priceLine(450, "$9.99")).toBe("450 Embers or $9.99");
+    expect(priceLine(1200)).toBe("1,200 Embers");
+    expect(priceLine(450, null)).toBe("450 Embers");
+    expect(setSavingLine(450, 600)).toBe("Saves 150 Embers over buying each piece.");
+    expect(setSavingLine(600, 600)).toBeNull();
+    expect(setSavingLine(0, 0)).toBeNull();
   });
 
   it("the rules are the app's, word for word", () => {
@@ -214,8 +230,15 @@ describe("the /shop page", () => {
     expect(bundle).toContain("target={{ bundle: bundle.slug }}");
     expect(bundle).toContain("money={bundle.money}");
 
-    /* The tiles show both prices: "600 · $4.99". */
-    expect(read("src/components/shop/price.tsx")).toContain("money.label");
+    /* The tiles show both prices: "600 Embers or $4.99", and no "-25%". */
+    const price = read("src/components/shop/price.tsx");
+    expect(price).toContain("embersLabel(price)");
+    expect(price).toContain("{OR} {money.label}");
+    expect(price).not.toContain("savingLabel");
+    expect(read("src/components/shop/shop-floor.tsx")).not.toContain("fullPrice=");
+    expect(read("src/components/shop/bundle-sheet.tsx")).toContain(
+      "setSavingLine(bundle.price, bundle.fullPrice)",
+    );
     expect(read("src/components/shop/item-tile.tsx")).toContain("money={item.money}");
     expect(read("src/components/shop/shop-floor.tsx")).toContain(
       "money={bundle.money}",

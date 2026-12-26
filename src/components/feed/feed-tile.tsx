@@ -3,6 +3,8 @@ import {
   type ZoomCard,
   type ZoomHave,
 } from "@/components/cards/card-image-zoom";
+import { FoundVeil } from "@/components/cards/found-veil";
+import { MatchMark } from "@/components/cards/match-mark";
 import { cardImageAlt, cardImagesEnabled } from "@/lib/cards/images";
 import type { FeedCard } from "@/lib/feed/repository";
 import { slabTag, type Slab } from "@/lib/flares/slab";
@@ -170,9 +172,8 @@ export function FeedTile({
    *
    * Nullable since a friend's hunt shows cards the viewer does NOT hold
    * — seeing what a friend is chasing is the point. An unheld card is
-   * drawn plain: the green ring means "you have this" everywhere in the
-   * product, and a ring on a card you do not own would be a lie in the
-   * one place it is loudest.
+   * drawn plain: the match mark means "you have this" everywhere in the
+   * product, and a mark on a card you do not own would be a lie.
    */
   match: "exact" | "other-printing" | null;
 }) {
@@ -185,17 +186,10 @@ export function FeedTile({
             ? "You have another printing"
             : name
       }
-      /* The ring alone says you hold it: three pixels and a stronger glow,
-         no corner icon. The founder (2026-10-11): "let's remove that
-         little 'box' icon ... make the green ring around the card more
-         pronounced, maybe just thicker and more visible." The viewer
-         still says exact or another printing in words. The app's
-         HeldRing is the same. */
-      className={`relative block ${TILE_CLASS[size]} shrink-0 overflow-hidden rounded-[6px] border bg-elevated ${
-        match
-          ? "border-border shadow-[0_0_14px_rgba(206,252,132,0.5)] ring-[3px] ring-accent"
-          : "border-border"
-      }`}
+      /* A card you match on wears the one corner MatchMark, not an
+         outline: the thick lime ring was the loudest thing in a rail.
+         The viewer still says exact or another printing in words. */
+      className={`relative block ${TILE_CLASS[size]} shrink-0 overflow-hidden rounded-[6px] border border-border bg-elevated`}
     >
       <span
         className={`block aspect-[60/84] w-full ${
@@ -237,19 +231,18 @@ export function FeedTile({
           {slabTag(slab)}
         </span>
       )}
-      {state !== "open" && (
-        /* The one-word state, pinned to the foot of the card so the
-           art above it still reads as the card it is. */
-        <span
-          className={`pointer-events-none absolute inset-x-0 bottom-0 py-0.5 text-center text-[9px] font-bold tracking-wider uppercase ${
-            state === "found"
-              ? "bg-accent text-accent-contrast"
-              : "bg-surface/90 text-text-secondary"
-          }`}
-        >
-          {state === "found" && direction === "showcase" ? "gone" : state}
+      {/* Below a graded card's tag when it has one: both want the corner. */}
+      <MatchMark match={match} className={slab ? "top-6" : undefined} />
+      {state === "found" ? (
+        /* Found: a dark veil and a small white check, no lime. */
+        <FoundVeil label={direction === "showcase" ? "Gone" : "Found"} />
+      ) : state === "offered" ? (
+        /* OFFERED, pinned to the foot of the card so the art above it
+           still reads as the card it is. */
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-surface/90 py-0.5 text-center text-[9px] font-bold tracking-wider text-text-secondary uppercase">
+          {state}
         </span>
-      )}
+      ) : null}
     </span>
   );
 

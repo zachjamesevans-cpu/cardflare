@@ -18,6 +18,7 @@ import {
   type OfferBuild,
   type ZoomCard,
 } from "@/components/cards/card-image-zoom";
+import { FoundVeil } from "@/components/cards/found-veil";
 import { HEADER_BUTTON, HEADER_ICON } from "@/components/ui/header-button";
 import { OfferReview } from "@/components/flares/offer-review";
 import {
@@ -568,11 +569,9 @@ function HuntPocket({
       dim={card.found}
     >
       {card.found ? (
-        /* The Feed's FOUND band (FeedTile), not a check: one way of
-           saying found across the product. */
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-accent py-0.5 text-center text-[9px] font-bold tracking-wider text-accent-contrast uppercase">
-          found
-        </span>
+        /* The Feed's found veil (FeedTile): one way of saying found
+           across the product. */
+        <FoundVeil />
       ) : card.needed > 1 ? (
         <span className="absolute right-1 bottom-1 rounded-full bg-canvas/85 px-1.5 py-px text-[9px] font-bold text-text-primary tabular-nums ring-1 ring-border-strong">
           {card.foundCopies}/{card.needed}

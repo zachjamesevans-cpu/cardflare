@@ -75,7 +75,7 @@ export function PocketTile({
   return (
     <div className={POCKET}>
       {/* The art alone goes black and white when dimmed - the Feed's
-          found card, FeedTile - so the FOUND band over it stays crisp. */}
+          found card, FeedTile - so the found veil's check over it stays crisp. */}
       <div
         className={cn(
           "size-full overflow-hidden rounded-[6px]",

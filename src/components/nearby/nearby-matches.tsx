@@ -87,7 +87,7 @@ function MatchRow({ person, images }: { person: MatchPerson; images: boolean }) 
   const lines = [hasLine(person.has), wantsLine(person.wants)].filter(
     (line): line is string => Boolean(line),
   );
-  const { cards, more } = rowCards(person);
+  const cards = rowCards(person);
 
   /* The pair's one conversation, found or made, with the first line
      waiting in the box. Nothing is sent until Send. */
@@ -172,9 +172,6 @@ function MatchRow({ person, images }: { person: MatchPerson; images: boolean }) 
             />
           </Link>
         ))}
-        {more > 0 && (
-          <span className="text-xs font-semibold text-text-muted">+{more}</span>
-        )}
       </span>
     </li>
   );

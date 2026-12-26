@@ -57,6 +57,8 @@ export function WantedNearYouScreen() {
   const [page, setPage] = useState<NearbyMatchesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seen = useRef(false);
+  /* The first load's New/Earlier, by player, for the life of the screen. */
+  const firstNew = useRef<Map<string, boolean> | null>(null);
 
   useEffect(() => {
     navigation.setOptions({ title: NEARBY_MATCHES });
@@ -66,7 +68,24 @@ export function WantedNearYouScreen() {
     setError(null);
     try {
       const next = await getNearbyMatches();
-      setPage(next);
+      /*
+       * New stays new for the whole visit. The list reloads on focus and
+       * the server has marked everything seen by then, so coming back
+       * from a chat would move every row under Earlier. The first load
+       * decides each person's heading; somebody who turns up later keeps
+       * the server's word.
+       */
+      if (!firstNew.current) {
+        firstNew.current = new Map(next.people.map((person) => [person.player.playerId, person.isNew]));
+      }
+      const kept = firstNew.current;
+      setPage({
+        ...next,
+        people: next.people.map((person) => ({
+          ...person,
+          isNew: kept.get(person.player.playerId) ?? person.isNew,
+        })),
+      });
       /* What was new is drawn as new this visit; from now on it is earlier. */
       if (!seen.current) {
         seen.current = true;
@@ -183,7 +202,6 @@ function MatchRow({
     person.kind === "mutual" && person.has[0] && person.wants[0]
       ? [person.has[0], person.wants[0]]
       : (person.has.length > 0 ? person.has : person.wants).slice(0, 2);
-  const extra = person.has.length + person.wants.length - shown.length;
   return (
     <Tap
       onPress={onPress}
@@ -235,9 +253,6 @@ function MatchRow({
             <CardImage imageUrl={card.imageUrl} width={THUMB} name={card.cardName} cardNumber={card.cardNumber} />
           </Tap>
         ))}
-        {extra > 0 ? (
-          <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "600" }}>{`+${extra}`}</Text>
-        ) : null}
       </View>
     </Tap>
   );

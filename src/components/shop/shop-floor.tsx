@@ -1,24 +1,16 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Gift, Info, Shuffle, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronRight, Gift } from "lucide-react";
 
 import { WornSceneLayer } from "@/components/players/worn";
-import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/controls";
 import { cn } from "@/lib/cn";
 import type { ShopBundle, ShopDrop, ShopGift, ShopItem } from "@/lib/shop/shop";
-import {
-  markGiftsSeenAction,
-  setWishedAction,
-  wearShopItemAction,
-} from "@/lib/shop/shop-actions";
+import { markGiftsSeenAction, setWishedAction } from "@/lib/shop/shop-actions";
 import {
   ALL,
-  DISMISS,
   FIND_YOUR_STYLE,
-  FIND_YOUR_STYLE_INFO,
   GET_THE_REST,
   giftedLine,
   KIND_LABEL,
@@ -27,15 +19,11 @@ import {
   SETS,
   restOfSet,
   SHOP_KINDS,
-  SHUFFLE,
   SORT_LABEL,
   sortItems,
-  TRY_AGAIN,
-  WEAR,
   type ShopKind,
   type ShopSort,
 } from "@/lib/shop/shop-rules";
-import { safeAction } from "@/lib/safe-action";
 import { BundleSheet } from "./bundle-sheet";
 import { Countdown } from "./countdown";
 import { ItemSheet } from "./item-sheet";
@@ -45,16 +33,23 @@ import { Price } from "./price";
 import { bare, onlyThese, type ArtMap, type Look, type ShopOwner } from "./types";
 
 type Open =
-  | { type: "item"; slug: string; gift: boolean }
+  | { type: "item"; slug: string; gift: boolean; fromGift?: ShopGift }
   | { type: "bundle"; slug: string }
   | null;
 
 /**
- * The Shop tab, Discord's floor for cosmetics: a gift banner when
+ * The Shop tab, Discord's floor for cosmetics: one quiet row when
  * somebody sent you something, the featured drop with its bundles and
  * pieces in a row of big tiles, then "Find your style", everything on
- * sale with a sort, a shuffle and a chip per kind. Every tile opens a
- * sheet that tries it on you.
+ * sale with a sort and a chip per kind. Every tile opens a sheet that
+ * tries it on you.
+ *
+ * Decluttered 2026-12-25 (the design audit, founder-approved), the
+ * app's same changes in mobile/src/screens/shop.tsx: the gift banner
+ * (note, Wear, close) is a row that opens the gift's own preview; the
+ * drop says its name and how long is left, no kicker and no tagline;
+ * a price reads "450 Embers or $9.99"; Find your style lost its
+ * explainer and the Shuffle button.
  */
 export function ShopFloor({
   items,
@@ -83,21 +78,22 @@ export function ShopFloor({
   canGift?: boolean;
   initialKind: ShopKind | null;
 }) {
-  const router = useRouter();
-  const [, startTransition] = useTransition();
   const [sort, setSort] = useState<ShopSort>("for-you");
-  const [seed, setSeed] = useState(0);
   const [kind, setKind] = useState<ShopKind | null>(initialKind);
   const [open, setOpen] = useState<Open>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
   /* The hearts, ahead of the server: tapped now, saved behind. */
   const [wishes, setWishes] = useState<Record<string, boolean>>({});
-  const [giftsShown, setGiftsShown] = useState(gifts.length > 0);
-  const [giftFailed, setGiftFailed] = useState(false);
+  /* Gifts opened on this visit; the server has them as seen behind. */
+  const [viewed, setViewed] = useState<string[]>([]);
 
   const bySlug = useMemo(
     () => new Map(items.map((item) => [item.slug, item])),
     [items],
+  );
+  /* What you own, for a gift's preview: a gift is in the locker. */
+  const ownedBySlug = useMemo(
+    () => new Map(locker.map((item) => [item.slug, item])),
+    [locker],
   );
   const isWished = (item: ShopItem) => wishes[item.slug] ?? item.wished;
 
@@ -115,9 +111,8 @@ export function ShopFloor({
     return sortItems(
       kept.map((item) => ({ ...item, wished: wishes[item.slug] ?? item.wished })),
       sort,
-      seed,
     );
-  }, [items, kind, sort, seed, wishes]);
+  }, [items, kind, sort, wishes]);
 
   const kindsPresent = SHOP_KINDS.filter((entry) =>
     items.some((item) => item.kind === entry),
@@ -146,31 +141,22 @@ export function ShopFloor({
   const piecesOf = (bundle: ShopBundle) =>
     itemsOf(bundle).map((item) => ({ kind: item.kind, slug: item.slug }));
 
-  const dismissGifts = () => {
-    setGiftsShown(false);
-    /* Dropped: the note comes back on the next visit, which is right. */
-    markGiftsSeenAction().catch(() => undefined);
-  };
+  /* The newest gift not yet opened, one row at a time. A gift whose
+     cosmetic cannot be drawn here has no preview to open, so no row. */
+  const gift =
+    gifts.find(
+      (entry) =>
+        !viewed.includes(entry.id) &&
+        (ownedBySlug.has(entry.slug) || bySlug.has(entry.slug)),
+    ) ?? null;
 
-  const wearGift = (gift: ShopGift) => {
-    const item =
-      locker.find((entry) => entry.slug === gift.slug) ?? bySlug.get(gift.slug);
-    if (!item) return;
-    startTransition(async () => {
-      /* Not worn: the gift stays on screen, with its button, to press again. */
-      const worn = await safeAction(
-        () => wearShopItemAction(item.kind, item.slug),
-        false,
-      );
-      if (!worn) {
-        setGiftFailed(true);
-        return;
-      }
-      setGiftFailed(false);
-      await safeAction(() => markGiftsSeenAction(), undefined);
-      setGiftsShown(false);
-      router.refresh();
-    });
+  /* The row opens the gift's preview, and opening it is seeing it: gone
+     from the top for good, kept among what you own. A dropped save
+     brings the row back next visit, which is right. */
+  const openGift = (entry: ShopGift) => {
+    setViewed((now) => [...now, entry.id]);
+    setOpen({ type: "item", slug: entry.slug, gift: false, fromGift: entry });
+    markGiftsSeenAction(entry.id).catch(() => undefined);
   };
 
   /* One set's tile, in the drop and in Sets alike. */
@@ -198,12 +184,7 @@ export function ShopFloor({
             <span className="text-xs font-semibold text-text-secondary">{OWNED}</span>
           ) : (
             <span className="flex flex-wrap items-center gap-x-2">
-              <Price
-                price={bundle.price}
-                fullPrice={bundle.fullPrice}
-                money={bundle.money}
-                className="text-sm"
-              />
+              <Price price={bundle.price} money={bundle.money} className="text-sm" />
               {/* Owned in part: no set price in money, the
                   rest piece by piece (restOfSet). */}
               {restOfSet(itemsOf(bundle)) && (
@@ -222,7 +203,11 @@ export function ShopFloor({
      twin is SetsRow in mobile/src/screens/shop.tsx. */
   const otherSets = bundles.filter((bundle) => !drop?.bundles.includes(bundle.slug));
 
-  const openItem = open?.type === "item" ? (bySlug.get(open.slug) ?? null) : null;
+  const openItem =
+    open?.type === "item"
+      ? (ownedBySlug.get(open.slug) ?? bySlug.get(open.slug) ?? null)
+      : null;
+  const openGiftShown = open?.type === "item" ? (open.fromGift ?? null) : null;
   const openBundle =
     open?.type === "bundle"
       ? (bundles.find((bundle) => bundle.slug === open.slug) ?? null)
@@ -230,42 +215,23 @@ export function ShopFloor({
 
   return (
     <div className="flex flex-col gap-8">
-      {/* Somebody sent you something. */}
-      {giftsShown && gifts.length > 0 && (
-        <section
-          aria-label="Gifts"
-          className="relative flex flex-col gap-3 rounded-[var(--radius-card)] border border-accent/40 bg-accent/10 p-4 pr-12"
+      {/* Somebody sent you something: one quiet row, the whole row the
+          tap. Its note and Wear are in the preview it opens. */}
+      {gift && (
+        <button
+          type="button"
+          onClick={() => openGift(gift)}
+          className="-mb-4 flex w-full cursor-pointer items-center gap-3 rounded-[var(--radius-control)] px-1 py-2 text-left transition-colors hover:bg-elevated"
         >
-          <button
-            type="button"
-            onClick={dismissGifts}
-            aria-label={DISMISS}
-            className="absolute top-3 right-3 grid size-8 cursor-pointer place-items-center rounded-full text-text-secondary hover:bg-elevated hover:text-text-primary"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-          {gifts.map((gift) => (
-            <div key={gift.id} className="flex flex-wrap items-center gap-3">
-              <Gift className="size-5 shrink-0 text-accent" aria-hidden="true" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <p className="font-semibold text-text-primary">
-                  {giftedLine(gift.fromName, gift.name)}
-                </p>
-                {gift.note && (
-                  <p className="text-sm text-text-secondary">“{gift.note}”</p>
-                )}
-              </div>
-              <Button type="button" size="sm" onClick={() => wearGift(gift)}>
-                {WEAR}
-              </Button>
-            </div>
-          ))}
-          {giftFailed && (
-            <p role="alert" className="text-sm font-semibold text-warning">
-              {TRY_AGAIN}
-            </p>
-          )}
-        </section>
+          <Gift className="size-5 shrink-0 text-text-secondary" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate font-semibold text-text-primary">
+            {giftedLine(gift.fromName, gift.name)}
+          </span>
+          <ChevronRight
+            className="size-4 shrink-0 text-text-muted"
+            aria-hidden="true"
+          />
+        </button>
       )}
 
       {/* The featured drop. */}
@@ -278,17 +244,15 @@ export function ShopFloor({
                 rive={{ scene: art[dropScene.slug] ?? null }}
               />
             )}
-            <div className="relative flex flex-col items-start gap-2">
-              <Countdown endsAt={drop.endsAt} />
+            {/* The name and how long is left: no kicker, no tagline. */}
+            <div className="relative flex flex-wrap items-end justify-between gap-3">
               <h2
                 id="shop-drop"
                 className="text-3xl font-extrabold tracking-tight text-text-primary sm:text-4xl"
               >
                 {drop.name}
               </h2>
-              {drop.tagline && (
-                <p className="max-w-md text-sm text-text-secondary">{drop.tagline}</p>
-              )}
+              <Countdown endsAt={drop.endsAt} />
             </div>
           </div>
 
@@ -314,51 +278,24 @@ export function ShopFloor({
 
       {/* Find your style. */}
       <section aria-labelledby="shop-style" className="flex flex-col gap-4">
+        {/* The heading and one sort. No explainer, no Shuffle. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 id="shop-style" className="text-xl font-bold text-text-primary">
-              {FIND_YOUR_STYLE}
-            </h2>
-            <button
-              type="button"
-              aria-expanded={infoOpen}
-              aria-label={`About ${FIND_YOUR_STYLE}`}
-              onClick={() => setInfoOpen((now) => !now)}
-              className="grid size-7 cursor-pointer place-items-center rounded-full text-text-muted hover:bg-elevated hover:text-text-primary"
-            >
-              <Info className="size-4" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <Select
-              aria-label="Sort"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as ShopSort)}
-              className="h-9 py-0 text-sm"
-            >
-              {(Object.keys(SORT_LABEL) as ShopSort[]).map((key) => (
-                <option key={key} value={key}>
-                  {SORT_LABEL[key]}
-                </option>
-              ))}
-            </Select>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setSort("for-you");
-                setSeed((now) => now + 1);
-              }}
-            >
-              <Shuffle className="size-4" aria-hidden="true" />
-              {SHUFFLE}
-            </Button>
-          </div>
+          <h2 id="shop-style" className="text-xl font-bold text-text-primary">
+            {FIND_YOUR_STYLE}
+          </h2>
+          <Select
+            aria-label="Sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as ShopSort)}
+            className="h-9 py-0 text-sm"
+          >
+            {(Object.keys(SORT_LABEL) as ShopSort[]).map((key) => (
+              <option key={key} value={key}>
+                {SORT_LABEL[key]}
+              </option>
+            ))}
+          </Select>
         </div>
-        {infoOpen && (
-          <p className="text-sm text-text-secondary">{FIND_YOUR_STYLE_INFO}</p>
-        )}
 
         <div
           role="group"
@@ -429,6 +366,7 @@ export function ShopFloor({
         onWish={wish}
         canGift={canGift}
         startWithGift={open?.type === "item" && open.gift}
+        gift={openGiftShown}
         onClose={() => setOpen(null)}
       />
       <BundleSheet

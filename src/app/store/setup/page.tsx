@@ -165,12 +165,7 @@ export default async function StoreSetupPage({
           />
         )}
         {step === "page" && (
-          <PageStep
-            storeId={store.id}
-            tier={store.tier}
-            timeZone={timeZone}
-            owner={owner}
-          />
+          <PageStep storeId={store.id} timeZone={timeZone} owner={owner} />
         )}
         {step === "screens" &&
           (onUltra ? (
@@ -285,12 +280,10 @@ const PIN_AGAIN =
 
 async function PageStep({
   storeId,
-  tier,
   timeZone,
   owner,
 }: {
   storeId: string;
-  tier: string;
   timeZone: string;
   owner: boolean;
 }) {
@@ -385,7 +378,6 @@ async function PageStep({
               />
               <StorePageHeader
                 name={page.name}
-                ultra={tier === "ultra"}
                 founding={founding}
                 unclaimed={false}
                 description={page.description}

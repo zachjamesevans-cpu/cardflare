@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { buttonStyles } from "@/components/ui/button";
+import { SendButton } from "@/components/ui/send-button";
 import { answerNearbyAction } from "@/lib/nearby/actions";
 import { DROPPED_LINE, safeAction } from "@/lib/safe-action";
 
@@ -59,13 +59,9 @@ export function NewMessageComposer({
           placeholder="Message"
           className="min-w-0 flex-1 resize-none rounded-[var(--radius-control)] border border-border-strong bg-canvas px-3 py-2 text-sm text-text-primary"
         />
-        <button
-          type="submit"
-          disabled={pending || !text.trim()}
-          className={buttonStyles("primary", "sm")}
-        >
+        <SendButton empty={!text.trim()} pending={pending}>
           {pending ? "Sending…" : "Send"}
-        </button>
+        </SendButton>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">

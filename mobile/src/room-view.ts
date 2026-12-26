@@ -66,24 +66,39 @@ export function roomMatchLine(
 }
 
 /**
- * Your own Flares on the board, folded to one line.
+ * Your own place on the board, folded to one row (2026-12-25).
  *
- * They were drawn open at the top of the board with "Found it" and
- * "Take down" under every card: a dozen buttons about cards you already
- * know you want, above the cards you came to see. Folded, they are one
- * line you open when you want to manage them. They open on their own
- * when somebody has offered on one, because that is when you need them.
+ * It was "Your 3 Flares are up" with Show or Hide, an Open to trades
+ * pill under it, then "You · 3 cards" over your cards: four ways of
+ * saying you were here. Now it is one row, folded by default, that says
+ * who, whether you are open to trades and how many Flares you have up;
+ * a tap opens your cards and the Open to trades switch. It opens on its
+ * own when somebody has offered on one of yours, because that is when
+ * you need it.
  */
-export function yourFlaresLine(count: number): string {
+export function yourRowLine(count: number, openToTrades: boolean): string {
   const n = whole(count);
-  return n === 1 ? "Your 1 Flare is up" : `Your ${n} Flares are up`;
+  return [
+    "You",
+    openToTrades ? "Open to trades" : null,
+    n === 0 ? "No Flares up" : n === 1 ? "1 Flare" : `${n} Flares`,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(" · ");
 }
-
-export const SHOW_YOUR_FLARES = "Show";
-export const HIDE_YOUR_FLARES = "Hide";
 
 function whole(value: number | undefined): number {
   return value !== undefined && Number.isFinite(value) && value > 0
     ? Math.floor(value)
     : 0;
+}
+
+/**
+ * How many offers wait on your Flares, said on your folded row in the
+ * accent (2026-12-26): the row stays folded, so the room opens on the
+ * other people, and the offer is still the first thing you see.
+ */
+export function yourRowOffers(count: number): string | null {
+  const n = whole(count);
+  return n === 0 ? null : n === 1 ? "1 offer" : `${n} offers`;
 }

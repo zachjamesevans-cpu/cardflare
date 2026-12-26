@@ -274,16 +274,14 @@ describe("merging both directions per person", () => {
     expect(JSON.stringify(full)).not.toMatch(/price|matchedAt/i);
   });
 
-  it("puts up to two cards on the row: one from each side for a mutual, +N for the rest", () => {
+  it("puts up to two cards on the row: one from each side for a mutual, no +N", () => {
     const kaito = rank.rowCards(by("kaito"));
-    expect(kaito.cards.map((c) => c.cardId)).toEqual(["shanks", "perona"]);
-    expect(kaito.more).toBe(0);
+    expect(kaito.map((c) => c.cardId)).toEqual(["shanks", "perona"]);
     const three = rank.rowCards({
       has: [card("a", OLD), card("b", OLD), card("c", OLD)],
       wants: [],
     });
-    expect(three.cards).toHaveLength(2);
-    expect(three.more).toBe(1);
+    expect(three).toHaveLength(2);
   });
 
   it("writes the first line with the cards as @ mentions", () => {
@@ -300,7 +298,7 @@ describe("merging both directions per person", () => {
       wants: [card("perona", OLD, { cardId: uuid(3), cardName: "Perona" })],
     });
     expect(draft.text).toBe(
-      "Hey Kaito! I'm interested in your @Shanks (AA). I also have the @Perona you're looking for. Want to work something out?",
+      "Hey Kaito! Still have your @Shanks (AA)? I've got the @Perona you're after.",
     );
     expect(draft.mentions).toEqual([
       { label: "Shanks (AA)", cardId: uuid(1), printingId: uuid(2) },
@@ -525,16 +523,17 @@ describe("the live list", () => {
     );
     /* Both are news since the first: the mutual leads. */
     expect(leadId).toBe("kaito");
-    expect(digestCopy(fresh)?.title).toBe(
-      "Kaito and 1 other nearby have cards on your wishlist, including Shanks.",
-    );
+    expect(digestCopy(fresh)).toMatchObject({
+      title: "Kaito has the Shanks you want and is looking for your Perona.",
+      body: "And 1 more match nearby.",
+    });
     expect(digestCopy(fresh.filter((p) => p.name === "Kaito"))?.title).toBe(
       "Kaito has the Shanks you want and is looking for your Perona.",
     );
     /* Only Maya's is newer than yesterday. */
     const today = digestPeopleSince(people, "2026-12-25T12:00:00.000Z");
     expect(digestCopy(today.people)?.title).toBe(
-      "Maya has your wishlist card, Luffy, nearby.",
+      "Maya has the Luffy you're looking for.",
     );
   });
 });

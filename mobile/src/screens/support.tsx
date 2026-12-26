@@ -42,7 +42,8 @@ import {
 import { PlayerAvatar } from "../player-avatar";
 import { CardFlareFace } from "../support";
 import { colors, gutter, radius, spacing } from "../theme";
-import { Button, ErrorLine, Input, Muted, Tap, Title } from "../ui";
+import { ErrorLine, Input, Muted, Tap, Title } from "../ui";
+import { SendButton } from "../send-button";
 
 /**
  * One conversation with cardflare (2026-11-29). A player opens theirs by
@@ -261,7 +262,7 @@ export function SupportScreen({
           />
           <ErrorLine message={error} />
         </View>
-        <Button label="Send" onPress={() => void send()} busy={busy} disabled={!draft.trim()} />
+        <SendButton label="Send" pendingLabel="Sending…" onPress={send} empty={!draft.trim()} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -344,7 +345,7 @@ export function ContactUsScreen() {
               style={{ minHeight: 120, textAlignVertical: "top" }}
             />
             <ErrorLine message={error} />
-            <Button label="Send" onPress={() => void send()} busy={busy} disabled={!body.trim()} />
+            <SendButton label="Send" pendingLabel="Sending…" onPress={send} empty={!body.trim()} />
           </>
         ) : null}
       </ScrollView>

@@ -141,7 +141,8 @@ describe("a long section folds", () => {
     expect(board).toContain('"Show less"');
     /* One label, drawn by the rail's tile and the stacked list's row. */
     expect(board.match(/\{foldLabel\}/g)).toHaveLength(2);
-    expect(board).toContain("style={styles.foldTile}");
+    /* The rail's fold tile is a card's size, four across (2026-12-25). */
+    expect(board).toMatch(/style=\{\[\s*styles\.foldTile,\s*\{ width: tileWidth/);
     expect(board).toContain("style={styles.foldRow}");
   });
 
@@ -222,13 +223,16 @@ describe("the one button", () => {
     expect(flareButton).toContain('position: "absolute"');
     /* The undo rides above the floating button. */
     expect(joined).toContain("bottom={FAB_HEIGHT + bottomClear + spacing(6)}");
-    /* One toggle on the screen at a time: the chip on your own row
-       (2026-12-24), or, with no Flares of yours up, alone in its place
-       at the top of the board. Two sites, never both drawn. */
+    /* One toggle on the screen at a time, inside your own folded row
+       (2026-12-25): under your cards, or, with no Flares of yours up,
+       alone in the row at the top of the board. Two sites, never both
+       drawn. */
     expect(joined.split("<OpenTradesChip")).toHaveLength(3);
     expect(joined).toMatch(
-      /\{!youId \|\| !groups\.has\(youId\) \? \(\s*<OpenTradesChip/,
+      /\{!youId \|\| !groups\.has\(youId\) \? \(\s*<View>\s*<YourRow/,
     );
+    expect(joined).toMatch(/\{yoursOpen \? \(\s*<OpenTradesChip/);
+    expect(joined).toMatch(/\{mine \? \(\s*<OpenTradesChip/);
   });
 
   it("has the toggle in the composer's foot, from a route param", () => {

@@ -43,8 +43,7 @@ describe("the app's store inbox", () => {
   it("uses the shared words and writes only where the store can answer", () => {
     for (const word of [
       "messagePlaceholder(",
-      "STORE_CHAT_EMPTY",
-      "storeChatEmptyHint(",
+      "storeChatEmpty(store.name)",
       "COULD_NOT_SEND",
       "SEND",
     ]) {

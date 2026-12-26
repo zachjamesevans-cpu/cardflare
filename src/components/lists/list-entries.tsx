@@ -25,6 +25,7 @@ import {
   OfferPanel,
   PledgeSummary,
 } from "@/components/matching/offer-controls";
+import { MatchMark } from "@/components/cards/match-mark";
 import { GroupView } from "@/components/lists/group-view";
 import { YourFlaresFold } from "@/components/lists/your-flares-fold";
 import { matchedFirst } from "@/lib/events/matched-first";
@@ -320,6 +321,9 @@ function Empty({ icon: Icon, children }: { icon: typeof Flame; children: string 
  */
 const SECTION_FOLD = 6;
 
+/** A rail tile's image size: a quarter of the board's column, at most 672px wide. */
+const RAIL_TILE_SIZES = "(min-width: 672px) 160px, 25vw";
+
 /**
  * One Flare as the carousel view shows it: a contact sheet, not a row.
  *
@@ -345,7 +349,6 @@ function CarouselEntry({
   pledges = [],
   covered = false,
   remaining,
-  reserveCaption = false,
   siblings,
   position,
   offer = null,
@@ -364,15 +367,6 @@ function CarouselEntry({
   covered?: boolean;
   /** Copies still unpledged; equals the ask until someone raises a hand. */
   remaining?: number;
-  /**
-   * Hold a line open under the name for a deck label.
-   *
-   * Decided for the whole rail, not per card: the line exists so the
-   * tiles' bottoms sit at one height across a rail, and when nobody in
-   * a rail has named a deck there is no drift to prevent — only an
-   * empty row under the names.
-   */
-  reserveCaption?: boolean;
   /** The rest of this player's rail, so the viewer can walk it. */
   siblings?: ZoomCard[];
   position?: number;
@@ -408,7 +402,9 @@ function CarouselEntry({
 
   return (
     <li
-      className={`relative flex w-14 shrink-0 flex-col gap-1 ${
+      /* Four across the rail with one gutter between each (2026-12-25):
+         the rail's padding is 1.5rem in all, and so are its three gaps. */
+      className={`relative flex w-[calc((100%-1.5rem)/4)] shrink-0 flex-col gap-1 ${
         /* Fully covered: dimmed AND drained of colour — "taken care
            of" should read from across the room. */
         covered || found ? "opacity-60 grayscale" : ""
@@ -416,28 +412,12 @@ function CarouselEntry({
       style={ghosts > 0 ? { marginRight: ghosts * 4 } : undefined}
     >
       {/*
-       * A green ring on a card you are holding.
-       *
-       * The founder replaced the "You have 2 of 6" badge with this:
-       * "the cards you have will be highlighted with a green ring
-       * around them." A count told you there was something to find; a
-       * ring on the card IS the finding, and it survives being glanced
-       * at across a table in a way a sentence does not.
+       * A card that matches you wears the lime check in its top right
+       * corner (MatchMark), not the thick lime outline it had: an
+       * outline on every matched card in a rail was the loudest thing
+       * on the board (2026-12-25).
        */}
-      {/*
-       * One radius, shared by the ring and the artwork it is drawn
-       * around. A ring follows its own element's corner, so the picture
-       * inside has to be clipped to the SAME number or the two curves
-       * part company and leave a dark wedge in every corner — which is
-       * what the founder saw: "the green glow is kinda cut off... make
-       * sure it actually fits the card perfectly on the corners." It
-       * was 9px out here against 6px on the picture.
-       */}
-      <div
-        className={`relative flex rounded-[6px] ${
-          match ? "shadow-[0_0_14px_rgba(206,252,132,0.5)] ring-[3px] ring-accent" : ""
-        }`}
-      >
+      <div className="relative flex rounded-[6px]">
         {Array.from({ length: ghosts }, (_, i) => ghosts - i).map((depth) => (
           <div
             key={depth}
@@ -451,7 +431,7 @@ function CarouselEntry({
                 src={entry.imageUrl}
                 alt=""
                 fill
-                sizes="56px"
+                sizes={RAIL_TILE_SIZES}
                 className="object-cover"
               />
             )}
@@ -475,6 +455,7 @@ function CarouselEntry({
           siblings={siblings}
           position={position}
           thumbClassName="w-full"
+          thumbSizes={RAIL_TILE_SIZES}
         />
         {/*
          * Every signal that used to be its own caption line lives on
@@ -484,8 +465,7 @@ function CarouselEntry({
          * a fixed grid: one name line, one caption slot. Same anatomy
          * on every tile, always.
          */}
-        {/* No corner icon on a card you hold: the ring says it
-            (2026-10-11), and screen readers hear it here. */}
+        <MatchMark match={match ?? null} />
         {match && (
           <span className="sr-only">
             {match === "exact" ? "You have this" : "You have another printing"}
@@ -494,7 +474,8 @@ function CarouselEntry({
         {entry.note && (
           <span
             aria-label="Has a note"
-            className="pointer-events-none absolute top-0.5 right-0.5 z-10 rounded-full bg-surface/90 p-0.5"
+            /* Top left: the top right corner is the match check's. */
+            className="pointer-events-none absolute top-1 left-1 z-10 rounded-full bg-surface/90 p-0.5"
           >
             <StickyNote className="size-3 text-accent" aria-hidden="true" />
           </span>
@@ -509,43 +490,27 @@ function CarouselEntry({
         </span>
       </div>
 
-      <p className="min-h-[14px] truncate text-[11px] leading-[14px] font-semibold text-text-primary">
+      {/* No name or deck under the art (2026-12-25): a caption cut to
+          "Portgas..." said nothing the art did not, and the card's own
+          view names it in full. Screen readers still hear it. */}
+      <span className="sr-only">
         {entry.cardName}
-        {visible > 1 && <span className="sr-only"> ×{visible}</span>}
-        {match && (
-          <span className="sr-only">
-            {match === "exact" ? " You have this." : " You have another printing."}
-          </span>
-        )}
-      </p>
-
-      {/*
-       * The caption slot: exactly one line tall whether or not THIS card
-       * has a deck to name, so tiles never drift across a rail.
-       *
-       * Reserved per rail rather than per tile, which is the correction.
-       * Every tile held the line open, so a board where nobody had named
-       * a deck — nearly every board — carried an empty row under the
-       * card names, and the founder saw a section with a hole in it. The
-       * guarantee only ever needed to hold between tiles standing next
-       * to each other.
-       */}
-      {reserveCaption && (
-        <p className="flex min-h-[13px] items-center gap-1 text-[10px] leading-[13px] text-text-muted">
-          {entry.deckLabel && (
-            <>
-              <Folder className="size-3 shrink-0 text-accent" aria-hidden="true" />
-              <span className="min-w-0 truncate">{entry.deckLabel}</span>
-            </>
-          )}
-        </p>
-      )}
+        {visible > 1 && <> ×{visible}</>}
+      </span>
 
       {/* Nothing under your own tiles: Found it and Take down live
           behind the ⋯ in the open card (2026-11-29, "having a 'found
           it' then 'take down' below is just so trash"). */}
     </li>
   );
+}
+
+/**
+ * The Open to trades switch inside your own folded row: the toggle's
+ * own top rule and padding come off, the row above already separates it.
+ */
+function YourTradesSlot({ children }: { children: ReactNode }) {
+  return <div className="[&>div]:border-t-0 [&>div]:pt-0">{children}</div>;
 }
 
 export function FlareBoard({
@@ -617,17 +582,18 @@ export function FlareBoard({
   /** Early board: offers read as pledges to bring the card. */
   early?: boolean;
   /**
-   * The room folds the viewer's own group to one line (YourFlaresFold),
-   * open on arrival when somebody has offered on one of their Flares.
-   * Null draws the group open, as every other board does.
+   * The room folds the viewer's own group to one row (YourFlaresFold),
+   * "You · Open to trades · 3 Flares", open on arrival when somebody has
+   * offered on one of their Flares. Null draws the group open, as every
+   * other board does. Only the room passes it, and in the room nobody
+   * else's name carries "Open to trades" or a card count (2026-12-25).
    */
-  yourFold?: { open: boolean } | null;
+  yourFold?: { open: boolean; openToTrades: boolean } | null;
   /**
-   * The room's Open to trades toggle (2026-12-24), on your own row
-   * under the fold: it is about you, not what you came to see. With no
-   * Flares of yours up it is the whole of your place, first on the
-   * board. Only the room passes it, with `yourFold`; the room also
-   * puts your row first and then the players whose cards ring for you
+   * The room's Open to trades toggle, inside your own folded row, under
+   * your cards. With no Flares of yours up the row holds only this, first
+   * on the board. Only the room passes it, with `yourFold`; the room also
+   * puts your row first and then the players whose cards match you
    * (matchedFirst), as the app does.
    */
   yourTrades?: ReactNode;
@@ -656,17 +622,23 @@ export function FlareBoard({
   return (
     <ul className="flex flex-col gap-2">
       {yourTrades && !yoursPosted && (
-        <Card
-          as="li"
-          className="flex flex-col px-3 pt-2.5 pb-2 [&>div]:border-t-0 [&>div]:pt-0"
-        >
-          {yourTrades}
+        <Card as="li" className="flex flex-col px-3 pt-2.5 pb-2">
+          <YourFlaresFold
+            count={0}
+            openToTrades={yourFold?.openToTrades ?? false}
+            initialOpen={false}
+            anchorId={`flares-${youId}`}
+          >
+            <YourTradesSlot>{yourTrades}</YourTradesSlot>
+          </YourFlaresFold>
         </Card>
       )}
       {groups.map((group) => {
         const isYou = group.playerSessionId === youId;
         const headingId = `flares-${group.playerSessionId}`;
-        const alsoOpen = openIds.has(group.playerSessionId);
+        /* In the room, no "Open to trades" under every name: it was the
+           same line again and again (2026-12-25). */
+        const alsoOpen = !yourFold && openIds.has(group.playerSessionId);
 
         /*
          * Your own section leads with what you just posted. The audit
@@ -701,9 +673,6 @@ export function FlareBoard({
          * is public — the founder's ask — so the next holder knows
          * whether a hunt still needs them.
          */
-        /* One answer for the whole rail, so tiles beside each other still
-           agree on where their buttons sit. */
-        const railHasDecks = entries.some((item) => Boolean(item.deckLabel));
 
         /*
          * The rail as one shelf, in the order it is actually drawn.
@@ -797,7 +766,6 @@ export function FlareBoard({
               pledges={pledges}
               covered={covered}
               remaining={remaining}
-              reserveCaption={railHasDecks}
               siblings={shelf}
               position={shelfAt.get(entry.id) ?? 0}
               offer={shelf[shelfAt.get(entry.id) ?? 0]?.offer ?? null}
@@ -944,11 +912,107 @@ export function FlareBoard({
          * the rail is every player's default face, and the chevron
          * on their header unfolds THEM into the full stacked view.
          */
+        const offeredOnYours =
+          isYou && entries.some((entry) => (offers.get(entry.id) ?? []).length > 0);
+
+        /*
+         * Rail and stacked view, built once so your own folded row can
+         * draw them without a header of its own.
+         */
+        const groupRail = (
+          <Rail labelledBy={headingId}>
+            <SectionFold variant="rail" hidden={hidden}>
+              {shelfEntries.map((entry, index) => (
+                <Fragment key={entry.id}>
+                  {/* The seam sits before the first showcase, and
+                        folds with it: past the fold it would label
+                        cards nobody can see. */}
+                  {entry.intent === "showcase" &&
+                    index === wantEntries.length &&
+                    pastFold(index, "divider", <RailDivider key="divider" />)}
+                  {pastFold(index, entry.id, renderTile(entry))}
+                </Fragment>
+              ))}
+            </SectionFold>
+          </Rail>
+        );
+
+        const groupStacked = (
+          <div className="flex flex-col gap-3 pt-1">
+            <SectionFold variant="stacked" hidden={hidden}>
+              {/*
+               * Cards on offer, which the first cut left out of this
+               * view entirely — unfolding a player hid the very
+               * cards they were trying to move.
+               */}
+              {showcases.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <DirectionHeading direction="showcase" count={showcases.length} />
+                  <ul
+                    aria-label="Cards this player is offering"
+                    className="flex flex-col"
+                  >
+                    {showcases.map(foldRow)}
+                  </ul>
+                </div>
+              )}
+
+              {labelled &&
+                wantEntries.length > 0 &&
+                pastFold(
+                  showcases.length,
+                  "want-heading",
+                  <DirectionHeading
+                    key="want-heading"
+                    direction="want"
+                    count={wantEntries.length}
+                  />,
+                )}
+
+              {/* A folder past the fold goes whole, heading and all;
+                    one straddling it keeps its heading and shows the
+                    cards within the fold. */}
+              {folders.map((folder) =>
+                pastFold(
+                  stackedAt.get(folder.entries[0].id) ?? 0,
+                  folder.label.toLowerCase(),
+                  <div
+                    key={folder.label.toLowerCase()}
+                    className="flex flex-col gap-1.5"
+                  >
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-text-secondary">
+                      <Folder
+                        className="size-4 shrink-0 text-accent"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 truncate">{folder.label}</span>
+                      <span className="shrink-0 font-normal text-text-muted tabular-nums">
+                        · {folder.entries.length}{" "}
+                        {folder.entries.length === 1 ? "card" : "cards"}
+                      </span>
+                    </p>
+                    <ul aria-label={`Deck: ${folder.label}`} className="flex flex-col">
+                      {folder.entries.map(foldRow)}
+                    </ul>
+                  </div>,
+                ),
+              )}
+
+              {loose.length > 0 &&
+                pastFold(
+                  stackedAt.get(loose[0].id) ?? 0,
+                  "loose",
+                  <ul key="loose" aria-labelledby={headingId} className="flex flex-col">
+                    {loose.map(foldRow)}
+                  </ul>,
+                )}
+            </SectionFold>
+          </div>
+        );
+
         const groupView = (
           <GroupView
-            canOpen={
-              isYou && entries.some((entry) => (offers.get(entry.id) ?? []).length > 0)
-            }
+            canOpen={offeredOnYours}
             identity={
               /*
                * Picture on the left, name and status stacked beside
@@ -1030,115 +1094,21 @@ export function FlareBoard({
               </span>
             }
             meta={
-              <>
+              /* In the room the name stands alone, then the cards. */
+              yourFold ? null : (
                 <span className="text-sm whitespace-nowrap text-text-muted tabular-nums">
                   {entries.length} {entries.length === 1 ? "card" : "cards"}
                 </span>
-              </>
+              )
             }
-            rail={
-              /*
-               * One rail per player, whatever they are doing. Wants
-               * lead, and anything on offer sits past the divider at
-               * the far end — the founder's revision: nearly all of a
-               * board is wants, and a labelled shelf for one showcase
-               * cluttered every section that had one.
-               */
-              <Rail labelledBy={headingId}>
-                <SectionFold variant="rail" hidden={hidden}>
-                  {shelfEntries.map((entry, index) => (
-                    <Fragment key={entry.id}>
-                      {/* The seam sits before the first showcase, and
-                            folds with it: past the fold it would label
-                            cards nobody can see. */}
-                      {entry.intent === "showcase" &&
-                        index === wantEntries.length &&
-                        pastFold(index, "divider", <RailDivider key="divider" />)}
-                      {pastFold(index, entry.id, renderTile(entry))}
-                    </Fragment>
-                  ))}
-                </SectionFold>
-              </Rail>
-            }
-            stacked={
-              <div className="flex flex-col gap-3 pt-1">
-                <SectionFold variant="stacked" hidden={hidden}>
-                  {/*
-                   * Cards on offer, which the first cut left out of this
-                   * view entirely — unfolding a player hid the very
-                   * cards they were trying to move.
-                   */}
-                  {showcases.length > 0 && (
-                    <div className="flex flex-col gap-1.5">
-                      <DirectionHeading direction="showcase" count={showcases.length} />
-                      <ul
-                        aria-label="Cards this player is offering"
-                        className="flex flex-col"
-                      >
-                        {showcases.map(foldRow)}
-                      </ul>
-                    </div>
-                  )}
-
-                  {labelled &&
-                    wantEntries.length > 0 &&
-                    pastFold(
-                      showcases.length,
-                      "want-heading",
-                      <DirectionHeading
-                        key="want-heading"
-                        direction="want"
-                        count={wantEntries.length}
-                      />,
-                    )}
-
-                  {/* A folder past the fold goes whole, heading and all;
-                        one straddling it keeps its heading and shows the
-                        cards within the fold. */}
-                  {folders.map((folder) =>
-                    pastFold(
-                      stackedAt.get(folder.entries[0].id) ?? 0,
-                      folder.label.toLowerCase(),
-                      <div
-                        key={folder.label.toLowerCase()}
-                        className="flex flex-col gap-1.5"
-                      >
-                        <p className="flex items-center gap-1.5 text-sm font-medium text-text-secondary">
-                          <Folder
-                            className="size-4 shrink-0 text-accent"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 truncate">{folder.label}</span>
-                          <span className="shrink-0 font-normal text-text-muted tabular-nums">
-                            · {folder.entries.length}{" "}
-                            {folder.entries.length === 1 ? "card" : "cards"}
-                          </span>
-                        </p>
-                        <ul
-                          aria-label={`Deck: ${folder.label}`}
-                          className="flex flex-col"
-                        >
-                          {folder.entries.map(foldRow)}
-                        </ul>
-                      </div>,
-                    ),
-                  )}
-
-                  {loose.length > 0 &&
-                    pastFold(
-                      stackedAt.get(loose[0].id) ?? 0,
-                      "loose",
-                      <ul
-                        key="loose"
-                        aria-labelledby={headingId}
-                        className="flex flex-col"
-                      >
-                        {loose.map(foldRow)}
-                      </ul>,
-                    )}
-                </SectionFold>
-              </div>
-            }
+            /*
+             * One rail per player, whatever they are doing. Wants lead,
+             * and anything on offer sits past the divider at the far
+             * end: nearly all of a board is wants, and a labelled shelf
+             * for one showcase cluttered every section that had one.
+             */
+            rail={groupRail}
+            stacked={groupStacked}
           />
         );
 
@@ -1150,22 +1120,29 @@ export function FlareBoard({
             className="flex flex-col gap-1.5 px-3 pt-2.5 pb-2"
           >
             {/*
-             * Your own group, in the room, is one line until you open it
-             * (the founder, 2026-11-15: "When someone scans into a room
-             * I feel like it should be dead simple imo"). It stays in
-             * its place on the board, folded or not.
+             * Your own group, in the room, is one row until you open it
+             * (2026-12-25): "You · Open to trades · 3 Flares". Open, it
+             * is your cards with no header of their own (the row says
+             * who), the list while somebody has offered on one of yours
+             * and the rail otherwise, then the Open to trades switch.
              */}
             {isYou && yourFold ? (
-              <>
-                <YourFlaresFold
-                  count={entries.length}
-                  initialOpen={yourFold.open}
-                  anchorId={headingId}
-                >
-                  {groupView}
-                </YourFlaresFold>
-                {yourTrades}
-              </>
+              <YourFlaresFold
+                count={entries.length}
+                openToTrades={yourFold.openToTrades}
+                initialOpen={false}
+                offers={
+                  entries.filter((entry) => (offers.get(entry.id) ?? []).length > 0)
+                    .length
+                }
+                anchorId={headingId}
+              >
+                <span id={headingId} className="sr-only">
+                  Your Flares
+                </span>
+                {offeredOnYours ? groupStacked : groupRail}
+                {yourTrades && <YourTradesSlot>{yourTrades}</YourTradesSlot>}
+              </YourFlaresFold>
             ) : (
               groupView
             )}

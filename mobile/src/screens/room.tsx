@@ -13,6 +13,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -84,7 +85,6 @@ import {
 import { inRailOrder } from "../rail-order";
 import { AccountPitch } from "../account-pitch";
 import { RoomClockLine, RoomTimersCard } from "../room-timers";
-import { OpenToTradesTag } from "../open-to-trades-tag";
 import { ROOM_HELP_LABEL } from "../room-help-copy";
 import { takeArrival } from "../open-room";
 import { BoardGameChips } from "../board-game-chips";
@@ -96,15 +96,10 @@ import { PlayerPeekModal } from "../player-peek";
 import { QuantityBadge } from "../quantity-badge";
 import { BinderStrip } from "../trade-strip";
 import { useTabBarInset } from "../glass";
-import { colors, gutter, radius, spacing, accentGlow } from "../theme";
+import { colors, gutter, radius, spacing } from "../theme";
+import { MatchMark } from "../match-mark";
 import { refreshTick } from "../refresh-tick";
-import {
-  HIDE_YOUR_FLARES,
-  roomMatchLine,
-  roomViewFor,
-  SHOW_YOUR_FLARES,
-  yourFlaresLine,
-} from "../room-view";
+import { roomMatchLine, roomViewFor, yourRowLine, yourRowOffers } from "../room-view";
 
 /*
  * How often the room re-reads, by phase: the website's RoomTicker
@@ -461,6 +456,7 @@ function RoomScreen({
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<StackParams>>();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   /*
    * The floating tab bar, when this room IS the tab. Zero when it has
    * been pushed onto the stack instead, where there is no tab bar and
@@ -473,6 +469,17 @@ function RoomScreen({
   const tabInset = useTabBarInset();
   const bottomClear = Math.max(tabInset, insets.bottom);
   const [state, setState] = useState<RoomState | null>(null);
+  /*
+   * The navigation title is the store (2026-12-25): "Dragon's Lair",
+   * not "Room", and the page under it does not say the name again.
+   * Back to "Room" when this room is left for the way in.
+   */
+  const titleStore = state?.room?.storeName ?? null;
+  useEffect(() => {
+    if (!titleStore) return;
+    navigation.setOptions({ title: titleStore });
+    return () => navigation.setOptions({ title: "Room" });
+  }, [navigation, titleStore]);
   /* The room tour's stops (tour.tsx): the board, your own Flares, the +. */
   const tourBoard = useTourTarget("room", "board");
   const tourYours = useTourTarget("room", "yours");
@@ -511,16 +518,8 @@ function RoomScreen({
   /* All, Hunting or Offering, over Flares at this Night. Per visit. */
 
   /*
-   * The founder's synthesis, replacing the stacked/carousel toggle: the
-   * rail is every player's default face, and the chevron on a player's
-   * header unfolds THEM into the full stacked view, the same gesture
-   * the roster taught. Detail is a per-person question, not a mode.
-   */
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-
-  /*
    * Which long sections have been opened past SECTION_FOLD, keyed by
-   * player. Per visit, like `expandedGroups`: a board someone unfolded
+   * player. Per visit: a board someone unfolded
    * is not a setting.
    */
   const [foldOpen, setFoldOpen] = useState<Record<string, boolean>>({});
@@ -703,7 +702,7 @@ function RoomScreen({
 
   useEffect(() => {
     setState(null);
-    setExpandedGroups({});
+    setYoursOpen(null);
     setMatches(null);
     matchesAt.current = 0;
     seated.current = false;
@@ -1093,11 +1092,8 @@ function RoomScreen({
   );
 
 
-  /* Being open to trades is a fact about the person, so the board says
-     it on their name rather than as a card in their rail. */
-  const openIds = new Set(
-    participants.filter((p) => p.openToTrades).map((p) => p.playerSessionId),
-  );
+  /* No "Open to trades" under anybody else's name (2026-12-25): it
+     was the same line under every name. Yours is on your own row. */
 
   /* The board groups under whoever posted, same as the website. */
   const groups = new Map<string, { name: string | null; flares: RoomFlare[] }>();
@@ -1149,6 +1145,13 @@ function RoomScreen({
   const roster = rosterOf(state);
   const playersCount = going?.goingCount ?? roster.length;
   const matchesByPlayer = matches?.perPlayer ?? {};
+  /*
+   * A rail tile's width: four cards across the rail with a gutter
+   * between each (2026-12-25). The rail spans the board's column, the
+   * screen less the page's padding on both sides.
+   */
+  const railWidth = windowWidth - 2 * (gutter + spacing(1));
+  const tileWidth = Math.floor((railWidth - 3 * spacing(2)) / 4);
   const openPlayer = (playerId: string) =>
     navigation.navigate("NightPlayer", { code, playerId });
   return (
@@ -1330,15 +1333,28 @@ function RoomScreen({
             />
             {joined ? (
               <>
-                {/* Open to trades lives on your own row now
-                    (2026-12-24), not over the board: it is about you,
-                    not what you came to see. With no Flares up, it is
-                    the whole of your row. */}
+                {/* Your own row, with no Flares of yours up: "You ·
+                    Open to trades · No Flares up", and the switch
+                    behind it. With Flares up the row leads your own
+                    section below. */}
                 {!youId || !groups.has(youId) ? (
-                  <OpenTradesChip
-                    open={youOpen}
-                    onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
-                  />
+                  <View>
+                    <YourRow
+                      count={0}
+                      openToTrades={youOpen}
+                      open={yoursOpen ?? false}
+                      onToggle={() => {
+                        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                        setYoursOpen(!(yoursOpen ?? false));
+                      }}
+                    />
+                    {yoursOpen ? (
+                      <OpenTradesChip
+                        open={youOpen}
+                        onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
+                      />
+                    ) : null}
+                  </View>
                 ) : null}
                 {groups.size === 0 && allFlares.length === 0 && (
                   <Body>
@@ -1353,36 +1369,31 @@ function RoomScreen({
                   const mine = sessionId === youId;
 
                   /*
-                   * YOUR OWN FLARES, FOLDED TO ONE LINE. They were drawn
-                   * open with "Found it" and "Take down" under every card,
-                   * a dozen buttons about cards you already know you
-                   * want, above the cards you came to see. The founder
-                   * (2026-11-15): "When someone scans into a room I feel
-                   * like it should be dead simple." Open on their own
-                   * while somebody has offered on one: that is when you
-                   * need them. Both views, both platforms (room-view.ts).
+                   * YOUR OWN SECTION, FOLDED TO ONE ROW (2026-12-25):
+                   * "You · Open to trades · 3 Flares" and a chevron. No
+                   * separate pill, no Show or Hide, no "You · 3 cards"
+                   * header over your cards. Open, it is your cards, then
+                   * the Open to trades switch; Found it and Take down
+                   * are in each card's view. Open on its own while
+                   * somebody has offered on one: that is when you need
+                   * it. Both platforms (room-view.ts).
                    */
-                  const yoursShown =
-                    mine &&
-                    (yoursOpen ??
-                      group.flares.some((flare) => flare.offers.length > 0));
+                  /* Folded until you open it (2026-12-26): an offer is
+                     said on the row, in the accent, not by opening. */
+                  const yoursShown = mine && (yoursOpen ?? false);
                   const yoursRow = mine ? (
-                    <View>
-                      <YourFlaresRow
-                        count={group.flares.length}
-                        open={yoursShown}
-                        onToggle={() => {
-                          LayoutAnimation.configureNext(
-                            LayoutAnimation.Presets.easeInEaseOut,
-                          );
-                          setYoursOpen(!yoursShown);
-                        }}
-                      />
-                      <OpenTradesChip
-                        open={youOpen}
-                        onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
-                      />
-                    </View>
+                    <YourRow
+                      count={group.flares.length}
+                      openToTrades={youOpen}
+                      offers={group.flares.filter((flare) => flare.offers.length > 0).length}
+                      open={yoursShown}
+                      onToggle={() => {
+                        LayoutAnimation.configureNext(
+                          LayoutAnimation.Presets.easeInEaseOut,
+                        );
+                        setYoursOpen(!yoursShown);
+                      }}
+                    />
                   ) : null;
                   if (mine && !yoursShown) {
                     return (
@@ -1420,16 +1431,12 @@ function RoomScreen({
              lone hunt "Looking for" is furniture. */
                   const labelled = showcases.length > 0;
 
-                  /* One answer for the whole rail, so tiles beside each other
-             still agree on where their buttons sit. */
-                  const railHasDecks = group.flares.some((f) => Boolean(f.deckLabel));
-
                   const tile = (flare: RoomFlare) => (
                     <CarouselFlare
                       key={flare.id}
                       flare={flare}
                       mine={mine}
-                      reserveCaption={railHasDecks}
+                      width={tileWidth}
                       siblings={shelf}
                       position={shelfAt.get(flare.id) ?? 0}
                       onRemove={() => act(() => removeFlare(code, flare.id))}
@@ -1640,7 +1647,10 @@ function RoomScreen({
                    */
                   const canOpen =
                     mine && group.flares.some((flare) => flare.offers.length > 0);
-                  const groupOpen = canOpen && Boolean(expandedGroups[sessionId]);
+                  /* Your own row has no header of its own to tap any
+                     more: opened, it shows the list while somebody has
+                     offered on one of yours, the rail otherwise. */
+                  const groupOpen = canOpen;
 
                   return (
                     <View
@@ -1658,51 +1668,26 @@ function RoomScreen({
                     >
                       {yoursRow}
                       {/*
-                       * The founder's synthesis, replacing the page-wide toggle:
-                       * the rail is every player's default face, and the chevron
-                       * on their header unfolds THEM into the full stacked view,
-                       * the same gesture the roster taught.
+                       * Somebody else's header is their name and nothing
+                       * else (2026-12-25): no "N cards" and no "Open to
+                       * trades" line under every name. The picture and the
+                       * name open their popup; the cards follow. Your own
+                       * section has no header: the row above says it.
                        */}
-                      <Tap
-                        disabled={!canOpen}
-                        accessibilityRole={canOpen ? "button" : "none"}
-                        onPress={() => {
-                          if (!canOpen) return;
-                          LayoutAnimation.configureNext(
-                            LayoutAnimation.Presets.easeInEaseOut,
-                          );
-                          setExpandedGroups((current) => ({
-                            ...current,
-                            [sessionId]: !current[sessionId],
-                          }));
-                        }}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: spacing(2),
-                          /* The website's hairline, for the same reason: the
-                     person and their cards used to run together as one
-                     block of things at slightly different sizes. */
-                          borderBottomWidth: 1,
-                          borderBottomColor: colors.border,
-                          /* Two points shorter than it was, given to the rail
-                     below so a held card's ring clears this line. */
-                          paddingBottom: spacing(1),
-                        }}
-                      >
+                      {mine ? null : (
                         <View
                           style={{
                             flexDirection: "row",
                             alignItems: "center",
-                            gap: spacing(1.5),
-                            flexShrink: 1,
-                            flexGrow: 1,
+                            gap: spacing(2),
+                            /* The website's hairline, for the same reason: the
+                     person and their cards used to run together as one
+                     block of things at slightly different sizes. */
+                            borderBottomWidth: 1,
+                            borderBottomColor: colors.border,
+                            paddingBottom: spacing(1),
                           }}
                         >
-                          {/* An account's identity opens their popup; the rest
-                      of the header still folds the section. Same split
-                      as the website's board header. */}
                           {(() => {
                             const person = participants.find(
                               (p) => p.playerSessionId === sessionId,
@@ -1725,23 +1710,10 @@ function RoomScreen({
                                   aura={person?.aura ?? null}
                                   ringArt={person?.ringArt ?? null}
                                   auraArt={person?.auraArt ?? null}
-                                  /* 64, matching the website's `lg`. The
-                             founder's mockup settles what this row is:
-                             the picture anchors it, and a worn ring is
-                             most of why anybody bought one. */
                                   size={48}
                                 />
-                                {/*
-                                 * The name and the line under it are a COLUMN
-                                 * beside the picture, never items wrapped around
-                                 * it. Placed after the picture-and-name pair, the
-                                 * tag lands beneath the PICTURE and reads as a
-                                 * caption on the avatar, the same bug the
-                                 * website had, reported three times.
-                                 */}
-                                <View style={{ flexShrink: 1, gap: spacing(1) }}>
+                                <View style={{ flexShrink: 1 }}>
                                   <Title>{group.name ?? "A player"}</Title>
-                                  {!mine && openIds.has(sessionId) && <OpenToTradesTag />}
                                 </View>
                               </View>
                             );
@@ -1756,25 +1728,7 @@ function RoomScreen({
                             );
                           })()}
                         </View>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: spacing(1.5),
-                          }}
-                        >
-                          <Muted>
-                            {`${group.flares.length} ${group.flares.length === 1 ? "card" : "cards"}`}
-                          </Muted>
-                          {canOpen ? (
-                            <MaterialCommunityIcons
-                              name={groupOpen ? "chevron-up" : "chevron-down"}
-                              size={18}
-                              color={colors.textMuted}
-                            />
-                          ) : null}
-                        </View>
-                      </Tap>
+                      )}
 
                       {!groupOpen ? (
                         <View>
@@ -1830,7 +1784,13 @@ function RoomScreen({
                             {/* The fold's control, the size of a tile's art so
                           it stands in the rail like one more card. */}
                             {foldLabel && (
-                              <Tap onPress={toggleFold} style={styles.foldTile}>
+                              <Tap
+                                onPress={toggleFold}
+                                style={[
+                                  styles.foldTile,
+                                  { width: tileWidth, height: Math.round((tileWidth * 88) / 63) },
+                                ]}
+                              >
                                 <Text style={styles.foldText}>{foldLabel}</Text>
                               </Tap>
                             )}
@@ -1887,6 +1847,13 @@ function RoomScreen({
                           )}
                         </>
                       )}
+                      {/* Your Open to trades switch, under your cards. */}
+                      {mine ? (
+                        <OpenTradesChip
+                          open={youOpen}
+                          onToggle={() => act(() => setOpenToTrades(code, !youOpen))}
+                        />
+                      ) : null}
                     </View>
                   );
                 })}
@@ -2245,16 +2212,16 @@ function partitionByDeck(flares: RoomFlare[]): {
 /**
  * One Flare as the carousel shows it: a contact sheet, not a row.
  *
- * Sized so five cards share a phone's width, the founder's number,
- * after two rounds of "still too big". At this size the tile is for
- * browsing: art (tap to zoom for the rest), name, count, and one-line
- * signals. The quick offer stays as a text link; writing a note,
- * reading offers and confirming trades live in the stacked view.
+ * Sized so four cards share the rail's width with one gutter between
+ * them (2026-12-25, the room declutter: the small cards left empty
+ * space on the right). The art is the whole tile: no name under it,
+ * the card's own view says the rest. A card that matches you wears the
+ * lime check in its top right corner (MatchMark), not an outline.
  */
 function CarouselFlare({
   flare,
   mine,
-  reserveCaption,
+  width,
   siblings,
   position,
   onRemove,
@@ -2262,16 +2229,8 @@ function CarouselFlare({
 }: {
   flare: RoomFlare;
   mine: boolean;
-  /**
-   * Hold a line open under the name for a deck label.
-   *
-   * Decided for the whole rail, not per card - the website's rule, and
-   * the same reason: the line exists so the action row sits at one
-   * height across tiles standing side by side, and when nobody in a rail
-   * has named a deck there is no drift to prevent, only an empty row
-   * between the names and the buttons.
-   */
-  reserveCaption: boolean;
+  /** The art's width: a quarter of the rail, less the gutters. */
+  width: number;
   /** The rest of this player's rail, so the viewer can walk it. */
   siblings: ZoomCard[];
   position: number;
@@ -2329,7 +2288,7 @@ function CarouselFlare({
   const { remaining } = pledgeTally(flare.offers, flare.quantity);
   const visible = Math.max(remaining, 1);
   const ghosts = Math.min(visible, 4) - 1;
-  const artHeight = Math.round((56 * 88) / 63);
+  const artHeight = Math.round((width * 88) / 63);
   const fan = ghosts * 4;
 
   return (
@@ -2337,7 +2296,7 @@ function CarouselFlare({
     // spinner above it keeps its colour and full strength. Grey the
     // whole tile including the spinner and the feedback disappears into
     // the thing it is meant to be feedback about.
-    <View style={{ width: 56 + fan }}>
+    <View style={{ width: width + fan }}>
       {/* Fully covered: dimmed AND drained of colour, "taken care of"
           should read from across the room. (filter needs RN 0.76+ with
           the new architecture; this project ships 0.81 with it on.) */}
@@ -2354,92 +2313,29 @@ function CarouselFlare({
             card is on its way out". */}
         <View
           style={{
-            width: 56 + fan,
+            width: width + fan,
             height: artHeight,
             opacity: removing ? 0.6 : 1,
             filter: removing ? [{ grayscale: 1 }] : undefined,
           }}
         >
-          {/*
-           * A ring on a card you are holding, the website's mark, and the
-           * founder's replacement for the old "you have 2 of 6" count: a
-           * ring on the card IS the finding, and it survives being glanced
-           * at across a table in a way a sentence does not.
-           *
-           * An overlay rather than a border on the wrapper, because in
-           * React Native a border takes its width out of the box it is on;
-           * the card would shrink by two pixels the moment you happened to
-           * own it. Outset by two so it sits around the art, not on it.
-           */}
-          {flare.match ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                left: -2,
-                top: -2,
-                right: -2,
-                bottom: -2,
-                borderWidth: 2,
-                borderColor: colors.accent,
-                /*
-                 * The art's own radius plus the two pixels this sits
-                 * outset by, so the ring's INNER curve lands exactly on
-                 * the picture's edge. `radius.control + 2` was a curve
-                 * twice as round as the card it was ringing, and the
-                 * corners showed the daylight between them.
-                 */
-                borderRadius: radius.control / 2 + 2,
-                shadowColor: colors.accent,
-                shadowOpacity: 0.35 * accentGlow,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 0 },
-                zIndex: 5,
-              }}
-            />
-          ) : null}
           {Array.from({ length: ghosts }, (_, i) => ghosts - i).map((depth) =>
             flare.imageUrl ? (
               <RemoteImage
                 key={depth}
                 uri={flare.imageUrl}
-                style={[styles.stackGhost, { left: depth * 4 }]}
+                style={[styles.stackGhost, { left: depth * 4, width, height: artHeight }]}
               />
             ) : (
-              <View key={depth} style={[styles.stackGhost, { left: depth * 4 }]} />
+              <View
+                key={depth}
+                style={[styles.stackGhost, { left: depth * 4, width, height: artHeight }]}
+              />
             ),
           )}
-          {/* The same two icons the website puts in the same corner, for
-              the same two facts. Which printing you hold is worth a glance
-              of its own: "you have it" and "you have a different version"
-              are not the same walk across a room. */}
-          {flare.match ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                top: 2,
-                left: 2,
-                zIndex: 6,
-                borderRadius: 999,
-                backgroundColor: colors.surface,
-                padding: 1,
-              }}
-            >
-              <MaterialCommunityIcons
-                name={
-                  flare.match === "exact"
-                    ? "package-variant-closed-check"
-                    : "layers-outline"
-                }
-                size={12}
-                color={colors.accent}
-              />
-            </View>
-          ) : null}
           <CardImage
             imageUrl={flare.imageUrl}
-            width={56}
+            width={width}
             name={flare.cardName}
             cardNumber={flare.cardNumber}
             caption={flare.printingLabel ?? "Any printing"}
@@ -2459,22 +2355,14 @@ function CarouselFlare({
             position={position}
             terms={acceptsLabel(flare)}
           />
-          {/*
-           * Every signal that used to be its own caption line lives on
-           * the art as a badge now. The founder's screenshot counted the
-           * handshake at three heights in one rail, variable caption
-           * stacks were the culprit, so below the art the tile is a
-           * fixed grid: one name line, one caption slot, one action row.
-           */}
-          {flare.match ? (
-            <View style={styles.matchBadge}>
-              <MaterialCommunityIcons
-                name={flare.match === "exact" ? "check-bold" : "layers-outline"}
-                size={9}
-                color={colors.accent}
-              />
-            </View>
-          ) : null}
+          {/* The lime check, top right of the front card (not the
+              fan's last ghost), the website's mark. */}
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0, width, height: artHeight }}
+          >
+            <MatchMark match={flare.match ?? null} />
+          </View>
           {flare.note ? (
             <View style={styles.noteBadge}>
               <Text maxFontSizeMultiplier={1} style={styles.noteBadgeGlyph}>✎</Text>
@@ -2489,20 +2377,9 @@ function CarouselFlare({
           />
         </View>
 
-        <Text numberOfLines={1} style={styles.tileName}>
-          {flare.cardName}
-        </Text>
-
-        {/* The caption slot: one line tall whether or not THIS card has a
-            deck to name, so the action row never drifts across a rail.
-            Reserved per rail, so a board where nobody named a deck - very
-            nearly every board - has no empty row in it. */}
-        {reserveCaption && (
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.tileCaption}>
-            {flare.deckLabel ?? " "}
-          </Text>
-        )}
-
+        {/* No name or deck under the art (2026-12-25): a caption cut to
+            "Portgas..." said nothing the art did not, and the card's
+            own view names it in full. */}
         {/* The action rows, only on the viewer's own tiles: a Flare's
             two exits, and nothing under anybody else's card, where an
             empty strip would otherwise sit under every one. "Found it"
@@ -2520,7 +2397,7 @@ function CarouselFlare({
           greyed art rather than a child, so the spinner keeps its
           colour while everything under it loses its own. */}
       {removing ? (
-        <View style={[styles.removeOverlay, { width: 56, height: artHeight }]}>
+        <View style={[styles.removeOverlay, { width, height: artHeight }]}>
           <ActivityIndicator size="small" color={colors.accent} />
         </View>
       ) : null}
@@ -2831,10 +2708,9 @@ const styles = StyleSheet.create({
   },
   noteBadge: {
     position: "absolute",
-    top: 2,
-    // Anchored from the left so it sits on the top card of a fan, not
-    // on the rightmost ghost: 56-wide card, 16-wide badge, 2px inset.
-    left: 38,
+    top: 4,
+    // Top left: the top right corner is the match check's.
+    left: 4,
     width: 16,
     height: 16,
     borderRadius: 8,
@@ -2862,32 +2738,6 @@ const styles = StyleSheet.create({
     },
     backgroundColor: colors.canvas,
     opacity: 0.4,
-  },
-  matchBadge: {
-    position: "absolute",
-    top: 2,
-    left: 2,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    get backgroundColor() {
-      return `${colors.surface}E6`;
-    },
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tileName: {
-    color: colors.textPrimary,
-    fontSize: 11,
-    fontWeight: "700",
-    lineHeight: 14,
-    minHeight: 14,
-  },
-  tileCaption: {
-    color: colors.textMuted,
-    fontSize: 11,
-    lineHeight: 13,
-    minHeight: 13,
   },
   // The card, and only the card. Sized by the caller, because the
   // carousel tile wants the art's box and the stacked row wants its own.
@@ -2976,24 +2826,31 @@ function RoomMatchLine({
 }
 
 /**
- * "Your 16 Flares are up", with Show or Hide: your own place on the
- * board, folded to one line (room-view.ts says why). The website draws
- * the same row with the same words.
+ * "You · Open to trades · 3 Flares" and a chevron: your own place on
+ * the board, folded to one row (room-view.ts says why). The whole row
+ * is the tap. The website draws the same row with the same words.
  */
-function YourFlaresRow({
+function YourRow({
   count,
+  openToTrades,
+  offers = 0,
   open,
   onToggle,
 }: {
   count: number;
+  openToTrades: boolean;
+  offers?: number;
   open: boolean;
   onToggle: () => void;
 }) {
+  const line = yourRowLine(count, openToTrades);
+  const offered = yourRowOffers(offers);
   return (
     <Tap
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityLabel={`${yourFlaresLine(count)}. ${open ? HIDE_YOUR_FLARES : SHOW_YOUR_FLARES}`}
+      accessibilityLabel={offered ? `${line} · ${offered}` : line}
+      accessibilityState={{ expanded: open }}
       style={{
         minHeight: 44,
         flexDirection: "row",
@@ -3002,19 +2859,18 @@ function YourFlaresRow({
         gap: spacing(2),
       }}
     >
-      <Text style={{ color: colors.textSecondary, fontSize: 15, fontWeight: "600" }}>
-        {yourFlaresLine(count)}
+      <Text
+        numberOfLines={1}
+        style={{ color: colors.textPrimary, fontSize: 15, fontWeight: "600", flexShrink: 1 }}
+      >
+        {line}
+        {offered ? <Text style={{ color: colors.accent }}>{` · ${offered}`}</Text> : null}
       </Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing(1) }}>
-        <Text style={{ color: colors.accent, fontSize: 14, fontWeight: "700" }}>
-          {open ? HIDE_YOUR_FLARES : SHOW_YOUR_FLARES}
-        </Text>
-        <MaterialCommunityIcons
-          name={open ? "chevron-up" : "chevron-down"}
-          size={18}
-          color={colors.accent}
-        />
-      </View>
+      <MaterialCommunityIcons
+        name={open ? "chevron-up" : "chevron-down"}
+        size={20}
+        color={colors.textMuted}
+      />
     </Tap>
   );
 }

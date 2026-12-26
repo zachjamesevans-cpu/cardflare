@@ -258,10 +258,10 @@ describe("the binder highlights row", () => {
     expect(app.highlights).toContain("OPEN_RADIUS = Math.round(BINDER.width * 0.1)");
   });
 
-  it("rings a binder up for trade in lime with the arrows badge, a private one with a hairline", () => {
+  it("rings every binder with a hairline, one up for trade wearing a small muted swap mark", () => {
     expect(web.highlights).toContain("binder.forTrade");
     expect(web.highlights).not.toContain("binder.kind");
-    expect(web.highlights).toContain("ring-2 ring-accent ring-offset-2");
+    expect(web.highlights).not.toContain("ring-2 ring-accent");
     expect(web.highlights).toContain("ring-1 ring-border-strong");
     expect(web.highlights).toContain("<ArrowLeftRight");
     expect(app.highlights).toContain("binder.forTrade");

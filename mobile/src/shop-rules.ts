@@ -92,8 +92,8 @@ export interface Sortable {
 /**
  * The grid's order. "For you" puts the wishlist first, then what is
  * new, then what you do not own yet; owned things sink to the end.
- * `seed` reshuffles ties for the Shuffle button, the same way every
- * time for the same seed.
+ * `seed` reshuffles ties, the same way every time for the same seed
+ * (the Shuffle button that used it left the first screen 2026-12-25).
  */
 export function sortItems<T extends Sortable>(
   items: T[],
@@ -192,17 +192,36 @@ export function savingLabel(price: number, fullPrice: number): string | null {
   return `-${Math.round((1 - price / fullPrice) * 100)}%`;
 }
 
-/** "Ends in 12d 4h", "Ends in 3h 20m", "Ends in 45m"; null once over. */
+/**
+ * How a set's saving reads (2026-12-25): what it saves, in Embers, over
+ * buying each piece on its own. The design audit: "-25%" beside two
+ * prices never said which price it was off, or what it was off. The
+ * tiles show no saving at all; the set's own sheet says it this way.
+ */
+export function setSavingLine(price: number, fullPrice: number): string | null {
+  if (fullPrice <= 0 || price >= fullPrice) return null;
+  return `Saves ${(fullPrice - price).toLocaleString("en-US")} Embers over buying each piece.`;
+}
+
+const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/**
+ * "Ends in 19 days"; hours only on the final day ("Ends in 5 hours"),
+ * minutes only in the final hour; null once over. Days, not "12d 4h":
+ * the design audit (2026-12-25) found the hours were noise three weeks
+ * out.
+ */
 export function endsInLabel(endsAt: string | null, now = Date.now()): string | null {
   if (!endsAt) return null;
   const left = Date.parse(endsAt) - now;
   if (!(left > 0)) return null;
   const minutes = Math.floor(left / 60000);
   const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  if (days > 0) return `Ends in ${days}d ${hours}h`;
-  if (hours > 0) return `Ends in ${hours}h ${minutes % 60}m`;
-  return `Ends in ${Math.max(1, minutes)}m`;
+  const hours = Math.floor(minutes / 60);
+  if (days > 0) return `Ends in ${plural(days, "day")}`;
+  if (hours > 0) return `Ends in ${plural(hours, "hour")}`;
+  return `Ends in ${plural(Math.max(1, minutes), "minute")}`;
 }
 
 /* ---------------------------------------------------------------- */
@@ -317,7 +336,6 @@ export function restOfSet<T extends { owned: boolean }>(
 export const SHOP_TITLE = "Shop";
 
 export const FIND_YOUR_STYLE = "Find your style";
-export const SHUFFLE = "Shuffle";
 export const WEAR = "Wear";
 export const WEARING = "Wearing";
 export const TAKE_OFF = "Take off";
@@ -329,6 +347,13 @@ export function buyLabel(price: number): string {
   return `Buy for ${price.toLocaleString("en-US")}`;
 }
 
+/**
+ * The gift row at the top of the shop, and the heading of the gift's
+ * own preview (2026-12-25): one quiet row, the whole row the tap, no
+ * Wear and no close button on the floor. The note and Wear live in the
+ * preview it opens; once it has been opened it is seen for good and the
+ * gift stays among what you own.
+ */
 export function giftedLine(from: string, name: string): string {
   return `${from} sent you ${name}`;
 }
@@ -352,6 +377,16 @@ export function embersLabel(price: number): string {
 }
 
 export const OR = "or";
+
+/**
+ * A price as tiles and sheets say it (2026-12-25): "450 Embers or
+ * $9.99", or "450 Embers" when money cannot buy it. It used to read
+ * "450 · $9.99 · -25%", and the design audit could not tell which
+ * number was which.
+ */
+export function priceLine(price: number, moneyLabel?: string | null): string {
+  return moneyLabel ? `${embersLabel(price)} ${OR} ${moneyLabel}` : embersLabel(price);
+}
 
 /* Every set on sale outside the drop, in its own row (2026-12-16). */
 export const SETS = "Sets";
@@ -456,8 +491,6 @@ export function previewsCardOnly(kind: ShopKind): boolean {
   return kind === "border";
 }
 export const IN_THIS_SET = "In this set";
-export const FIND_YOUR_STYLE_INFO =
-  "Everything on sale. Tap one to try it on you. The heart keeps it on your wishlist.";
 export const NOTHING_HERE = "Nothing here yet.";
 export const FIND_ONE = "Find one in the shop";
 export const NOT_ENOUGH =

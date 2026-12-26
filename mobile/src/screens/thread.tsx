@@ -72,6 +72,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { colors, gutter, radius, spacing } from "../theme";
 import { AsyncButton, ErrorLine, Input, Loading, Muted, Tap } from "../ui";
+import { SendButton } from "../send-button";
 
 /**
  * One conversation: about a Flare, a saved want, or, since a profile
@@ -1012,7 +1013,7 @@ export function ThreadScreen() {
                   style={{ lineHeight: composerLine, maxHeight: composerMax }}
                 />
               </View>
-              <AsyncButton label="Send" pendingLabel="Sending…" onPress={send} />
+              <SendButton label="Send" pendingLabel="Sending…" onPress={send} empty={!tidyMessage(draft)} />
             </View>
             <ErrorLine message={error} />
             {/* No settled line and no "We traded" pill under the box

@@ -27,7 +27,6 @@ import type { InboxTab } from "../support-copy";
 import { colors, gutter, radius, spacing } from "../theme";
 import { useTabBarInset } from "../glass";
 import {
-  AsyncButton,
   Body,
   Button,
   Card,
@@ -39,6 +38,7 @@ import {
   Title,
   type ZoomCard,
 } from "../ui";
+import { SendButton } from "../send-button";
 import { previewWithoutPostLink } from "../post-link";
 import { refreshTick } from "../refresh-tick";
 import { setUnreadMessages, totalUnread } from "../unread-messages";
@@ -791,7 +791,7 @@ function Composer({
       />
       <View style={{ flexDirection: "row", gap: spacing(2) }}>
         <View style={{ flex: 1 }}>
-          <AsyncButton label="Send" pendingLabel="Sending…" onPress={send} />
+          <SendButton label="Send" pendingLabel="Sending…" onPress={send} empty={!body.trim()} />
         </View>
         <View style={{ flex: 1 }}>
           <Button label="Cancel" variant="secondary" onPress={onCancel} />

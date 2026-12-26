@@ -118,10 +118,11 @@ describe("Find the store I'm in, on the website", () => {
     );
     expect(web.find).toContain("setFound({");
     const banner = read("src/components/stores/store-banner.tsx");
-    expect(banner).toContain("youreAtLine(store.storeName)");
+    expect(banner).toContain("{store.storeName}");
+    expect(banner).not.toContain("youreAtLine");
     expect(banner).toContain("href={`/e/${store.code}?here=1`}");
-    expect(banner).toContain("{door}");
-    expect(banner).toContain("aria-label={NOT_NOW}");
+    /* No X (2026-12-26): one quiet row, no close button on any screen. */
+    expect(banner).not.toContain("aria-label={NOT_NOW}");
     for (const source of [web.find, banner]) {
       expect(source).not.toContain("router");
       expect(source).not.toContain("location.assign");

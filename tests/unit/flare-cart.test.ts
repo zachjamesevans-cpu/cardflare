@@ -55,14 +55,15 @@ describe("the Flare as a cart", () => {
     expect(read("mobile/src/flare-cart.ts")).toContain("quantity: item.quantity + 1");
   });
 
-  it("the + elsewhere wears the cart's count and opens the full cart", () => {
-    expect(read("mobile/src/dock.tsx")).toContain("count={cartCount()}");
-    expect(read("mobile/src/flare-button.tsx")).toContain(
-      'count > 99 ? "99+" : count}',
-    );
-    expect(read("src/components/flares/flare-button.tsx")).toContain(
-      'count > 99 ? "99+" : count}',
-    );
+  it("the + elsewhere opens the full cart and wears no count (it read as a second unread counter)", () => {
+    const dock = read("mobile/src/dock.tsx");
+    expect(dock).not.toContain("count={cartCount()}");
+    /* The count is still said, to a screen reader. */
+    expect(dock).toContain("`Your Flare, ${cartCount()} cards`");
+    const web = read("src/components/flares/flare-button.tsx");
+    expect(web).not.toContain('count > 99 ? "99+" : count}');
+    expect(web).toContain("cardId && copies > 0 ? (");
+    expect(web).toContain("`Your Flare, ${count} cards`");
   });
 });
 

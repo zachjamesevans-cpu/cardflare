@@ -4,11 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import {
-  HIDE_YOUR_FLARES,
-  SHOW_YOUR_FLARES,
-  yourFlaresLine,
-} from "@/lib/events/room-view";
+import { yourRowLine } from "@/lib/events/room-view";
 
 /**
  * The website's room, drawn two ways.
@@ -229,13 +225,17 @@ describe("the board, in both views", () => {
     expect(html).not.toContain("<button");
   });
 
-  it("folds the viewer's own group, open when somebody has offered on one", () => {
-    expect(pageCode).toContain("yourFold={{ open: offersOnMine > 0 }}");
+  it("folds the viewer's own group, an offer said on the row", () => {
+    expect(pageCode).toContain(
+      "yourFold={{ open: offersOnMine > 0, openToTrades: youAreOpen }}",
+    );
     /* The offers note links to the group the fold opens for it. */
     expect(pageCode).toContain("anchor={`#flares-${session.id}`}");
     expect(board).toContain("const headingId = `flares-${group.playerSessionId}`;");
+    /* One row (2026-12-25): your cards with no header of their own,
+       then the Open to trades switch, all inside the fold. */
     expect(code(board)).toMatch(
-      /\{isYou && yourFold \? \(\s*<>\s*<YourFlaresFold\s+count=\{entries\.length\}\s+initialOpen=\{yourFold\.open\}\s+anchorId=\{headingId\}\s*>\s*\{groupView\}\s*<\/YourFlaresFold>\s*\{yourTrades\}\s*<\/>\s*\) : \(\s*groupView\s*\)\}/,
+      /\{isYou && yourFold \? \(\s*<YourFlaresFold\s+count=\{entries\.length\}\s+openToTrades=\{yourFold\.openToTrades\}\s+initialOpen=\{false\}\s+offers=\{[\s\S]*?\}\s+anchorId=\{headingId\}\s*>[\s\S]*?\{offeredOnYours \? groupStacked : groupRail\}\s*\{yourTrades && <YourTradesSlot>\{yourTrades\}<\/YourTradesSlot>\}\s*<\/YourFlaresFold>\s*\) : \(\s*groupView\s*\)\}/,
     );
     /* First on the room's board (2026-12-24), then the players whose
        cards ring for you; still the tour's "yours" stop. */
@@ -249,8 +249,10 @@ describe("the board, in both views", () => {
 
   it("is a small client toggle: the words from room-view.ts, 44px, tokens only", () => {
     expect(fold).toMatch(/^"use client";/);
-    expect(fold).toContain("yourFlaresLine(count)");
-    expect(fold).toContain("{open ? HIDE_YOUR_FLARES : SHOW_YOUR_FLARES}");
+    expect(fold).toContain("{yourRowLine(count, openToTrades)}");
+    /* No Show or Hide: the chevron and the row are the control. */
+    expect(code(fold)).not.toMatch(/\bShow\b|\bHide\b/);
+    expect(fold).toContain("<ChevronDown");
     expect(fold).toContain("aria-expanded={open}");
     expect(fold).toContain("min-h-11");
     expect(fold).toContain("useState(initialOpen)");
@@ -261,7 +263,7 @@ describe("the board, in both views", () => {
     expect(fold).not.toContain(String.fromCharCode(0x2014));
   });
 
-  it("renders folded with Show, and open with Hide and the group", async () => {
+  it("renders folded to one row, and open with the group", async () => {
     const { YourFlaresFold } = await import("@/components/lists/your-flares-fold");
     const group = createElement("p", null, "Found it");
 
@@ -270,14 +272,15 @@ describe("the board, in both views", () => {
         YourFlaresFold,
         {
           count: 3,
+          openToTrades: true,
           initialOpen: false,
           anchorId: "flares-me",
         },
         group,
       ),
     );
-    expect(folded).toContain(yourFlaresLine(3));
-    expect(folded).toContain(`${SHOW_YOUR_FLARES}<`);
+    expect(folded).toContain(yourRowLine(3, true));
+    expect(folded).toContain("You · Open to trades · 3 Flares");
     expect(folded).toContain('aria-expanded="false"');
     expect(folded).toMatch(/hidden=""[^>]*class="hidden"/);
 
@@ -286,14 +289,14 @@ describe("the board, in both views", () => {
         YourFlaresFold,
         {
           count: 1,
+          openToTrades: false,
           initialOpen: true,
           anchorId: "flares-me",
         },
         group,
       ),
     );
-    expect(opened).toContain("Your 1 Flare is up");
-    expect(opened).toContain(`${HIDE_YOUR_FLARES}<`);
+    expect(opened).toContain("You · 1 Flare");
     expect(opened).toContain('aria-expanded="true"');
     expect(opened).not.toMatch(/hidden=""/);
     expect(opened).toContain("Found it");
