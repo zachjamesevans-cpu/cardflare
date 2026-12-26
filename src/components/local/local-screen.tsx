@@ -26,7 +26,7 @@ import {
 
 import { CardImageZoom } from "@/components/cards/card-image-zoom";
 import { PostalAsk } from "@/components/feed/postal-ask";
-import { draftFor, keepDraft } from "@/components/local/drafts";
+import { draftFor, draftMentionsFor, keepDraft } from "@/components/local/drafts";
 import { MessageComposer } from "@/components/local/message-composer";
 import { ThreadTradeBlock } from "@/components/local/thread-trade-block";
 import type { TradeBinderAction } from "@/lib/trades/trade-binders";
@@ -997,7 +997,13 @@ function ThreadView({
     if (!body) return;
     setError(null);
     startTransition(async () => {
-      const result = await safeAction(() => sendMessageAction(threadId, body), DROPPED);
+      /* A starter's @ cards ride along; the server keeps only those
+         whose words are still in the text (cleanMentions). */
+      const mentions = draftMentionsFor(threadId);
+      const result = await safeAction(
+        () => sendMessageAction(threadId, body, mentions.length > 0 ? mentions : null),
+        DROPPED,
+      );
       if (!result.ok) {
         setError(result.message);
         return;

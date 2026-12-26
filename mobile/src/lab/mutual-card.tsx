@@ -165,3 +165,7 @@ export function LabSectionHeading({
     </View>
   );
 }
+
+/* Off on Nearby (2026-12-26): Nearby matches lists two-way trades first,
+   behind the row at the top of Nearby. The card stays for elsewhere. */
+export const MUTUAL_ON_NEARBY = false;

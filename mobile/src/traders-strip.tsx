@@ -78,3 +78,8 @@ export function TradersStrip({
     </View>
   );
 }
+
+/* Off on Nearby (2026-12-26): Nearby matches' row at the top of Nearby
+   lists the same people (who has your cards, who wants yours) in one
+   place. The strip stays for the Traders screen and can come back here. */
+export const TRADERS_STRIP_ON_NEARBY = false;

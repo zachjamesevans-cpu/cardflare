@@ -126,8 +126,11 @@ describe("reading a note", () => {
     expect(matching).toContain("note: row.card_note ?? null");
     expect(matching).toContain("note: row.note ?? null");
     /* Near you (2026-12-26): one row per person, their words under it. */
-    expect(read("mobile/src/screens/wanted.tsx")).toContain("note={person.note}");
-    expect(read("src/components/nearby/near-you.tsx")).toContain("note={person.note}");
+    expect(read("mobile/src/screens/wanted.tsx")).toContain("{person.note ? (");
+    /* Nearby matches (2026-12-26): the newest note on the person's row. */
+    expect(read("src/components/nearby/nearby-matches.tsx")).toContain(
+      "{person.note && (",
+    );
   });
 });
 

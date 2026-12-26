@@ -5,9 +5,9 @@ import { toTab } from "../to-tab";
 import { useTabReset } from "../tab-reset";
 import { openComposer } from "../open-composer";
 import { FirstFlareCard } from "../first-flare-card";
-import { TradersStrip } from "../traders-strip";
+import { TRADERS_STRIP_ON_NEARBY, TradersStrip } from "../traders-strip";
 import { useLabFlag } from "../lab-flags";
-import { LabNearbyMutual } from "../lab/mutual-card";
+import { LabNearbyMutual, MUTUAL_ON_NEARBY } from "../lab/mutual-card";
 import { LabYoursLink, labNearbyRank } from "../lab/nearby-lab";
 import { LabPostMatch } from "../lab/feed-lab";
 import { UI_EXPERIMENT } from "../ui-experiment";
@@ -126,7 +126,12 @@ import { FounderNoteOnFeed } from "../welcome-notes";
 import { NearbyHeader } from "../nearby-parts";
 import { planNearby } from "../nearby-plan";
 import { answerDraft } from "../nearby-shared";
-import { MessageIcon, WantedSummaryCard } from "../wanted-near-you";
+import {
+  MatchesEntry,
+  MessageIcon,
+  WANTED_SUMMARY_ON_FEED,
+  WantedSummaryCard,
+} from "../wanted-near-you";
 import { PlayerAvatar } from "../player-avatar";
 import { VerifiedMark } from "../verified-mark";
 import { API_BASE } from "../config";
@@ -1516,11 +1521,16 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
       !labNearby && plan !== null && !plan.ask && (mine.length > 0 || tradeBinders.length > 0);
     /* Experiment "nearby" (src/lab-flags.ts): who to trade with first,
        your own Flares and binders behind one quiet link instead. */
-    const shown = plan
+    const listed = plan
       ? labNearby
         ? [...plan.items].sort((a, b) => labNearbyRank(a) - labNearbyRank(b))
         : [...mine, ...plan.items]
       : all;
+    /* The old "Wanted near you" card is off (Nearby matches has one home,
+       the row at the top of Nearby), and with it its section heading. */
+    const shown = WANTED_SUMMARY_ON_FEED
+      ? listed
+      : listed.filter((item) => item.kind !== "nearbyMatch");
     const sectionsShown = new Set(shown.map((item) => item.section)).size;
     /* Rows keyed by what they are, not where they sit: see feed-keys.ts. */
     const shownKeys = feedKeys(shown);
@@ -1545,8 +1555,20 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
           />
         ) : null}
         {plan && milesError ? <ErrorLine message={milesError} /> : null}
-        {plan && !plan.ask ? <LabNearbyMutual radius={nearbyMiles} /> : null}
-        {plan && UI_EXPERIMENT && !plan.ask ? <TradersStrip onCount={setTradersCount} /> : null}
+        {/* Nearby matches' one home (2026-12-26): a row, into the list. */}
+        {plan && !plan.ask ? (
+          <View ref={tourWanted} collapsable={false}>
+            <MatchesEntry onOpen={() => navigation.navigate("WantedNearYou")} />
+          </View>
+        ) : null}
+        {/* The Mutual matches cards are off on Nearby (2026-12-26): Nearby
+            matches puts two-way trades first, behind the Matches row. */}
+        {plan && !plan.ask && MUTUAL_ON_NEARBY ? <LabNearbyMutual radius={nearbyMiles} /> : null}
+        {/* Traders near you is off on Nearby (2026-12-26): the Matches row
+            above is the same people, in one place. */}
+        {plan && UI_EXPERIMENT && TRADERS_STRIP_ON_NEARBY && !plan.ask ? (
+          <TradersStrip onCount={setTradersCount} />
+        ) : null}
         {/* Nothing here works without a place, so the ask comes first. */}
         {plan?.ask ? (
           <View ref={tourLocation} collapsable={false}>
@@ -1619,12 +1641,8 @@ export function HomeScreen({ mode = "following" }: { mode?: "following" | "nearb
                   /* WANTED NEAR YOU: the top cards, a few faces each,
                      and the way into everybody (screens/wanted.tsx).
                      Nothing from a server too old to send the summary. */
-                  item.summary ? (
-                    <View
-                      key={`nearby-match-${index}`}
-                      ref={tourWanted}
-                      collapsable={false}
-                    >
+                  item.summary && WANTED_SUMMARY_ON_FEED ? (
+                    <View key={`nearby-match-${index}`} collapsable={false}>
                       <WantedSummaryCard
                         summary={item.summary}
                         onOpen={(cardId) =>

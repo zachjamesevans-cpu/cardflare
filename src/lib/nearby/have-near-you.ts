@@ -35,6 +35,10 @@ import { milesLabel, roundedMiles } from "./shared";
 export interface HaveCard {
   cardId: string;
   cardName: string;
+  /** "OP09-120"; empty when the catalogue has none. */
+  cardNumber: string;
+  /** The printing they show, or null when it names none. */
+  printingId: string | null;
   imageUrl: string | null;
   /**
    * When this pairing became true: the later of the want and the card
@@ -162,14 +166,14 @@ export async function haveNearYou(viewerId: string): Promise<HavePerson[]> {
   const pockets = await inSlices([...ownerOf.keys()], (slice) => {
     const read = admin
       .from("binder_cards")
-      .select("binder_id, card_id, created_at")
+      .select("binder_id, card_id, printing_id, created_at")
       .in("binder_id", slice);
     return byCard ? read.in("card_id", wantedIds) : read;
   });
   const offers = await inSlices(nearIds, (slice) => {
     const read = admin
       .from("flares")
-      .select("player_id, card_id, created_at")
+      .select("player_id, card_id, printing_id, created_at")
       .in("player_id", slice)
       .eq("intent", "showcase")
       .eq("status", "open")
@@ -177,18 +181,29 @@ export async function haveNearYou(viewerId: string): Promise<HavePerson[]> {
     return byCard ? read.in("card_id", wantedIds) : read;
   });
 
-  /* Person -> card -> when it went public (the earliest showing). */
-  const shown = new Map<string, Map<string, string>>();
-  const add = (playerId: string | null | undefined, cardId: string, at: string) => {
+  /* Person -> card -> when it went public (the earliest showing), and
+     the printing that showing names. */
+  const shown = new Map<
+    string,
+    Map<string, { at: string; printingId: string | null }>
+  >();
+  const add = (
+    playerId: string | null | undefined,
+    cardId: string,
+    at: string,
+    printingId: string | null | undefined,
+  ) => {
     if (!playerId || !near.has(playerId) || !wanted.has(cardId)) return;
-    const cards = shown.get(playerId) ?? new Map<string, string>();
+    const cards = shown.get(playerId) ?? new Map();
     const known = cards.get(cardId);
-    if (!known || at < known) cards.set(cardId, at);
+    if (!known || at < known.at)
+      cards.set(cardId, { at, printingId: printingId ?? null });
     shown.set(playerId, cards);
   };
   for (const row of pockets)
-    add(ownerOf.get(row.binder_id), row.card_id, row.created_at);
-  for (const row of offers) add(row.player_id, row.card_id, row.created_at);
+    add(ownerOf.get(row.binder_id), row.card_id, row.created_at, row.printing_id);
+  for (const row of offers)
+    add(row.player_id, row.card_id, row.created_at, row.printing_id);
   if (shown.size === 0) return [];
 
   const cardIds = [
@@ -196,35 +211,50 @@ export async function haveNearYou(viewerId: string): Promise<HavePerson[]> {
   ];
   const [cardRows, printings] = await Promise.all([
     inSlices(cardIds, (slice) =>
-      admin.from("cards").select("id, exact_name").in("id", slice),
+      admin
+        .from("cards")
+        .select("id, exact_name, canonical_card_number")
+        .in("id", slice),
     ),
     inSlices(cardIds, (slice) =>
       admin
         .from("card_printings")
-        .select("card_id, image_url")
+        .select("id, card_id, image_url")
         .in("card_id", slice)
         .not("image_url", "is", null),
     ),
   ]);
   const nameOf = new Map(cardRows.map((row) => [row.id, row.exact_name]));
+  const numberOf = new Map(
+    cardRows.map((row) => [row.id, row.canonical_card_number ?? ""]),
+  );
   const artOf = new Map<string, string>();
+  const artOfPrinting = new Map<string, string>();
   for (const row of printings) {
-    if (row.image_url && !artOf.has(row.card_id)) artOf.set(row.card_id, row.image_url);
+    if (!row.image_url) continue;
+    if (row.id) artOfPrinting.set(row.id, row.image_url);
+    if (!artOf.has(row.card_id)) artOf.set(row.card_id, row.image_url);
   }
 
   const result: HavePerson[] = [];
   for (const [playerId, cards] of shown) {
     const person = near.get(playerId);
     if (!person) continue;
-    const list: HaveCard[] = [...cards].flatMap(([cardId, shownAt]) => {
+    const list: HaveCard[] = [...cards].flatMap(([cardId, showing]) => {
       const name = nameOf.get(cardId);
       if (!name) return [];
+      const shownAt = showing.at;
       const askedAt = wanted.get(cardId) ?? shownAt;
       return [
         {
           cardId,
           cardName: name,
-          imageUrl: artOf.get(cardId) ?? null,
+          cardNumber: numberOf.get(cardId) ?? "",
+          printingId: showing.printingId,
+          imageUrl:
+            (showing.printingId && artOfPrinting.get(showing.printingId)) ||
+            artOf.get(cardId) ||
+            null,
           when: askedAt > shownAt ? askedAt : shownAt,
         },
       ];

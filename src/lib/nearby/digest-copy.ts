@@ -5,13 +5,13 @@
  * The founder (2026-12-25): "i say we just have a daily notification
  * of matches nearby or whatever so people can click the notification
  * then message people from there." One push a day, at six in the
- * evening where the player is, and only when something is new: people
- * near you who want cards you have (side A), and people near you whose
- * public cards you want (side B). Name-led, so it reads like a person,
- * and one tap from a Message button.
+ * evening where the player is, and only when something is new on
+ * Nearby matches. Name-led and card-led (2026-12-26): "Kaito has the
+ * Shanks you want and is looking for your Perona." The tap opens
+ * Nearby matches, both directions on one list.
  */
 
-import { HAVE_PATH, WANTED_PATH } from "./shared";
+import { WANTED_PATH, type MatchKind } from "./shared";
 
 /** The local hour the digest goes out in: 18:00 to 18:59. */
 export const DIGEST_HOUR = 18;
@@ -69,18 +69,19 @@ export function isDigestHour(now: Date, timeZone: string | null | undefined): bo
   return wallClock(now, usableTimeZone(timeZone)).hour === DIGEST_HOUR;
 }
 
-/** Side A: people near you who want cards you have. Newest first. */
-export interface WantersSide {
-  names: string[];
-  cards: string[];
-}
-
-/** Side B: people near you with public cards you want. Most cards first. */
-export interface HoldersSide {
-  names: string[];
-  cards: string[];
-  /** How many cards the first person has. */
-  leadCards: number;
+/**
+ * One person in the digest: somebody near you matched since the last
+ * digest, from the Nearby matches list itself (src/lib/nearby/matches.ts),
+ * so "two-way trade" means exactly what it means on the screen. Card
+ * names newest first.
+ */
+export interface DigestPerson {
+  name: string;
+  kind: MatchKind;
+  /** Cards they have that you want. */
+  has: string[];
+  /** Cards of yours they want. */
+  wants: string[];
 }
 
 export interface DigestCopy {
@@ -91,98 +92,57 @@ export interface DigestCopy {
 
 const TAP = "Tap to message them.";
 
-function cardList(cards: string[]): string {
-  if (cards.length === 1) return cards[0];
-  if (cards.length === 2) return `${cards[0]} and ${cards[1]}`;
-  return `${cards[0]} and ${cards.length - 1} more`;
-}
+const others = (count: number) => (count === 1 ? "1 other" : `${count} others`);
 
-function whoLead(names: string[]): string {
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names[0]} and ${names.length - 1} others`;
-}
-
-function wantersTitle(side: WantersSide): string {
-  const what = side.cards.length === 1 ? `your ${side.cards[0]}` : "your cards";
-  return side.names.length === 1
-    ? `${side.names[0]} near you wants ${what}`
-    : `${whoLead(side.names)} near you want ${what}`;
-}
-
-function holdersTitle(side: HoldersSide): string {
-  if (side.names.length === 1) {
-    return side.leadCards === 1
-      ? `${side.names[0]} near you has a card you want`
-      : `${side.names[0]} near you has ${side.leadCards} cards you want`;
+/** The lead sentence for one person. */
+function onePerson(person: DigestPerson): string {
+  if (person.kind === "mutual") {
+    return `${person.name} has the ${person.has[0]} you want and is looking for your ${person.wants[0]}.`;
   }
-  return `${whoLead(side.names)} near you have cards you want`;
-}
-
-/** The lead side's own line, before the tap. Empty when the title said it all. */
-function wantersLine(side: WantersSide): string {
-  return side.cards.length > 1 ? `${cardList(side.cards)}.` : "";
-}
-
-function holdersLine(side: HoldersSide): string {
-  return `${cardList(side.cards)}.`;
-}
-
-/** The other side, one short sentence. */
-function wantersAside(side: WantersSide): string {
-  if (side.names.length > 1) return `${side.names.length} people want your cards.`;
-  return side.cards.length === 1
-    ? `${side.names[0]} wants your ${side.cards[0]}.`
-    : `${side.names[0]} wants ${side.cards.length} of your cards.`;
-}
-
-function holdersAside(side: HoldersSide): string {
-  if (side.names.length > 1) return `${side.names.length} people have cards you want.`;
-  return side.leadCards === 1
-    ? `${side.names[0]} has a card you want.`
-    : `${side.names[0]} has ${side.leadCards} cards you want.`;
+  if (person.kind === "have") {
+    return `${person.name} has your wishlist card, ${person.has[0]}, nearby.`;
+  }
+  return `${person.name} is looking for your ${person.wants[0]}.`;
 }
 
 const sentence = (...parts: string[]) => parts.filter(Boolean).join(" ");
 
 /**
- * The one push, or null when nothing is new. Both sides: the one with
- * more people leads (side A on a tie, the screen's own first half),
- * the other gets a sentence.
+ * The one push, or null when nothing is new. People come ranked the
+ * list's way (mutual, have, want; then closest), so the lead is the
+ * best trade: a two-way trade over a card you want over a card of
+ * yours they want. Everybody who has something you want is one
+ * sentence (the title); anybody who only wants yours gets the body's
+ * aside. Always to Nearby matches.
  */
-export function digestCopy(
-  wanters: WantersSide | null,
-  holders: HoldersSide | null,
-): DigestCopy | null {
-  const a = wanters && wanters.names.length > 0 ? wanters : null;
-  const b = holders && holders.names.length > 0 ? holders : null;
-  if (!a && !b) return null;
+export function digestCopy(people: readonly DigestPerson[]): DigestCopy | null {
+  const usable = people.filter((person) =>
+    person.kind === "want" ? person.wants.length > 0 : person.has.length > 0,
+  );
+  if (usable.length === 0) return null;
 
-  if (a && !b) {
-    return {
-      title: wantersTitle(a),
-      body: sentence(wantersLine(a), TAP),
-      url: WANTED_PATH,
-    };
+  const holders = usable.filter((person) => person.kind !== "want");
+  const wanters = usable.filter((person) => person.kind === "want");
+
+  if (holders.length === 0) {
+    const lead = wanters[0];
+    const title =
+      wanters.length === 1
+        ? onePerson(lead)
+        : `${lead.name} and ${others(wanters.length - 1)} nearby want your cards, including ${lead.wants[0]}.`;
+    return { title, body: TAP, url: WANTED_PATH };
   }
-  if (b && !a) {
-    return {
-      title: holdersTitle(b),
-      body: sentence(holdersLine(b), TAP),
-      url: HAVE_PATH,
-    };
-  }
-  const both = { a: a as WantersSide, b: b as HoldersSide };
-  if (both.a.names.length >= both.b.names.length) {
-    return {
-      title: wantersTitle(both.a),
-      body: sentence(wantersLine(both.a), holdersAside(both.b), TAP),
-      url: HAVE_PATH,
-    };
-  }
-  return {
-    title: holdersTitle(both.b),
-    body: sentence(holdersLine(both.b), wantersAside(both.a), TAP),
-    url: HAVE_PATH,
-  };
+
+  const lead = holders[0];
+  const title =
+    holders.length === 1
+      ? onePerson(lead)
+      : `${lead.name} and ${others(holders.length - 1)} nearby have cards on your wishlist, including ${lead.has[0]}.`;
+  const aside =
+    wanters.length === 0
+      ? ""
+      : wanters.length === 1
+        ? onePerson(wanters[0])
+        : `${wanters.length} people nearby want your cards.`;
+  return { title, body: sentence(aside, TAP), url: WANTED_PATH };
 }

@@ -147,6 +147,8 @@ async function openAnyThread(
 export async function sendMessageAction(
   threadId: string,
   body: string,
+  /** Cards named as @ mentions; checked against the text on the server. */
+  mentions: unknown = null,
 ): Promise<LocalActionResult> {
   const playerId = await viewerPlayerId();
   if (!playerId) return { ok: false, message: SIGN_IN };
@@ -160,7 +162,7 @@ export async function sendMessageAction(
     return { ok: false, message: TOO_MANY };
   }
 
-  const outcome = await sendThreadMessage(threadId, playerId, body);
+  const outcome = await sendThreadMessage(threadId, playerId, body, mentions);
   if (outcome.ok) return { ok: true };
   return {
     ok: false,

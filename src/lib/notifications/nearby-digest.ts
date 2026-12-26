@@ -10,13 +10,12 @@ import {
   localDay,
   usableTimeZone,
   type DigestCopy,
-  type HoldersSide,
-  type WantersSide,
+  type DigestPerson,
 } from "@/lib/nearby/digest-copy";
-import { haveNearYou, newSince } from "@/lib/nearby/have-near-you";
-import { askFromNoticeKey, pruneStaleNearbyNotices } from "@/lib/nearby/live";
+import { pruneStaleNearbyNotices } from "@/lib/nearby/live";
+import { nearbyMatchesFor } from "@/lib/nearby/matches";
+import { comparePeople, type RankedPerson } from "@/lib/nearby/matches-rank";
 import { notifyNearbyDigest } from "@/lib/notifications/notify";
-import { blockedSet } from "@/lib/players/safety";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { everyRow, everyRowIn } from "@/lib/supabase/every-row";
 
@@ -37,6 +36,10 @@ import { everyRow, everyRowIn } from "@/lib/supabase/every-row";
  *
  * A store still on the column's default, "UTC", says nothing about
  * where it is and is skipped at every step.
+ *
+ * WHAT IS IN IT (2026-12-26): the player's Nearby matches
+ * (src/lib/nearby/matches.ts), the people matched since, led by the
+ * best trade: mutual, then have, then want. See digest-copy.ts.
  *
  * "NEW" is since the player's last digest (the newest notice under
  * their digest key), or the last 24 hours when there has never been
@@ -181,87 +184,37 @@ export async function digestSince(playerId: string, now: Date): Promise<string> 
   return new Date(Math.max(from, floor)).toISOString();
 }
 
-/** Side A: the match notices recorded since, as names and cards, newest first. */
-async function newWanters(
-  playerId: string,
+/**
+ * Everybody on the player's Nearby matches matched since `sinceIso`,
+ * the list's own order without the New/Earlier split (which is about
+ * the screen, not the digest). The same list the screen reads, so a
+ * two-way trade in the push is a two-way trade on the screen.
+ */
+export function digestPeopleSince(
+  people: readonly RankedPerson[],
   sinceIso: string,
-  blocked: Set<string>,
-): Promise<{ side: WantersSide; leadId: string } | null> {
-  /* An ask that came down since is no longer news. */
-  await pruneStaleNearbyNotices(playerId);
-  const admin = getSupabaseAdmin();
-  const { data, error } = await admin
-    .from("notifications")
-    .select("actor_id, dedupe_key, created_at")
-    .eq("player_id", playerId)
-    .eq("kind", "nearby-match")
-    .gt("created_at", sinceIso)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  if (error || !data) return null;
-
-  const notices = data.flatMap((row) => {
-    const parsed = askFromNoticeKey(row.dedupe_key);
-    if (!parsed || !row.actor_id || blocked.has(row.actor_id)) return [];
-    return [{ actorId: row.actor_id, haveEntryId: parsed.haveEntryId }];
-  });
-  if (notices.length === 0) return null;
-
-  const actorIds = [...new Set(notices.map((notice) => notice.actorId))];
-  const haveIds = [...new Set(notices.map((notice) => notice.haveEntryId))];
-  const [people, haves] = await Promise.all([
-    everyRowIn(actorIds, (slice) =>
-      admin.from("players").select("id, display_name").in("id", slice),
-    ),
-    everyRowIn(haveIds, (slice) =>
-      admin.from("player_cards").select("id, card_id").in("id", slice),
-    ),
-  ]);
-  const cardOfHave = new Map(haves.data.map((row) => [row.id, row.card_id]));
-  const cardIds = [...new Set(haves.data.map((row) => row.card_id))];
-  const cards = await everyRowIn(cardIds, (slice) =>
-    admin.from("cards").select("id, exact_name").in("id", slice),
-  );
-  const nameOfPlayer = new Map(people.data.map((row) => [row.id, row.display_name]));
-  const nameOfCard = new Map(cards.data.map((row) => [row.id, row.exact_name]));
-
-  const names: string[] = [];
-  const ids: string[] = [];
-  const cardNames: string[] = [];
-  for (const notice of notices) {
-    const name = nameOfPlayer.get(notice.actorId);
-    if (name && !ids.includes(notice.actorId)) {
-      ids.push(notice.actorId);
-      names.push(name);
-    }
-    const cardId = cardOfHave.get(notice.haveEntryId);
-    const cardName = cardId ? nameOfCard.get(cardId) : null;
-    if (cardName && !cardNames.includes(cardName)) cardNames.push(cardName);
-  }
-  if (names.length === 0 || cardNames.length === 0) return null;
-  return { side: { names, cards: cardNames }, leadId: ids[0] };
-}
-
-/** Side B: people near you whose public cards you want, newly so. */
-async function newHolders(
-  playerId: string,
-  sinceIso: string,
-): Promise<{ side: HoldersSide; leadId: string } | null> {
-  const people = newSince(await haveNearYou(playerId), sinceIso);
-  if (people.length === 0) return null;
-  const cards: string[] = [];
-  for (const person of people) {
-    for (const card of person.cards) {
-      if (!cards.includes(card.cardName)) cards.push(card.cardName);
-    }
-  }
+): { people: DigestPerson[]; leadId: string | null } {
+  const fresh = people
+    .filter((person) => person.matchedAt > sinceIso)
+    .map((person) => ({ ...person, isNew: true }))
+    .sort(comparePeople);
+  /* Cards new since the last digest first, so the push names one. */
+  const names = (cards: RankedPerson["has"]) =>
+    [...cards]
+      .sort(
+        (a, b) =>
+          Number(b.matchedAt > sinceIso) - Number(a.matchedAt > sinceIso) ||
+          b.matchedAt.localeCompare(a.matchedAt),
+      )
+      .map((card) => card.cardName);
   return {
-    side: {
-      names: people.map((person) => person.player.displayName),
-      cards,
-      leadCards: people[0].cards.length,
-    },
-    leadId: people[0].player.playerId,
+    people: fresh.map((person) => ({
+      name: person.player.displayName,
+      kind: person.kind,
+      has: names(person.has),
+      wants: names(person.wants),
+    })),
+    leadId: fresh[0]?.player.playerId ?? null,
   };
 }
 
@@ -271,15 +224,15 @@ export async function digestFor(
   now: Date,
 ): Promise<{ copy: DigestCopy; actorId: string | null } | null> {
   const since = await digestSince(playerId, now);
-  const blocked = await blockedSet(playerId);
-  const [a, b] = await Promise.all([
-    newWanters(playerId, since, blocked),
-    newHolders(playerId, since),
-  ]);
-  const copy = digestCopy(a?.side ?? null, b?.side ?? null);
+  /* A match notice whose ask came down is no longer news in the inbox. */
+  await pruneStaleNearbyNotices(playerId);
+  const { people, leadId } = digestPeopleSince(
+    await nearbyMatchesFor(playerId, now),
+    since,
+  );
+  const copy = digestCopy(people);
   if (!copy) return null;
-  const aLeads = a && (!b || a.side.names.length >= b.side.names.length);
-  return { copy, actorId: (aLeads ? a?.leadId : b?.leadId) ?? null };
+  return { copy, actorId: leadId };
 }
 
 /** The keys of these that already have their digest. */

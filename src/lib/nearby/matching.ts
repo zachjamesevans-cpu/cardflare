@@ -78,6 +78,8 @@ export interface NearbyMatch {
     imageUrl: string | null;
     /** How well the holder's marked cards answer the want's printing. */
     match: MatchKind;
+    /** The printing they asked for, or null for any printing. */
+    printingId: string | null;
   };
   /** Rounded the way the label is (roundedMiles), never the exact
       centroid-to-centroid figure, which would pin the wanter's ZIP. */
@@ -87,6 +89,13 @@ export interface NearbyMatch {
   threadId: string | null;
   /** When the wanter asked, for "Newest". */
   when: string;
+  /**
+   * When this pairing became true: the later of the ask and the
+   * holder's first copy of the card going on their Have list (every
+   * card there is up for trade since 20261026090000). What Nearby
+   * matches calls New.
+   */
+  matchedAt: string;
   /**
    * Why they want it, in their words: the Flare's card note, or the
    * saved want's note. What makes ten people wanting one card ten
@@ -108,6 +117,11 @@ async function inSlices<T>(
   const { data, error } = await everyRowIn(ids, read);
   if (error) console.error("Could not read part of the nearby matches", error);
   return data;
+}
+
+/** The later of two ISO times; the first when the second is unknown. */
+function laterOf(a: string, b: string | null | undefined): string {
+  return b && b > a ? b : a;
 }
 
 interface Anchor {
@@ -137,14 +151,16 @@ export async function anchorFor(playerId: string): Promise<Anchor | null> {
 async function tradeableCards(
   playerId: string,
   onlyCardIds?: string[],
-): Promise<{ id: string; cardId: string; printingId: string | null }[]> {
+): Promise<
+  { id: string; cardId: string; printingId: string | null; createdAt: string | null }[]
+> {
   const session = await sessionForPlayer(playerId);
   if (!session) return [];
 
   const { data, error } = await everyRow(() => {
     const read = getSupabaseAdmin()
       .from("player_cards")
-      .select("id, card_id, printing_id")
+      .select("id, card_id, printing_id, created_at")
       .eq("player_session_id", session.id)
       .eq("local_trade", true);
     /* A change to a few cards reads those few, not the whole list. */
@@ -158,6 +174,7 @@ async function tradeableCards(
     id: row.id,
     cardId: row.card_id,
     printingId: row.printing_id,
+    createdAt: (row as { created_at?: string | null }).created_at ?? null,
   }));
 }
 
@@ -347,6 +364,13 @@ export async function nearbyMatchesForHolder(
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((card) => [card.cardId, card.id]),
   );
+  /* When the holder first had each card up for trade. */
+  const heldSince = new Map<string, string>();
+  for (const card of cards) {
+    if (!card.createdAt) continue;
+    const known = heldSince.get(card.cardId);
+    if (!known || card.createdAt < known) heldSince.set(card.cardId, card.createdAt);
+  }
 
   const matches: NearbyMatch[] = [];
   for (const want of usable) {
@@ -378,11 +402,13 @@ export async function nearbyMatchesForHolder(
           artByCard.get(card.id) ||
           null,
         match: kind,
+        printingId: want.printing_id,
       },
       miles: roundedMiles(wanter.miles),
       milesLabel: milesLabel(wanter.miles),
       threadId: threadByAsk.get(`${want.ask.kind}:${want.ask.id}`) ?? null,
       when: want.created_at,
+      matchedAt: laterOf(want.created_at, heldSince.get(want.card_id)),
       note: want.note,
     });
   }

@@ -6,6 +6,7 @@ import { FeedList, GuestDoor, HowItWorks } from "@/components/feed/feed-list";
 import { StoreBanner } from "@/components/stores/store-banner";
 import { NotificationBell } from "@/components/feed/notification-bell";
 import { PostalAsk } from "@/components/feed/postal-ask";
+import { MatchesEntryRow } from "@/components/nearby/matches-entry";
 import { CodeSheet } from "@/components/nights/code-sheet";
 import { Tour } from "@/components/onboarding/tour";
 import { TabPageShell } from "@/components/players/tab-page-shell";
@@ -17,6 +18,7 @@ import { rememberFeed } from "@/lib/feed/memo";
 import { planNearby } from "@/lib/feed/nearby-plan";
 import { belongsToTab, feedRadiusFor, listFeed } from "@/lib/feed/repository";
 import { feedViewFor } from "@/lib/feed/view-settings";
+import { nearbyMatchesPage } from "@/lib/nearby/matches";
 import { unreadCount } from "@/lib/notifications/inbox";
 import { playerForUser, sessionForPlayer } from "@/lib/players/accounts";
 import { isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -50,6 +52,7 @@ export const dynamic = "force-dynamic";
  *     store's room, which lived on the Rooms tab this one replaced
  *   - a room open at one of your stores, as a banner
  *   - "Near you · 50 mi": the reach, and the sheet that changes it
+ *   - "Matches · 3 new": the way into Nearby matches (2026-12-26)
  *   - the ask for a ZIP, first, when the server has no location
  *   - who wants a card you hold, then Flares near you
  *   - the empty room, with Post a Flare and "Look within 100 miles"
@@ -124,7 +127,7 @@ export default async function NearbyPage() {
   }
 
   const session = await sessionForPlayer(playerId);
-  const [items, unread, miles, view, binders] = await Promise.all([
+  const [items, unread, miles, view, binders, matches] = await Promise.all([
     /* The Feed's own list, remembered for half a minute, so a tap from
        one tab to the other does not rebuild it. See memo.ts. */
     rememberFeed(playerId, () => listFeed(playerId, session?.id ?? null)),
@@ -137,6 +140,8 @@ export default async function NearbyPage() {
     feedViewFor(playerId),
     /* Your binders up for trade, under Yours. */
     listBinders(playerId, playerId).catch(() => []),
+    /* The "Matches · 3 new" row: counts and faces only. */
+    nearbyMatchesPage(playerId, true).catch(() => null),
   ]);
 
   /* Nearby is a trade room, not the whole of what the server files
@@ -171,6 +176,10 @@ export default async function NearbyPage() {
       <StoreBanner signedIn />
 
       <NearbyHeader miles={miles} />
+
+      {/* Nearby matches (2026-12-26): everybody near you who matches
+          you, either way, one row in. Hidden when there are none. */}
+      <MatchesEntryRow summary={matches} />
 
       {/* Nothing here works without a place, so the ask comes first. */}
       {plan.ask && (

@@ -40,6 +40,10 @@
     {
       "path": "/api/cron/page-scans",
       "schedule": "20 8 * * *"
+    },
+    {
+      "path": "/api/cron/nearby-digest",
+      "schedule": "0 * * * *"
     }
   ]
 }
