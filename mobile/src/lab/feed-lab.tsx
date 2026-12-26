@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import type { StackParams } from "../../App";
 import { type FeedEntry, openDirectThread, storedAccessToken } from "../api";
@@ -14,23 +14,14 @@ import { Tap } from "../ui";
 /**
  * ENHANCED FEED (experiment "feed", src/lab-flags.ts).
  *
- * - All or Matches over the Feed, client side over the posts already
- *   loaded. Events and Stores were cut (2026-12-17 review): Nearby and
- *   the Events screen already are those.
  * - Under a Flare post whose cards you can answer, one line and one
  *   action: "You have 2 cards Kaito wants · Let Kaito know". The lime
  *   ring on the cards stays; this says what it means and what to do.
  *
- * Not here, and why: a game filter needs each Feed post to say its game,
- * which the server does not send yet (FeedCard has no `game`).
+ * Not here, and why: the All / Matches row over the Feed went
+ * (2026-12-25, the founder: "too cluttered imo"); a game filter needs each
+ * Feed post to say its game, which the server does not send yet.
  */
-
-export type LabFeedFilter = "all" | "matches";
-
-const FILTERS: { key: LabFeedFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "matches", label: "Matches" },
-];
 
 type Hunt = Extract<FeedEntry, { kind: "hunt" }>;
 
@@ -44,64 +35,6 @@ export function heldOnPost(item: Hunt): number {
 export function flaredOnPost(item: Hunt): number {
   if (item.yours || item.direction !== "showcase") return 0;
   return item.cards.filter((card) => cardFlared(card.cardId)).length;
-}
-
-export function labFeedKeeps(item: FeedEntry, filter: LabFeedFilter): boolean {
-  switch (filter) {
-    case "all":
-      return true;
-    case "matches":
-      if (item.kind === "hunt") return heldOnPost(item) > 0 || flaredOnPost(item) > 0;
-      if (item.kind === "added") return (item.onYourListCount ?? 0) > 0;
-      return item.kind === "nearbyMatch" || item.kind === "suggest";
-  }
-}
-
-export function LabFeedFilterRow({
-  value,
-  onChange,
-}: {
-  value: LabFeedFilter;
-  onChange: (next: LabFeedFilter) => void;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: spacing(2) }}
-    >
-      {FILTERS.map((filter) => {
-        const on = value === filter.key;
-        return (
-          <Tap
-            key={filter.key}
-            onPress={() => onChange(filter.key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={{
-              height: 34,
-              justifyContent: "center",
-              paddingHorizontal: spacing(3.5),
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: on ? colors.textPrimary : colors.border,
-              backgroundColor: on ? colors.textPrimary : "transparent",
-            }}
-          >
-            <Text
-              style={{
-                color: on ? colors.canvas : colors.textSecondary,
-                fontSize: 13,
-                fontWeight: "700",
-              }}
-            >
-              {filter.label}
-            </Text>
-          </Tap>
-        );
-      })}
-    </ScrollView>
-  );
 }
 
 /**
