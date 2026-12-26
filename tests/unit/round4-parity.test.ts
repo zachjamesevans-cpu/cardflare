@@ -124,10 +124,11 @@ describe("a thread view never assumes a card", () => {
   /* The Messages row names no card at all since one conversation per
      person (tests/unit/dm-person-parity.test.ts); the thread view keeps
      its "About" line only for a thread that has a card. */
-  it("on the website: the card line only when there is one", () => {
+  it("on the website: no card line under the name", () => {
     expect(web.local).not.toContain("{thread.cardName &&");
-    expect(web.local).toContain("{cardName && (");
-    expect(web.local).toContain("About {cardName}");
+    /* No "About Umbreon" line under the name (2026-12-23, the founder:
+       "it's redundant to have that anywhere"). */
+    expect(web.local).not.toContain("About {cardName}");
   });
 
   it("in the app", () => {

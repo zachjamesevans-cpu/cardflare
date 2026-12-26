@@ -10,7 +10,7 @@ import { answerNearby, serverMessage } from "../api";
 import { COMPOSER_MAX_LINES } from "../message-runs";
 import { PlayerAvatar } from "../player-avatar";
 import { colors, gutter, spacing } from "../theme";
-import { AsyncButton, CardImage, ErrorLine, Input, Muted } from "../ui";
+import { AsyncButton, CardImage, ErrorLine, Input } from "../ui";
 
 const COMPOSER_LINE = 20;
 
@@ -79,18 +79,6 @@ export function NewMessageScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? headerHeight : 0}
     >
-      {/* The card strip a conversation about a card has. */}
-      <View
-        style={{
-          paddingHorizontal: gutter,
-          paddingVertical: spacing(2),
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
-      >
-        <Muted>About {cardName}</Muted>
-      </View>
-
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{

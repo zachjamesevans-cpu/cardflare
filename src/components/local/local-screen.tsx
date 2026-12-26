@@ -1152,12 +1152,6 @@ function ThreadView({
         <DotsMenu items={menu} label={`More about ${name}`} header />
       </div>
 
-      {/* The subject, when the thread has one. A direct message is
-          about whatever the two of them say it is. */}
-      {cardName && (
-        <p className="-mt-2 truncate text-xs text-text-muted">About {cardName}</p>
-      )}
-
       <Card className="flex min-h-64 flex-col">
         {messages === null && error ? (
           <p role="alert" className="py-8 text-center text-text-muted">
