@@ -574,25 +574,22 @@ describe("the words", () => {
 });
 
 describe("wiring", () => {
-  /* Hourly from Supabase's pg_cron, not vercel.json: the Hobby plan
-     runs a Vercel cron at most once a day (2026-12-26). */
-  it("runs hourly from Supabase, behind CRON_SECRET from Vault, fail-closed", async () => {
+  /* Hourly from vercel.json: the project moved to Vercel Pro
+     (2026-12-26), and the pg_cron job is unscheduled. */
+  it("runs hourly from vercel.json, behind CRON_SECRET, fail-closed", async () => {
     const vercel = JSON.parse(readFileSync("vercel.json", "utf8")) as {
       crons: { path: string; schedule: string }[];
     };
-    expect(vercel.crons.some((cron) => cron.path === "/api/cron/nearby-digest")).toBe(
-      false,
-    );
-    const schedule = readFileSync(
-      "supabase/migrations/20261226100000_nearby_digest_schedule.sql",
+    expect(vercel.crons).toContainEqual({
+      path: "/api/cron/nearby-digest",
+      schedule: "0 * * * *",
+    });
+    const unschedule = readFileSync(
+      "supabase/migrations/20261226110000_nearby_digest_unschedule.sql",
       "utf8",
     );
-    expect(schedule).toContain("'nearby-digest-hourly',\n  '0 * * * *',");
-    expect(schedule).toContain(
-      "url := 'https://www.cardflare.gg/api/cron/nearby-digest'",
-    );
-    expect(schedule).toContain(
-      "from vault.decrypted_secrets where name = 'cron_secret'",
+    expect(unschedule).toContain(
+      "select cron.unschedule(jobid) from cron.job where jobname = 'nearby-digest-hourly';",
     );
     const { GET } = await import("@/app/api/cron/nearby-digest/route");
     const before = process.env.CRON_SECRET;

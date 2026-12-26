@@ -7,10 +7,10 @@ export const maxDuration = 60;
 /**
  * The daily nearby digest (src/lib/notifications/nearby-digest.ts).
  *
- * Runs every hour, on the hour, called by Supabase's pg_cron
- * (supabase/migrations/20261226100000_nearby_digest_schedule.sql), not
- * vercel.json: the Hobby plan allows a Vercel cron once a day. Each run
- * sends to the players whose
+ * Runs every hour, on the hour, from vercel.json (the project moved to
+ * Vercel Pro on 2026-12-26; the brief pg_cron schedule is removed by
+ * 20261226110000_nearby_digest_unschedule.sql). Each run sends to the
+ * players whose
  * local clock is in the 18:00 hour, so everybody hears at six in the
  * evening wherever they are. Once per player per local day: the
  * notice's dedupe key names the day, and whoever already has it is
